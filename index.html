@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Command Center Perawatan Berem - Enterprise Web GIS Suite</title>
+  <meta name="description" content="Sistem Informasi Manajemen Pengerjaan Berbasis Web GIS untuk Optimalisasi Pemantauan Perawatan Bahu Jalan (Berem)">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <!-- Core & Enterprise CSS -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/enterprise.css">
+</head>
+<body>
+
+  <!-- =========================================================================
+       PRINT AUDIT HEADER (Visible in Print/PDF Mode Only)
+       ========================================================================= -->
+  <div class="print-audit-header" style="display:none;">
+    <h2 style="font-size: 1.4rem; font-weight: 800; text-transform: uppercase;">Laporan Eksekutif Pemantauan Perawatan Bahu Jalan (Berem)</h2>
+    <p style="font-size: 0.85rem; color: #555;">Command Center Web GIS Dashboard &bull; Dokumen Resmi Terverifikasi</p>
+    <div style="margin-top: 8px; font-size: 0.75rem; color: #666;">
+      <strong>Waktu Ekspor:</strong> <span id="print-timestamp">-</span> &nbsp;|&nbsp;
+      <strong>Otorisasi:</strong> Admin Pengawas Lapangan &nbsp;|&nbsp;
+      <strong>Status Data:</strong> Sinkronisasi Real-Time (Zero-Refresh Stream)
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       ENTERPRISE APPLICATION SHELL
+       ========================================================================= -->
+  <div class="enterprise-shell">
+
+    <!-- COLLAPSIBLE ENTERPRISE SIDEBAR -->
+    <aside class="enterprise-sidebar" id="enterprise-sidebar">
+      <div class="sidebar-header">
+        <a href="#" class="sidebar-brand">
+          <div class="sidebar-logo">🛣️</div>
+          <div class="sidebar-title-wrap">
+            <span class="sidebar-title">BEREM GIS</span>
+            <span class="sidebar-subtitle">COMMAND CENTER</span>
+          </div>
+        </a>
+        <button type="button" class="btn-toggle-sidebar" id="btn-toggle-sidebar" title="Ciutkan / Lebarkan Sidebar">
+          ☰
+        </button>
+      </div>
+
+      <!-- Navigation Menu -->
+      <nav class="sidebar-nav-menu">
+        <div class="nav-section-title">Pemantauan & Spasial</div>
+        <a href="#" class="nav-tab-item active" data-view-tab="gis">
+          <span class="nav-tab-icon">🌐</span>
+          <span class="nav-tab-label">Live Web GIS Map</span>
+        </a>
+        <a href="#" class="nav-tab-item" data-view-tab="kanban">
+          <span class="nav-tab-icon">📋</span>
+          <span class="nav-tab-label">Spatial Dispatch & Kanban</span>
+        </a>
+
+        <div class="nav-section-title">Validasi & Operasional</div>
+        <a href="#" class="nav-tab-item" data-view-tab="approval">
+          <span class="nav-tab-icon">⚖️</span>
+          <span class="nav-tab-label">QA/QC Approval Desk</span>
+          <span class="nav-tab-badge badge-yellow blink" id="badge-approval-count">0</span>
+        </a>
+        <a href="#" class="nav-tab-item" data-view-tab="fleet">
+          <span class="nav-tab-icon">👥</span>
+          <span class="nav-tab-label">Armada & Regu Kerja</span>
+        </a>
+
+        <div class="nav-section-title">Analitik & Tata Usaha</div>
+        <a href="#" class="nav-tab-item" data-view-tab="analytics">
+          <span class="nav-tab-icon">📊</span>
+          <span class="nav-tab-label">Executive BI Analytics</span>
+        </a>
+        <a href="#" class="nav-tab-item" data-view-tab="database">
+          <span class="nav-tab-icon">🗄️</span>
+          <span class="nav-tab-label">Master Road Database</span>
+        </a>
+        <a href="#" class="nav-tab-item" data-view-tab="audit">
+          <span class="nav-tab-icon">🛡️</span>
+          <span class="nav-tab-label">Audit Trail Ledger</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Footer HUD -->
+      <div class="sidebar-footer">
+        <div class="system-health-box">
+          <span class="health-pulse"></span>
+          <div class="health-meta">
+            <span class="health-status">System Operational</span>
+            <span class="health-sub">Live GIS Polling Active</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT VIEWPORT -->
+    <div class="enterprise-main">
+
+      <!-- TOP ENTERPRISE HUD NAV BAR -->
+      <header class="enterprise-top-nav">
+        <!-- Left Section: Command Center Brand Badge -->
+        <div class="top-nav-left">
+          <div class="breadcrumb-badge">
+            <span class="breadcrumb-icon" id="breadcrumb-icon">🛣️</span>
+            <span class="breadcrumb-root" style="font-weight: 700; color: #fff; letter-spacing: 0.05em;">COMMAND CENTER</span>
+          </div>
+        </div>
+
+        <!-- Right Section: Action Hub, Telemetry & Clock -->
+        <div class="top-nav-right">
+          <!-- Action Buttons Group -->
+          <div class="nav-action-group">
+            <button type="button" class="btn-nav-action btn-nav-purple" id="btn-simulate-live" title="Simulasikan pergerakan pengerjaan armada di lapangan secara dinamis">
+              <span class="btn-nav-icon">⚡</span>
+              <span>Simulasi Live</span>
+            </button>
+
+            <button type="button" class="btn-nav-action btn-nav-blue" onclick="window.beremUI.openPetugasModal()" title="Buka Portal Mandor & Pelaporan Lapangan">
+              <span class="btn-nav-icon">📱</span>
+              <span>Portal Petugas</span>
+            </button>
+
+            <button type="button" class="btn-nav-action btn-nav-green" onclick="window.beremUI.openExportWizardModal(window.beremApp.activeSegments, window.beremApp.activeLogs, window.beremApp.filterEngine.filters)" title="Buka Export Wizard (PDF, Excel, GeoJSON)">
+              <span class="btn-nav-icon">📑</span>
+              <span>Export Wizard</span>
+            </button>
+          </div>
+
+          <!-- Vertical Divider -->
+          <div class="nav-divider"></div>
+
+          <!-- Telemetry & System Clock Hub -->
+          <div class="nav-telemetry-hub">
+            <div class="live-status-pill" id="sync-indicator" title="Koneksi Sistem Normal (Live Real-Time Stream)">
+              <span class="status-dot"></span>
+              <span class="status-text">LIVE SYNC</span>
+            </div>
+
+            <div class="live-clock-badge" id="live-clock" title="Waktu Operasional Real-Time">
+              --:--:-- WIB
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- =====================================================================
+           VIEW 1: LIVE WEB GIS WORKSPACE
+           ===================================================================== -->
+      <!-- =====================================================================
+           VIEW 1: LIVE FULLSCREEN WEB GIS WORKSPACE WITH POP-UP SIDE PANELS
+           ===================================================================== -->
+      <div class="workspace-view-container active" id="view-gis">
+        <div class="gis-fullscreen-workspace">
+
+          <!-- 100% FULLSCREEN WEB GIS MAP WRAPPER -->
+          <div class="gis-fullscreen-map-wrapper">
+            <div id="map"></div>
+
+            <!-- Floating Top Dock Toolbar on Map -->
+            <div class="map-floating-dock-bar">
+              <!-- Center Dock: Unified Search & Filter Component -->
+              <div class="dock-group-center">
+                <div class="unified-search-filter-wrapper">
+                  <div class="unified-search-filter-bar">
+                    <span class="unified-search-icon">🔍</span>
+                    <input type="text" id="search-input" placeholder="Cari ruas, patok STA (mis: STA 00+380), regu...">
+                    <button type="button" class="btn-integrated-filter" id="btn-toggle-filter" title="Buka Pengaturan Filter Lanjutan">
+                      <span class="filter-icon">⚙️</span>
+                      <span class="filter-text">Filter</span>
+                    </button>
+                  </div>
+                  <div class="active-chips-bar" id="active-filter-chips" style="display:none;"></div>
+                </div>
+              </div>
+
+              <!-- Right Dock: Combined Tab Switcher Button Group -->
+              <div class="dock-group-right">
+                <div class="dock-panel-tab-group">
+                  <button type="button" class="btn-dock-tab" id="btn-tab-kpi" data-panel-tab="kpi" title="Buka / Tutup Target & Live Log">
+                    <span>📊 Target & Live Log</span>
+                    <span class="badge badge-green" id="kpi-completion-rate-pill">0%</span>
+                  </button>
+                  <button type="button" class="btn-dock-tab" id="btn-tab-analytics" data-panel-tab="analytics" title="Buka / Tutup Analisis Status & Kinerja">
+                    <span>📈 Analisis Status</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Floating Bottom Bar -->
+            <div class="map-floating-bottom-bar">
+              <button type="button" class="btn-map-control" id="btn-fit-bounds" title="Pusatkan peta ke seluruh 20 ruas jalan">
+                🎯 Fit Semua Ruas
+              </button>
+              <button type="button" class="btn-map-control" id="btn-draw-bounds" title="Gambar kotak di peta untuk mengisolasi data di area tertentu">
+                📐 Filter Area Spasial
+              </button>
+              <button type="button" class="btn-map-control" id="btn-clear-bounds" title="Reset filter area spasial">
+                ✕ Reset Area
+              </button>
+            </div>
+
+            <!-- Floating Legend -->
+            <div class="map-legend-overlay">
+              <div class="legend-title">Legenda Status Ruas Jalan</div>
+              <div class="legend-item">
+                <span class="legend-line" style="background:#10B981;"></span>
+                <span>Selesai & Valid (Hijau)</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-line" style="background:#F59E0B;"></span>
+                <span>Sedang Dikerjakan (Kuning)</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-line" style="background:#EF4444;"></span>
+                <span>Belum Ditangani (Merah)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- =================================================================
+               POP-UP SIDE PANEL KANAN TERPADU: TARGET & ANALISIS
+               ================================================================= -->
+          <aside class="side-panel-drawer drawer-right" id="side-panel-unified">
+            <div class="side-panel-header">
+              <div class="panel-header-tab-bar">
+                <button type="button" class="btn-panel-header-tab active" id="header-tab-kpi" data-target-tab="kpi">
+                  📊 Target & Capaian
+                </button>
+                <button type="button" class="btn-panel-header-tab" id="header-tab-analytics" data-target-tab="analytics">
+                  📈 Analisis Status
+                </button>
+              </div>
+              <button type="button" class="btn-close-side-panel" id="btn-close-unified-panel" title="Tutup Side Panel">&times;</button>
+            </div>
+            <div class="side-panel-body">
+              <!-- SUB-TAB 1: TARGET CAPAIAN & LIVE LOG -->
+              <div class="side-panel-tab-content active" id="tab-content-kpi">
+                <section class="panel-card" style="margin-bottom: 0;">
+                  <div class="panel-card-header">
+                    <h3 style="font-size: 0.8rem; color: #fff;">Metrik Ringkas</h3>
+                    <span class="badge badge-green" id="kpi-completion-rate">0%</span>
+                  </div>
+
+                  <div class="kpi-grid">
+                    <div class="kpi-metric-box kpi-cyan">
+                      <div class="kpi-label">Total Ruas Target</div>
+                      <div class="kpi-value" id="kpi-total-km">0.0 Km</div>
+                      <div class="kpi-subtext">Wilayah Operasional</div>
+                    </div>
+
+                    <div class="kpi-metric-box kpi-green">
+                      <div class="kpi-label">Telah Valid (Hijau)</div>
+                      <div class="kpi-value text-green" id="kpi-approved-km">0.0 Km</div>
+                      <div class="kpi-subtext">Tuntas & Terverifikasi</div>
+                    </div>
+
+                    <div class="kpi-metric-box kpi-yellow">
+                      <div class="kpi-label">Sedang Dikerjakan</div>
+                      <div class="kpi-value text-yellow" id="kpi-progress-km">0.0 Km</div>
+                      <div class="kpi-subtext">Dalam Penanganan</div>
+                    </div>
+
+                    <div class="kpi-metric-box kpi-red">
+                      <div class="kpi-label">Belum Ditangani</div>
+                      <div class="kpi-value text-red" id="kpi-pending-km">0.0 Km</div>
+                      <div class="kpi-subtext">Perlu Penugasan</div>
+                    </div>
+                  </div>
+
+                  <div class="kpi-progress-wrapper" style="margin-top: 10px;" title="Progress Capaian Fisik Bahu Jalan">
+                    <div class="kpi-progress-bar" id="kpi-progress-bar" style="width: 0%;"></div>
+                  </div>
+                </section>
+
+                <!-- Live Work Log Table -->
+                <section class="panel-card live-log-container" style="flex: 1; margin-bottom: 0; min-height: 250px;">
+                  <div class="panel-card-header">
+                    <h3 style="font-size: 0.8rem; color: #fff;">⚡ Live Log Pengerjaan</h3>
+                    <button type="button" class="btn-action-primary" style="padding: 3px 8px; font-size: 0.7rem;" onclick="window.beremApp.refreshData()">
+                      🔄 Refresh
+                    </button>
+                  </div>
+
+                  <div class="table-responsive">
+                    <table class="berem-table">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>Ruas / STA</th>
+                          <th>Kategori</th>
+                          <th>Regu</th>
+                          <th>Jarak</th>
+                          <th>GPS</th>
+                          <th>Status</th>
+                          <th class="text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody id="live-log-tbody"></tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+
+              <!-- SUB-TAB 2: ANALISIS STATUS & KINERJA -->
+              <div class="side-panel-tab-content" id="tab-content-analytics">
+                <section class="panel-card" style="margin-bottom: 0;">
+                  <div class="panel-card-header">
+                    <h3 style="font-size: 0.8rem; color: #fff;">Status Progres & Kategori (Km)</h3>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <div>
+                      <div class="text-xs font-semibold text-center text-muted mb-1">Status Progres</div>
+                      <div class="chart-box"><canvas id="chart-status"></canvas></div>
+                    </div>
+                    <div>
+                      <div class="text-xs font-semibold text-center text-muted mb-1">Kategori Kerja</div>
+                      <div class="chart-box"><canvas id="chart-category"></canvas></div>
+                    </div>
+                  </div>
+                </section>
+
+                <section class="panel-card" style="margin-bottom: 0;">
+                  <div class="panel-card-header">
+                    <h3 style="font-size: 0.8rem; color: #fff;">👥 Kinerja Regu Lapangan (Km)</h3>
+                  </div>
+                  <div class="chart-box" style="height: 160px;">
+                    <canvas id="chart-team"></canvas>
+                  </div>
+                </section>
+
+                <section class="panel-card" style="margin-bottom: 0;">
+                  <div class="panel-card-header">
+                    <h3 style="font-size: 0.8rem; color: #fff;">⚡ Pusat Kendali Operasi</h3>
+                  </div>
+                  <div class="action-buttons-grid">
+                    <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
+                      📋 Buat Penugasan
+                    </button>
+                    <button type="button" class="btn-action-emerald" onclick="window.beremApp.switchView('approval')">
+                      ⚖️ Meja Approval
+                    </button>
+                  </div>
+                  <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); text-align: center;">
+                    <button type="button" class="btn-clear-all-chips" id="btn-reset-demo-data" style="width: 100%;">
+                      🔄 Reset Data Demo Default
+                    </button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </aside>
+
+          <!-- =================================================================
+               SLIDE-OUT RIGHT SIDE PANEL: DETAIL RUAS JALAN SPASIAL
+               ================================================================= -->
+          <aside class="side-panel-drawer drawer-right road-detail-drawer" id="side-panel-road-detail">
+            <div class="side-panel-header" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); border-bottom: 1px solid rgba(56, 189, 248, 0.3);">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="badge badge-cyan" id="sp-detail-id">SEG-001</span>
+                <h3 style="font-size: 0.88rem; color: #fff; margin: 0;">Inspeksi Detail Ruas</h3>
+              </div>
+              <button type="button" class="btn-close-side-panel" id="btn-close-road-detail" title="Tutup Detail">&times;</button>
+            </div>
+            
+            <div class="side-panel-body" style="padding: 16px; gap: 14px; overflow-y: auto;">
+              <!-- Road Title & Status Card -->
+              <div class="panel-card" style="margin-bottom: 0;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px;">
+                  <h4 id="sp-detail-name" style="color: #fff; font-size: 0.95rem; font-weight: 700; margin: 0; line-height: 1.3;">Nama Ruas Jalan</h4>
+                  <span id="sp-detail-status" class="badge badge-green">Selesai</span>
+                </div>
+                <div class="text-xs text-muted" id="sp-detail-roadname" style="margin-bottom: 10px;">Koridor Utama</div>
+                
+                <!-- Key Specs Grid -->
+                <div class="adv-telemetry-grid" style="background: rgba(3, 7, 18, 0.6); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                  <div>
+                    <div class="text-xxs text-muted">Rentang Patok STA</div>
+                    <div class="text-xs font-bold text-cyan font-mono" id="sp-detail-sta">STA 00+000 ➔ STA 00+097</div>
+                  </div>
+                  <div>
+                    <div class="text-xxs text-muted">Total Jarak</div>
+                    <div class="text-xs font-bold text-green font-mono" id="sp-detail-length">97 m (0,097 km)</div>
+                  </div>
+                  <div>
+                    <div class="text-xxs text-muted">Regu Pelaksana</div>
+                    <div class="text-xs font-semibold text-white" id="sp-detail-team">Regu Merah Putih</div>
+                  </div>
+                  <div>
+                    <div class="text-xxs text-muted">Pembaruan Terakhir</div>
+                    <div class="text-xs font-mono text-slate-300" id="sp-detail-updated">2026-08-25</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Activities Badges -->
+              <div class="panel-card" style="margin-bottom: 0;">
+                <div class="text-xs font-bold text-slate-300 uppercase mb-2">🌿 Lingkup Kegiatan Pemeliharaan</div>
+                <div id="sp-detail-activities" style="display: flex; flex-wrap: wrap; gap: 6px;">
+                  <span class="badge badge-emerald">Potong Rumput</span>
+                </div>
+              </div>
+
+              <!-- Split Slider Photo Comparison -->
+              <div class="panel-card" style="margin-bottom: 0;">
+                <div class="text-xs font-bold text-slate-300 uppercase mb-2">📷 Komparasi Visual (Before vs After)</div>
+                <div id="sp-detail-slider-container" style="border-radius: 6px; overflow: hidden; min-height: 180px;"></div>
+              </div>
+
+              <!-- Notes / Keterangan -->
+              <div class="panel-card" style="margin-bottom: 0;">
+                <div class="text-xs font-bold text-slate-300 uppercase mb-1">📝 Catatan Lapangan</div>
+                <div class="text-xs text-slate-300" id="sp-detail-remarks" style="line-height: 1.4;">-</div>
+              </div>
+
+              <!-- Action Buttons -->
+              <div style="display: flex; gap: 8px; margin-top: 4px;">
+                <button type="button" class="btn-action-primary" id="btn-sp-focus-map" style="flex: 1; padding: 8px; font-size: 0.78rem;">
+                  🎯 Fokuskan Peta
+                </button>
+                <button type="button" class="btn-action-emerald" id="btn-sp-assign-team" style="flex: 1; padding: 8px; font-size: 0.78rem;">
+                  👥 Tugaskan Regu
+                </button>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           VIEW 2: SPATIAL DISPATCH & TASK KANBAN
+           ===================================================================== -->
+      <div class="workspace-view-container" id="view-kanban">
+        <div class="kanban-workspace">
+          <div class="kanban-header-bar">
+            <div>
+              <h2 class="text-lg font-bold text-white">📋 Papan Penugasan Spasial Ruas Jalan (Kanban)</h2>
+              <p class="text-xs text-muted">Kelola alokasi tugas lapangan berdasarkan tahapan progres penanganan bahu jalan</p>
+            </div>
+            <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
+              ➕ Buat Penugasan Baru
+            </button>
+          </div>
+
+          <div class="kanban-board-grid">
+            <!-- Col 1: Pending (Merah) -->
+            <div class="kanban-column">
+              <div class="kanban-col-header">
+                <span class="kanban-col-title text-red">⚠️ Belum Ditugaskan</span>
+                <span class="badge badge-red" id="kanban-count-pending">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-pending"></div>
+            </div>
+
+            <!-- Col 2: In Progress (Kuning) -->
+            <div class="kanban-column">
+              <div class="kanban-col-header">
+                <span class="kanban-col-title text-yellow">⚡ Sedang Dikerjakan</span>
+                <span class="badge badge-yellow" id="kanban-count-progress">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-progress"></div>
+            </div>
+
+            <!-- Col 3: Submitted / Waiting Approval -->
+            <div class="kanban-column">
+              <div class="kanban-col-header">
+                <span class="kanban-col-title text-yellow">⏳ Menunggu Validasi</span>
+                <span class="badge badge-yellow blink" id="kanban-count-submitted">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-submitted"></div>
+            </div>
+
+            <!-- Col 4: Approved / Selesai (Hijau) -->
+            <div class="kanban-column">
+              <div class="kanban-col-header">
+                <span class="kanban-col-title text-green">✓ Selesai & Valid</span>
+                <span class="badge badge-green" id="kanban-count-approved">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-approved"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           VIEW 3: QA/QC APPROVAL DESK
+           ===================================================================== -->
+      <div class="workspace-view-container" id="view-approval">
+        <div class="approval-desk-workspace">
+          <div>
+            <h2 class="text-lg font-bold text-white">⚖️ Meja Validasi QA/QC & Persetujuan Laporan</h2>
+            <p class="text-xs text-muted">Periksa kesesuaian titik koordinat GPS, patok STA, dan bandingkan foto Before-After secara interaktif</p>
+          </div>
+
+          <div class="approval-enterprise-grid" id="approval-workspace-list"></div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           VIEW 4: CREW & FLEET MANAGEMENT HUB
+           ===================================================================== -->
+      <div class="workspace-view-container" id="view-fleet">
+        <div class="fleet-workspace">
+          <div>
+            <h2 class="text-lg font-bold text-white">👥 Armada & Manajemen Regu Kerja Lapangan</h2>
+            <p class="text-xs text-muted">Pemantauan kapasitas personel, kesiapan peralatan, beban kerja, dan tingkat efisiensi regu</p>
+          </div>
+
+          <div class="fleet-cards-grid" id="fleet-cards-container"></div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           VIEW 5: EXECUTIVE BI & SPATIAL DEEP ANALYTICS
+           ===================================================================== -->
+      <div class="workspace-view-container" id="view-analytics">
+        <div class="bi-workspace">
+          <div>
+            <h2 class="text-lg font-bold text-white">📊 Executive Business Intelligence & Spatial Analytics</h2>
+            <p class="text-xs text-muted">Analisis tren kecepatan penyelesaian, proyeksi target SLA bulanan, dan evaluasi kepatuhan teknis</p>
+          </div>
+
+          <div class="bi-kpi-row">
+            <div class="panel-card kpi-metric-box kpi-cyan">
+              <div class="kpi-label">Total Volume Pemeliharaan</div>
+              <div class="kpi-value" id="bi-kpi-total">0.0 Km</div>
+              <div class="kpi-subtext">Koridor Target Strategis</div>
+            </div>
+            <div class="panel-card kpi-metric-box kpi-green">
+              <div class="kpi-label">Realisasi Tuntas Valid</div>
+              <div class="kpi-value text-green" id="bi-kpi-done">0.0 Km</div>
+              <div class="kpi-subtext">Memenuhi Standar Mutu</div>
+            </div>
+            <div class="panel-card kpi-metric-box kpi-yellow">
+              <div class="kpi-label">Tingkat Capaian SLA</div>
+              <div class="kpi-value text-yellow" id="bi-kpi-rate">0%</div>
+              <div class="kpi-subtext">On Track Sesuai Target</div>
+            </div>
+            <div class="panel-card kpi-metric-box kpi-cyan">
+              <div class="kpi-label">Antrean Validasi Mandor</div>
+              <div class="kpi-value text-cyan" id="bi-kpi-pending-tasks">0 Laporan</div>
+              <div class="kpi-subtext">Perlu Verifikasi QA/QC</div>
+            </div>
+          </div>
+
+          <div class="bi-charts-grid">
+            <div class="bi-chart-card">
+              <div class="panel-card-header">
+                <h2>📈 Tren Kecepatan Penyelesaian 7-Hari vs Target SLA</h2>
+              </div>
+              <div style="flex:1; position: relative;">
+                <canvas id="bi-chart-trend"></canvas>
+              </div>
+            </div>
+
+            <div class="bi-chart-card">
+              <div class="panel-card-header">
+                <h2>🎯 Radar Kinerja Kualitas</h2>
+              </div>
+              <div style="flex:1; position: relative;">
+                <canvas id="bi-chart-radar"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           VIEW 6: MASTER ROAD DATABASE (CRUD GRID)
+           ===================================================================== -->
+      <div class="workspace-view-container" id="view-database">
+        <div class="database-workspace">
+          <div>
+            <h2 class="text-lg font-bold text-white">🗄️ Master Database Jaringan Ruas Jalan & Bahu Jalan (Berem)</h2>
+            <p class="text-xs text-muted">Manajemen basis data spasial jalan, kalibrasi patok STA, dan ekspor dataset GIS</p>
+          </div>
+
+          <div class="data-grid-toolbar">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <button type="button" class="btn-action-primary" onclick="window.beremApp.openNewSegmentModal()">
+                ➕ Tambah Ruas Baru
+              </button>
+              <button type="button" class="btn-action-emerald" onclick="window.beremApp.exportToCSV()">
+                📊 Ekspor Excel / CSV
+              </button>
+              <button type="button" class="btn-action-primary" onclick="window.beremApp.exportToGeoJSON()" style="background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #a78bfa;">
+                🗺️ Ekspor GeoJSON
+              </button>
+            </div>
+            <div class="search-box-wrap" style="width: 260px;">
+              <span style="margin-right: 6px;">🔍</span>
+              <input type="text" id="db-search-input" placeholder="Filter ruas atau patok STA...">
+            </div>
+          </div>
+
+          <div class="panel-card" style="padding: 0; overflow: hidden;">
+            <div style="overflow-x: auto; max-height: calc(100vh - 270px);">
+              <table class="enterprise-data-table">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Nama Ruas</th>
+                    <th>STA Awal</th>
+                    <th>STA Akhir</th>
+                    <th>Panjang Jarak</th>
+                    <th>Kategori</th>
+                    <th>Status Spasial</th>
+                    <th>Regu Pelaksana</th>
+                    <th>Update</th>
+                    <th class="text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="master-database-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           VIEW 7: AUDIT TRAIL LEDGER
+           ===================================================================== -->
+      <div class="workspace-view-container" id="view-audit">
+        <div class="audit-workspace">
+          <div>
+            <h2 class="text-lg font-bold text-white">🛡️ Buku Besar Jejak Audit (Audit Trail Ledger)</h2>
+            <p class="text-xs text-muted">Rekam jejak otomatis setiap penugasan, persetujuan mandor, perubahan master data, dan verifikasi GPS</p>
+          </div>
+
+          <div class="audit-timeline" id="audit-timeline-container"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       GLOBAL COMMAND PALETTE (CTRL + K)
+       ========================================================================= -->
+  <div class="command-palette-backdrop" id="command-palette-backdrop">
+    <div class="command-palette-card">
+      <div class="palette-input-wrap">
+        <span style="font-size: 1.2rem;">🔍</span>
+        <input type="text" id="palette-search-input" class="palette-input" placeholder="Ketik perintah, nama ruas, regu, atau tindakan...">
+      </div>
+      <div class="palette-results-list" id="palette-results-list"></div>
+      <div class="palette-footer">
+        <span>Gunakan tombol panah <strong>↑ ↓</strong> untuk memilih, <strong>Enter</strong> untuk menjalankan</span>
+        <span><strong>ESC</strong> untuk menutup</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       OFF-CANVAS CROSS-FILTERING DRAWER
+       ========================================================================= -->
+  <aside class="offcanvas-drawer" id="offcanvas-filter">
+    <div class="drawer-header">
+      <h3>⚙️ Filter Data Terpadu</h3>
+      <button type="button" class="btn-close-drawer" id="btn-close-filter">&times;</button>
+    </div>
+
+    <div class="filter-form-group">
+      <label for="filter-team">Regu Pelaksana</label>
+      <select id="filter-team" class="form-control-custom">
+        <option value="all">Semua Regu (3 Tim JMP)</option>
+        <option value="Merah Putih">Regu Merah Putih (Willem T.)</option>
+        <option value="Pattimura">Regu Pattimura (Jacob L.)</option>
+        <option value="Siwalima">Regu Siwalima (Ahmad H.)</option>
+      </select>
+    </div>
+
+    <div class="filter-form-group">
+      <label for="filter-category">Kategori Pekerjaan</label>
+      <select id="filter-category" class="form-control-custom">
+        <option value="all">Semua Kategori</option>
+        <option value="Potong Rumput">🌱 Potong Rumput</option>
+        <option value="Bersih Lumut">🧪 Bersih Lumut</option>
+        <option value="Angkut Sampah">🗑️ Angkut Sampah</option>
+      </select>
+    </div>
+
+    <div class="filter-form-group">
+      <label for="filter-status">Status Ruas / Laporan</label>
+      <select id="filter-status" class="form-control-custom">
+        <option value="all">Semua Status</option>
+        <option value="approved">✓ Selesai & Valid (Hijau)</option>
+        <option value="in_progress">⚡ Sedang Dikerjakan (Kuning)</option>
+        <option value="waiting_approval">⏳ Menunggu Validasi</option>
+        <option value="pending">⚠️ Belum Ditangani (Merah)</option>
+      </select>
+    </div>
+
+    <div class="filter-form-group">
+      <label for="filter-date-start">Tanggal Mulai</label>
+      <input type="date" id="filter-date-start" class="form-control-custom">
+    </div>
+
+    <div class="filter-form-group">
+      <label for="filter-date-end">Tanggal Akhir</label>
+      <input type="date" id="filter-date-end" class="form-control-custom">
+    </div>
+
+    <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px;">
+      <button type="button" class="btn-action-primary" onclick="document.getElementById('offcanvas-filter').classList.remove('open')">
+        ✓ Terapkan Filter
+      </button>
+      <button type="button" class="btn-clear-all-chips" id="btn-reset-filters">
+        ✕ Reset Semua Filter
+      </button>
+    </div>
+  </aside>
+
+  <!-- =========================================================================
+       MODAL: ADMIN TASK ASSIGNMENT (SPATIAL DISPATCHER)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-task-assign">
+    <div class="modal-content-card">
+      <div class="modal-header">
+        <h3>📋 Penugasan Spasial Ruas Jalan</h3>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-task-assign">&times;</button>
+      </div>
+      <form id="form-task-assign">
+        <div class="modal-body">
+          <div class="filter-form-group">
+            <label for="assign-segment-select">Pilih Ruas Jalan Target</label>
+            <select id="assign-segment-select" class="form-control-custom" required></select>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="filter-form-group">
+              <label for="assign-sta-start">Titik Patok STA Awal</label>
+              <input type="text" id="assign-sta-start" class="form-control-custom" placeholder="mis: STA 08+200" required>
+            </div>
+            <div class="filter-form-group">
+              <label for="assign-sta-end">Titik Patok STA Akhir</label>
+              <input type="text" id="assign-sta-end" class="form-control-custom" placeholder="mis: STA 09+500" required>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="filter-form-group">
+              <label for="assign-team-select">Tugaskan ke Regu</label>
+              <select id="assign-team-select" class="form-control-custom" required></select>
+            </div>
+            <div class="filter-form-group">
+              <label for="assign-category">Kategori Pekerjaan</label>
+              <select id="assign-category" class="form-control-custom" required>
+                <option value="Potong Rumput">🌱 Potong Rumput</option>
+                <option value="Bersih Lumut">🧪 Bersih Lumut</option>
+                <option value="Angkut Sampah">🗑️ Angkut Sampah</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="filter-form-group">
+              <label for="assign-distance">Target Jarak (Meter)</label>
+              <input type="number" id="assign-distance" class="form-control-custom" min="100" step="50" value="1000" required>
+            </div>
+            <div class="filter-form-group">
+              <label for="assign-deadline">Tenggat Waktu (Deadline)</label>
+              <input type="datetime-local" id="assign-deadline" class="form-control-custom">
+            </div>
+          </div>
+
+          <div class="filter-form-group">
+            <label for="assign-notes">Catatan Khusus / Instruksi Kerja</label>
+            <textarea id="assign-notes" class="form-control-custom" rows="2" placeholder="Contoh: Utamakan pembersihan saluran air samping rambu..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-clear-all-chips" data-close-modal="modal-task-assign">Batal</button>
+          <button type="submit" class="btn-action-primary">🚀 Terbitkan Penugasan ke Lapangan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: CREATE NEW MASTER ROAD SEGMENT
+       ========================================================================= -->
+  <!-- =========================================================================
+       MODAL: CREATE NEW MASTER ROAD SEGMENT (EMBEDDED WEB GIS & OSRM ROUTING)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-new-segment">
+    <div class="modal-content-card modal-advance-segment-card">
+      <!-- STRUCTURED TOP HEADER BAR (Symmetrical & Clean) -->
+      <div class="modal-header adv-modal-header">
+        <div class="adv-modal-title-group">
+          <div class="adv-modal-icon-badge">🛣️</div>
+          <div>
+            <div class="adv-modal-main-title">
+              <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Tambah Ruas Jalan Baru</h3>
+              <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 2px 7px;">GIS & OSRM Engine</span>
+            </div>
+            <p class="adv-modal-subtitle">Pilih koordinat titik secara linier di peta. Sistem otomatis melakukan routing presisi via OSRM Engine.</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-new-segment" title="Tutup Modal">&times;</button>
+      </div>
+
+      <form id="form-advance-new-segment" class="adv-full-height-form">
+        <div class="modal-body advance-segment-split-body">
+          <!-- LEFT COLUMN: FORM METADATA & PARAMETERS -->
+          <div class="adv-segment-left-pane">
+            <!-- 1. Nama Ruas Jalan -->
+            <div class="filter-form-group">
+              <label for="adv-seg-name">Nama Ruas Jalan <span class="text-red">*</span></label>
+              <input type="text" id="adv-seg-name" class="form-control-custom" placeholder="Contoh: Jl. Pattimura Sektor 2 / Oprit JMP" required>
+            </div>
+
+            <!-- 2. Keterangan / Deskripsi -->
+            <div class="filter-form-group">
+              <label for="adv-seg-remarks">Keterangan / Detail Kondisi Lapangan</label>
+              <textarea id="adv-seg-remarks" class="form-control-custom" rows="2" placeholder="Tuliskan catatan kondisi bahu jalan, patok STA, atau deskripsi pengerjaan..."></textarea>
+            </div>
+
+            <!-- 3. Checkbox Pilihan Kegiatan (Bisa Multiple) -->
+            <div class="filter-form-group">
+              <label>Pilihan Kegiatan Pemeliharaan Bahu Jalan <span class="text-red">*</span> (Bisa Multiple)</label>
+              <div class="activity-checkbox-grid">
+                <label class="activity-checkbox-label">
+                  <input type="checkbox" name="adv-activity" value="Potong Rumput" checked>
+                  <span class="activity-checkbox-custom">
+                    <span class="act-icon">🌿</span>
+                    <span class="act-title">Potong Rumput</span>
+                  </span>
+                </label>
+                <label class="activity-checkbox-label">
+                  <input type="checkbox" name="adv-activity" value="Cabut Rumput">
+                  <span class="activity-checkbox-custom">
+                    <span class="act-icon">🌱</span>
+                    <span class="act-title">Cabut Rumput</span>
+                  </span>
+                </label>
+                <label class="activity-checkbox-label">
+                  <input type="checkbox" name="adv-activity" value="Bersih Lumut">
+                  <span class="activity-checkbox-custom">
+                    <span class="act-icon">🧪</span>
+                    <span class="act-title">Bersih Lumut</span>
+                  </span>
+                </label>
+                <label class="activity-checkbox-label">
+                  <input type="checkbox" name="adv-activity" value="Angkut Sampah">
+                  <span class="activity-checkbox-custom">
+                    <span class="act-icon">🗑️</span>
+                    <span class="act-title">Angkut Sampah</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <!-- 4. Live Telemetri Kalkulasi Rute (Compact Font Size) -->
+            <div class="adv-telemetry-card">
+              <div class="adv-telemetry-header">
+                <span class="adv-telemetry-title">📊 Hasil Kalkulasi Spasial</span>
+                <span class="badge badge-cyan adv-telemetry-badge" id="adv-telemetry-engine-badge">OSRM Linier</span>
+              </div>
+              <div class="adv-telemetry-grid">
+                <div>
+                  <div class="adv-telemetry-label">Total Jarak</div>
+                  <div class="adv-telemetry-value text-green font-mono" id="adv-telemetry-distance">0 m (0,00 km)</div>
+                </div>
+                <div>
+                  <div class="adv-telemetry-label">Titik Terhubung</div>
+                  <div class="adv-telemetry-value text-cyan font-mono" id="adv-telemetry-points">0 titik</div>
+                </div>
+                <div style="grid-column: span 2;">
+                  <div class="adv-telemetry-label">Rentang Patok STA</div>
+                  <div class="adv-telemetry-value text-white font-mono" id="adv-telemetry-sta">STA 00+000 ➔ STA 00+000</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. Left Pane Action Buttons -->
+            <div class="adv-left-pane-actions">
+              <button type="button" class="btn-clear-all-chips" data-close-modal="modal-new-segment" style="flex: 1; padding: 10px 14px;">Batal</button>
+              <button type="submit" class="btn-action-emerald" id="btn-submit-adv-segment" style="flex: 2; padding: 10px 16px; font-size: 0.82rem;">
+                💾 Simpan Ruas ke GIS
+              </button>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: FULL HEIGHT INTERACTIVE EMBEDDED MINI-GIS MAP -->
+          <div class="adv-segment-right-pane">
+            <!-- Helper Notice -->
+            <div class="adv-map-notice" id="adv-map-notice">
+              💡 <strong>Panduan:</strong> Klik titik-titik di peta secara berurutan. Seluruh titik akan terhubung secara linier dan otomatis menempel presisi pada aspal jalan raya via OSRM Routing Engine.
+            </div>
+
+            <!-- Embedded Mini-GIS Map Container (Maximized Height) -->
+            <div class="adv-mini-map-wrapper">
+              <div id="adv-segment-mini-map" class="adv-mini-gis-map"></div>
+
+              <!-- Floating Map Action Buttons -->
+              <div class="adv-mini-map-floating-tools">
+                <button type="button" class="btn-map-control" id="btn-adv-map-undo" title="Hapus titik koordinat terakhir">
+                  ↩️ Undo Titik
+                </button>
+                <button type="button" class="btn-map-control" id="btn-adv-map-clear" title="Bersihkan seluruh titik di peta">
+                  ✕ Reset Peta
+                </button>
+              </div>
+
+              <!-- Mini-Map Cursor HUD -->
+              <div class="adv-mini-map-hud" id="adv-mini-map-hud">
+                Lat: -3.6596 | Lng: 128.1890 | 0 Titik Terpilih
+              </div>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: PETUGAS MOBILE SIMULATOR WITH GEOFENCING
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-petugas-mobile">
+    <div class="modal-content-card modal-mobile-sim">
+      <div class="modal-header" style="background: #0284c7;">
+        <h3>📱 Portal Petugas Lapangan</h3>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-petugas-mobile">&times;</button>
+      </div>
+      <form id="form-petugas-report">
+        <div class="modal-body">
+          <div class="filter-form-group">
+            <label for="petugas-team-select">Identitas Regu Anda</label>
+            <select id="petugas-team-select" class="form-control-custom" required></select>
+          </div>
+
+          <div class="filter-form-group">
+            <label for="petugas-task-select">Pilih Penugasan Aktif</label>
+            <select id="petugas-task-select" class="form-control-custom" required></select>
+          </div>
+
+          <!-- Geofencing Lock Widget -->
+          <div class="geofence-status-box status-locked" id="petugas-geofence-status">
+            <div class="font-semibold text-yellow">🔒 Geofencing Terkunci</div>
+            <div class="text-xs text-muted">Validasi GPS diperlukan untuk memastikan keberadaan Anda di titik patok.</div>
+          </div>
+
+          <button type="button" class="btn-action-emerald" id="btn-petugas-check-geofence" style="width: 100%; margin-bottom: 12px;">
+            📡 Cek Radius Satelit GPS Lapangan
+          </button>
+
+          <input type="hidden" id="petugas-gps-lat" value="">
+          <input type="hidden" id="petugas-gps-lng" value="">
+          <input type="hidden" id="petugas-geofence-valid" value="false">
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <div class="filter-form-group">
+              <label for="petugas-sta-claim">Patok STA Klaim</label>
+              <input type="text" id="petugas-sta-claim" class="form-control-custom" placeholder="STA 08+200 - STA 09+500" required>
+            </div>
+            <div class="filter-form-group">
+              <label for="petugas-distance">Panjang Jarak (m)</label>
+              <input type="number" id="petugas-distance" class="form-control-custom" value="1000" required>
+            </div>
+          </div>
+
+          <div class="filter-form-group">
+            <label for="petugas-category">Kategori Pengerjaan</label>
+            <select id="petugas-category" class="form-control-custom" required>
+              <option value="Potong Rumput">🌱 Potong Rumput</option>
+              <option value="Bersih Lumut">🧪 Bersih Lumut</option>
+              <option value="Angkut Sampah">🗑️ Angkut Sampah</option>
+            </select>
+          </div>
+
+          <div class="filter-form-group">
+            <label for="petugas-remarks">Catatan Hasil Pekerjaan</label>
+            <textarea id="petugas-remarks" class="form-control-custom" rows="2" placeholder="Kondisi rumput telah dipangkas rapi, sampah telah diangkut..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn-action-primary" id="btn-petugas-start-work" disabled style="width: 100%;">
+            📤 Kirim Laporan Hasil Kerja ke Admin
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: SPATIAL SEGMENT INSPECTOR WITH INTERACTIVE SLIDER
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-segment-detail">
+    <div class="modal-content-card">
+      <div class="modal-header">
+        <h3 id="modal-seg-title">Detail Segmen Ruas Jalan</h3>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-segment-detail">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="approval-meta-grid" style="margin-bottom: 14px;">
+          <div><strong>Patok STA:</strong> <span id="modal-seg-sta" class="font-mono text-cyan">-</span></div>
+          <div><strong>Panjang Segmen:</strong> <span id="modal-seg-length">-</span></div>
+          <div><strong>Kategori Saat Ini:</strong> <span id="modal-seg-category">-</span></div>
+          <div><strong>Regu Pelaksana:</strong> <span id="modal-seg-team">-</span></div>
+          <div><strong>Status Spasial:</strong> <span id="modal-seg-status">-</span></div>
+          <div><strong>Pembaruan Terakhir:</strong> <span id="modal-seg-updated">-</span></div>
+        </div>
+
+        <div class="text-xs font-semibold text-secondary mb-1">🔍 Perbandingan Split Slider (Geser Handle Putih):</div>
+        <div id="modal-seg-slider-container"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-action-primary" data-close-modal="modal-segment-detail">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: WORK LOG DETAIL INSPECTOR WITH INTERACTIVE SLIDER
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-log-detail">
+    <div class="modal-content-card">
+      <div class="modal-header">
+        <h3>Riwayat Pengerjaan: <span id="modal-log-id" class="font-mono text-cyan">-</span></h3>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-log-detail">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="approval-meta-grid" style="margin-bottom: 14px;">
+          <div><strong>Ruas Jalan:</strong> <span id="modal-log-segment">-</span></div>
+          <div><strong>Regu Pelaksana:</strong> <span id="modal-log-team">-</span></div>
+          <div><strong>Kategori:</strong> <span id="modal-log-category">-</span></div>
+          <div><strong>Klaim Jarak / STA:</strong> <span id="modal-log-sta">-</span> (<span id="modal-log-distance">-</span>)</div>
+          <div><strong>Rentang Waktu:</strong> <span id="modal-log-time">-</span></div>
+          <div><strong>Divalidasi Oleh:</strong> <span id="modal-log-verifier">-</span></div>
+          <div style="grid-column: span 2;"><strong>Catatan Mandor:</strong> <span id="modal-log-remarks">-</span></div>
+        </div>
+
+        <div class="text-xs font-semibold text-secondary mb-1">🔍 Perbandingan Split Slider (Geser Handle Putih):</div>
+        <div id="modal-log-slider-container"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-action-primary" data-close-modal="modal-log-detail">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: WYSIWYG EXPORT WIZARD (TIER 3 ENTERPRISE)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-export-wizard">
+    <div class="modal-content-card">
+      <div class="modal-header">
+        <h3>📑 WYSIWYG Export Wizard & Audit Trail</h3>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-export-wizard">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="text-sm text-secondary mb-3">
+          Ekspor ringkasan performa dan dataset pemantauan berem sesuai parameter filter yang sedang aktif saat ini.
+        </p>
+
+        <div class="approval-card" style="margin-bottom: 16px;">
+          <div class="text-xs font-semibold text-cyan uppercase mb-2">Metadata Dokumen & Audit Trail</div>
+          <div class="approval-meta-grid">
+            <div><strong>Waktu Server:</strong> <span id="export-meta-timestamp" class="font-mono">-</span></div>
+            <div><strong>Cakupan Data:</strong> <span id="export-meta-segments">-</span>, <span id="export-meta-logs">-</span></div>
+            <div style="grid-column: span 2;"><strong>Parameter Filter:</strong> <span id="export-meta-filters" class="text-white">-</span></div>
+            <div style="grid-column: span 2;"><strong>Digital Signature Seal:</strong> <span class="text-green font-mono">SHA256: 8f2c...4b19 (Verified Audit Ledger)</span></div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <button type="button" class="btn-action-primary" onclick="window.beremApp.exportToPrintPDF()" style="padding: 12px; font-size: 0.85rem;">
+            🖨️ Cetak Dokumen / Simpan PDF Eksekutif
+          </button>
+          <button type="button" class="btn-action-emerald" onclick="window.beremApp.exportToCSV()" style="padding: 12px; font-size: 0.85rem;">
+            📊 Unduh Lembar Kerja Excel / CSV Data
+          </button>
+          <button type="button" class="btn-action-primary" onclick="window.beremApp.exportToGeoJSON()" style="padding: 12px; font-size: 0.85rem; background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #a78bfa;">
+            🗺️ Unduh Spasial Dataset GeoJSON (GIS)
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-clear-all-chips" data-close-modal="modal-export-wizard">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS (with CDN fallback) -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"><\/script>');
+    }
+  </script>
+
+  <!-- Chart.js (with CDN fallback) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script>
+    if (typeof Chart === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>');
+    }
+  </script>
+
+  <!-- ES6 Modules Entry Point -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
