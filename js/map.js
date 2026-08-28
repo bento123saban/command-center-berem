@@ -86,6 +86,25 @@ export class BeremMap {
       // 5. Initialize Feature Layers
       this.glowLayer = L.layerGroup().addTo(this.map);
       this.segmentsLayer = L.layerGroup().addTo(this.map);
+      this.hotspotLayer = L.layerGroup().addTo(this.map);
+      
+      // MarkerCluster Layer for Pins
+      this.markerClusterLayer = L.markerClusterGroup({
+        disableClusteringAtZoom: 16, // Disable clustering when zoomed in close enough
+        spiderfyOnMaxZoom: false,
+        showCoverageOnHover: false,
+        maxClusterRadius: 60, // Distance to cluster
+        iconCreateFunction: function(cluster) {
+          const count = cluster.getChildCount();
+          return L.divIcon({
+            html: `<div style="background-color: #38bdf8; color: white; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid white; box-shadow: 0 0 10px #38bdf8; font-size: 0.8rem;">${count}</div>`,
+            className: 'berem-cluster-icon',
+            iconSize: [32, 32],
+            iconAnchor: [16, 16]
+          });
+        }
+      }).addTo(this.map);
+
       this.waypointsLayer = L.layerGroup().addTo(this.map);
       this.geofenceLayer = L.layerGroup().addTo(this.map);
       this.drawLayer = L.layerGroup().addTo(this.map);
@@ -203,6 +222,19 @@ export class BeremMap {
       });
       ro.observe(container);
     }
+
+    // 3. moveend debounce → trigger SW tile cache prune
+    // When user finishes panning/zooming, tell the Service Worker to prune if needed.
+    // Debounced at 2s so rapid pan gestures only fire one prune check.
+    let moveEndTimer = null;
+    this.map.on('moveend', () => {
+      clearTimeout(moveEndTimer);
+      moveEndTimer = setTimeout(() => {
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'PRUNE_TILE_CACHE' });
+        }
+      }, 2000);
+    });
   }
 
   setupLiveCoordinateHUD() {
@@ -213,23 +245,6 @@ export class BeremMap {
       hud = document.createElement('div');
       hud.id = 'map-coord-hud';
       hud.className = 'map-coord-hud';
-      hud.style.cssText = `
-        position: absolute;
-        bottom: 14px;
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(11, 17, 33, 0.88);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(56, 189, 248, 0.3);
-        border-radius: 20px;
-        padding: 4px 14px;
-        font-size: 0.72rem;
-        font-family: 'JetBrains Mono', monospace;
-        color: #38bdf8;
-        z-index: 500;
-        pointer-events: none;
-        box-shadow: 0 4px 12px rgba(0,0,0,0.5);
-      `;
       hud.innerHTML = `🛰️ Lat: -6.2000 | Lng: 106.8300 | Zoom: 12`;
       const wrapper = document.querySelector('.map-wrapper') || document.getElementById(this.mapContainerId);
       if (wrapper) wrapper.appendChild(hud);
@@ -242,26 +257,274 @@ export class BeremMap {
     });
   }
 
-  getStatusColor(status) {
-    switch (status) {
-      case 'approved':
-        return { color: '#10B981', glow: 'rgba(16, 185, 129, 0.45)', label: 'Selesai & Valid (Hijau)' };
-      case 'in_progress':
-        return { color: '#F59E0B', glow: 'rgba(245, 158, 11, 0.45)', label: 'Sedang Dikerjakan (Kuning)' };
-      case 'waiting_approval':
-        return { color: '#FBBF24', glow: 'rgba(251, 191, 36, 0.7)', label: 'Menunggu Approval (Kuning)' };
-      case 'pending':
-      default:
-        return { color: '#EF4444', glow: 'rgba(239, 68, 68, 0.5)', label: 'Belum Ditangani (Merah)' };
+  // =========================================================================
+  // TEMPORAL DEGRADATION & 1D LINEAR REFERENCING GIS ENGINE
+  // =========================================================================
+
+  setTimeTravelOffset(offsetDays) {
+    this.timeTravelOffsetDays = Number(offsetDays) || 0;
+    if (this.currentSegments && this.currentSegments.length > 0) {
+      this.renderSegments(this.currentSegments, this.currentTasks);
     }
   }
 
-  renderSegments(segments) {
+  // 1D Haversine Distance helper (meters)
+  getHaversineDistance(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  // Set System Settings and re-evaluate degradation cycles
+  setSettings(settings) {
+    this.systemSettings = settings;
+    if (this.currentSegments && this.currentSegments.length > 0) {
+      this.renderSegments(this.currentSegments, this.currentTasks);
+    }
+  }
+
+  // Calculate Degradation Color Based on Days Elapsed & Active Segment Cycle or Global Settings Thresholds
+  calculateDegradationColor(daysElapsed, cycleConfig = null) {
+    const d = Math.max(0, daysElapsed);
+
+    // 1. Resolve Thresholds: Priority given to Segment's custom cycleConfig, then Global Settings, then Default
+    let freshDays = 5;
+    let growthDays = 9;
+    let warningDays = 14;
+    let cycleDays = 15;
+
+    if (cycleConfig && cycleConfig.isCustom) {
+      freshDays = Number(cycleConfig.freshDays) || 5;
+      cycleDays = Number(cycleConfig.cycleDays) || 15;
+      growthDays = Number(cycleConfig.growthDays) || Math.round(freshDays + (cycleDays - freshDays) * 0.4);
+      warningDays = Number(cycleConfig.warningDays) || Math.round(freshDays + (cycleDays - freshDays) * 0.85);
+    } else if (this.systemSettings && this.systemSettings.degradationCycles) {
+      const g = this.systemSettings.degradationCycles;
+      freshDays = Number(g.freshDays) || 5;
+      growthDays = Number(g.growthDays) || 9;
+      warningDays = Number(g.warningDays) || 14;
+      cycleDays = Number(g.cycleDays) || 15;
+    }
+
+    // 2. Resolve Palette Colors
+    const colors = (this.systemSettings && this.systemSettings.colors) ? this.systemSettings.colors : {
+      fresh: '#10b981',
+      growth: '#eab308',
+      warning: '#f97316',
+      overdue: '#ef4444'
+    };
+
+    if (d <= freshDays) {
+      return {
+        color: colors.fresh || '#10b981',
+        glow: 'rgba(16, 185, 129, 0.45)',
+        label: `Prima / Bersih Total (0–${freshDays} Hari)`,
+        statusKey: 'fresh'
+      };
+    }
+    if (d <= growthDays) {
+      return {
+        color: colors.growth || '#eab308',
+        glow: 'rgba(234, 179, 8, 0.45)',
+        label: `Mulai Tumbuh (${freshDays + 1}–${growthDays} Hari)`,
+        statusKey: 'growing'
+      };
+    }
+    if (d < cycleDays) {
+      return {
+        color: colors.warning || '#f97316',
+        glow: 'rgba(249, 115, 22, 0.45)',
+        label: `Mendekati Siklus (${growthDays + 1}–${cycleDays - 1} Hari)`,
+        statusKey: 'warning'
+      };
+    }
+    return {
+      color: colors.overdue || '#ef4444',
+      glow: 'rgba(239, 68, 68, 0.55)',
+      label: `Waktunya Pengerjaan Ulang (≥${cycleDays} Hari)`,
+      statusKey: 'overdue'
+    };
+  }
+
+  // Linear Referencing Coordinate Slicer: Extracts physical sub-polyline coordinates along [startM, endM]
+  sliceCoordinatesByMeters(coordinates, startM, endM, totalDistanceM) {
+    if (!coordinates || coordinates.length < 2) return coordinates || [];
+    if (startM <= 0 && endM >= totalDistanceM) return coordinates;
+
+    const cumDist = [0];
+    let totalCalc = 0;
+    for (let i = 1; i < coordinates.length; i++) {
+      const d = this.getHaversineDistance(
+        coordinates[i - 1][0], coordinates[i - 1][1],
+        coordinates[i][0], coordinates[i][1]
+      );
+      totalCalc += d;
+      cumDist.push(totalCalc);
+    }
+
+    const scale = totalCalc > 0 ? (totalDistanceM / totalCalc) : 1;
+    const scaledCumDist = cumDist.map(d => d * scale);
+
+    const sM = Math.max(0, Math.min(startM, totalDistanceM));
+    const eM = Math.max(sM, Math.min(endM, totalDistanceM));
+
+    const result = [];
+
+    const interpolatePt = (idx, targetM) => {
+      const d0 = scaledCumDist[idx - 1];
+      const d1 = scaledCumDist[idx];
+      const ratio = d1 > d0 ? (targetM - d0) / (d1 - d0) : 0;
+      const p0 = coordinates[idx - 1];
+      const p1 = coordinates[idx];
+      return [
+        p0[0] + (p1[0] - p0[0]) * ratio,
+        p0[1] + (p1[1] - p0[1]) * ratio
+      ];
+    };
+
+    let started = false;
+
+    for (let i = 1; i < coordinates.length; i++) {
+      const d0 = scaledCumDist[i - 1];
+      const d1 = scaledCumDist[i];
+
+      if (!started && sM >= d0 && sM <= d1) {
+        result.push(interpolatePt(i, sM));
+        started = true;
+      }
+
+      if (started && d1 > sM && d1 < eM) {
+        result.push(coordinates[i]);
+      }
+
+      if (started && eM >= d0 && eM <= d1) {
+        result.push(interpolatePt(i, eM));
+        break;
+      }
+    }
+
+    if (result.length < 2) {
+      return [coordinates[0], coordinates[coordinates.length - 1]];
+    }
+
+    return result;
+  }
+
+  // 1D Interval Partitioning: Slices the road into contiguous intervals with timestamps & degradation colors
+  partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays = 0) {
+    const totalLen = Math.max(1, segment.lengthMeter || 100);
+    const segTask = (tasks || []).find(t => t.segmentId === segment.id);
+    const logs = segTask ? (segTask.logs || []) : [];
+    const cycleConfig = segment.cycleConfig || null;
+
+    // Reference time: August 28, 2026 + time travel offset
+    const now = new Date('2026-08-28T20:00:00Z').getTime() + (timeTravelOffsetDays * 86400000);
+
+    if (logs.length === 0) {
+      const daysElapsed = 20 + timeTravelOffsetDays; // > cycleDays -> Red
+      const colorInfo = this.calculateDegradationColor(daysElapsed, cycleConfig);
+      return [{
+        startM: 0,
+        endM: totalLen,
+        staStart: segment.staStart || 'STA 00+000',
+        staEnd: segment.staEnd || `STA 00+${String(totalLen).padStart(3, '0')}`,
+        lengthM: totalLen,
+        daysElapsed: daysElapsed,
+        color: colorInfo.color,
+        glow: colorInfo.glow,
+        label: colorInfo.label,
+        statusKey: colorInfo.statusKey,
+        log: null,
+        teamName: segment.assignedTo || '-'
+      }];
+    }
+
+    const sortedLogs = [...logs].sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+
+    let intervals = [{
+      startM: 0,
+      endM: totalLen,
+      daysElapsed: 20 + timeTravelOffsetDays,
+      log: null
+    }];
+
+    sortedLogs.forEach(log => {
+      let lStart = Number(log.startMeter);
+      let lEnd = Number(log.endMeter);
+
+      if (isNaN(lStart) || isNaN(lEnd) || lEnd <= lStart) {
+        lStart = 0;
+        lEnd = Math.min(totalLen, Number(log.distanceMeters) || totalLen);
+      }
+
+      lStart = Math.max(0, Math.min(lStart, totalLen));
+      lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
+
+      const logTime = new Date(log.timestamp || log.startTime || '2026-08-25').getTime();
+      const elapsed = Math.max(0, Math.floor((now - logTime) / 86400000));
+
+      const newIntervals = [];
+
+      intervals.forEach(inv => {
+        if (inv.endM <= lStart || inv.startM >= lEnd) {
+          newIntervals.push(inv);
+        } else {
+          if (inv.startM < lStart) {
+            newIntervals.push({ startM: inv.startM, endM: lStart, daysElapsed: inv.daysElapsed, log: inv.log });
+          }
+          if (inv.endM > lEnd) {
+            newIntervals.push({ startM: lEnd, endM: inv.endM, daysElapsed: inv.daysElapsed, log: inv.log });
+          }
+        }
+      });
+
+      newIntervals.push({
+        startM: lStart,
+        endM: lEnd,
+        daysElapsed: elapsed,
+        log: log
+      });
+
+      newIntervals.sort((a, b) => a.startM - b.startM);
+      intervals = newIntervals;
+    });
+
+    return intervals.map(inv => {
+      const colorInfo = this.calculateDegradationColor(inv.daysElapsed, cycleConfig);
+      const staStart = `STA 00+${String(Math.round(inv.startM)).padStart(3, '0')}`;
+      const staEnd = `STA 00+${String(Math.round(inv.endM)).padStart(3, '0')}`;
+      return {
+        startM: inv.startM,
+        endM: inv.endM,
+        staStart: staStart,
+        staEnd: staEnd,
+        lengthM: Math.round(inv.endM - inv.startM),
+        daysElapsed: inv.daysElapsed,
+        color: colorInfo.color,
+        glow: colorInfo.glow,
+        label: colorInfo.label,
+        statusKey: colorInfo.statusKey,
+        log: inv.log,
+        teamName: inv.log?.teamName || segTask?.teamName || segment.assignedTo || '-'
+      };
+    });
+  }
+
+  // Main GIS Rendering: Multi-Segment Temporal Degradation Lines + Leadership Hotspots (Clean solid lines, zero borders)
+  renderSegments(segments, tasks) {
     if (!this.map) return;
     this.currentSegments = segments || [];
+    if (tasks) this.currentTasks = tasks;
 
     this.glowLayer.clearLayers();
     this.segmentsLayer.clearLayers();
+    if (this.hotspotLayer) this.hotspotLayer.clearLayers();
+    if (this.markerClusterLayer) this.markerClusterLayer.clearLayers();
     if (this.waypointsLayer) this.waypointsLayer.clearLayers();
     this.segmentLayersMap.clear();
 
@@ -271,33 +534,97 @@ export class BeremMap {
       const coords = seg.coordinates;
       if (!coords || coords.length === 0) return;
 
-      const style = this.getStatusColor(seg.status);
       coords.forEach(c => bounds.extend(c));
 
-      // 1. Glow Underlay Polyline
-      const glowLine = L.polyline(coords, {
-        color: style.glow,
-        weight: 14,
-        opacity: 0.75,
-        lineCap: 'round',
-        lineJoin: 'round',
-        interactive: false
-      });
-      this.glowLayer.addLayer(glowLine);
+      // 1. Partition segment into intervals based on supervisor logs & temporal degradation
+      const intervals = this.partitionRoadIntoIntervals(seg, this.currentTasks, this.timeTravelOffsetDays);
+      const subPolylines = [];
 
-      // 2. Core Road Polyline (Pure glowing vector line, click to open side panel)
-      const isWaiting = seg.status === 'waiting_approval';
-      const mainLine = L.polyline(coords, {
-        color: style.color,
-        weight: 6,
-        opacity: 1.0,
-        dashArray: isWaiting ? '8, 8' : (seg.status === 'in_progress' ? '12, 6' : null),
-        lineCap: 'round',
-        lineJoin: 'round',
-        className: `berem-polyline ${seg.status}`
+      intervals.forEach((inv) => {
+        const subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, seg.lengthMeter || 100);
+        if (!subCoords || subCoords.length < 2) return;
+
+        // Clean, crisp solid degradation polyline (no border / halo)
+        const subLine = L.polyline(subCoords, {
+          color: inv.color,
+          weight: 6,
+          opacity: 1.0,
+          lineCap: 'round',
+          lineJoin: 'round',
+          className: `berem-polyline degradation-${inv.statusKey}`
+        });
+
+        // Hover Tooltip Telemetry
+        const tooltipContent = `
+          <div class="degradation-telemetry-tooltip">
+            <div class="tooltip-title font-bold text-white">${seg.name}</div>
+            <div class="tooltip-sta font-mono text-cyan">${inv.staStart} ➔ ${inv.staEnd} (${inv.lengthM} m)</div>
+            <div class="tooltip-status" style="color: ${inv.color}; font-weight: 700; margin-top: 2px;">
+              ⏱️ ${inv.daysElapsed} Hari Lalu • ${inv.label}
+            </div>
+            <div class="tooltip-team text-xs text-muted">👥 ${inv.teamName}</div>
+          </div>
+        `;
+        subLine.bindTooltip(tooltipContent, {
+          sticky: true,
+          direction: 'top',
+          className: 'berem-custom-map-tooltip',
+          offset: [0, -10]
+        });
+
+        // Sub-polyline events: clean elevation on hover
+        subLine.on('mouseover', () => {
+          subLine.setStyle({ weight: 9, opacity: 1.0 });
+          subLine.bringToFront();
+        });
+
+        subLine.on('mouseout', () => {
+          subLine.setStyle({ weight: 6, opacity: 1.0 });
+        });
+
+        subLine.on('click', () => {
+          if (this.onSegmentClick) this.onSegmentClick(seg);
+        });
+
+        this.segmentsLayer.addLayer(subLine);
+        subPolylines.push(subLine);
       });
 
-      // 3. Floating Road Name Label Badge (Full name, distance subtitle, 70% opacity, 100% on hover)
+      // 2. Leadership Urgent Hotspots (Clean solid striped animated line on designated STA range)
+      const segTask = (this.currentTasks || []).find(t => t.segmentId === seg.id);
+      if (segTask && segTask.executiveDirectives && segTask.executiveDirectives.hasDirective) {
+        const d = segTask.executiveDirectives;
+        const hotspotCoords = coords;
+
+        const hotspotLine = L.polyline(hotspotCoords, {
+          color: '#ec4899', // Hot Neon Pink
+          weight: 6,
+          opacity: 0.95,
+          dashArray: '10, 8',
+          className: 'berem-hotspot-pulse',
+          lineCap: 'round'
+        });
+
+        hotspotLine.bindTooltip(`
+          <div style="font-family: 'Plus Jakarta Sans', sans-serif;">
+            <div style="font-weight: 800; color: #ec4899;">🔥 URGENSI PIMPINAN (${d.issuedBy || 'Pimpinan'})</div>
+            <div style="font-size: 0.75rem; color: #fff;">${d.instructionNote || 'Prioritaskan pembersihan'}</div>
+            <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">Target: ${d.hotspotSTARange || d.targetDate || 'Segera'}</div>
+          </div>
+        `, { sticky: true, className: 'berem-custom-map-tooltip' });
+
+        hotspotLine.on('click', () => {
+          if (this.onSegmentClick) this.onSegmentClick(seg);
+        });
+
+        if (this.hotspotLayer) {
+          this.hotspotLayer.addLayer(hotspotLine);
+        } else {
+          this.segmentsLayer.addLayer(hotspotLine);
+        }
+      }
+
+      // 3. Floating Road Name Label Marker
       const midIdx = Math.floor(coords.length / 2);
       const centerCoord = coords[midIdx];
       const kmText = (seg.lengthMeter / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
@@ -305,7 +632,7 @@ export class BeremMap {
       const labelIcon = L.divIcon({
         className: 'road-floating-label-wrapper',
         html: `
-          <div class="road-name-floating-label" style="--road-color: ${style.color};">
+          <div class="road-name-floating-label" style="--road-color: #38bdf8;">
             <span class="road-floating-title">${seg.name}</span>
             <span class="road-floating-meta">${seg.lengthMeter.toLocaleString('id-ID')} m (${kmText} km)</span>
           </div>
@@ -316,73 +643,29 @@ export class BeremMap {
 
       const labelMarker = L.marker(centerCoord, { icon: labelIcon, zIndexOffset: 800 });
 
-      // Hover behavior: hide name label, elevate line, trigger 2-second hover timer
-      const handleMouseOver = () => {
-        mainLine.setStyle({ weight: 10, opacity: 1.0 });
-        glowLine.setStyle({ weight: 22, opacity: 0.98 });
-        mainLine.bringToFront();
-        glowLine.bringToFront();
-        labelMarker.setZIndexOffset(99999);
-        
-        // Hide name label on hover
+      labelMarker.on('mouseover', () => {
         const el = labelMarker.getElement();
-        if (el) el.classList.add('hover-hidden');
+        if (el) el.classList.add('hover-show');
+      });
 
-        // Start 2-second timer for automatic detail preview
-        if (this.hoverTimer) clearTimeout(this.hoverTimer);
-        this.hoverTimer = setTimeout(() => {
-          if (this.onSegmentHover2s) {
-            this.onSegmentHover2s(seg);
-          }
-        }, 2000);
-      };
-
-      const handleMouseOut = () => {
-        // Clear 2-second timer immediately
-        if (this.hoverTimer) {
-          clearTimeout(this.hoverTimer);
-          this.hoverTimer = null;
-        }
-
-        mainLine.setStyle({ weight: 6, opacity: 1.0 });
-        glowLine.setStyle({ weight: 14, opacity: 0.75 });
-        labelMarker.setZIndexOffset(800);
-
-        // Restore name label
+      labelMarker.on('mouseout', () => {
         const el = labelMarker.getElement();
-        if (el) el.classList.remove('hover-hidden');
+        if (el) el.classList.remove('hover-show');
+      });
 
-        // Close preview if not locked by click
-        if (this.onSegmentHoverEnd) {
-          this.onSegmentHoverEnd(seg);
-        }
-      };
+      labelMarker.on('click', () => {
+        if (this.onSegmentClick) this.onSegmentClick(seg);
+      });
 
-      mainLine.on('mouseover', handleMouseOver);
-      mainLine.on('mouseout', handleMouseOut);
-      labelMarker.on('mouseover', handleMouseOver);
-      labelMarker.on('mouseout', handleMouseOut);
+      if (this.markerClusterLayer) {
+        this.markerClusterLayer.addLayer(labelMarker);
+      } else {
+        this.segmentsLayer.addLayer(labelMarker);
+      }
 
-      // Clicking road line or label cancels timer and opens locked side panel
-      const handleClick = () => {
-        if (this.hoverTimer) {
-          clearTimeout(this.hoverTimer);
-          this.hoverTimer = null;
-        }
-        if (this.onSegmentClick) {
-          this.onSegmentClick(seg);
-        }
-      };
-
-      mainLine.on('click', handleClick);
-      labelMarker.on('click', handleClick);
-
-      this.segmentsLayer.addLayer(mainLine);
-      this.segmentsLayer.addLayer(labelMarker);
-      this.segmentLayersMap.set(seg.id, { mainLine, glowLine, labelMarker, seg });
+      this.segmentLayersMap.set(seg.id, { subPolylines, labelMarker, seg });
     });
 
-    // Automatically frame all segments on first render
     if (bounds.isValid() && !this.hasFittedBounds) {
       this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 18 });
       this.hasFittedBounds = true;
@@ -413,17 +696,17 @@ export class BeremMap {
     const coords = item.seg.coordinates;
     if (coords && coords.length > 0) {
       const bounds = L.latLngBounds(coords);
-      this.map.fitBounds(bounds, { padding: [80, 80], maxZoom: 15 });
-      item.mainLine.openPopup();
+      this.map.fitBounds(bounds, { padding: [80, 80], maxZoom: 17 });
 
-      // Flash pulse animation
+      // Clean pulse animation on subPolylines
       let count = 0;
       const interval = setInterval(() => {
-        item.glowLine.setStyle({ weight: count % 2 === 0 ? 28 : 14, opacity: count % 2 === 0 ? 1 : 0.6 });
+        const w = count % 2 === 0 ? 10 : 6;
+        (item.subPolylines || []).forEach(line => line.setStyle({ weight: w }));
         count++;
         if (count > 6) {
           clearInterval(interval);
-          item.glowLine.setStyle({ weight: 14, opacity: 0.75 });
+          (item.subPolylines || []).forEach(line => line.setStyle({ weight: 6 }));
         }
       }, 250);
     }

@@ -23,6 +23,26 @@ class BeremEnterpriseApp {
     this.activeTeams = [];
     this.activeTasks = [];
     this.auditLogs = [];
+    this.cyclesFilterKeyword = '';
+    this.cyclesSortMode = 'oldest';
+    this.cyclesStatusFilter = 'all';
+    this.worklogsFilter = {
+      keyword: '',
+      team: 'all',
+      status: 'all',
+      category: 'all',
+      geofence: 'all',
+      dateStart: '',
+      dateEnd: '',
+      preset: 'all'
+    };
+    this.pagination = {
+      cycles: { page: 1, pageSize: 10 },
+      worklogs: { page: 1, pageSize: 10 },
+      approval: { page: 1, pageSize: 5 },
+      database: { page: 1, pageSize: 10 },
+      audit: { page: 1, pageSize: 10 }
+    };
   }
 
   async init() {
@@ -38,15 +58,22 @@ class BeremEnterpriseApp {
     // 1. Initialize UI with view change listener
     this.ui.init((viewId) => this.handleViewChanged(viewId));
 
-    // 2. Initialize Filter Engine
-    this.filterEngine = new FilterEngine(() => this.applyFiltersAndRefresh());
+    // 2. Initialize Smart Filter Engine with Event Bus
+    this.filterEngine = new FilterEngine(() => {
+      this.pagination.cycles.page = 1;
+      this.pagination.worklogs.page = 1;
+      this.pagination.database.page = 1;
+      this.applyFiltersAndRefresh();
+    });
+
     window.beremFilter = {
-      removeChip: (key) => {
-        if (key === 'date') {
-          this.filterEngine.setFilter('dateStart', '');
-          this.filterEngine.setFilter('dateEnd', '');
-        } else if (key === 'spatialBounds') {
-          this.filterEngine.clearSpatialBounds();
+      set: (key, val) => {
+        this.filterEngine.setFilter(key, val);
+        this.syncFilterInputs();
+      },
+      remove: (key) => {
+        if (key === 'spatialBounds') {
+          this.filterEngine.setSpatialBounds(null);
           this.map.clearBoundingFilter();
         } else {
           this.filterEngine.setFilter(key, 'all');
@@ -96,12 +123,17 @@ class BeremEnterpriseApp {
     this.updateSyncStatusUI(true);
 
     try {
+      this.activeSettings = await api.getSettings();
       this.activeSegments = await api.getSegments();
       this.activeWaypoints = await api.getWaypoints();
       this.activeLogs = await api.getWorkLogs();
       this.activeTeams = await api.getTeams();
       this.activeTasks = await api.getTasks();
       this.auditLogs = await api.getAuditLogs();
+
+      if (this.map && this.map.setSettings) {
+        this.map.setSettings(this.activeSettings);
+      }
 
       this.applyFiltersAndRefresh();
     } catch (err) {
@@ -117,7 +149,7 @@ class BeremEnterpriseApp {
     const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
 
     // Update GIS Map with complete unified road segments and center marker
-    this.map.renderSegments(filteredSegments);
+    this.map.renderSegments(filteredSegments, this.activeTasks);
 
     // Update KPIs
     this.ui.updateKPIs(filteredSegments, filteredLogs);
@@ -125,27 +157,44 @@ class BeremEnterpriseApp {
     // Update Charts
     this.charts.update(filteredSegments, filteredLogs, this.activeTeams);
 
-    // Update Live Log Table
-    this.ui.renderWorkLogsTable(filteredLogs, (log) => this.openLogDetailModal(log.id));
-
     // Update Active Filter Chips
     const chipsContainer = document.getElementById('active-filter-chips');
     this.filterEngine.renderActiveChips(chipsContainer);
 
+    // Update Corridor Cycles Straight-Line Ribbon Deck View with Presets & Pagination
+    this.ui.renderCorridorCyclesDeck(
+      filteredSegments,
+      this.activeTasks,
+      this.map,
+      this.cyclesFilterKeyword,
+      this.cyclesSortMode,
+      this.cyclesStatusFilter,
+      this.pagination.cycles
+    );
+
     // Update Kanban View
     this.ui.renderKanbanBoard(filteredSegments, this.activeTasks, (seg) => this.openSegmentModal(seg.id));
 
-    // Update Approval Desk View
-    this.ui.renderApprovalDesk(this.activeLogs);
+    // Update Daily Work Logs Master View with Smart Filter State & Pagination
+    this.ui.renderMasterWorkLogsView(
+      this.activeLogs,
+      filteredSegments,
+      this.activeTeams,
+      this.worklogsFilter,
+      this.pagination.worklogs
+    );
+
+    // Update Approval Desk View with Pagination
+    this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval);
 
     // Update Fleet Hub View
     this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs);
 
-    // Update Master Database Grid View
-    this.ui.renderMasterDatabaseTable(filteredSegments);
+    // Update Master Database Grid View with Pagination
+    this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database);
 
-    // Update Audit Trail Ledger View
-    this.ui.renderAuditTrail(this.auditLogs);
+    // Update Audit Trail Ledger View with Pagination
+    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit);
   }
 
   handleViewChanged(viewId) {
@@ -157,6 +206,15 @@ class BeremEnterpriseApp {
           }
         }, delay);
       });
+    } else if (viewId === 'analytics') {
+      [50, 150, 300].forEach(delay => {
+        setTimeout(() => {
+          if (this.charts) {
+            const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+            this.charts.update(filteredSegments, filteredLogs, this.activeTeams, true);
+          }
+        }, delay);
+      });
     }
   }
 
@@ -165,15 +223,67 @@ class BeremEnterpriseApp {
   }
 
   setupZeroRefreshEngine() {
+    // 1. Reactive Internal & Cross-Tab Data Invalidation
     window.addEventListener('berem:data-changed', () => {
       this.refreshData();
     });
 
+    // 2. Real-Time Remote Events & Notifications
+    window.addEventListener('berem:remote-event', (e) => {
+      const { type, payload } = e.detail || {};
+      if (type === 'URGENT_HOTSPOT') {
+        this.ui.showToast(`🔥 [Instruksi Pimpinan] Hotspot Urgensi baru diterbitkan untuk ${payload.segmentName || payload.segmentId || 'Ruas Prioritas'}!`, 'warning');
+      } else if (type === 'LOG_SUBMITTED') {
+        this.ui.showToast(`📝 [Laporan Baru] Log pengerjaan masuk dari ${payload.teamName || 'Regu'}`, 'info');
+      } else if (type === 'LOG_APPROVED') {
+        this.ui.showToast(`✅ [QA/QC Approved] Log ${payload.id || ''} telah divalidasi!`, 'success');
+      }
+      this.refreshData();
+    });
+
+    // 3. Sync Status Indicator (Connected / Reconnecting / Offline / Broadcast)
+    window.addEventListener('berem:sync-status', (e) => {
+      const status = e.detail?.status || 'connected';
+      this.updateSyncStatusBadge(status);
+    });
+
+    // 4. Low-Frequency Fallback Polling (60s instead of aggressive polling since SSE handles real-time)
     setInterval(() => {
       if (!this.isSyncing) {
         this.refreshData();
       }
-    }, 15000);
+    }, 60000);
+  }
+
+  updateSyncStatusBadge(status) {
+    const syncIndicator = document.getElementById('sync-indicator');
+    if (!syncIndicator) return;
+
+    const statusText = syncIndicator.querySelector('.status-text');
+
+    switch (status) {
+      case 'connected':
+        syncIndicator.className = 'live-status-pill status-connected';
+        if (statusText) statusText.textContent = 'LIVE SSE';
+        syncIndicator.title = 'Terhubung ke Real-Time SSE Stream (Cloudflare Worker Edge)';
+        break;
+      case 'reconnecting':
+        syncIndicator.className = 'live-status-pill status-reconnecting';
+        if (statusText) statusText.textContent = 'RECONNECT';
+        syncIndicator.title = 'Mencoba menyambung kembali ke SSE stream...';
+        break;
+      case 'offline':
+        syncIndicator.className = 'live-status-pill status-offline';
+        if (statusText) statusText.textContent = 'OFFLINE DB';
+        syncIndicator.title = 'Offline: Bekerja pada IndexedDB lokal browser.';
+        break;
+      case 'broadcast_only':
+      default:
+        syncIndicator.className = 'live-status-pill status-broadcast';
+        if (statusText) statusText.textContent = 'LOCAL MESH';
+        syncIndicator.title = 'Sinkronisasi Multi-Tab Aktif (BroadcastChannel)';
+        break;
+    }
   }
 
   updateSyncStatusUI(isSyncing) {
@@ -240,6 +350,15 @@ class BeremEnterpriseApp {
       btnCloseRoadDetail.addEventListener('click', () => this.ui.closeRoadDetailSidePanel());
     }
 
+    // Team Detail Right Side Panel Close Button
+    const btnCloseTeamDetail = document.getElementById('btn-close-team-panel');
+    if (btnCloseTeamDetail) {
+      btnCloseTeamDetail.addEventListener('click', () => {
+        const teamPanel = document.getElementById('side-panel-team-detail');
+        if (teamPanel) teamPanel.classList.remove('open');
+      });
+    }
+
     // Filter selects
     const filterTeam = document.getElementById('filter-team');
     const filterCategory = document.getElementById('filter-category');
@@ -255,39 +374,282 @@ class BeremEnterpriseApp {
     if (filterDateEnd) filterDateEnd.addEventListener('change', (e) => this.filterEngine.setFilter('dateEnd', e.target.value));
     if (filterResetBtn) filterResetBtn.addEventListener('click', () => window.beremFilter.clearAll());
 
-    // Admin Task Assignment Form Submit
+    // 1. Time-Travel Aging Simulation Slider Listener (1-Line Slider with Floating Bubble)
+    const timeTravelSlider = document.getElementById('time-travel-slider');
+    const timeTravelBubble = document.getElementById('time-travel-bubble');
+
+    if (timeTravelSlider) {
+      const updateBubblePosition = (days) => {
+        const d = Number(days) || 0;
+        const min = Number(timeTravelSlider.min) || 0;
+        const max = Number(timeTravelSlider.max) || 30;
+        const pct = ((d - min) / (max - min)) * 100;
+
+        if (timeTravelBubble) {
+          timeTravelBubble.style.left = `${pct}%`;
+          timeTravelBubble.textContent = d === 0 ? 'Hari Ini (0 Hari)' : `+${d} Hari`;
+        }
+      };
+
+      const handleTimeTravelChange = (days) => {
+        const d = Number(days) || 0;
+        timeTravelSlider.value = d;
+        updateBubblePosition(d);
+        if (timeTravelBubble) {
+          timeTravelBubble.classList.add('active');
+        }
+        if (this.map && this.map.setTimeTravelOffset) {
+          this.map.setTimeTravelOffset(d);
+        }
+        // Simultaneously update Straight-Line Ribbon Deck
+        const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+        this.ui.renderCorridorCyclesDeck(filteredSegments, this.activeTasks, this.map, this.cyclesFilterKeyword, this.cyclesSortMode);
+      };
+
+      timeTravelSlider.addEventListener('input', (e) => {
+        handleTimeTravelChange(e.target.value);
+      });
+
+      timeTravelSlider.addEventListener('mouseenter', () => {
+        updateBubblePosition(timeTravelSlider.value);
+        if (timeTravelBubble) timeTravelBubble.classList.add('active');
+      });
+
+      timeTravelSlider.addEventListener('mouseleave', () => {
+        if (timeTravelBubble) timeTravelBubble.classList.remove('active');
+      });
+
+      // Initial position setup
+      updateBubblePosition(0);
+    }
+
+    // 1c. Super Advance Smart Filter Hub for Worklogs (Single Button Trigger + Flyout + Presets)
+    const btnToggleFilter = document.getElementById('btn-toggle-worklogs-filter');
+    const btnCloseFlyout = document.getElementById('btn-close-worklogs-flyout');
+    const flyout = document.getElementById('worklogs-filter-flyout');
+
+    if (btnToggleFilter && flyout) {
+      btnToggleFilter.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = flyout.style.display === 'flex';
+        this.toggleWorklogsFilterFlyout(!isOpen);
+      });
+    }
+
+    if (btnCloseFlyout) {
+      btnCloseFlyout.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.toggleWorklogsFilterFlyout(false);
+      });
+    }
+
+    // Close flyout when clicking outside
+    document.addEventListener('click', (e) => {
+      if (flyout && flyout.style.display === 'flex') {
+        if (!e.target.closest('#worklogs-filter-flyout') && !e.target.closest('#btn-toggle-worklogs-filter')) {
+          this.toggleWorklogsFilterFlyout(false);
+        }
+      }
+    });
+
+    // Live Search & Clear
+    const worklogsSearch = document.getElementById('worklogs-search-input');
+    const btnClearSearch = document.getElementById('btn-clear-worklogs-search');
+    if (worklogsSearch) {
+      worklogsSearch.addEventListener('input', (e) => {
+        this.setWorklogsFilter('keyword', e.target.value);
+      });
+    }
+    if (btnClearSearch) {
+      btnClearSearch.addEventListener('click', () => {
+        if (worklogsSearch) worklogsSearch.value = '';
+        this.setWorklogsFilter('keyword', '');
+      });
+    }
+
+    // Quick Presets
+    ['all', 'pending', 'approved', 'today'].forEach(p => {
+      const btn = document.getElementById(`preset-worklog-${p}`);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          this.setWorklogsFilter('preset', p);
+        });
+      }
+    });
+
+    // Reset All Buttons
+    const btnResetAll = document.getElementById('btn-reset-worklogs-all-filters');
+    const btnFlyoutReset = document.getElementById('btn-flyout-reset');
+    if (btnResetAll) btnResetAll.addEventListener('click', () => this.resetWorklogsFilters());
+    if (btnFlyoutReset) btnFlyoutReset.addEventListener('click', () => this.resetWorklogsFilters());
+
+    // Apply Button inside Flyout
+    const btnFlyoutApply = document.getElementById('btn-flyout-apply');
+    if (btnFlyoutApply) {
+      btnFlyoutApply.addEventListener('click', () => {
+        this.toggleWorklogsFilterFlyout(false);
+        this.ui.showToast('Filter lanjutan berhasil diterapkan', 'info');
+      });
+    }
+
+    // Form inputs inside flyout
+    const worklogsTeam = document.getElementById('worklogs-filter-team');
+    const worklogsStatus = document.getElementById('worklogs-filter-status');
+    const worklogsCategory = document.getElementById('worklogs-filter-category');
+    const worklogsGeofence = document.getElementById('worklogs-filter-geofence');
+    const worklogsDateStart = document.getElementById('worklogs-filter-date-start');
+    const worklogsDateEnd = document.getElementById('worklogs-filter-date-end');
+
+    if (worklogsTeam) worklogsTeam.addEventListener('change', (e) => this.setWorklogsFilter('team', e.target.value));
+    if (worklogsStatus) worklogsStatus.addEventListener('change', (e) => this.setWorklogsFilter('status', e.target.value));
+    if (worklogsCategory) worklogsCategory.addEventListener('change', (e) => this.setWorklogsFilter('category', e.target.value));
+    if (worklogsGeofence) worklogsGeofence.addEventListener('change', (e) => this.setWorklogsFilter('geofence', e.target.value));
+    if (worklogsDateStart) worklogsDateStart.addEventListener('change', (e) => this.setWorklogsFilter('dateStart', e.target.value));
+    if (worklogsDateEnd) worklogsDateEnd.addEventListener('change', (e) => this.setWorklogsFilter('dateEnd', e.target.value));
+
+    // Corridor Cycles View Search, Clear, and Sort Listeners
+    const cyclesSearch = document.getElementById('cycles-search-input');
+    const btnClearCyclesSearch = document.getElementById('btn-clear-cycles-search');
+    const cyclesSort = document.getElementById('cycles-sort-select');
+
+    if (cyclesSearch) {
+      cyclesSearch.addEventListener('input', (e) => {
+        this.cyclesFilterKeyword = e.target.value;
+        this.pagination.cycles.page = 1;
+        this.applyFiltersAndRefresh();
+      });
+    }
+
+    if (btnClearCyclesSearch) {
+      btnClearCyclesSearch.addEventListener('click', () => {
+        if (cyclesSearch) cyclesSearch.value = '';
+        this.cyclesFilterKeyword = '';
+        this.pagination.cycles.page = 1;
+        this.applyFiltersAndRefresh();
+      });
+    }
+
+    if (cyclesSort) {
+      cyclesSort.addEventListener('change', (e) => {
+        this.cyclesSortMode = e.target.value;
+        this.pagination.cycles.page = 1;
+        this.applyFiltersAndRefresh();
+      });
+    }
+
+    // 2. Bottom-Right Info Legend Toggle & Popup Handler
+    const btnLegendToggle = document.getElementById('btn-legend-info-toggle');
+    const legendPopup = document.getElementById('map-legend-popup');
+    const btnCloseLegend = document.getElementById('btn-close-legend-popup');
+
+    if (btnLegendToggle && legendPopup) {
+      btnLegendToggle.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isOpen = legendPopup.style.display === 'block';
+        legendPopup.style.display = isOpen ? 'none' : 'block';
+        btnLegendToggle.classList.toggle('active', !isOpen);
+      });
+
+      if (btnCloseLegend) {
+        btnCloseLegend.addEventListener('click', (e) => {
+          e.stopPropagation();
+          legendPopup.style.display = 'none';
+          btnLegendToggle.classList.remove('active');
+        });
+      }
+
+      // Close when clicking anywhere else on map/document
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#map-legend-container')) {
+          legendPopup.style.display = 'none';
+          btnLegendToggle.classList.remove('active');
+        }
+      });
+    }
+
+    // 2. Task Type Radios & Directive Section Toggle
+    const taskTypeCards = document.querySelectorAll('.task-type-radio-card');
+    const directiveSection = document.getElementById('assign-directive-section');
+    if (taskTypeCards) {
+      taskTypeCards.forEach(card => {
+        card.addEventListener('click', () => {
+          taskTypeCards.forEach(c => {
+            c.classList.remove('active');
+            c.style.borderWidth = '1px';
+          });
+          card.classList.add('active');
+          const radio = card.querySelector('input[type="radio"]');
+          if (radio) {
+            radio.checked = true;
+            if (directiveSection) {
+              directiveSection.style.display = (radio.value === 'LEADERSHIP_URGENT' || radio.value === 'EMERGENCY_BKO') ? 'block' : 'none';
+            }
+          }
+        });
+      });
+    }
+
+    // 3. Admin Task Assignment Form Submit
     const assignForm = document.getElementById('form-task-assign');
     if (assignForm) {
       assignForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const segmentId = document.getElementById('assign-segment-select').value;
+        const segment = this.activeSegments.find(s => s.id === segmentId);
+        const segmentName = segment ? (segment.name || segment.roadName || segment.id) : segmentId;
+        
         const teamSelect = document.getElementById('assign-team-select');
         const teamId = teamSelect.value;
         const teamName = teamSelect.options[teamSelect.selectedIndex].text.split(' - ')[0];
+        
         const category = document.getElementById('assign-category').value;
+        const priority = document.getElementById('assign-priority') ? document.getElementById('assign-priority').value : 'Normal';
         const deadline = document.getElementById('assign-deadline').value;
         const staStart = document.getElementById('assign-sta-start').value;
         const staEnd = document.getElementById('assign-sta-end').value;
-        const distance = parseInt(document.getElementById('assign-distance').value) || 1000;
+        const distance = parseInt(document.getElementById('assign-distance').value) || 500;
         const notes = document.getElementById('assign-notes').value;
 
+        // Selected Task Type
+        const checkedRadio = document.querySelector('input[name="assign-task-type"]:checked');
+        const taskType = checkedRadio ? checkedRadio.value : 'ROUTINE_CORRIDOR';
+
+        const directiveIssuedBy = document.getElementById('assign-directive-by')?.value || 'Pimpinan Bidang Bina Marga';
+        const hotspotSTARange = document.getElementById('assign-directive-hotspot')?.value || `${staStart} - ${staEnd}`;
+        const directiveNote = document.getElementById('assign-directive-notes')?.value || notes || '';
+
         await api.createTask({
+          taskType,
           segmentId,
+          segmentName,
           teamId,
           teamName,
           category,
-          deadline,
+          priority,
+          dueDate: deadline || new Date().toISOString().split('T')[0],
           staRange: `${staStart} - ${staEnd}`,
           targetLengthMeter: distance,
+          duration: 'Est. 2 Hari',
+          directiveIssuedBy,
+          hotspotSTARange,
+          directiveNote,
           notes
         });
 
         this.ui.closeModal('modal-task-assign');
-        this.ui.showToast(`Penugasan berhasil diterbitkan untuk ${teamName}!`, 'success');
+        this.ui.showToast(`Penugasan (${taskType}) berhasil diterbitkan untuk ${teamName}!`, 'success');
       });
     }
 
-    // Master Database: Super Advanced Segment Form Submit
+    // 4. Master Database: Super Advanced Segment Form Submit (with Custom Growth Cycle Override)
+    const customCycleCheckbox = document.getElementById('adv-custom-cycle-enable');
+    const customCycleFields = document.getElementById('adv-custom-cycle-fields');
+    if (customCycleCheckbox && customCycleFields) {
+      customCycleCheckbox.addEventListener('change', (e) => {
+        customCycleFields.style.display = e.target.checked ? 'block' : 'none';
+      });
+    }
+
     const advSegmentForm = document.getElementById('form-advance-new-segment');
     if (advSegmentForm) {
       advSegmentForm.addEventListener('submit', async (e) => {
@@ -341,6 +703,18 @@ class BeremEnterpriseApp {
           isEnd: idx === this.ui.advPoints.length - 1
         }));
 
+        // Custom cycle configuration override per segment
+        const isCustomCycle = customCycleCheckbox ? customCycleCheckbox.checked : false;
+        const cycleFresh = parseInt(document.getElementById('adv-cycle-fresh')?.value) || 5;
+        const cycleTotal = parseInt(document.getElementById('adv-cycle-total')?.value) || 15;
+        const cycleConfig = {
+          isCustom: isCustomCycle,
+          freshDays: cycleFresh,
+          growthDays: Math.round(cycleFresh + (cycleTotal - cycleFresh) * 0.4),
+          warningDays: Math.round(cycleFresh + (cycleTotal - cycleFresh) * 0.85),
+          cycleDays: cycleTotal
+        };
+
         await api.createSegment({
           name,
           staStart,
@@ -349,6 +723,7 @@ class BeremEnterpriseApp {
           category: primaryCat,
           activities: checkedActs,
           remarks: remarks || `Kegiatan: ${checkedActs.join(', ')}`,
+          cycleConfig,
           coordinates: coords, // Full OSRM physical curve polyline coordinates
           waypoints: this.ui.advPoints, // Raw array of clicked [lat, lng] points
           waypointNodes: waypointNodes, // Detailed structured array of all clicked points
@@ -360,6 +735,198 @@ class BeremEnterpriseApp {
 
         this.ui.closeModal('modal-new-segment');
         this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m) & ${this.ui.advPoints.length} titik koordinat berhasil disimpan permanen!`, 'success');
+      });
+    }
+
+    // 5. Enterprise System Settings Open & Submit Handlers
+    const btnOpenSettings = document.getElementById('btn-open-settings');
+    const navBtnSettings = document.getElementById('nav-btn-settings');
+    if (btnOpenSettings) {
+      btnOpenSettings.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.openSettingsModal();
+      });
+    }
+    if (navBtnSettings) {
+      navBtnSettings.addEventListener('click', (e) => {
+        e.preventDefault();
+        this.openSettingsModal();
+      });
+    }
+
+    const formSettings = document.getElementById('form-system-settings');
+    if (formSettings) {
+      formSettings.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const freshDays = parseInt(document.getElementById('setting-fresh-days').value) || 5;
+        const growthDays = parseInt(document.getElementById('setting-growth-days').value) || 9;
+        const warningDays = parseInt(document.getElementById('setting-warning-days').value) || 14;
+        const cycleDays = parseInt(document.getElementById('setting-cycle-days').value) || 15;
+
+        if (freshDays >= growthDays || growthDays >= warningDays || warningDays > cycleDays) {
+          this.ui.showToast('Validasi Gagal: Batas hari harus berurutan (Prima < Tumbuh < Peringatan <= Siklus)!', 'warning');
+          return;
+        }
+
+        const newSettings = {
+          degradationCycles: {
+            freshDays,
+            growthDays,
+            warningDays,
+            cycleDays
+          },
+          colors: {
+            fresh: document.getElementById('setting-color-fresh').value,
+            growth: document.getElementById('setting-color-growth').value,
+            warning: document.getElementById('setting-color-warning').value,
+            overdue: document.getElementById('setting-color-overdue').value,
+            hotspot: document.getElementById('setting-color-hotspot').value
+          },
+          gis: {
+            lineWeight: parseInt(document.getElementById('setting-line-weight').value) || 6,
+            defaultBasemap: document.getElementById('setting-default-basemap').value,
+            defaultZoom: parseInt(document.getElementById('setting-default-zoom').value) || 13
+          },
+          operational: {
+            dailyProductivityMeter: parseInt(document.getElementById('setting-productivity-target').value) || 100,
+            approvalMode: document.getElementById('setting-approval-mode').value
+          }
+        };
+
+        this.activeSettings = await api.updateSettings(newSettings);
+        if (this.map && this.map.setSettings) {
+          this.map.setSettings(this.activeSettings);
+        }
+
+        // Immediately re-render everything with new thresholds and colors!
+        this.applyFiltersAndRefresh();
+
+        this.ui.closeModal('modal-system-settings');
+        this.ui.showToast('Pengaturan sistem & siklus degradasi GIS berhasil disimpan!', 'success');
+      });
+    }
+
+    const btnExportJson = document.getElementById('btn-settings-export-json');
+    if (btnExportJson) {
+      btnExportJson.addEventListener('click', async () => {
+        const exportData = {
+          exportedAt: new Date().toISOString(),
+          settings: this.activeSettings,
+          segments: this.activeSegments,
+          teams: this.activeTeams,
+          tasks: this.activeTasks,
+          workLogs: this.activeLogs,
+          auditLogs: this.auditLogs
+        };
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Backup_Berem_Enterprise_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        this.ui.showToast('Backup snapshot database JSON berhasil diunduh!', 'success');
+      });
+    }
+
+    // JSON Backup Restore Handler
+    const inputRestoreJson = document.getElementById('input-settings-restore-json');
+    if (inputRestoreJson) {
+      inputRestoreJson.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        try {
+          const reader = new FileReader();
+          reader.onload = async (event) => {
+            try {
+              const importedData = JSON.parse(event.target.result);
+              if (!importedData || (!importedData.segments && !importedData.settings)) {
+                this.ui.showToast('Format file backup JSON tidak valid!', 'error');
+                return;
+              }
+
+              if (confirm('Pulihkan data dari file backup JSON ini? Data saat ini akan digantikan dengan data backup.')) {
+                const db = await api.getDB();
+                const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'], 'readwrite');
+                
+                if (importedData.segments) {
+                  tx.objectStore('segments').clear();
+                  importedData.segments.forEach(s => tx.objectStore('segments').put(s));
+                }
+                if (importedData.teams) {
+                  tx.objectStore('teams').clear();
+                  importedData.teams.forEach(t => tx.objectStore('teams').put(t));
+                }
+                if (importedData.tasks) {
+                  tx.objectStore('tasks').clear();
+                  importedData.tasks.forEach(t => tx.objectStore('tasks').put(t));
+                }
+                if (importedData.workLogs) {
+                  tx.objectStore('workLogs').clear();
+                  importedData.workLogs.forEach(w => tx.objectStore('workLogs').put(w));
+                }
+                if (importedData.auditLogs) {
+                  tx.objectStore('auditLogs').clear();
+                  importedData.auditLogs.forEach(a => tx.objectStore('auditLogs').put(a));
+                }
+                if (importedData.settings) {
+                  tx.objectStore('settings').clear();
+                  tx.objectStore('settings').put({ ...importedData.settings, id: 'system_settings' });
+                }
+
+                await new Promise((res) => { tx.oncomplete = res; });
+                await api.addAuditLog("Pulihkan Database", `Memulihkan database dari file backup [${file.name}]`, "Admin Root");
+                await this.refreshData();
+                this.ui.closeModal('modal-system-settings');
+                this.ui.showToast('Database berhasil dipulihkan dari backup JSON!', 'success');
+              }
+            } catch (parseErr) {
+              console.error("Parse JSON error:", parseErr);
+              this.ui.showToast('Gagal memproses file JSON: format salah!', 'error');
+            }
+          };
+          reader.readAsText(file);
+        } catch (err) {
+          console.error("Restore error:", err);
+          this.ui.showToast('Terjadi kesalahan saat membaca file backup.', 'error');
+        } finally {
+          inputRestoreJson.value = '';
+        }
+      });
+    }
+
+    const btnResetDemo = document.getElementById('btn-settings-reset-demo');
+    if (btnResetDemo) {
+      btnResetDemo.addEventListener('click', async () => {
+        if (confirm('Yakin ingin mereset seluruh database ke default demo enterprise?')) {
+          await api.resetData();
+          await this.refreshData();
+          this.ui.closeModal('modal-system-settings');
+          this.ui.showToast('Database berhasil direset ke kondisi default demo.', 'success');
+        }
+      });
+    }
+
+    // 6. Desktop Windows/OS Notifications Toggle
+    const btnEnableNotifications = document.getElementById('btn-enable-notifications');
+    if (btnEnableNotifications) {
+      btnEnableNotifications.addEventListener('click', async () => {
+        if (api.syncStream) {
+          const perm = await api.syncStream.requestNotificationPermission();
+          if (perm === 'granted') {
+            this.ui.showToast('🔔 Notifikasi Desktop Windows Berhasil Diaktifkan!', 'success');
+            api.syncStream.showDesktopNotification('Command Center Berem', {
+              body: 'Notifikasi Desktop Enterprise telah aktif.',
+              tag: 'welcome-notification'
+            });
+            btnEnableNotifications.textContent = '🔔 Notifikasi Desktop: Aktif';
+            btnEnableNotifications.classList.add('btn-action-emerald');
+          } else {
+            this.ui.showToast('Izin notifikasi tidak diaktifkan oleh browser.', 'warning');
+          }
+        }
       });
     }
 
@@ -575,6 +1142,15 @@ class BeremEnterpriseApp {
     }
   }
 
+  focusSegmentOnMap(segmentId) {
+    this.switchView('gis');
+    setTimeout(() => {
+      if (this.map) {
+        this.map.focusSegment(segmentId);
+      }
+    }, 180);
+  }
+
   // Slide-out Road Detail Inspector Panel (Click-Locked)
   async openSegmentModal(segmentId, isLocked = true) {
     const seg = await api.getSegmentById(segmentId);
@@ -591,6 +1167,191 @@ class BeremEnterpriseApp {
     this.ui.openRoadDetailSidePanel(seg, false);
   }
 
+  toggleWorklogsFilterFlyout(forceState = null) {
+    const flyout = document.getElementById('worklogs-filter-flyout');
+    const triggerBtn = document.getElementById('btn-toggle-worklogs-filter');
+    if (!flyout) return;
+
+    const shouldOpen = forceState !== null ? forceState : (flyout.style.display !== 'flex');
+    flyout.style.display = shouldOpen ? 'flex' : 'none';
+    if (triggerBtn) triggerBtn.classList.toggle('active', shouldOpen);
+  }
+
+  setWorklogsFilter(key, val) {
+    this.worklogsFilter[key] = val;
+    this.pagination.worklogs.page = 1; // Reset to page 1 on filter
+    // If setting specific filter, clear preset unless preset was clicked
+    if (key !== 'preset' && key !== 'keyword' && this.worklogsFilter.preset !== 'all') {
+      this.worklogsFilter.preset = 'all';
+    }
+    const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs);
+  }
+
+  removeWorklogsFilter(key) {
+    this.pagination.worklogs.page = 1;
+    if (key === 'date') {
+      this.worklogsFilter.dateStart = '';
+      this.worklogsFilter.dateEnd = '';
+      const ds = document.getElementById('worklogs-filter-date-start');
+      const de = document.getElementById('worklogs-filter-date-end');
+      if (ds) ds.value = '';
+      if (de) de.value = '';
+    } else if (key === 'keyword') {
+      this.worklogsFilter.keyword = '';
+      const inp = document.getElementById('worklogs-search-input');
+      if (inp) inp.value = '';
+    } else if (key === 'preset') {
+      this.worklogsFilter.preset = 'all';
+    } else {
+      this.worklogsFilter[key] = 'all';
+      const el = document.getElementById(`worklogs-filter-${key}`);
+      if (el) el.value = 'all';
+    }
+    const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs);
+  }
+
+  resetWorklogsFilters() {
+    this.pagination.worklogs.page = 1;
+    this.worklogsFilter = {
+      keyword: '',
+      team: 'all',
+      status: 'all',
+      category: 'all',
+      geofence: 'all',
+      dateStart: '',
+      dateEnd: '',
+      preset: 'all'
+    };
+
+    // Reset form inputs
+    const ids = ['worklogs-search-input', 'worklogs-filter-team', 'worklogs-filter-status', 'worklogs-filter-category', 'worklogs-filter-geofence', 'worklogs-filter-date-start', 'worklogs-filter-date-end'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        if (el.tagName === 'SELECT') el.value = 'all';
+        else el.value = '';
+      }
+    });
+
+    const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs);
+    this.ui.showToast('Semua filter log kerja direset', 'info');
+  }
+
+  setCyclesStatusFilter(status) {
+    this.cyclesStatusFilter = status;
+    this.pagination.cycles.page = 1;
+    this.applyFiltersAndRefresh();
+  }
+
+  async openSettingsModal() {
+    if (!this.activeSettings) {
+      this.activeSettings = await api.getSettings();
+    }
+    this.ui.openSettingsModal(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
+  }
+
+  applyCyclesPreset(preset) {
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    };
+
+    let name = 'Standar Kota (15 Hari)';
+    if (preset === 'standard') {
+      setVal('setting-fresh-days', 5);
+      setVal('setting-growth-days', 9);
+      setVal('setting-warning-days', 14);
+      setVal('setting-cycle-days', 15);
+      name = 'Standar Kota (15 Hari)';
+    } else if (preset === 'rainy') {
+      setVal('setting-fresh-days', 3);
+      setVal('setting-growth-days', 6);
+      setVal('setting-warning-days', 9);
+      setVal('setting-cycle-days', 10);
+      name = 'Musim Hujan (10 Hari)';
+    } else if (preset === 'dry') {
+      setVal('setting-fresh-days', 7);
+      setVal('setting-growth-days', 14);
+      setVal('setting-warning-days', 19);
+      setVal('setting-cycle-days', 21);
+      name = 'Musim Kemarau (21 Hari)';
+    } else if (preset === 'protocol') {
+      setVal('setting-fresh-days', 2);
+      setVal('setting-growth-days', 4);
+      setVal('setting-warning-days', 6);
+      setVal('setting-cycle-days', 7);
+      name = 'Jalur Protokol (7 Hari)';
+    }
+
+    this.ui.updateSettingsPreview();
+    this.ui.showToast(`Preset siklus diterapkan: ${name}`, 'info');
+  }
+
+  applyColorTheme(theme) {
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.value = val;
+    };
+
+    let name = 'Emerald & Amber (Resmi)';
+    if (theme === 'emerald') {
+      setVal('setting-color-fresh', '#10b981');
+      setVal('setting-color-growth', '#eab308');
+      setVal('setting-color-warning', '#f97316');
+      setVal('setting-color-overdue', '#ef4444');
+      setVal('setting-color-hotspot', '#ec4899');
+      name = 'Emerald & Amber (Resmi Bina Marga)';
+    } else if (theme === 'neon') {
+      setVal('setting-color-fresh', '#00f5d4');
+      setVal('setting-color-growth', '#fee440');
+      setVal('setting-color-warning', '#ff006e');
+      setVal('setting-color-overdue', '#f72585');
+      setVal('setting-color-hotspot', '#7209b7');
+      name = 'Cyberpunk Neon GIS';
+    } else if (theme === 'contrast') {
+      setVal('setting-color-fresh', '#22c55e');
+      setVal('setting-color-growth', '#facc15');
+      setVal('setting-color-warning', '#fb923c');
+      setVal('setting-color-overdue', '#dc2626');
+      setVal('setting-color-hotspot', '#e11d48');
+      name = 'High Contrast Accessible';
+    }
+
+    this.ui.updateSettingsPreview();
+    this.ui.showToast(`Tema warna diterapkan: ${name}`, 'info');
+  }
+
+  toggleCyclesFullscreen() {
+    const sidebar = document.getElementById('enterprise-sidebar');
+    if (sidebar) {
+      sidebar.classList.toggle('collapsed');
+      const isCollapsed = sidebar.classList.contains('collapsed');
+      const btn = document.getElementById('btn-toggle-cycles-fullscreen');
+      if (btn) {
+        btn.innerHTML = isCollapsed ? '🗗 Kembalikan Ukuran' : '⛶ Lebarkan Viewport';
+      }
+      this.ui.showToast(isCollapsed ? '⛶ Viewport Siklus Diperlebar Penuh' : '🗗 Tampilan Viewport Normal', 'info');
+    }
+  }
+
+  handlePageChange(scope, newPage) {
+    if (this.pagination[scope]) {
+      this.pagination[scope].page = Math.max(1, newPage);
+      this.applyFiltersAndRefresh();
+    }
+  }
+
+  handlePageSizeChange(scope, newSize) {
+    if (this.pagination[scope]) {
+      this.pagination[scope].pageSize = newSize;
+      this.pagination[scope].page = 1; // Reset to first page
+      this.applyFiltersAndRefresh();
+    }
+  }
+
   async openLogDetailModal(logId) {
     const logs = await api.getWorkLogs();
     const log = logs.find(l => l.id === logId);
@@ -599,22 +1360,90 @@ class BeremEnterpriseApp {
     const modal = document.getElementById('modal-log-detail');
     if (!modal) return;
 
-    document.getElementById('modal-log-id').textContent = log.id;
-    document.getElementById('modal-log-segment').textContent = log.segmentName;
-    document.getElementById('modal-log-team').textContent = log.teamName;
-    document.getElementById('modal-log-category').textContent = log.category;
-    document.getElementById('modal-log-sta').textContent = log.staClaim;
-    document.getElementById('modal-log-distance').textContent = `${(log.distanceMeters || 0).toLocaleString('id-ID')} m`;
-    document.getElementById('modal-log-time').textContent = `${log.startTime} - ${log.endTime}`;
-    document.getElementById('modal-log-verifier').textContent = `${log.verifiedBy} (${log.verifiedAt})`;
-    document.getElementById('modal-log-remarks').textContent = log.remarks || '-';
+    const segment = this.activeSegments.find(s => s.id === log.segmentId);
+    const roadName = log.segmentName || (segment ? segment.name : log.segmentId);
+
+    const distM = Number(log.distanceMeters) || 0;
+    const isAppr = log.status === 'approved';
+    const isPend = log.status === 'pending_approval';
+    const statusTxt = isAppr ? '✓ Disetujui' : (isPend ? '⏳ Menunggu QA' : '✕ Ditolak');
+
+    this.ui.setText('modal-log-id', log.id);
+    this.ui.setText('modal-log-segment', roadName);
+    this.ui.setText('modal-log-team', `👥 ${log.teamName || '-'}`);
+    this.ui.setText('modal-log-category', log.category || '-');
+    this.ui.setText('modal-log-sta', log.staClaim || '-');
+    this.ui.setText('modal-log-distance', `${distM.toLocaleString('id-ID')} m (${(distM / 1000).toFixed(2)} km)`);
+    this.ui.setText('modal-log-time', `🕒 ${log.startTime || '-'} s/d ${log.endTime || log.timestamp || '-'}`);
+    this.ui.setText('modal-log-verifier', `${statusTxt} • ${log.verifiedBy || log.supervisor || 'Pengawas Lapangan'} (${log.verifiedAt || log.timestamp || '-'})`);
+
+    const gpsCoords = log.gpsLat ? `${Number(log.gpsLat).toFixed(5)}, ${Number(log.gpsLng).toFixed(5)}` : 'Koordinat tidak tercatat';
+    this.ui.setText('modal-log-gps', gpsCoords);
+    this.ui.setText('modal-log-remarks', log.remarks || 'Pengerjaan fisik selesai sesuai standar teknis operasional.');
+    this.ui.setText('modal-log-footer-id', `ID Log: ${log.id} ${log.taskId ? `| SPK: ${log.taskId}` : ''}`);
 
     const sliderWrap = document.getElementById('modal-log-slider-container');
     if (sliderWrap) {
-      sliderWrap.innerHTML = this.ui.createInteractiveSliderHTML(log.beforePhoto, log.afterPhoto, 220);
+      const bPhoto = log.beforePhoto || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%231e293b'/><text x='160' y='160' fill='%2394a3b8' font-size='20' font-weight='bold'>FOTO BEFORE (AWAL)</text></svg>`;
+      const aPhoto = log.afterPhoto || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%2314532d'/><text x='160' y='160' fill='%234ade80' font-size='20' font-weight='bold'>FOTO AFTER (AKHIR)</text></svg>`;
+      sliderWrap.innerHTML = this.ui.createInteractiveSliderHTML(bPhoto, aPhoto, 280);
     }
 
     this.ui.openModal('modal-log-detail');
+  }
+
+  async openTaskLogModal(taskId) {
+    const tasks = await api.getTasks();
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) {
+      this.ui.showToast('Data penugasan tidak ditemukan!', 'error');
+      return;
+    }
+
+    if (!task.logs || task.logs.length === 0) {
+      if (task.segmentId) this.openSegmentModal(task.segmentId);
+      this.ui.showToast(`Penugasan ${task.id} belum memiliki log realisasi lapangan`, 'info');
+      return;
+    }
+
+    // Load latest log
+    const log = task.logs[task.logs.length - 1];
+    const logData = {
+      id: `${task.id} (Log #${log.logNo || 1})`,
+      segmentName: task.segmentName || task.segmentId,
+      teamName: task.teamName,
+      category: task.category,
+      staClaim: log.staClaim || task.staRange,
+      distanceMeters: log.distanceMeters || task.targetLengthMeter,
+      startTime: log.startTime || task.assignedDate,
+      endTime: log.endTime || log.timestamp || 'Dalam Pengerjaan',
+      verifiedBy: log.verifiedBy || (log.status === 'approved' ? task.supervisor : 'Menunggu Verifikasi'),
+      verifiedAt: log.verifiedAt || log.timestamp || '-',
+      remarks: log.remarks || 'Pengerjaan lapangan tercatat sesuai instruksi.',
+      beforePhoto: log.beforePhoto,
+      afterPhoto: log.afterPhoto
+    };
+
+    const modal = document.getElementById('modal-log-detail');
+    if (!modal) return;
+
+    document.getElementById('modal-log-id').textContent = logData.id;
+    document.getElementById('modal-log-segment').textContent = logData.segmentName;
+    document.getElementById('modal-log-team').textContent = logData.teamName;
+    document.getElementById('modal-log-category').textContent = logData.category;
+    document.getElementById('modal-log-sta').textContent = logData.staClaim;
+    document.getElementById('modal-log-distance').textContent = `${(logData.distanceMeters || 0).toLocaleString('id-ID')} m`;
+    document.getElementById('modal-log-time').textContent = `${logData.startTime} s/d ${logData.endTime}`;
+    document.getElementById('modal-log-verifier').textContent = `${logData.verifiedBy} (${logData.verifiedAt})`;
+    document.getElementById('modal-log-remarks').textContent = logData.remarks || '-';
+
+    const sliderWrap = document.getElementById('modal-log-slider-container');
+    if (sliderWrap) {
+      sliderWrap.innerHTML = this.ui.createInteractiveSliderHTML(logData.beforePhoto, logData.afterPhoto, 220);
+    }
+
+    this.ui.openModal('modal-log-detail');
+    this.ui.showToast(`Log penugasan ${task.id} dimuat`, 'success');
   }
 
   openAssignModal(segmentId) {
@@ -678,6 +1507,25 @@ class BeremEnterpriseApp {
     link.click();
     document.body.removeChild(link);
     this.ui.showToast("Dataset Spasial GeoJSON berhasil diunduh!", "success");
+  }
+
+  exportWorkLogsToCSV() {
+    const logs = this.activeLogs || [];
+    let csvContent = "\uFEFFID Log,ID Penugasan,Ruas Jalan,Patok STA Klaim,Panjang (Meter),Panjang (Km),Regu Pelaksana,Kategori,Status Validasi,Waktu Mulai,Waktu Selesai,Geofence Valid,Latitude,Longitude,Catatan Lapangan\n";
+
+    logs.forEach(l => {
+      csvContent += `"${l.id}","${l.taskId || ''}","${l.segmentName || l.segmentId || ''}","${l.staClaim || ''}",${l.distanceMeters || 0},${((l.distanceMeters || 0)/1000).toFixed(3)},"${l.teamName || ''}","${l.category || ''}","${l.status || ''}","${l.startTime || ''}","${l.endTime || l.timestamp || ''}","${l.geofenceValid ? 'YA' : 'TIDAK'}",${l.gpsLat || ''},${l.gpsLng || ''},"${(l.remarks || '').replace(/"/g, '""')}"\n`;
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `Log_Kerja_Harian_Berem_${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    this.ui.showToast("Data Log Kerja Harian berhasil diekspor ke CSV!", "success");
   }
 
   exportToPrintPDF() {

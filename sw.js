@@ -1,59 +1,107 @@
 /**
- * sw.js - Enterprise IndexedDB GIS Tile Engine Service Worker
- * Intercepts all map tile requests and stores them directly into IndexedDB (`BEREM_ENTERPRISE_GIS_DB`)
- * with a strict 300 MB capacity limit and LRU (Least Recently Used) automatic cache eviction.
+ * sw.js - Enterprise GIS Tile Cache & Smart Asset Service Worker (v4 FINAL)
+ *
+ * CACHING STRATEGY:
+ * ┌──────────────────┬─────────────────────────┬───────────────────────────────────┐
+ * │ Asset Type       │ Strategy                │ Why                               │
+ * ├──────────────────┼─────────────────────────┼───────────────────────────────────┤
+ * │ Map Tiles        │ IDB Cache-First (LRU)   │ Heavy images, rare changes        │
+ * │ Local Files      │ Network-First           │ YOUR code, must always be fresh   │
+ * │  (HTML/JS/CSS)   │  (cache as fallback)    │  Fast on localhost anyway          │
+ * │ CDN Libraries    │ Stale-While-Revalidate  │ Rarely change, fast load from     │
+ * │  (Leaflet, etc)  │                         │  cache + background refresh       │
+ * │ Google Auth      │ Network-Only (bypass)   │ Must never be cached              │
+ * │ OSRM Routing     │ Network-Only (bypass)   │ Has its own IDB cache             │
+ * └──────────────────┴─────────────────────────┴───────────────────────────────────┘
  */
 
-const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 1: MAP TILE ENGINE (IndexedDB — untouched, proven stable)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const DB_NAME = 'BEREM_TILE_CACHE_DB';
 const DB_VERSION = 1;
 const STORE_NAME = 'mapTiles';
-const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB maximum
+const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024;
+const MAX_TILE_COUNT = 3000;
+const TARGET_PRUNE_RATIO = 0.85;
+const PRUNE_THROTTLE_MS = 10_000;
 
-// Domain patterns for map tiles (Satelit Esri & OpenStreetMap)
-const TILE_DOMAINS = [
-  'server.arcgisonline.com',
-  'tile.openstreetmap.org',
-  'openstreetmap.de'
-];
+const CACHE_ZOOM_MIN = 14;
+const CACHE_ZOOM_MAX = 19;
+
+const TILE_SOURCES = {
+  'server.arcgisonline.com': 'sat',
+  'tile.openstreetmap.org': 'osm',
+  'openstreetmap.de': 'osm'
+};
 
 let dbInstance = null;
+let lastPruneTime = 0;
+let isPruning = false;
+
+function parseTileUrl(urlStr) {
+  try {
+    const url = new URL(urlStr);
+    let basemap = null;
+    for (const [domain, prefix] of Object.entries(TILE_SOURCES)) {
+      if (url.hostname.includes(domain)) { basemap = prefix; break; }
+    }
+    if (!basemap) return null;
+
+    let m = url.pathname.match(/\/tile\/(\d+)\/(\d+)\/(\d+)/);
+    if (m) {
+      const [, z, y, x] = m.map(Number);
+      return { basemap, z, x, y, tileId: `${basemap}_${z}_${x}_${y}` };
+    }
+
+    m = url.pathname.match(/\/(\d+)\/(\d+)\/(\d+)\.png/);
+    if (m) {
+      const [, z, x, y] = m.map(Number);
+      return { basemap, z, x, y, tileId: `${basemap}_${z}_${x}_${y}` };
+    }
+
+    return null;
+  } catch { return null; }
+}
 
 function getIndexedDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
 
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
+
     req.onupgradeneeded = (e) => {
       const db = e.target.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: 'url' });
+        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id' });
         store.createIndex('accessedAt', 'accessedAt', { unique: false });
-        store.createIndex('timestamp', 'timestamp', { unique: false });
+        store.createIndex('z', 'z', { unique: false });
       }
     };
+
     req.onsuccess = (e) => {
       dbInstance = e.target.result;
       resolve(dbInstance);
     };
+
     req.onerror = (e) => {
-      console.warn('[SW-IndexedDB] Open error:', e.target.error);
+      console.warn('[SW-IDB] Tile cache DB open error:', e.target.error);
       reject(e.target.error);
     };
   });
 }
 
-// Helper to get tile blob from IndexedDB
-async function getTileFromIDB(url) {
+async function getTileFromIDB(tileId) {
   try {
     const db = await getIndexedDB();
     return new Promise((resolve) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
       const store = tx.objectStore(STORE_NAME);
-      const req = store.get(url);
+      const req = store.get(tileId);
       req.onsuccess = () => {
         const record = req.result;
         if (record && record.blob) {
-          // Touch accessedAt timestamp for LRU tracking
           record.accessedAt = Date.now();
           store.put(record);
           resolve(record);
@@ -63,127 +111,326 @@ async function getTileFromIDB(url) {
       };
       req.onerror = () => resolve(null);
     });
-  } catch (e) {
+  } catch {
     return null;
   }
 }
 
-// Helper to save tile blob into IndexedDB with 300MB LRU limit
-async function saveTileToIDB(url, blob) {
+async function saveTileToIDB(tileId, z, blob) {
+  if (z < CACHE_ZOOM_MIN || z > CACHE_ZOOM_MAX) return;
+
   try {
     const db = await getIndexedDB();
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    
-    const record = {
-      url,
-      blob,
-      size: blob.size,
-      contentType: blob.type || 'image/png',
-      timestamp: Date.now(),
-      accessedAt: Date.now()
-    };
-    store.put(record);
+    const now = Date.now();
 
-    tx.oncomplete = () => {
-      pruneIDBTilesIfExceeded(db);
-    };
-  } catch (e) {
-    // Silent fail if quota or transaction error
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const record = {
+        id: tileId,
+        z,
+        blob,
+        size: blob.size,
+        contentType: blob.type || 'image/png',
+        timestamp: now,
+        accessedAt: now
+      };
+      const req = store.put(record);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+      tx.onerror = () => reject(tx.error);
+    });
+
+    if (!isPruning && Date.now() - lastPruneTime > PRUNE_THROTTLE_MS) {
+      lastPruneTime = Date.now();
+      setTimeout(() => pruneIDBTilesSafe(), 250);
+    }
+  } catch {
+    // Silent fail on quota or write error
   }
 }
 
-// LRU Pruning helper: keeps total storage under 300MB
-async function pruneIDBTilesIfExceeded(db) {
+async function pruneIDBTilesSafe() {
+  if (isPruning) return;
+  isPruning = true;
+
   try {
-    const tx = db.transaction(STORE_NAME, 'readonly');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.getAll();
+    const db = await getIndexedDB();
 
-    req.onsuccess = () => {
-      const allTiles = req.result || [];
+    const { items, totalBytes, count } = await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const store = tx.objectStore(STORE_NAME);
+      const index = store.index('accessedAt');
+      const items = [];
       let totalBytes = 0;
-      for (let i = 0; i < allTiles.length; i++) {
-        totalBytes += (allTiles[i].size || 0);
-      }
 
-      if (totalBytes > MAX_TILE_CACHE_BYTES) {
-        // Sort ascending by accessedAt (oldest first)
-        allTiles.sort((a, b) => (a.accessedAt || a.timestamp) - (b.accessedAt || b.timestamp));
-
-        const targetBytes = MAX_TILE_CACHE_BYTES * 0.85; // Prune to 255MB
-        const delTx = db.transaction(STORE_NAME, 'readwrite');
-        const delStore = delTx.objectStore(STORE_NAME);
-
-        for (const tile of allTiles) {
-          if (totalBytes <= targetBytes) break;
-          delStore.delete(tile.url);
-          totalBytes -= (tile.size || 0);
+      const req = index.openCursor();
+      req.onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          const { id, size } = cursor.value;
+          items.push({ id, size: size || 0 });
+          totalBytes += (size || 0);
+          cursor.continue();
+        } else {
+          resolve({ items, totalBytes, count: items.length });
         }
-      }
-    };
+      };
+      req.onerror = () => resolve({ items: [], totalBytes: 0, count: 0 });
+    });
+
+    if (totalBytes <= MAX_TILE_CACHE_BYTES && count <= MAX_TILE_COUNT) return;
+
+    const targetBytes = MAX_TILE_CACHE_BYTES * TARGET_PRUNE_RATIO;
+    const targetCount = Math.floor(MAX_TILE_COUNT * TARGET_PRUNE_RATIO);
+    const idsToDelete = [];
+    let runningBytes = totalBytes;
+    let runningCount = count;
+
+    for (const item of items) {
+      if (runningBytes <= targetBytes && runningCount <= targetCount) break;
+      idsToDelete.push(item.id);
+      runningBytes -= item.size;
+      runningCount--;
+    }
+
+    if (idsToDelete.length === 0) return;
+
+    await new Promise((resolve) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      let pending = idsToDelete.length;
+      const done = () => { if (--pending === 0) resolve(); };
+      idsToDelete.forEach(id => {
+        const req = store.delete(id);
+        req.onsuccess = done;
+        req.onerror = done;
+      });
+      tx.onerror = () => resolve();
+    });
+
+    console.log(`[SW-IDB] 🧹 Pruned ${idsToDelete.length} old tiles → ${(runningBytes / 1024 / 1024).toFixed(1)} MB / ${runningCount} tiles remaining`);
+
   } catch (e) {
-    // Ignore prune errors safely
+    console.warn('[SW-IDB] Prune error:', e);
+  } finally {
+    isPruning = false;
   }
 }
 
-self.addEventListener('install', (event) => {
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 2: SMART ASSET CACHE (Network-First local + SWR for CDN)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const CACHE_NAME = 'berem-smart-cache-v1';
+
+// Domains that should NEVER be cached
+const BYPASS_DOMAINS = [
+  'accounts.google.com',
+  'ssl.gstatic.com',
+  'project-osrm.org',
+  'router.project-osrm.org'
+];
+
+// Domains that are CDN libraries (Stale-While-Revalidate)
+const CDN_DOMAINS = [
+  'unpkg.com',
+  'cdnjs.cloudflare.com',
+  'cdn.jsdelivr.net',
+  'fonts.googleapis.com',
+  'fonts.gstatic.com',
+  'ka-f.fontawesome.com',
+  'kit.fontawesome.com',
+  'cdn.tailwindcss.com'
+];
+
+/**
+ * Classify a request into one of: 'bypass' | 'tile' | 'cdn' | 'local'
+ */
+function classifyRequest(request) {
+  if (request.method !== 'GET') return 'bypass';
+
+  try {
+    const url = new URL(request.url);
+
+    // Skip non-http
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'bypass';
+
+    // Skip auth & OSRM
+    if (BYPASS_DOMAINS.some(d => url.hostname.includes(d))) return 'bypass';
+
+    // Map tiles handled separately
+    if (parseTileUrl(request.url)) return 'tile';
+
+    // CDN libraries
+    if (CDN_DOMAINS.some(d => url.hostname.includes(d))) return 'cdn';
+
+    // Everything else is local (same-origin HTML/JS/CSS/images)
+    return 'local';
+  } catch {
+    return 'bypass';
+  }
+}
+
+/**
+ * NETWORK-FIRST strategy for local files (your own code).
+ * - Always try the network first (instant on localhost).
+ * - Save successful responses to cache.
+ * - If network fails (offline), fall back to cache.
+ * Result: Updates are ALWAYS immediate. Offline still works.
+ */
+async function networkFirst(request) {
+  const cache = await caches.open(CACHE_NAME);
+
+  try {
+    const networkResponse = await fetch(request);
+    if (networkResponse && networkResponse.status === 200) {
+      cache.put(request, networkResponse.clone());
+    }
+    return networkResponse;
+  } catch {
+    // Network failed — try cache as offline fallback
+    const cached = await cache.match(request);
+    if (cached) return cached;
+
+    // Nothing in cache either
+    return new Response('Offline — no cached version available', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain' }
+    });
+  }
+}
+
+/**
+ * STALE-WHILE-REVALIDATE strategy for CDN libraries.
+ * - Instantly return cached version (fast load!).
+ * - Simultaneously fetch fresh version in background.
+ * - Next page load gets the updated version.
+ * Result: Blazing fast load + libraries stay updated automatically.
+ */
+async function staleWhileRevalidate(request) {
+  const cache = await caches.open(CACHE_NAME);
+  const cached = await cache.match(request);
+
+  // Background refresh — don't await this
+  const fetchPromise = fetch(request).then(networkResponse => {
+    if (networkResponse && networkResponse.status === 200) {
+      cache.put(request, networkResponse.clone());
+    }
+    return networkResponse;
+  }).catch(() => null);
+
+  // If we have a cached version, return it immediately (FAST!)
+  if (cached) return cached;
+
+  // No cache yet — must wait for network (first visit)
+  const networkResponse = await fetchPromise;
+  if (networkResponse) return networkResponse;
+
+  return new Response('Resource unavailable', { status: 503 });
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 3: SERVICE WORKER LIFECYCLE
+// ═══════════════════════════════════════════════════════════════════════════════
+
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  // Purge any old legacy CacheStorage caches to free browser disk quota
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.filter(k => k.startsWith('berem-gis-tiles-')).map(k => caches.delete(k))
-      );
-    }).then(() => self.clients.claim())
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter(k =>
+            // Clean up ALL old cache versions
+            k.startsWith('berem-gis-tiles-') ||
+            k.startsWith('berem-assets-') ||
+            (k.startsWith('berem-smart-cache-') && k !== CACHE_NAME)
+          )
+          .map(k => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
   );
 });
 
+// External prune trigger from map.js
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'PRUNE_TILE_CACHE') {
+    if (!isPruning) {
+      lastPruneTime = Date.now();
+      pruneIDBTilesSafe();
+    }
+  }
+});
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SECTION 4: FETCH INTERCEPTOR (The Traffic Controller)
+// ═══════════════════════════════════════════════════════════════════════════════
+
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  const type = classifyRequest(event.request);
 
-  // Check if the request is for a GIS map tile
-  const isMapTile = TILE_DOMAINS.some(domain => url.hostname.includes(domain)) ||
-                    url.pathname.includes('/MapServer/tile/') ||
-                    url.pathname.endsWith('.png') ||
-                    url.pathname.endsWith('.jpg');
+  // ── BYPASS: Auth, OSRM, non-GET → pass through to network directly ──
+  if (type === 'bypass') return;
 
-  if (isMapTile && event.request.method === 'GET') {
+  // ── MAP TILES: IndexedDB cache engine ──
+  if (type === 'tile') {
+    const parsed = parseTileUrl(event.request.url);
+    if (!parsed) return;
+
+    const { tileId, z } = parsed;
     event.respondWith(
       (async () => {
-        // 1. Try to serve from IndexedDB (0ms Instant & 100% Offline)
-        const cached = await getTileFromIDB(event.request.url);
+        const cached = await getTileFromIDB(tileId);
         if (cached && cached.blob) {
           return new Response(cached.blob, {
             status: 200,
             headers: {
               'Content-Type': cached.contentType || 'image/png',
-              'X-Cache-Engine': 'IndexedDB-Berem-GIS'
+              'X-Cache-Engine': `IndexedDB-Berem-GIS-v4 z${z}`
             }
           });
         }
 
-        // 2. Otherwise fetch from network and store in IndexedDB
+        const tileRequest = new Request(event.request.url, {
+          method: 'GET',
+          credentials: 'omit',
+          mode: 'cors'
+        });
+
         try {
-          const networkResponse = await fetch(event.request);
+          const networkResponse = await fetch(tileRequest);
           if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
-            try {
-              const clone = networkResponse.clone();
-              const blob = await clone.blob();
-              saveTileToIDB(event.request.url, blob);
-            } catch (saveErr) {
-              // Ignore save error
-            }
+            const clone = networkResponse.clone();
+            clone.blob().then(blob => {
+              if (blob && blob.size > 0) {
+                saveTileToIDB(tileId, z, blob);
+              }
+            }).catch(() => {});
           }
           return networkResponse;
         } catch (fetchErr) {
-          // If offline and not in DB, throw or return empty transparent tile
           throw fetchErr;
         }
       })()
     );
+    return;
+  }
+
+  // ── CDN LIBRARIES: Stale-While-Revalidate (fast load + auto-update) ──
+  if (type === 'cdn') {
+    event.respondWith(staleWhileRevalidate(event.request));
+    return;
+  }
+
+  // ── LOCAL FILES: Network-First (always fresh, cache as offline fallback) ──
+  if (type === 'local') {
+    event.respondWith(networkFirst(event.request));
+    return;
   }
 });

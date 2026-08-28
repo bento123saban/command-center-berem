@@ -75,6 +75,7 @@ export class CommandPalette {
       { icon: '📊', title: 'Navigasi: Executive BI & Spatial Analytics', cat: 'Navigasi', action: () => this.app.switchView('analytics') },
       { icon: '🗄️', title: 'Navigasi: Master Road Database (CRUD)', cat: 'Navigasi', action: () => this.app.switchView('database') },
       { icon: '🛡️', title: 'Navigasi: Audit Trail Ledger', cat: 'Navigasi', action: () => this.app.switchView('audit') },
+      { icon: '⚙️', title: 'Pengaturan: Konfigurasi Sistem & Siklus Degradasi GIS', cat: 'Pengaturan', action: () => this.app.openSettingsModal() },
 
       // Quick Actions
       { icon: '📊', title: 'Panel: Buka Target & Live Log (Side Panel Kanan)', cat: 'Panel GIS', action: () => { this.app.switchView('gis'); document.getElementById('btn-tab-kpi')?.click(); } },

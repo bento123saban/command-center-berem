@@ -1,0 +1,18 @@
+name = "command-center-berem-api"
+main = "worker.js"
+compatibility_date = "2024-08-01"
+
+# Cloudflare KV Namespace Binding (Metadata, Segments, Tasks, Settings)
+[[kv_namespaces]]
+binding = "BEREM_KV"
+id = "your-kv-namespace-id"
+preview_id = "your-kv-preview-id"
+
+# Cloudflare R2 Bucket Binding (Before/After Photos, GeoJSON Exports)
+[[r2_buckets]]
+binding = "BEREM_R2_BUCKET"
+bucket_name = "berem-field-photos"
+
+[vars]
+R2_PUBLIC_DOMAIN = "https://photos.berem-gis.id"
+ENVIRONMENT = "production"

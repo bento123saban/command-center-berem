@@ -12,6 +12,8 @@ export class BeremUI {
     this.currentView = 'gis';
     this.currentRole = 'admin';
     this.activeModal = null;
+    this.roadDetailLocked = false;
+    window.beremUI = this;
 
     // Advanced Linear Segment Creator Mini-GIS State
     this.advMiniMap = null;
@@ -33,12 +35,77 @@ export class BeremUI {
     this.setupInteractiveSliders();
     this.setupPopUpSidePanels();
     this.setupAdvSegmentModalEvents();
+    this.setupDispatchTableSearch();
+  }
+
+  // Sub-Tab Switcher for View 2 (Spatial Dispatch: Kanban vs Detailed History Table)
+  switchDispatchTab(tabName) {
+    const btnKanban = document.getElementById('btn-tab-dispatch-kanban');
+    const btnTable = document.getElementById('btn-tab-dispatch-table');
+    const paneKanban = document.getElementById('dispatch-pane-kanban');
+    const paneTable = document.getElementById('dispatch-pane-table');
+
+    if (tabName === 'kanban') {
+      btnKanban?.classList.add('active');
+      btnTable?.classList.remove('active');
+      if (paneKanban) paneKanban.style.display = 'flex';
+      if (paneTable) paneTable.style.display = 'none';
+    } else {
+      btnKanban?.classList.remove('active');
+      btnTable?.classList.add('active');
+      if (paneKanban) paneKanban.style.display = 'none';
+      if (paneTable) paneTable.style.display = 'flex';
+    }
+  }
+
+  setupDispatchTableSearch() {
+    const searchInput = document.getElementById('dispatch-table-search');
+    if (!searchInput) return;
+
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase().trim();
+      const rows = document.querySelectorAll('#dispatch-history-tbody tr.log-row');
+      rows.forEach(r => {
+        const text = r.textContent.toLowerCase();
+        r.style.display = text.includes(q) ? '' : 'none';
+      });
+    });
   }
 
   setupPopUpSidePanels() {
     const panelUnified = document.getElementById('side-panel-unified');
     const btnClose = document.getElementById('btn-close-unified-panel');
     const btnTabUnified = document.getElementById('btn-tab-unified');
+
+    // --- GLOBAL CLICK OUTSIDE HANDLER ---
+    document.addEventListener('click', (e) => {
+      // 1. Jika klik di dalam side panel manapun, biarkan
+      if (e.target.closest('.side-panel-drawer')) return;
+      
+      // 2. Jika klik tombol toggle dashboard, biarkan
+      if (e.target.closest('#btn-tab-unified')) return;
+      
+      // 3. Jika klik di peta, biarkan (karena logic marker akan handle open)
+      if (e.target.closest('.leaflet-container')) return;
+      
+      // 4. Jika klik tombol buka detail regu, biarkan
+      const btn = e.target.closest('button');
+      if (btn && btn.getAttribute('onclick')?.includes('openTeamDetailSidePanel')) return;
+
+      // 5. Tutup semua side panel yang sedang terbuka
+      const openPanels = document.querySelectorAll('.side-panel-drawer.open');
+      if (openPanels.length > 0) {
+        openPanels.forEach(p => p.classList.remove('open'));
+        // Sinkronisasi status tombol dashboard jika panelnya ikut tertutup
+        if (btnTabUnified) btnTabUnified.classList.remove('active');
+        
+        // Trigger resize map supaya tidak ada blank space
+        if (window.beremApp?.map) {
+          window.beremApp.map.triggerInvalidateSequence();
+        }
+      }
+    });
+    // ------------------------------------
 
     const togglePanel = () => {
       if (!panelUnified) return;
@@ -133,13 +200,13 @@ export class BeremUI {
     const breadcrumb = document.getElementById('breadcrumb-current-view');
     const breadcrumbIcon = document.getElementById('breadcrumb-icon');
     const viewNames = {
-      gis: { name: 'Live Web GIS Map', icon: '🌐' },
-      kanban: { name: 'Spatial Dispatch & Kanban', icon: '📋' },
-      approval: { name: 'QA/QC Verification & Approval Desk', icon: '⚖️' },
-      fleet: { name: 'Crew & Fleet Management Hub', icon: '👥' },
-      analytics: { name: 'Executive BI & Spatial Analytics', icon: '📊' },
-      database: { name: 'Master Road Network Database', icon: '🗄️' },
-      audit: { name: 'Audit Trail Ledger', icon: '🛡️' }
+      gis: { name: 'LIVE WEB GIS MAP', icon: '🌐' },
+      kanban: { name: 'SPATIAL DISPATCH & KANBAN', icon: '📋' },
+      approval: { name: 'QA/QC APPROVAL DESK', icon: '⚖️' },
+      fleet: { name: 'ARMADA & REGU KERJA', icon: '👥' },
+      analytics: { name: 'EXECUTIVE BI ANALYTICS', icon: '📊' },
+      database: { name: 'MASTER ROAD DATABASE', icon: '🗄️' },
+      audit: { name: 'AUDIT TRAIL LEDGER', icon: '🛡️' }
     };
     if (breadcrumb) {
       breadcrumb.textContent = viewNames[viewId]?.name || viewId.toUpperCase();
@@ -206,7 +273,263 @@ export class BeremUI {
     `;
   }
 
-  // Render View 2: Spatial Dispatcher Kanban Board
+  // =========================================================================
+  // VIEW 2: CORRIDOR CYCLIC LIFECYCLE HUB (STRAIGHT-LINE RIBBON DECK)
+  // =========================================================================
+
+  renderCorridorCyclesDeck(segments, tasks, mapInstance, filterKeyword = '', sortMode = 'oldest', presetStatus = 'all', pagination = { page: 1, pageSize: 10 }) {
+    const container = document.getElementById('corridor-cycles-deck');
+    if (!container) return;
+
+    // Toggle search clear button
+    const clearBtn = document.getElementById('btn-clear-cycles-search');
+    if (clearBtn) clearBtn.style.display = filterKeyword ? 'block' : 'none';
+
+    // Update Presets UI Active State
+    ['all', 'overdue', 'warning', 'growth', 'fresh'].forEach(p => {
+      const btn = document.getElementById(`preset-cycle-${p}`);
+      if (btn) {
+        const targetVal = (p === 'growth') ? 'growing' : p;
+        btn.classList.toggle('active', presetStatus === targetVal);
+      }
+    });
+
+    if (!segments || segments.length === 0) {
+      this.renderPaginationControls('cycles-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'koridor' });
+      container.innerHTML = `<div class="text-center text-muted py-12">Tidak ada data koridor ruas jalan.</div>`;
+      return;
+    }
+
+    // Reference time and time travel offset
+    const timeTravelOffsetDays = (mapInstance && mapInstance.timeTravelOffsetDays) ? mapInstance.timeTravelOffsetDays : 0;
+
+    let kpiFresh = { count: 0, lengthM: 0 };
+    let kpiGrowth = { count: 0, lengthM: 0 };
+    let kpiWarning = { count: 0, lengthM: 0 };
+    let kpiOverdue = { count: 0, lengthM: 0 };
+
+    const segmentCardsData = segments.map(segment => {
+      // Slices calculation via map engine partition or fallback
+      let intervals = [];
+      if (mapInstance && mapInstance.partitionRoadIntoIntervals) {
+        intervals = mapInstance.partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays);
+      } else {
+        intervals = [{
+          startM: 0,
+          endM: segment.lengthMeter || 100,
+          staStart: segment.staStart,
+          staEnd: segment.staEnd,
+          lengthM: segment.lengthMeter || 100,
+          daysElapsed: 15,
+          color: '#ef4444',
+          label: 'Waktunya Pengerjaan Ulang (≥15 Hari)',
+          statusKey: 'overdue',
+          teamName: segment.assignedTo || '-'
+        }];
+      }
+
+      const totalLen = Math.max(1, segment.lengthMeter || 100);
+      const oldestDays = Math.max(...intervals.map(i => i.daysElapsed || 0));
+      const worstStatus = intervals.some(i => i.statusKey === 'overdue') ? 'overdue'
+        : intervals.some(i => i.statusKey === 'warning') ? 'warning'
+        : intervals.some(i => i.statusKey === 'growing') ? 'growing' : 'fresh';
+
+      // Cleaned / Fresh length
+      const cleanedMeters = intervals.filter(i => i.statusKey === 'fresh').reduce((acc, i) => acc + i.lengthM, 0);
+      const cleanedPct = Math.min(100, Math.round((cleanedMeters / totalLen) * 100));
+
+      // Aggregate KPIs
+      if (worstStatus === 'fresh') { kpiFresh.count++; kpiFresh.lengthM += totalLen; }
+      else if (worstStatus === 'growing') { kpiGrowth.count++; kpiGrowth.lengthM += totalLen; }
+      else if (worstStatus === 'warning') { kpiWarning.count++; kpiWarning.lengthM += totalLen; }
+      else { kpiOverdue.count++; kpiOverdue.lengthM += totalLen; }
+
+      return {
+        segment,
+        intervals,
+        totalLen,
+        oldestDays,
+        worstStatus,
+        cleanedMeters,
+        cleanedPct
+      };
+    });
+
+    // Update KPI Barometer UI
+    const formatKm = (m) => `${m.toLocaleString('id-ID')} m (${(m/1000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} km)`;
+    const totalLengthAll = kpiFresh.lengthM + kpiGrowth.lengthM + kpiWarning.lengthM + kpiOverdue.lengthM;
+
+    this.setText('cycles-kpi-all-count', `${segments.length} Ruas`);
+    this.setText('cycles-kpi-all-val', formatKm(totalLengthAll));
+
+    this.setText('cycles-kpi-fresh-count', `${kpiFresh.count} Ruas`);
+    this.setText('cycles-kpi-fresh-val', formatKm(kpiFresh.lengthM));
+
+    this.setText('cycles-kpi-growth-count', `${kpiGrowth.count} Ruas`);
+    this.setText('cycles-kpi-growth-val', formatKm(kpiGrowth.lengthM));
+
+    this.setText('cycles-kpi-warning-count', `${kpiWarning.count} Ruas`);
+    this.setText('cycles-kpi-warning-val', formatKm(kpiWarning.lengthM));
+
+    this.setText('cycles-kpi-overdue-count', `${kpiOverdue.count} Ruas`);
+    this.setText('cycles-kpi-overdue-val', formatKm(kpiOverdue.lengthM));
+
+    // Update active class on filter cards
+    ['all', 'fresh', 'growth', 'warning', 'overdue'].forEach(st => {
+      const el = document.getElementById(`preset-cycle-${st}`);
+      if (el) {
+        const isAct = (presetStatus === st) || (st === 'growth' && presetStatus === 'growing');
+        el.classList.toggle('active', isAct);
+      }
+    });
+
+    // Filter by keyword
+    let filtered = segmentCardsData;
+    if (filterKeyword) {
+      const kw = filterKeyword.toLowerCase();
+      filtered = filtered.filter(item => 
+        item.segment.name.toLowerCase().includes(kw) ||
+        item.segment.id.toLowerCase().includes(kw) ||
+        (item.segment.roadName && item.segment.roadName.toLowerCase().includes(kw))
+      );
+    }
+
+    // Filter by preset status
+    if (presetStatus && presetStatus !== 'all') {
+      filtered = filtered.filter(item => item.worstStatus === presetStatus);
+    }
+
+    // Sort cards
+    if (sortMode === 'oldest') {
+      filtered.sort((a, b) => b.oldestDays - a.oldestDays);
+    } else if (sortMode === 'length') {
+      filtered.sort((a, b) => b.totalLen - a.totalLen);
+    } else if (sortMode === 'name') {
+      filtered.sort((a, b) => a.segment.name.localeCompare(b.segment.name));
+    }
+
+    if (filtered.length === 0) {
+      this.renderPaginationControls('cycles-pagination', {
+        currentPage: 1,
+        totalItems: 0,
+        pageSize: pagination.pageSize || 10,
+        scopeName: 'koridor'
+      });
+      container.innerHTML = `<div class="text-center text-muted py-12">Tidak ada ruas jalan yang sesuai dengan kriteria filter saat ini.</div>`;
+      return;
+    }
+
+    // Pagination Slicing
+    const pageSize = pagination.pageSize || 10;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    const currentPage = Math.max(1, Math.min(pagination.page || 1, totalPages));
+    const startIdx = (currentPage - 1) * pageSize;
+    const paginatedItems = filtered.slice(startIdx, startIdx + pageSize);
+
+    // Render Pagination Controls
+    this.renderPaginationControls('cycles-pagination', {
+      currentPage,
+      totalItems: filtered.length,
+      pageSize,
+      pageSizeOptions: [10, 25, 50],
+      scopeName: 'koridor'
+    });
+
+    container.innerHTML = paginatedItems.map(({ segment, intervals, totalLen, oldestDays, worstStatus, cleanedMeters, cleanedPct }) => {
+      const isCustomCycle = segment.cycleConfig && segment.cycleConfig.isCustom;
+      const cycleLimit = isCustomCycle ? segment.cycleConfig.cycleDays : 15;
+      
+      let statusBadge = '';
+      if (worstStatus === 'overdue') {
+        statusBadge = `<span class="badge badge-red font-bold blink">🔴 OVERDUE (Hari ke-${oldestDays})</span>`;
+      } else if (worstStatus === 'warning') {
+        statusBadge = `<span class="badge badge-amber font-bold">🟠 MENDEKATI SIKLUS (Hari ke-${oldestDays})</span>`;
+      } else if (worstStatus === 'growing') {
+        statusBadge = `<span class="badge badge-yellow font-bold">🟡 MULAI TUMBUH (Hari ke-${oldestDays})</span>`;
+      } else {
+        statusBadge = `<span class="badge badge-green font-bold">🟢 PRIMA & BERSIH (Hari ke-${oldestDays})</span>`;
+      }
+
+      const cycleBadge = isCustomCycle
+        ? `<span class="badge badge-purple" style="font-size: 0.7rem;" title="Siklus Khusus Ruas Ini">⚡ Siklus: ${cycleLimit} Hari</span>`
+        : `<span class="badge badge-neutral" style="font-size: 0.7rem; opacity: 0.7;" title="Mengikuti Siklus Standar Global">🌐 Siklus: ${cycleLimit} Hari (Global)</span>`;
+
+      // Render Straight-Line Ribbon Diagram (SLD)
+      const ribbonSlicesHtml = intervals.map(inv => {
+        return `
+          <div class="sld-slice" style="flex: ${inv.lengthM}; background-color: ${inv.color};" title="${inv.staStart} ➔ ${inv.staEnd} (${inv.lengthM}m) | Usia Siklus: ${inv.daysElapsed} Hari | ${inv.label} | Tim: ${inv.teamName}">
+            <div class="sld-slice-label">
+              <span class="font-mono">${inv.staStart}</span>
+              <span class="font-bold">${inv.daysElapsed}h</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="corridor-cycle-card ${worstStatus === 'overdue' ? 'is-overdue' : ''}">
+          <!-- Card Header -->
+          <div class="corridor-cycle-header">
+            <div class="corridor-cycle-title-wrap">
+              <div class="corridor-id-tag font-mono text-cyan">${segment.id}</div>
+              <h3 class="corridor-name" title="${segment.name}">${segment.name}</h3>
+              ${cycleBadge}
+            </div>
+            <div class="corridor-status-group">
+              ${statusBadge}
+            </div>
+          </div>
+
+          <!-- Straight-Line Ribbon Diagram (SLD) -->
+          <div class="sld-ribbon-container">
+            <div class="sld-ribbon-track">
+              ${ribbonSlicesHtml}
+            </div>
+            <div class="sld-ribbon-scale">
+              <span>${segment.staStart || 'STA 00+000'}</span>
+              <span class="font-mono text-muted">📏 Total Panjang: ${(totalLen).toLocaleString('id-ID')} Meter</span>
+              <span>${segment.staEnd || `STA 00+${totalLen}`}</span>
+            </div>
+          </div>
+
+          <!-- Card Metrics & Actions Footer -->
+          <div class="corridor-cycle-footer">
+            <div class="corridor-metrics-grid">
+              <div class="corridor-metric-item">
+                <span class="metric-lbl">Usia Siklus Tertua:</span>
+                <span class="metric-val ${worstStatus === 'overdue' ? 'text-red font-bold' : (worstStatus === 'warning' ? 'text-amber' : 'text-slate-200')} font-mono">
+                  ${oldestDays} Hari (Batas: ${cycleLimit}h)
+                </span>
+              </div>
+              <div class="corridor-metric-item">
+                <span class="metric-lbl">Kondisi Bersih Total:</span>
+                <span class="metric-val ${cleanedPct >= 80 ? 'text-green' : 'text-cyan'} font-mono">
+                  ${cleanedMeters} m (${cleanedPct}%)
+                </span>
+              </div>
+              <div class="corridor-metric-item">
+                <span class="metric-lbl">Regu Bertugas / Terakhir:</span>
+                <span class="metric-val text-slate-200">
+                  👥 ${segment.assignedTo || 'Belum Ditugaskan'}
+                </span>
+              </div>
+            </div>
+
+            <div class="corridor-card-actions">
+              <button type="button" class="btn-action-primary" style="padding: 7px 12px; font-size: 0.76rem;" onclick="window.beremApp.focusSegmentOnMap('${segment.id}')">
+                🎯 Fokus di Peta
+              </button>
+              <button type="button" class="btn-action-emerald" style="padding: 7px 14px; font-size: 0.76rem;" onclick="window.beremApp.openAssignModal('${segment.id}')">
+                ⚡ + Terbitkan Disposisi
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Render View 3: Spatial Dispatcher Kanban Board
   renderKanbanBoard(segments, tasks, onCardClick) {
     const colPending = document.getElementById('kanban-col-pending');
     const colProgress = document.getElementById('kanban-col-progress');
@@ -252,16 +575,285 @@ export class BeremUI {
     this.setText('kanban-count-approved', cards.approved.length);
   }
 
-  // Render View 3: Enhanced QA/QC Approval Desk
-  renderApprovalDesk(workLogs) {
+  // =========================================================================
+  // VIEW 4: DAILY WORK LOGS MASTER HUB (ALL LOGS AGGREGATED)
+  // =========================================================================
+
+  // =========================================================================
+  // VIEW 4: DAILY WORK LOGS MASTER HUB (ALL LOGS AGGREGATED + SMART FILTER)
+  // =========================================================================
+
+  renderMasterWorkLogsView(workLogs, segments, teams, filterState = {}, pagination = { page: 1, pageSize: 10 }) {
+    const tbody = document.getElementById('worklogs-master-tbody');
+    if (!tbody) return;
+
+    const {
+      keyword = '',
+      team = 'all',
+      status = 'all',
+      category = 'all',
+      geofence = 'all',
+      dateStart = '',
+      dateEnd = '',
+      preset = 'all'
+    } = filterState;
+
+    const logList = (workLogs && workLogs.length > 0) ? workLogs : [];
+
+    // 1. Calculate and update KPI Barometer
+    const totalLogs = logList.length;
+    const totalMeters = logList.reduce((acc, l) => acc + (Number(l.distanceMeters) || 0), 0);
+    const pendingLogs = logList.filter(l => l.status === 'pending_approval');
+    const approvedLogs = logList.filter(l => l.status === 'approved');
+
+    this.setText('badge-worklogs-count', totalLogs);
+    this.setText('worklogs-stat-total', `${totalLogs} Log`);
+    this.setText('worklogs-stat-meters', `${totalMeters.toLocaleString('id-ID')} m (${(totalMeters / 1000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} km)`);
+    this.setText('worklogs-stat-pending', `${pendingLogs.length} Menunggu QA`);
+    this.setText('worklogs-stat-approved', `${approvedLogs.length} Terverifikasi`);
+
+    // 2. Populate Team Filter Dropdown if needed
+    const teamSelect = document.getElementById('worklogs-filter-team');
+    if (teamSelect && teamSelect.options.length <= 1 && teams && teams.length > 0) {
+      teams.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.name;
+        opt.textContent = `👥 ${t.name}`;
+        teamSelect.appendChild(opt);
+      });
+    }
+
+    // 3. Clear button toggle in Search Bar
+    const clearSearchBtn = document.getElementById('btn-clear-worklogs-search');
+    if (clearSearchBtn) {
+      clearSearchBtn.style.display = keyword ? 'block' : 'none';
+    }
+
+    // 4. Filter Logs Logic
+    let filtered = logList;
+
+    // Preset filter
+    if (preset === 'pending') {
+      filtered = filtered.filter(l => l.status === 'pending_approval');
+    } else if (preset === 'approved') {
+      filtered = filtered.filter(l => l.status === 'approved');
+    } else if (preset === 'today') {
+      const todayStr = new Date().toISOString().split('T')[0];
+      filtered = filtered.filter(l => {
+        const logDate = (l.timestamp || l.date || '').split(' ')[0];
+        return logDate === todayStr || logDate === '2026-08-28';
+      });
+    }
+
+    if (keyword) {
+      const kw = keyword.toLowerCase();
+      filtered = filtered.filter(l => 
+        (l.id && l.id.toLowerCase().includes(kw)) ||
+        (l.segmentName && l.segmentName.toLowerCase().includes(kw)) ||
+        (l.teamName && l.teamName.toLowerCase().includes(kw)) ||
+        (l.staClaim && l.staClaim.toLowerCase().includes(kw)) ||
+        (l.remarks && l.remarks.toLowerCase().includes(kw))
+      );
+    }
+    if (team !== 'all') {
+      filtered = filtered.filter(l => l.teamName === team);
+    }
+    if (status !== 'all') {
+      filtered = filtered.filter(l => l.status === status);
+    }
+    if (category !== 'all') {
+      filtered = filtered.filter(l => l.category === category);
+    }
+    if (geofence === 'valid') {
+      filtered = filtered.filter(l => l.geofenceValid === true);
+    } else if (geofence === 'tolerance') {
+      filtered = filtered.filter(l => l.geofenceValid === false);
+    }
+    if (dateStart) {
+      filtered = filtered.filter(l => (l.timestamp || l.date || '') >= dateStart);
+    }
+    if (dateEnd) {
+      filtered = filtered.filter(l => (l.timestamp || l.date || '').split(' ')[0] <= dateEnd);
+    }
+
+    // Update Flyout Match Count
+    this.setText('worklogs-filter-match-count', filtered.length);
+
+    // 5. Active Filter Counter & Chips
+    let activeFilterCount = 0;
+    const activeChips = [];
+
+    if (keyword) {
+      activeFilterCount++;
+      activeChips.push({ key: 'keyword', label: `🔍 "${keyword}"` });
+    }
+    if (team !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ key: 'team', label: `👥 ${team}` });
+    }
+    if (status !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ key: 'status', label: `⚡ Status: ${status === 'approved' ? 'Disetujui' : (status === 'pending_approval' ? 'Menunggu QA' : 'Ditolak')}` });
+    }
+    if (category !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ key: 'category', label: `🏷️ ${category}` });
+    }
+    if (geofence !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ key: 'geofence', label: geofence === 'valid' ? '🛰️ Hanya GPS Valid' : '🛰️ GPS Toleransi' });
+    }
+    if (dateStart || dateEnd) {
+      activeFilterCount++;
+      activeChips.push({ key: 'date', label: `📅 ${dateStart || '...'} s/d ${dateEnd || '...'}` });
+    }
+    if (preset !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ key: 'preset', label: `⚡ Preset: ${preset === 'pending' ? 'Menunggu QA' : (preset === 'approved' ? 'Approved' : 'Hari Ini')}` });
+    }
+
+    // Update Active Filter Badge on Trigger Button
+    const filterBadge = document.getElementById('worklogs-active-filter-badge');
+    const triggerBtn = document.getElementById('btn-smart-filter-trigger');
+    const resetAllBtn = document.getElementById('btn-reset-worklogs-all-filters');
+    const chipsRow = document.getElementById('worklogs-active-chips-row');
+    const chipsList = document.getElementById('worklogs-active-chips-list');
+
+    if (filterBadge) {
+      filterBadge.textContent = activeFilterCount;
+      filterBadge.style.display = activeFilterCount > 0 ? 'inline-block' : 'none';
+    }
+    if (triggerBtn) {
+      triggerBtn.classList.toggle('active', activeFilterCount > 0);
+    }
+    if (resetAllBtn) {
+      resetAllBtn.style.display = activeFilterCount > 0 ? 'inline-block' : 'none';
+    }
+
+    // Render Chips
+    if (chipsRow && chipsList) {
+      if (activeChips.length > 0) {
+        chipsRow.style.display = 'flex';
+        chipsList.innerHTML = activeChips.map(c => `
+          <div class="worklog-chip">
+            <span>${c.label}</span>
+            <span class="worklog-chip-remove" onclick="window.beremApp.removeWorklogsFilter('${c.key}')" title="Hapus filter ini">✕</span>
+          </div>
+        `).join('');
+      } else {
+        chipsRow.style.display = 'none';
+        chipsList.innerHTML = '';
+      }
+    }
+
+    // Update Presets UI Active State
+    ['all', 'pending', 'approved', 'today'].forEach(p => {
+      const btn = document.getElementById(`preset-worklog-${p}`);
+      if (btn) {
+        btn.classList.toggle('active', preset === p);
+      }
+    });
+
+    // 6. Render Table Content
+    if (filtered.length === 0) {
+      this.renderPaginationControls('worklogs-pagination', {
+        currentPage: 1,
+        totalItems: 0,
+        pageSize: pagination.pageSize || 10,
+        scopeName: 'log'
+      });
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" class="text-center text-muted" style="padding: 36px 16px;">
+            <div style="font-size: 1.4rem; margin-bottom: 6px;">🔍</div>
+            <div style="font-size: 0.9rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px;">Tidak Ada Log Sesuai Kriteria Filter</div>
+            <div style="font-size: 0.75rem; color: #94a3b8;">Coba ganti kata kunci pencarian atau klik tombol "Reset" di atas.</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
+
+    // Sort newest logs first
+    const sorted = [...filtered].sort((a, b) => {
+      const dateA = new Date(a.timestamp || a.date || 0);
+      const dateB = new Date(b.timestamp || b.date || 0);
+      return dateB - dateA;
+    });
+
+    // Pagination Slicing
+    const pageSize = pagination.pageSize || 10;
+    const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+    const currentPage = Math.max(1, Math.min(pagination.page || 1, totalPages));
+    const startIdx = (currentPage - 1) * pageSize;
+    const paginatedLogs = sorted.slice(startIdx, startIdx + pageSize);
+
+    // Render Pagination Controls
+    this.renderPaginationControls('worklogs-pagination', {
+      currentPage,
+      totalItems: sorted.length,
+      pageSize,
+      pageSizeOptions: [10, 25, 50, 100],
+      scopeName: 'log'
+    });
+
+    const teamMap = new Map((teams || []).map(t => [t.name, t]));
+    const segmentMap = new Map((segments || []).map(s => [s.id, s]));
+
+    tbody.innerHTML = paginatedLogs.map(log => {
+      const isApproved = log.status === 'approved';
+      const isPending = log.status === 'pending_approval';
+      const isRejected = log.status === 'rejected';
+
+      const statusBadge = isApproved
+        ? '<span class="badge badge-green font-bold">✓ Tervalidasi</span>'
+        : (isPending ? '<span class="badge badge-yellow blink font-bold">⏳ Menunggu QA</span>' : '<span class="badge badge-red font-bold">✕ Ditolak</span>');
+
+      const categoryBadge = this.getCategoryBadge(log.category);
+      const teamObj = teamMap.get(log.teamName);
+      const supervisor = log.supervisor || (teamObj ? teamObj.supervisor : 'Pengawas Lapangan');
+      const segment = segmentMap.get(log.segmentId);
+      const roadName = log.segmentName || (segment ? segment.name : log.segmentId);
+
+      const geofenceBadge = log.geofenceValid
+        ? '<span class="badge badge-green" style="font-size: 0.65rem; padding: 2px 6px;">✅ GPS Valid</span>'
+        : '<span class="badge badge-amber" style="font-size: 0.65rem; padding: 2px 6px;">⚠️ Toleransi GPS</span>';
+
+      const distM = Number(log.distanceMeters) || 0;
+      const dateStr = log.timestamp || log.date || '-';
+
+      return `
+        <tr class="log-row" data-log-id="${log.id}">
+          <td><span class="font-mono text-cyan font-bold">${log.id}</span></td>
+          <td><span class="font-mono text-muted text-xs">🕒 ${dateStr}</span></td>
+          <td><strong class="text-white">${roadName}</strong></td>
+          <td><span class="font-mono text-cyan font-bold">📍 ${log.staClaim || '-'}</span></td>
+          <td><span class="font-mono font-bold text-green">${distM.toLocaleString('id-ID')} m</span> <span class="text-xs text-muted font-mono">(${(distM / 1000).toFixed(2)} km)</span></td>
+          <td><span class="font-medium text-slate-200">👥 ${log.teamName || '-'}</span> <span class="text-xs text-muted">(${supervisor})</span></td>
+          <td>${categoryBadge}</td>
+          <td><span class="text-xs text-slate-300" title="${log.remarks || '-'}">${log.remarks || '-'}</span></td>
+          <td style="text-align: center;">${statusBadge}</td>
+          <td style="text-align: center;">
+            <button type="button" class="btn-action-primary" style="padding: 5px 12px; font-size: 0.75rem; font-weight: 600;" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Buka Detail Log Lengkap & Foto Before-After">
+              🔍 Detail
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  // Render View 3: Enhanced QA/QC Approval Desk (with Pagination)
+  renderApprovalDesk(workLogs, pagination = { page: 1, pageSize: 5 }) {
     const container = document.getElementById('approval-workspace-list');
     if (!container) return;
 
-    const pendingLogs = workLogs.filter(l => l.status === 'pending_approval');
+    const pendingLogs = (workLogs || []).filter(l => l.status === 'pending_approval');
     const badge = document.getElementById('badge-approval-count');
     if (badge) badge.textContent = pendingLogs.length;
 
     if (pendingLogs.length === 0) {
+      this.renderPaginationControls('approval-pagination', { currentPage: 1, totalItems: 0, pageSize: 5, scopeName: 'berkas' });
       container.innerHTML = `
         <div class="panel-card text-center py-12" style="grid-column: 1 / -1;">
           <div class="text-5xl mb-3">🛡️</div>
@@ -272,7 +864,21 @@ export class BeremUI {
       return;
     }
 
-    container.innerHTML = pendingLogs.map(log => `
+    const pageSize = pagination.pageSize || 5;
+    const totalPages = Math.max(1, Math.ceil(pendingLogs.length / pageSize));
+    const currentPage = Math.max(1, Math.min(pagination.page || 1, totalPages));
+    const startIdx = (currentPage - 1) * pageSize;
+    const paginatedPending = pendingLogs.slice(startIdx, startIdx + pageSize);
+
+    this.renderPaginationControls('approval-pagination', {
+      currentPage,
+      totalItems: pendingLogs.length,
+      pageSize,
+      pageSizeOptions: [5, 10, 20],
+      scopeName: 'berkas'
+    });
+
+    container.innerHTML = paginatedPending.map(log => `
       <div class="panel-card approval-card" style="margin-bottom: 0;">
         <div class="approval-card-header">
           <div>
@@ -287,9 +893,7 @@ export class BeremUI {
           <div><strong>Kategori:</strong> ${log.category}</div>
           <div><strong>Klaim Jarak:</strong> ${(log.distanceMeters || 0).toLocaleString('id-ID')} m (${log.staClaim})</div>
           <div><strong>Waktu Pengerjaan:</strong> ${log.startTime} s/d ${log.endTime}</div>
-          <div><strong>GPS Lapangan:</strong> ${log.gpsLat?.toFixed(4)}, ${log.gpsLng?.toFixed(4)} 
-            ${log.geofenceValid ? '<span class="text-green font-bold">[Radius Valid ✓]</span>' : '<span class="text-yellow">[Manual]</span>'}
-          </div>
+          <div><strong>Koordinat GPS:</strong> <span class="font-mono">${log.gpsLat?.toFixed(4)}, ${log.gpsLng?.toFixed(4)}</span></div>
           <div><strong>Catatan Mandor:</strong> <em>"${log.remarks || '-'}"</em></div>
         </div>
 
@@ -316,44 +920,99 @@ export class BeremUI {
     if (!container) return;
 
     container.innerHTML = teams.map(team => {
-      // Calculate team stats
+      // Calculate real team stats from unified work logs
       let completedKm = 0;
       let activeTasksCount = 0;
-      segments.forEach(s => {
-        if ((s.assignedTo || '').includes(team.name.split(' ')[1] || team.name)) {
-          if (s.status === 'approved') completedKm += (s.lengthKm || s.lengthMeter / 1000 || 0);
-          else if (s.status === 'in_progress' || s.status === 'waiting_approval') activeTasksCount++;
+      let hasActiveTask = false;
+
+      // Filter work logs strictly for this team
+      const teamLogs = (workLogs || []).filter(log => log.teamId === team.id);
+
+      teamLogs.forEach(log => {
+        if (log.status === 'approved') {
+          completedKm += (log.distanceMeters || 0) / 1000;
+        } else if (log.status === 'in_progress' || log.status === 'waiting_approval') {
+          activeTasksCount++;
+          hasActiveTask = true;
         }
       });
 
+      // Calculate efficiency base + bonus per completed KM
       const efficiency = Math.min(100, Math.round(85 + (completedKm * 4)));
 
+      // Dynamic Badge State
+      const statusBadge = hasActiveTask
+        ? `<span class="badge badge-amber blink">⚡ Sedang Bertugas</span>`
+        : `<span class="badge badge-green">🟢 Siaga</span>`;
+
       return `
-        <div class="fleet-card">
+        <div class="fleet-card ${hasActiveTask ? 'is-active-duty' : ''}">
+          <!-- Enterprise Card Header -->
           <div class="fleet-card-header">
-            <div>
-              <div class="fleet-name">${team.name}</div>
-              <div class="text-xs text-muted">Ketua Regu: <strong>${team.leader}</strong></div>
+            <div class="fleet-header-top">
+              <div class="fleet-identity-group">
+                <div class="fleet-avatar-box">
+                  ${hasActiveTask ? '⚡' : '👷'}
+                </div>
+                <div class="fleet-title-meta">
+                  <span class="fleet-id-tag">${team.id || 'REGU'}</span>
+                  <h3 class="fleet-name" title="${team.name}">${team.name}</h3>
+                </div>
+              </div>
+              <div class="fleet-status-badge-wrap">
+                ${statusBadge}
+              </div>
             </div>
-            <span class="badge badge-green">🟢 Siaga</span>
+
+            <!-- Dedicated Supervisor Panel (Symmetric & Highly Readable) -->
+            <div class="fleet-supervisor-panel">
+              <div class="fleet-supervisor-label-group">
+                <span class="fleet-supervisor-icon">📋</span>
+                <span class="fleet-supervisor-label">Pengawas</span>
+              </div>
+              <span class="fleet-supervisor-val" title="${team.supervisor || '-'}">
+                ${team.supervisor || '-'}
+              </span>
+            </div>
           </div>
 
+          <!-- Key Metrics Grid -->
           <div class="fleet-stats-grid">
-            <div><strong>Personel:</strong> ${team.membersCount} Orang</div>
-            <div><strong>Kontak:</strong> ${team.contact}</div>
-            <div><strong>Selesai:</strong> <span class="text-green font-mono">${completedKm.toFixed(1)} Km</span></div>
-            <div><strong>Tugas Aktif:</strong> <span class="text-yellow font-mono">${activeTasksCount} Segmen</span></div>
-            <div style="grid-column: span 2;"><strong>Armada:</strong> ${team.equipment}</div>
+            <div class="fleet-stat-item">
+              <span class="fleet-stat-label">Jumlah Personel</span>
+              <span class="fleet-stat-val">${team.membersCount || 0} Orang</span>
+            </div>
+            <div class="fleet-stat-item">
+              <span class="fleet-stat-label">Kontak Lapangan</span>
+              <span class="fleet-stat-val font-mono">${team.contact || '-'}</span>
+            </div>
+            <div class="fleet-stat-item">
+              <span class="fleet-stat-label">Cakupan Selesai</span>
+              <span class="fleet-stat-val text-green font-mono">${completedKm.toFixed(2)} Km</span>
+            </div>
+            <div class="fleet-stat-item">
+              <span class="fleet-stat-label">Tugas Berjalan</span>
+              <span class="fleet-stat-val ${hasActiveTask ? 'text-yellow' : 'text-slate-400'} font-mono">${activeTasksCount} Segmen</span>
+            </div>
+            <div class="fleet-stat-item fleet-stat-full">
+              <span class="fleet-stat-label">Armada & Alat</span>
+              <span class="fleet-stat-val text-slate-300" style="font-size: 0.73rem;">🚜 ${team.equipment || '-'}</span>
+            </div>
           </div>
 
+          <!-- Performance & Progress Indicator -->
           <div class="fleet-progress-ring-wrap">
-            <div class="text-xs text-secondary">Indeks Efisiensi Kinerja:</div>
-            <div class="font-mono text-cyan font-bold">${efficiency}%</div>
+            <span class="fleet-progress-label">Indeks Efisiensi Kinerja</span>
+            <span class="fleet-progress-val">${efficiency}%</span>
           </div>
 
-          <div style="margin-top: auto;">
-            <button class="btn-action-primary" style="width: 100%;" onclick="window.beremApp.openAssignModal()">
-              📋 Alokasi Tugas Ruas
+          <!-- Action Buttons -->
+          <div class="fleet-card-actions">
+            <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
+              📋 Alokasi Tugas
+            </button>
+            <button type="button" class="btn-action-emerald" onclick="window.beremUI.openTeamDetailSidePanel('${team.id}')">
+              📝 Log
             </button>
           </div>
         </div>
@@ -361,28 +1020,56 @@ export class BeremUI {
     }).join('');
   }
 
-  // Render View 6: Master Road Database Table Grid
-  renderMasterDatabaseTable(segments) {
+  // Render View 6: Master Road Database Table Grid (with Pagination)
+  renderMasterDatabaseTable(segments, pagination = { page: 1, pageSize: 10 }) {
     const tbody = document.getElementById('master-database-tbody');
     if (!tbody) return;
 
-    tbody.innerHTML = segments.map(seg => {
+    const segmentList = segments || [];
+    if (segmentList.length === 0) {
+      this.renderPaginationControls('database-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'ruas' });
+      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-6">Tidak ada data segmen ruas jalan.</td></tr>`;
+      return;
+    }
+
+    const pageSize = pagination.pageSize || 10;
+    const totalPages = Math.max(1, Math.ceil(segmentList.length / pageSize));
+    const currentPage = Math.max(1, Math.min(pagination.page || 1, totalPages));
+    const startIdx = (currentPage - 1) * pageSize;
+    const paginatedSegments = segmentList.slice(startIdx, startIdx + pageSize);
+
+    this.renderPaginationControls('database-pagination', {
+      currentPage,
+      totalItems: segmentList.length,
+      pageSize,
+      pageSizeOptions: [10, 25, 50, 100],
+      scopeName: 'ruas'
+    });
+
+    tbody.innerHTML = paginatedSegments.map(seg => {
       const statusBadge = this.getLogStatusBadge(seg.status);
       const catBadge = this.getCategoryBadge(seg.category);
+      const isCustomCycle = seg.cycleConfig && seg.cycleConfig.isCustom;
+      const cycleBadge = isCustomCycle
+        ? `<span class="badge badge-purple" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 700;" title="Siklus Khusus Ruas Ini: ${seg.cycleConfig.cycleDays} Hari">⚡ Khusus (${seg.cycleConfig.cycleDays}h)</span>`
+        : `<span class="badge badge-cyan" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 600;" title="Mengikuti Siklus Standar Global Kota">🌐 Standar Kota</span>`;
 
       return `
         <tr>
-          <td class="font-mono text-cyan font-semibold">${seg.id}</td>
+          <td class="font-mono text-cyan font-semibold">
+            ${seg.id}
+          </td>
           <td><strong class="text-white">${seg.name}</strong></td>
           <td class="font-mono">${seg.staStart}</td>
           <td class="font-mono">${seg.staEnd}</td>
           <td class="font-mono">${(seg.lengthMeter).toLocaleString('id-ID')} m (${(seg.lengthMeter/1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</td>
           <td>${catBadge}</td>
+          <td>${cycleBadge}</td>
           <td>${statusBadge}</td>
           <td><span class="text-slate-200">${seg.assignedTo || 'Belum Ditugaskan'}</span></td>
           <td class="font-mono text-xs">${seg.lastUpdate || '-'}</td>
           <td class="text-right">
-            <button class="btn-table-action" onclick="window.beremApp.openSegmentModal('${seg.id}')" title="Inspeksi Detail">
+            <button class="btn-table-action" onclick="window.beremApp.openSegmentModal('${seg.id}')" title="Inspeksi Detail Ruas">
               🔍
             </button>
             <button class="btn-table-action" onclick="window.beremApp.handleDeleteSegment('${seg.id}')" title="Hapus Segmen" style="color:#ef4444;">
@@ -394,17 +1081,33 @@ export class BeremUI {
     }).join('');
   }
 
-  // Render View 7: Audit Trail Ledger
-  renderAuditTrail(auditLogs) {
+  // Render View 7: Audit Trail Ledger (with Pagination)
+  renderAuditTrail(auditLogs, pagination = { page: 1, pageSize: 10 }) {
     const container = document.getElementById('audit-timeline-container');
     if (!container) return;
 
-    if (!auditLogs || auditLogs.length === 0) {
+    const list = auditLogs || [];
+    if (list.length === 0) {
+      this.renderPaginationControls('audit-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'audit' });
       container.innerHTML = `<div class="text-center text-muted py-6">Belum ada riwayat audit.</div>`;
       return;
     }
 
-    container.innerHTML = auditLogs.map(log => `
+    const pageSize = pagination.pageSize || 10;
+    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    const currentPage = Math.max(1, Math.min(pagination.page || 1, totalPages));
+    const startIdx = (currentPage - 1) * pageSize;
+    const paginatedAudits = list.slice(startIdx, startIdx + pageSize);
+
+    this.renderPaginationControls('audit-pagination', {
+      currentPage,
+      totalItems: list.length,
+      pageSize,
+      pageSizeOptions: [10, 25, 50],
+      scopeName: 'audit'
+    });
+
+    container.innerHTML = paginatedAudits.map(log => `
       <div class="audit-item-card">
         <div>
           <div class="audit-action-title">${log.action}</div>
@@ -414,6 +1117,83 @@ export class BeremUI {
         <div class="audit-timestamp">${log.timestamp}</div>
       </div>
     `).join('');
+  }
+
+  // =========================================================================
+  // UNIVERSAL DATA TABLE PAGINATION CONTROLS RENDERER
+  // =========================================================================
+  renderPaginationControls(containerId, {
+    currentPage = 1,
+    totalItems = 0,
+    pageSize = 10,
+    pageSizeOptions = [10, 25, 50, 100],
+    scopeName = 'data'
+  }) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (totalItems === 0) {
+      container.style.display = 'none';
+      container.innerHTML = '';
+      return;
+    }
+    container.style.display = 'flex';
+
+    const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+    const validPage = Math.max(1, Math.min(currentPage, totalPages));
+    const startItem = (validPage - 1) * pageSize + 1;
+    const endItem = Math.min(validPage * pageSize, totalItems);
+
+    // Build page numbers window
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (validPage > 3) pages.push('...');
+      const start = Math.max(2, validPage - 1);
+      const end = Math.min(totalPages - 1, validPage + 1);
+      for (let i = start; i <= end; i++) {
+        if (!pages.includes(i)) pages.push(i);
+      }
+      if (validPage < totalPages - 2) pages.push('...');
+      if (!pages.includes(totalPages)) pages.push(totalPages);
+    }
+
+    const pageSizeSelectHtml = `
+      <div class="pagination-page-size-wrap">
+        <label style="font-size: 0.72rem; color: #94a3b8;">Tampilkan:</label>
+        <select class="pagination-select" onchange="window.beremApp.handlePageSizeChange('${scopeName}', Number(this.value))">
+          ${pageSizeOptions.map(opt => `<option value="${opt}" ${opt === pageSize ? 'selected' : ''}>${opt}</option>`).join('')}
+        </select>
+        <span style="font-size: 0.72rem; color: #94a3b8;">baris</span>
+      </div>
+    `;
+
+    const infoHtml = `
+      <div class="pagination-info-side">
+        ${pageSizeSelectHtml}
+        <span style="font-size: 0.72rem; color: #64748b;">|</span>
+        <span class="font-mono" style="font-size: 0.74rem; color: #cbd5e1;">Menampilkan <strong class="text-white">${startItem}–${endItem}</strong> dari <strong class="text-cyan">${totalItems}</strong> ${scopeName}</span>
+      </div>
+    `;
+
+    const buttonsHtml = `
+      <div class="pagination-controls-side">
+        <button type="button" class="pagination-btn" ${validPage === 1 ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', 1)" title="Halaman Pertama">«</button>
+        <button type="button" class="pagination-btn" ${validPage === 1 ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', ${validPage - 1})" title="Halaman Sebelumnya">‹</button>
+        
+        ${pages.map(p => {
+          if (p === '...') return `<span class="pagination-ellipsis">...</span>`;
+          return `<button type="button" class="pagination-btn ${p === validPage ? 'active' : ''}" onclick="window.beremApp.handlePageChange('${scopeName}', ${p})">${p}</button>`;
+        }).join('')}
+
+        <button type="button" class="pagination-btn" ${validPage === totalPages ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', ${validPage + 1})" title="Halaman Berikutnya">›</button>
+        <button type="button" class="pagination-btn" ${validPage === totalPages ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', ${totalPages})" title="Halaman Terakhir">»</button>
+      </div>
+    `;
+
+    container.innerHTML = infoHtml + buttonsHtml;
   }
 
   // Update Core KPIs
@@ -450,10 +1230,25 @@ export class BeremUI {
     const barEl = document.getElementById('kpi-progress-bar');
     if (barEl) barEl.style.width = `${completionRate}%`;
 
+    // Header and Sidebar Badges Sync
     const badgeEl = document.getElementById('header-approval-badge');
     if (badgeEl) {
       badgeEl.textContent = pendingApprovalLogs.length;
       badgeEl.style.display = pendingApprovalLogs.length > 0 ? 'inline-flex' : 'none';
+    }
+
+    this.setText('badge-worklogs-count', workLogs.length);
+
+    const sidebarApprovalBadge = document.getElementById('badge-approval-count');
+    if (sidebarApprovalBadge) {
+      sidebarApprovalBadge.textContent = pendingApprovalLogs.length;
+      if (pendingApprovalLogs.length > 0) {
+        sidebarApprovalBadge.classList.add('blink');
+        sidebarApprovalBadge.style.opacity = '1';
+      } else {
+        sidebarApprovalBadge.classList.remove('blink');
+        sidebarApprovalBadge.style.opacity = '0.5';
+      }
     }
   }
 
@@ -475,14 +1270,11 @@ export class BeremUI {
 
       return `
         <tr class="log-row" data-log-id="${log.id}">
-          <td class="font-mono text-cyan">${log.id}</td>
-          <td>
-            <div class="font-semibold text-white">${log.segmentName || 'Ruas Jalan'}</div>
-            <div class="text-xs text-muted">${log.staClaim || '-'}</div>
-          </td>
+          <td><span class="font-mono text-cyan font-bold">${log.id}</span></td>
+          <td><strong class="text-white">${log.segmentName || 'Ruas Jalan'}</strong> <span class="text-xs text-cyan font-mono">(${log.staClaim || '-'})</span></td>
           <td>${categoryBadge}</td>
           <td><span class="text-slate-200 font-medium">${log.teamName || '-'}</span></td>
-          <td class="font-mono">${(log.distanceMeters || 0).toLocaleString('id-ID')} m</td>
+          <td><span class="font-mono text-green">${(log.distanceMeters || 0).toLocaleString('id-ID')} m</span></td>
           <td>${geoIcon}</td>
           <td>${statusBadge}</td>
           <td class="text-right">
@@ -505,11 +1297,18 @@ export class BeremUI {
   }
 
   getCategoryBadge(category) {
-    switch (category) {
-      case 'Potong Rumput': return '<span class="badge badge-cat-grass">🌱 Rumput</span>';
-      case 'Bersih Lumut': return '<span class="badge badge-cat-moss">🧪 Lumut</span>';
-      case 'Angkut Sampah': return '<span class="badge badge-cat-trash">🗑️ Sampah</span>';
-      default: return `<span class="badge badge-neutral">${category}</span>`;
+    const cat = category || 'Potong Rumput';
+    switch (cat) {
+      case 'Potong Rumput':
+        return '<span class="badge badge-emerald font-bold">🌿 Potong Rumput</span>';
+      case 'Cabut Rumput':
+        return '<span class="badge badge-green font-bold">🌱 Cabut Rumput</span>';
+      case 'Bersihkan Lumut':
+      case 'Pembersihan Lumut':
+      case 'Bersih Lumut':
+        return '<span class="badge badge-cyan font-bold">🧼 Bersihkan Lumut</span>';
+      default:
+        return `<span class="badge badge-neutral font-semibold">🛠️ ${cat}</span>`;
     }
   }
 
@@ -561,6 +1360,120 @@ export class BeremUI {
     }
   }
 
+  async openTeamDetailSidePanel(teamId) {
+    console.log("Opening team work log side panel for:", teamId);
+    if (!teamId) return;
+    const panel = document.getElementById('side-panel-team-detail');
+    if (!panel) {
+      console.error("Panel side-panel-team-detail not found in DOM");
+      return;
+    }
+
+    // Close other panels unconditionally so they don't overlap
+    const unifiedPanel = document.getElementById('side-panel-unified');
+    if (unifiedPanel) unifiedPanel.classList.remove('open');
+    const roadPanel = document.getElementById('side-panel-road-detail');
+    if (roadPanel) roadPanel.classList.remove('open');
+
+    try {
+      this.showToast('Memuat log kerja regu...', '⏳');
+      const team = await api.getTeamById(teamId);
+      if (!team) {
+        console.error("Team not found for ID:", teamId);
+        this.showToast('Data regu tidak ditemukan!', '❌');
+        return;
+      }
+
+      this.setText('sp-team-name', `Log Kerja: ${team.name}`);
+      this.setText('sp-team-id', `${team.id} • Pengawas: ${team.supervisor || '-'}`);
+      this.setText('sp-team-supervisor', team.supervisor || '-');
+      this.setText('sp-team-contact', team.contact || '-');
+      this.setText('sp-team-members', `${team.membersCount || 0} Personil`);
+      this.setText('sp-team-specialization', team.specialization || '-');
+      this.setText('sp-team-equipment', team.equipment || '-');
+
+      // Fetch work logs and segments
+      const workLogs = await api.getWorkLogsByTeamId(team.id);
+      const segments = await api.getSegments();
+      const segmentMap = new Map((segments || []).map(s => [s.id, s]));
+
+      const logsContainer = document.getElementById('sp-team-worklogs-container');
+      if (logsContainer) {
+        if (!workLogs || workLogs.length === 0) {
+          logsContainer.innerHTML = `
+            <div style="text-align: center; padding: 28px 16px; background: rgba(15, 23, 42, 0.5); border-radius: 8px; border: 1px dashed rgba(255,255,255,0.12);">
+              <div style="font-size: 2rem; margin-bottom: 8px;">📋</div>
+              <div style="color: #f1f5f9; font-size: 0.85rem; font-weight: 700; margin-bottom: 4px;">Belum Ada Riwayat Log Kerja</div>
+              <div style="color: #94a3b8; font-size: 0.75rem;">Regu ini belum memiliki catatan pengerjaan lapangan yang tersimpan.</div>
+            </div>
+          `;
+        } else {
+          logsContainer.innerHTML = workLogs.map(log => {
+            const isApproved = log.status === 'approved';
+            const isProgress = log.status === 'in_progress';
+            const statusBadge = isApproved 
+              ? '<span class="badge badge-green">✓ Selesai & Valid</span>'
+              : (isProgress ? '<span class="badge badge-amber blink">⚡ Sedang Dikerjakan</span>' : '<span class="badge badge-yellow">⏳ Menunggu Validasi</span>');
+
+            const segment = segmentMap.get(log.segmentId);
+            const roadName = segment ? (segment.name || segment.namaJalan || log.segmentId) : log.segmentId;
+            const categoryBadge = this.getCategoryBadge(log.category);
+            const borderColor = isApproved ? '#10b981' : (isProgress ? '#f59e0b' : '#38bdf8');
+
+            return `
+              <div class="road-log-card" style="border-left: 4px solid ${borderColor}; background: rgba(15, 23, 42, 0.85); padding: 12px; margin-bottom: 10px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                <div class="road-log-header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                  <div class="road-log-title-group" style="display: flex; align-items: center; gap: 6px;">
+                    <span class="font-mono text-cyan font-bold" style="font-size: 0.82rem;">${log.id}</span>
+                    <span class="text-slate-400 font-mono" style="font-size: 0.7rem;">(${log.taskId || '-'})</span>
+                  </div>
+                  ${statusBadge}
+                </div>
+
+                <div style="margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                  <div>${categoryBadge}</div>
+                  <div class="font-mono text-slate-300" style="font-size: 0.75rem; font-weight: 600;">
+                    📏 ${(log.distanceMeters || 0).toLocaleString('id-ID')} m
+                  </div>
+                </div>
+
+                <div style="background: rgba(0,0,0,0.25); padding: 6px 8px; border-radius: 6px; margin-bottom: 6px; font-size: 0.74rem;">
+                  <div style="color: #f8fafc; font-weight: 600; margin-bottom: 2px;">
+                    🛣️ ${roadName}
+                  </div>
+                  <div class="text-slate-400 font-mono" style="font-size: 0.68rem;">
+                    Patok: ${log.staClaim || '-'}
+                  </div>
+                </div>
+
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.7rem; color: #94a3b8; margin-bottom: 6px;">
+                  <span>🕒 ${log.timestamp || log.startTime || '-'}</span>
+                  ${log.verifiedBy ? `<span style="color: #34d399;">✓ ${log.verifiedBy}</span>` : '<span style="color: #f59e0b;">Belum diverifikasi</span>'}
+                </div>
+
+                ${log.remarks ? `
+                  <div style="background: rgba(255,255,255,0.03); border-left: 2px solid #64748b; padding: 4px 8px; border-radius: 4px; font-size: 0.72rem; color: #cbd5e1; font-style: italic; margin-bottom: 8px;">
+                    "${log.remarks}"
+                  </div>
+                ` : ''}
+
+                <button type="button" class="btn-action-primary" style="width: 100%; padding: 6px 10px; font-size: 0.72rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="window.beremApp.openLogDetailModal('${log.id}')">
+                  🔍 Buka Detail Laporan & Slider Foto
+                </button>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      panel.classList.add('open');
+      this.showToast(`Log Kerja ${team.name} dibuka`, '✅');
+    } catch (err) {
+      console.error("Error opening team detail:", err);
+      this.showToast('Terjadi kesalahan sistem!', '❌');
+    }
+  }
+
   async openRoadDetailSidePanel(seg, isLocked = false) {
     if (!seg) return;
     const panel = document.getElementById('side-panel-road-detail');
@@ -569,9 +1482,11 @@ export class BeremUI {
     this.roadDetailLocked = isLocked;
     this.currentInspectedSegId = seg.id;
 
-    // Close unified analytics panel if open
+    // Close other panels if open
     const unifiedPanel = document.getElementById('side-panel-unified');
     if (unifiedPanel) unifiedPanel.classList.remove('open');
+    const teamPanel = document.getElementById('side-panel-team-detail');
+    if (teamPanel) teamPanel.classList.remove('open');
 
     // Query relational data: Team & Work Logs
     const team = await api.getTeamBySegmentId(seg.id) || (seg.teamId ? await api.getTeamById(seg.teamId) : null);
@@ -719,6 +1634,11 @@ export class BeremUI {
               🚜 ${team.equipment || '3x Mesin Rumput, 1x Dump Truck Mini, Rambu K3'}
             </span>
           </div>
+          <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.05);">
+            <button type="button" class="btn-action-primary" style="width: 100%; padding: 8px; font-size: 0.75rem; font-weight: 600;" onclick="window.beremUI.openTeamDetailSidePanel('${team.id}')">
+              📋 Lihat Profil Penuh & Log Kerja Regu
+            </button>
+          </div>
         `;
       } else {
         teamProfileContainer.innerHTML = `
@@ -832,7 +1752,7 @@ export class BeremUI {
     `).join('');
 
     teamSelect.innerHTML = teams.map(t => `
-      <option value="${t.id}">${t.name} - Ketua: ${t.leader} (${t.membersCount} Personel)</option>
+      <option value="${t.id}">${t.name} - Pengawas: ${t.supervisor || t.leader || '-'} (${t.membersCount} Personel)</option>
     `).join('');
 
     const updateFields = () => {
@@ -862,7 +1782,7 @@ export class BeremUI {
     const distanceInput = document.getElementById('petugas-distance');
     const categorySelect = document.getElementById('petugas-category');
 
-    teamSelect.innerHTML = teams.map(t => `<option value="${t.name}">${t.name} (${t.leader})</option>`).join('');
+    teamSelect.innerHTML = teams.map(t => `<option value="${t.name}">${t.name} (${t.supervisor || t.leader || 'Regu'})</option>`).join('');
 
     const refreshTasks = () => {
       const selectedTeam = teamSelect.value;
@@ -1034,9 +1954,9 @@ export class BeremUI {
     if (nameInput) nameInput.value = '';
     if (remarksInput) remarksInput.value = '';
 
-    // Reset activities to Potong Rumput default
+    // Reset activities to default (all 3 activities checked)
     document.querySelectorAll('input[name="adv-activity"]').forEach(cb => {
-      cb.checked = (cb.value === 'Potong Rumput');
+      cb.checked = true;
     });
 
     // Sync satellite button text with active state
@@ -1163,5 +2083,197 @@ export class BeremUI {
       statEl.className = 'badge badge-yellow';
       statEl.textContent = 'Menunggu Titik di Peta';
     }
+  }
+
+  // =========================================================================
+  // ENTERPRISE SYSTEM SETTINGS MODAL
+  // =========================================================================
+
+  async openSettingsModal(settings, segments = [], teams = [], workLogs = []) {
+    const s = settings || {
+      cycles: { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 },
+      colors: { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899' },
+      gis: { lineWeight: 6, defaultBasemap: 'satellite', defaultZoom: 13 },
+      operational: { dailyProductivityMeter: 100, approvalMode: 'manual' }
+    };
+
+    const cycles = s.cycles || {};
+    const colors = s.colors || {};
+    const gis = s.gis || {};
+    const op = s.operational || {};
+
+    const setVal = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== undefined) el.value = val;
+    };
+
+    // Tab 1: Cycles & Colors
+    setVal('setting-fresh-days', cycles.freshDays || 5);
+    setVal('setting-growth-days', cycles.growthDays || 9);
+    setVal('setting-warning-days', cycles.warningDays || 14);
+    setVal('setting-cycle-days', cycles.cycleDays || 15);
+
+    setVal('setting-color-fresh', colors.fresh || '#10b981');
+    setVal('setting-color-growth', colors.growth || '#eab308');
+    setVal('setting-color-warning', colors.warning || '#f97316');
+    setVal('setting-color-overdue', colors.overdue || '#ef4444');
+    setVal('setting-color-hotspot', colors.hotspot || '#ec4899');
+
+    // Tab 2: GIS & Map
+    setVal('setting-line-weight', gis.lineWeight || 6);
+    setVal('setting-default-basemap', gis.defaultBasemap || 'satellite');
+    setVal('setting-default-zoom', gis.defaultZoom || 13);
+
+    // Tab 3: Operational
+    setVal('setting-productivity-target', op.dailyProductivityMeter || 100);
+    setVal('setting-approval-mode', op.approvalMode || 'manual');
+
+    // Tab 4: Storage Health Telemetry
+    const segList = segments && segments.length > 0 ? segments : (window.beremApp?.activeSegments || []);
+    const teamList = teams && teams.length > 0 ? teams : (window.beremApp?.activeTeams || []);
+    const logList = workLogs && workLogs.length > 0 ? workLogs : (window.beremApp?.activeWorkLogs || []);
+    const totalDistM = segList.reduce((sum, seg) => sum + (seg.lengthMeter || 0), 0);
+
+    this.setText('health-stat-segments', `${segList.length} Ruas`);
+    this.setText('health-stat-distance', `${(totalDistM / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km`);
+    this.setText('health-stat-teams', `${teamList.length} Regu`);
+    this.setText('health-stat-logs', `${logList.length} Log`);
+
+    this.setupSettingsTabs();
+    this.updateSettingsPreview();
+
+    // Attach real-time input listeners to update preview bar & road simulator live
+    ['setting-fresh-days', 'setting-growth-days', 'setting-warning-days', 'setting-cycle-days',
+     'setting-color-fresh', 'setting-color-growth', 'setting-color-warning', 'setting-color-overdue',
+     'setting-color-hotspot', 'setting-line-weight', 'setting-productivity-target'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.oninput = () => this.updateSettingsPreview();
+        el.onchange = () => this.updateSettingsPreview();
+      }
+    });
+
+    this.openModal('modal-system-settings');
+  }
+
+  updateSettingsPreview() {
+    const freshDays = parseInt(document.getElementById('setting-fresh-days')?.value) || 5;
+    const growthDays = parseInt(document.getElementById('setting-growth-days')?.value) || 9;
+    const warningDays = parseInt(document.getElementById('setting-warning-days')?.value) || 14;
+    const cycleDays = parseInt(document.getElementById('setting-cycle-days')?.value) || 15;
+
+    const colorFresh = document.getElementById('setting-color-fresh')?.value || '#10b981';
+    const colorGrowth = document.getElementById('setting-color-growth')?.value || '#eab308';
+    const colorWarning = document.getElementById('setting-color-warning')?.value || '#f97316';
+    const colorOverdue = document.getElementById('setting-color-overdue')?.value || '#ef4444';
+    const colorHotspot = document.getElementById('setting-color-hotspot')?.value || '#ec4899';
+    const lineWeight = parseInt(document.getElementById('setting-line-weight')?.value) || 6;
+    const targetProd = parseInt(document.getElementById('setting-productivity-target')?.value) || 100;
+
+    // Dot indicators
+    const dotFresh = document.getElementById('dot-color-fresh');
+    const dotGrowth = document.getElementById('dot-color-growth');
+    const dotWarning = document.getElementById('dot-color-warning');
+    const dotOverdue = document.getElementById('dot-color-overdue');
+    if (dotFresh) dotFresh.style.background = colorFresh;
+    if (dotGrowth) dotGrowth.style.background = colorGrowth;
+    if (dotWarning) dotWarning.style.background = colorWarning;
+    if (dotOverdue) dotOverdue.style.background = colorOverdue;
+
+    // Spectrum Track Slices
+    const sliceFresh = document.getElementById('preview-slice-fresh');
+    const sliceGrowth = document.getElementById('preview-slice-growth');
+    const sliceWarning = document.getElementById('preview-slice-warning');
+    const sliceOverdue = document.getElementById('preview-slice-overdue');
+
+    const totalDaysLabel = document.getElementById('settings-preview-total-days');
+    if (totalDaysLabel) totalDaysLabel.textContent = `Siklus: ${cycleDays} Hari`;
+
+    const lenFresh = Math.max(1, freshDays);
+    const lenGrowth = Math.max(1, growthDays - freshDays);
+    const lenWarning = Math.max(1, warningDays - growthDays);
+    const lenOverdue = Math.max(1, Math.round(cycleDays * 0.35));
+
+    if (sliceFresh) {
+      sliceFresh.style.flex = lenFresh;
+      sliceFresh.style.background = colorFresh;
+      sliceFresh.textContent = `0–${freshDays}h`;
+    }
+    if (sliceGrowth) {
+      sliceGrowth.style.flex = lenGrowth;
+      sliceGrowth.style.background = colorGrowth;
+      sliceGrowth.textContent = `${freshDays + 1}–${growthDays}h`;
+    }
+    if (sliceWarning) {
+      sliceWarning.style.flex = lenWarning;
+      sliceWarning.style.background = colorWarning;
+      sliceWarning.textContent = `${growthDays + 1}–${warningDays}h`;
+    }
+    if (sliceOverdue) {
+      sliceOverdue.style.flex = lenOverdue;
+      sliceOverdue.style.background = colorOverdue;
+      sliceOverdue.textContent = `≥${cycleDays}h`;
+    }
+
+    const staMid = document.getElementById('preview-sta-mid');
+    const staEnd = document.getElementById('preview-sta-end');
+    if (staMid) staMid.textContent = `Hari ${growthDays}`;
+    if (staEnd) staEnd.textContent = `Hari ≥${cycleDays} (Overdue)`;
+
+    // Live Road Polyline Simulator
+    const simWeight = Math.max(3, Math.min(14, lineWeight));
+    this.setText('simulator-line-weight-lbl', `Ketebalan: ${simWeight}px`);
+    this.setText('lbl-color-hotspot', colorHotspot.toUpperCase());
+    this.setText('lbl-kpi-target-sim', `${targetProd} meter/hari`);
+
+    const simFresh = document.getElementById('sim-road-fresh');
+    const simGrowth = document.getElementById('sim-road-growth');
+    const simWarning = document.getElementById('sim-road-warning');
+    const simOverdue = document.getElementById('sim-road-overdue');
+    const simHotspot = document.getElementById('sim-road-hotspot');
+
+    if (simFresh) {
+      simFresh.style.height = `${simWeight}px`;
+      simFresh.style.background = colorFresh;
+      simFresh.style.boxShadow = `0 0 10px ${colorFresh}99`;
+    }
+    if (simGrowth) {
+      simGrowth.style.height = `${simWeight}px`;
+      simGrowth.style.background = colorGrowth;
+      simGrowth.style.boxShadow = `0 0 10px ${colorGrowth}99`;
+    }
+    if (simWarning) {
+      simWarning.style.height = `${simWeight}px`;
+      simWarning.style.background = colorWarning;
+      simWarning.style.boxShadow = `0 0 10px ${colorWarning}99`;
+    }
+    if (simOverdue) {
+      simOverdue.style.height = `${simWeight}px`;
+      simOverdue.style.background = colorOverdue;
+      simOverdue.style.boxShadow = `0 0 10px ${colorOverdue}99`;
+    }
+    if (simHotspot) {
+      simHotspot.style.height = `${simWeight + 2}px`;
+      simHotspot.style.background = `repeating-linear-gradient(45deg, ${colorHotspot}, ${colorHotspot} 8px, #831843 8px, #831843 16px)`;
+      simHotspot.style.boxShadow = `0 0 12px ${colorHotspot}cc`;
+    }
+  }
+
+  setupSettingsTabs() {
+    const tabs = document.querySelectorAll('.btn-settings-nav-item, .btn-settings-tab');
+    const panes = document.querySelectorAll('.settings-tab-pane');
+
+    tabs.forEach(tab => {
+      tab.onclick = (e) => {
+        e.preventDefault();
+        const targetId = tab.getAttribute('data-settings-tab');
+        tabs.forEach(t => t.classList.remove('active'));
+        panes.forEach(p => p.classList.remove('active'));
+
+        tab.classList.add('active');
+        const targetPane = document.getElementById(targetId);
+        if (targetPane) targetPane.classList.add('active');
+      };
+    });
   }
 }

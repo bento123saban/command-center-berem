@@ -15,23 +15,70 @@
       "supervisor": "Ir. Hendra Saputra, ST",
       "lastUpdate": "2026-08-25 11:00:00",
       "coordinates": [
-        [-3.659896, 128.189226],
-        [-3.659718, 128.188805],
-        [-3.659715, 128.188799],
-        [-3.659592, 128.188843],
-        [-3.659497, 128.188896],
-        [-3.659371, 128.188987],
-        [-3.659359, 128.188999]
+        [
+          -3.659896,
+          128.189226
+        ],
+        [
+          -3.659718,
+          128.188805
+        ],
+        [
+          -3.659715,
+          128.188799
+        ],
+        [
+          -3.659592,
+          128.188843
+        ],
+        [
+          -3.659497,
+          128.188896
+        ],
+        [
+          -3.659371,
+          128.188987
+        ],
+        [
+          -3.659359,
+          128.188999
+        ]
       ],
       "waypoints": [
-        [-3.659896, 128.189226],
-        [-3.659592, 128.188843],
-        [-3.659359, 128.188999]
+        [
+          -3.659896,
+          128.189226
+        ],
+        [
+          -3.659592,
+          128.188843
+        ],
+        [
+          -3.659359,
+          128.188999
+        ]
       ],
       "waypointNodes": [
-        { "no": 1, "lat": -3.659896, "lng": 128.189226, "label": "Titik Awal (Inlet Jembatan)", "isStart": true },
-        { "no": 2, "lat": -3.659592, "lng": 128.188843, "label": "Titik Penanda 2 (Bahu Tengah)" },
-        { "no": 3, "lat": -3.659359, "lng": 128.188999, "label": "Titik Akhir (STA 00+097)", "isEnd": true }
+        {
+          "no": 1,
+          "lat": -3.659896,
+          "lng": 128.189226,
+          "label": "Titik Awal (Inlet Jembatan)",
+          "isStart": true
+        },
+        {
+          "no": 2,
+          "lat": -3.659592,
+          "lng": 128.188843,
+          "label": "Titik Penanda 2 (Bahu Tengah)"
+        },
+        {
+          "no": 3,
+          "lat": -3.659359,
+          "lng": 128.188999,
+          "label": "Titik Akhir (STA 00+097)",
+          "isEnd": true
+        }
       ],
       "beforePhoto": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16' font-weight='bold'>[BEFORE] Rumput Liar 40cm</text><text x='30' y='80' fill='%2394a3b8' font-size='12'>STA 00+000 s/d 00+097</text></svg>",
       "afterPhoto": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16' font-weight='bold'>[AFTER] Bersih Tuntas & Rapi</text><text x='30' y='80' fill='%2394a3b8' font-size='12'>Verifikasi Selesai QA/QC</text></svg>"
@@ -82,7 +129,7 @@
       "contact": "0812-4411-0004",
       "membersCount": 8,
       "equipment": "3x Mesin Rumput, 1x Mobil Pickup Operasional",
-      "specialization": "Normalisasi Bahu Jalan & Drainase",
+      "specialization": "Pembersihan Bahu Jalan & Berem",
       "status": "active",
       "assignedSegment": "-",
       "completedKm": 0.0
@@ -133,7 +180,7 @@
       "teamId": "TEAM-001",
       "teamName": "Regu Merah Putih",
       "supervisor": "Ir. Hendra Saputra, ST",
-      "category": "Bersih Saluran Drainase",
+      "category": "Cabut Rumput",
       "staClaim": "STA 00+000 - STA 00+050",
       "distanceMeters": 50,
       "status": "approved",
