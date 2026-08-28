@@ -28,6 +28,13 @@ class BeremEnterpriseApp {
   async init() {
     console.log("🚀 Menginisialisasi Enterprise Command Center Perawatan Berem...");
 
+    // 0. Register Enterprise GIS Tile Cache Service Worker (0ms Tile Reload & Offline Support)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => console.log("⚡ Enterprise GIS Tile Cache Service Worker Terpasang!"))
+        .catch(err => console.warn("ServiceWorker registration:", err));
+    }
+
     // 1. Initialize UI with view change listener
     this.ui.init((viewId) => this.handleViewChanged(viewId));
 
@@ -184,12 +191,31 @@ class BeremEnterpriseApp {
     window.beremApp = this;
     window.beremUI = this.ui;
 
-    // Search Input in GIS Header
+    // Search Input in GIS Header with Integrated Inline Clear Button
     const searchInput = document.getElementById('search-input');
+    const searchClearBtn = document.getElementById('btn-search-clear');
+
     if (searchInput) {
+      const toggleClearBtn = () => {
+        if (searchClearBtn) {
+          searchClearBtn.style.display = searchInput.value.trim().length > 0 ? 'inline-flex' : 'none';
+        }
+      };
+
       searchInput.addEventListener('input', (e) => {
+        toggleClearBtn();
         this.filterEngine.setFilter('keyword', e.target.value);
       });
+
+      if (searchClearBtn) {
+        searchClearBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          searchInput.value = '';
+          toggleClearBtn();
+          this.filterEngine.setFilter('keyword', '');
+          searchInput.focus();
+        });
+      }
     }
 
     // Database Grid Search
@@ -228,38 +254,6 @@ class BeremEnterpriseApp {
     if (filterDateStart) filterDateStart.addEventListener('change', (e) => this.filterEngine.setFilter('dateStart', e.target.value));
     if (filterDateEnd) filterDateEnd.addEventListener('change', (e) => this.filterEngine.setFilter('dateEnd', e.target.value));
     if (filterResetBtn) filterResetBtn.addEventListener('click', () => window.beremFilter.clearAll());
-
-    // Spatial Map Controls
-    const btnFitBounds = document.getElementById('btn-fit-bounds');
-    const btnDrawBounds = document.getElementById('btn-draw-bounds');
-    const btnClearBounds = document.getElementById('btn-clear-bounds');
-
-    if (btnFitBounds) {
-      btnFitBounds.addEventListener('click', () => {
-        this.map.fitAllBounds();
-        this.ui.showToast("🎯 Peta dipusatkan ke seluruh 20 ruas jalan", "info");
-      });
-    }
-
-    if (btnDrawBounds) {
-      btnDrawBounds.addEventListener('click', () => {
-        const isDrawing = !this.map.isDrawingBoundingBox;
-        this.map.setDrawingBoundingMode(isDrawing);
-        btnDrawBounds.classList.toggle('active', isDrawing);
-        if (isDrawing) {
-          this.ui.showToast("Klik & drag di peta untuk membuat kotak area filter", "info");
-        }
-      });
-    }
-
-    if (btnClearBounds) {
-      btnClearBounds.addEventListener('click', () => {
-        this.map.clearBoundingFilter();
-        this.map.setDrawingBoundingMode(false);
-        if (btnDrawBounds) btnDrawBounds.classList.remove('active');
-        this.ui.showToast("Filter Area Spasial Dihapus", "info");
-      });
-    }
 
     // Admin Task Assignment Form Submit
     const assignForm = document.getElementById('form-task-assign');
@@ -320,6 +314,33 @@ class BeremEnterpriseApp {
         const staStart = "STA 00+000";
         const staEnd = `STA 00+${String(Math.round(distanceMeter)).padStart(3, '0')}`;
 
+        // Build standard GeoJSON LineString Feature (100% Offline & Stored Locally)
+        const geojson = {
+          type: "Feature",
+          properties: {
+            name,
+            staStart,
+            staEnd,
+            lengthMeter: Math.round(distanceMeter),
+            category: primaryCat,
+            activities: checkedActs
+          },
+          geometry: {
+            type: "LineString",
+            coordinates: coords.map(([lat, lng]) => [Number(lng.toFixed(6)), Number(lat.toFixed(6))])
+          }
+        };
+
+        // Build structured list of every selected point clicked by user
+        const waypointNodes = this.ui.advPoints.map((pt, idx) => ({
+          no: idx + 1,
+          lat: Number(pt[0].toFixed(6)),
+          lng: Number(pt[1].toFixed(6)),
+          label: idx === 0 ? 'Titik Awal (STA 00+000)' : (idx === this.ui.advPoints.length - 1 ? `Titik Akhir (${staEnd})` : `Titik Penanda ${idx + 1}`),
+          isStart: idx === 0,
+          isEnd: idx === this.ui.advPoints.length - 1
+        }));
+
         await api.createSegment({
           name,
           staStart,
@@ -328,11 +349,17 @@ class BeremEnterpriseApp {
           category: primaryCat,
           activities: checkedActs,
           remarks: remarks || `Kegiatan: ${checkedActs.join(', ')}`,
-          coordinates: coords
+          coordinates: coords, // Full OSRM physical curve polyline coordinates
+          waypoints: this.ui.advPoints, // Raw array of clicked [lat, lng] points
+          waypointNodes: waypointNodes, // Detailed structured array of all clicked points
+          clickedPointsCount: this.ui.advPoints.length,
+          geojson: geojson, // OGC GeoJSON Feature representation
+          geometryType: "LineString",
+          isOfflineGeometrySaved: true
         });
 
         this.ui.closeModal('modal-new-segment');
-        this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m) berhasil ditambahkan ke Web GIS!`, 'success');
+        this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m) & ${this.ui.advPoints.length} titik koordinat berhasil disimpan permanen!`, 'success');
       });
     }
 
@@ -386,13 +413,20 @@ class BeremEnterpriseApp {
     const searchInput = document.getElementById('search-input');
     const dbSearchInput = document.getElementById('db-search-input');
 
+    const searchClearBtn = document.getElementById('btn-search-clear');
+
     if (filterTeam) filterTeam.value = this.filterEngine.filters.team;
     if (filterCategory) filterCategory.value = this.filterEngine.filters.category;
     if (filterStatus) filterStatus.value = this.filterEngine.filters.status;
     if (filterDateStart) filterDateStart.value = this.filterEngine.filters.dateStart;
     if (filterDateEnd) filterDateEnd.value = this.filterEngine.filters.dateEnd;
-    if (searchInput) searchInput.value = this.filterEngine.filters.keyword;
-    if (dbSearchInput) dbSearchInput.value = this.filterEngine.filters.keyword;
+    if (searchInput) {
+      searchInput.value = this.filterEngine.filters.keyword || '';
+      if (searchClearBtn) {
+        searchClearBtn.style.display = searchInput.value.trim().length > 0 ? 'inline-flex' : 'none';
+      }
+    }
+    if (dbSearchInput) dbSearchInput.value = this.filterEngine.filters.keyword || '';
   }
 
   async handlePetugasGeofencingCheck() {

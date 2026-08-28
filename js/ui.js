@@ -15,6 +15,9 @@ export class BeremUI {
 
     // Advanced Linear Segment Creator Mini-GIS State
     this.advMiniMap = null;
+    this.advBaseSatellite = null;
+    this.advBaseOsm = null;
+    this.advCurrentBasemap = 'satellite';
     this.advPoints = [];
     this.advMarkersLayer = null;
     this.advPolylineLayer = null;
@@ -35,33 +38,22 @@ export class BeremUI {
   setupPopUpSidePanels() {
     const panelUnified = document.getElementById('side-panel-unified');
     const btnClose = document.getElementById('btn-close-unified-panel');
-    const btnTabKpi = document.getElementById('btn-tab-kpi');
-    const btnTabAnalytics = document.getElementById('btn-tab-analytics');
-    const headerTabKpi = document.getElementById('header-tab-kpi');
-    const headerTabAnalytics = document.getElementById('header-tab-analytics');
+    const btnTabUnified = document.getElementById('btn-tab-unified');
 
-    const tabContentKpi = document.getElementById('tab-content-kpi');
-    const tabContentAnalytics = document.getElementById('tab-content-analytics');
+    const togglePanel = () => {
+      if (!panelUnified) return;
+      const isOpen = panelUnified.classList.contains('open');
 
-    let activeTab = null;
-
-    const setTab = (tabName) => {
-      activeTab = tabName;
-      if (tabName === 'kpi') {
-        tabContentKpi?.classList.add('active');
-        tabContentAnalytics?.classList.remove('active');
-        btnTabKpi?.classList.add('active');
-        btnTabAnalytics?.classList.remove('active');
-        headerTabKpi?.classList.add('active');
-        headerTabAnalytics?.classList.remove('active');
+      if (isOpen) {
+        panelUnified.classList.remove('open');
+        btnTabUnified?.classList.remove('active');
       } else {
-        tabContentAnalytics?.classList.add('active');
-        tabContentKpi?.classList.remove('active');
-        btnTabAnalytics?.classList.add('active');
-        btnTabKpi?.classList.remove('active');
-        headerTabAnalytics?.classList.add('active');
-        headerTabKpi?.classList.remove('active');
+        // Close road detail panel if open
+        this.closeRoadDetailSidePanel();
+        panelUnified.classList.add('open');
+        btnTabUnified?.classList.add('active');
       }
+
       if (window.beremApp?.map) {
         window.beremApp.map.triggerInvalidateSequence();
       }
@@ -69,37 +61,16 @@ export class BeremUI {
 
     const closePanel = () => {
       panelUnified?.classList.remove('open');
-      btnTabKpi?.classList.remove('active');
-      btnTabAnalytics?.classList.remove('active');
-      activeTab = null;
+      btnTabUnified?.classList.remove('active');
       if (window.beremApp?.map) {
         window.beremApp.map.triggerInvalidateSequence();
       }
     };
 
-    const togglePanelTab = (tabName) => {
-      if (!panelUnified) return;
-      const isOpen = panelUnified.classList.contains('open');
-
-      if (isOpen && activeTab === tabName) {
-        // Close and hide if clicking the currently active open tab
-        closePanel();
-      } else {
-        // Open panel and switch to the requested tab
-        panelUnified.classList.add('open');
-        setTab(tabName);
-      }
-    };
-
-    if (btnTabKpi) btnTabKpi.addEventListener('click', () => togglePanelTab('kpi'));
-    if (btnTabAnalytics) btnTabAnalytics.addEventListener('click', () => togglePanelTab('analytics'));
-
-    if (headerTabKpi) headerTabKpi.addEventListener('click', () => setTab('kpi'));
-    if (headerTabAnalytics) headerTabAnalytics.addEventListener('click', () => setTab('analytics'));
-
+    if (btnTabUnified) btnTabUnified.addEventListener('click', togglePanel);
     if (btnClose) btnClose.addEventListener('click', closePanel);
 
-    this.toggleSidePanelTab = togglePanelTab;
+    this.toggleSidePanel = togglePanel;
     this.closeSidePanel = closePanel;
   }
 
@@ -590,7 +561,7 @@ export class BeremUI {
     }
   }
 
-  openRoadDetailSidePanel(seg, isLocked = false) {
+  async openRoadDetailSidePanel(seg, isLocked = false) {
     if (!seg) return;
     const panel = document.getElementById('side-panel-road-detail');
     if (!panel) return;
@@ -602,24 +573,163 @@ export class BeremUI {
     const unifiedPanel = document.getElementById('side-panel-unified');
     if (unifiedPanel) unifiedPanel.classList.remove('open');
 
-    // Populate data
+    // Query relational data: Team & Work Logs
+    const team = await api.getTeamBySegmentId(seg.id) || (seg.teamId ? await api.getTeamById(seg.teamId) : null);
+    const workLogs = await api.getWorkLogsBySegmentId(seg.id);
+
+    // 1. Header & ID
     this.setText('sp-detail-id', seg.id);
-    this.setText('sp-detail-name', seg.name);
-    this.setText('sp-detail-roadname', seg.roadName || seg.name);
-    
     const statusEl = document.getElementById('sp-detail-status');
     if (statusEl) {
       statusEl.outerHTML = `<span id="sp-detail-status">${this.getLogStatusBadge(seg.status)}</span>`;
     }
 
+    // 2. Hero Information
+    this.setText('sp-detail-name', seg.name);
+    this.setText('sp-detail-roadname', seg.roadName || seg.name);
     this.setText('sp-detail-sta', `${seg.staStart} ➔ ${seg.staEnd}`);
     const kmText = (seg.lengthMeter / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
     this.setText('sp-detail-length', `${seg.lengthMeter.toLocaleString('id-ID')} m (${kmText} km)`);
-    this.setText('sp-detail-team', seg.assignedTo || 'Belum Ditugaskan');
-    this.setText('sp-detail-updated', seg.lastUpdate || '-');
-    this.setText('sp-detail-remarks', seg.remarks || 'Kondisi bahu jalan siap pemeliharaan rutin.');
+    
+    // Team & Supervisor Info
+    const teamName = team ? team.name : (seg.assignedTo || 'Belum Ditugaskan');
+    const teamId = team ? team.id : (seg.teamId || '-');
+    const supervisorName = team ? team.supervisor : (seg.supervisor || 'Belum Ditentukan');
+    const supervisorContact = team ? `📞 ${team.contact}` : '📞 -';
 
-    // Render activities
+    this.setText('sp-detail-team', teamName);
+    this.setText('sp-detail-team-id', teamId);
+    this.setText('sp-detail-supervisor', supervisorName);
+    this.setText('sp-detail-supervisor-contact', supervisorContact);
+    this.setText('sp-detail-updated', seg.lastUpdate || '-');
+    this.setText('sp-detail-category', `🌿 ${seg.category || 'Potong Rumput'}`);
+    this.setText('sp-detail-remarks', seg.remarks || 'Kondisi bahu jalan siap pemeliharaan rutin sesuai standar teknis.');
+
+    // 3. Tab Counts
+    this.setText('sp-tab-count-logs', workLogs.length);
+    const waypoints = seg.waypointNodes || (seg.waypoints && seg.waypoints.map((pt, idx) => ({
+      no: idx + 1,
+      lat: pt[0],
+      lng: pt[1],
+      label: idx === 0 ? 'Titik Awal' : (idx === seg.waypoints.length - 1 ? 'Titik Akhir' : `Titik ${idx + 1}`)
+    }))) || [];
+    this.setText('sp-tab-count-wp', waypoints.length);
+
+    // 4. Render Tab 1: Riwayat Pengerjaan (Work Logs Timeline)
+    const logsContainer = document.getElementById('sp-detail-worklogs-container');
+    if (logsContainer) {
+      if (workLogs.length > 0) {
+        logsContainer.innerHTML = workLogs.map(log => {
+          const isApproved = log.status === 'approved';
+          const statusBadge = isApproved 
+            ? '<span class="badge badge-green">✨ Tervalidasi QA/QC</span>'
+            : (log.status === 'pending_approval' ? '<span class="badge badge-amber">⏳ Menunggu Verifikasi</span>' : '<span class="badge badge-cyan">⚡ Dalam Pengerjaan</span>');
+          
+          return `
+            <div class="road-log-card" style="border-left-color: ${isApproved ? '#10b981' : '#f59e0b'};">
+              <div class="road-log-header">
+                <div class="road-log-title-group">
+                  <span class="font-mono text-cyan font-bold" style="font-size: 0.75rem;">${log.id}</span>
+                  <span class="text-slate-400" style="font-size: 0.65rem;">(${log.taskId || 'TSK-Auto'})</span>
+                </div>
+                ${statusBadge}
+              </div>
+              <div class="road-log-meta">
+                <span class="font-semibold text-white">🌿 ${log.category || 'Pemeliharaan'}</span>
+                <span class="font-mono text-slate-300">📏 ${log.distanceMeters || seg.lengthMeter} m (${log.staClaim || seg.staStart + ' - ' + seg.staEnd})</span>
+              </div>
+              <div class="road-log-meta">
+                <span class="text-slate-400">👷 ${log.teamName || teamName}</span>
+                <span class="font-mono text-slate-400">🕒 ${log.timestamp || log.startTime || '-'}</span>
+              </div>
+              ${log.remarks ? `<div class="road-log-remarks">${log.remarks}</div>` : ''}
+              <div class="road-log-verifier">
+                <span>🛡️ ${log.verifiedBy && log.verifiedBy !== '-' ? log.verifiedBy : (supervisorName ? `Pengawas: ${supervisorName}` : 'Inspeksi Lapangan')}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        logsContainer.innerHTML = `
+          <div style="text-align: center; padding: 24px 12px; background: rgba(15, 23, 42, 0.5); border-radius: 8px; border: 1px dashed rgba(255,255,255,0.1);">
+            <div style="font-size: 1.8rem; margin-bottom: 6px;">📋</div>
+            <div style="color: #94a3b8; font-size: 0.78rem; font-weight: 600; margin-bottom: 8px;">Belum Ada Riwayat Log Pengerjaan</div>
+            <button type="button" class="btn-action-emerald" style="padding: 6px 14px; font-size: 0.72rem;" onclick="window.beremUI.closeRoadDetailSidePanel(); window.beremUI.openAssignModal('${seg.id}');">
+              ➕ Terbitkan Penugasan Pertama
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    // 5. Render Tab 2: Titik Pin GPS (Waypoints)
+    const wpListEl = document.getElementById('sp-detail-waypoints-list');
+    if (wpListEl) {
+      if (waypoints.length > 0) {
+        wpListEl.innerHTML = waypoints.map(w => `
+          <div class="waypoint-item-card">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="badge ${w.isStart ? 'badge-green' : (w.isEnd ? 'badge-red' : 'badge-cyan')}" style="font-size: 0.62rem; padding: 2px 6px;">
+                #${w.no} ${w.isStart ? 'AWAL' : (w.isEnd ? 'AKHIR' : 'PIN')}
+              </span>
+              <span style="color: #f1f5f9; font-weight: 600; font-size: 0.72rem;">${w.label || `Titik ${w.no}`}</span>
+            </div>
+            <span class="font-mono text-cyan" style="font-size: 0.68rem; background: rgba(0,0,0,0.3); padding: 2px 6px; border-radius: 4px;">
+              ${Number(w.lat).toFixed(5)}, ${Number(w.lng).toFixed(5)}
+            </span>
+          </div>
+        `).join('');
+      } else {
+        wpListEl.innerHTML = `
+          <div style="text-align: center; padding: 16px; color: #64748b; font-size: 0.74rem;">
+            Tidak ada data pin waypoint tersimpan untuk segmen ini.
+          </div>
+        `;
+      }
+    }
+
+    // 6. Render Tab 3: Profil Tim & Pengawas
+    const teamProfileContainer = document.getElementById('sp-detail-team-profile-container');
+    if (teamProfileContainer) {
+      if (team) {
+        teamProfileContainer.innerHTML = `
+          <div class="team-profile-row">
+            <span class="text-xs text-muted">ID Regu & Nama</span>
+            <span class="text-xs font-bold text-cyan font-mono">${team.id} • ${team.name}</span>
+          </div>
+          <div class="team-profile-row">
+            <span class="text-xs text-muted">Pengawas / Korlap</span>
+            <span class="text-xs font-bold text-amber">${team.supervisor || supervisorName}</span>
+          </div>
+          <div class="team-profile-row">
+            <span class="text-xs text-muted">Kontak Hotline</span>
+            <span class="text-xs font-mono text-white">${team.contact || '-'}</span>
+          </div>
+          <div class="team-profile-row">
+            <span class="text-xs text-muted">Kekuatan Personil</span>
+            <span class="text-xs font-bold text-green">${team.membersCount || 6} Personil Lapangan</span>
+          </div>
+          <div class="team-profile-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
+            <span class="text-xs text-muted">Spesialisasi & Zona</span>
+            <span class="text-xs text-slate-200">${team.specialization || 'Pemeliharaan Rutin Koridor Berem'}</span>
+          </div>
+          <div class="team-profile-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none;">
+            <span class="text-xs text-muted">Alat & Armada Kerja</span>
+            <span class="text-xs text-slate-300" style="background: rgba(3,7,18,0.6); padding: 6px 8px; border-radius: 6px; width: 100%; border: 1px solid rgba(255,255,255,0.05);">
+              🚜 ${team.equipment || '3x Mesin Rumput, 1x Dump Truck Mini, Rambu K3'}
+            </span>
+          </div>
+        `;
+      } else {
+        teamProfileContainer.innerHTML = `
+          <div style="text-align: center; padding: 20px; color: #94a3b8; font-size: 0.76rem;">
+            Ruas ini belum memiliki tim atau pengawas yang ditugaskan secara spesifik.
+          </div>
+        `;
+      }
+    }
+
+    // 7. Render Tab 4: Activities & Photo Slider
     const actsContainer = document.getElementById('sp-detail-activities');
     if (actsContainer) {
       const acts = seg.activities && seg.activities.length > 0 
@@ -628,13 +738,15 @@ export class BeremUI {
       actsContainer.innerHTML = acts.map(act => `<span class="badge badge-emerald">🌿 ${act}</span>`).join('');
     }
 
-    // Render photo slider
     const sliderContainer = document.getElementById('sp-detail-slider-container');
     if (sliderContainer) {
       sliderContainer.innerHTML = this.createInteractiveSliderHTML(seg.beforePhoto, seg.afterPhoto, 190);
     }
 
-    // Connect Focus and Assign buttons
+    // 8. Setup Inner Tab Switching
+    this.setupRoadDetailTabEvents();
+
+    // 9. Connect Focus and Assign buttons
     const btnFocus = document.getElementById('btn-sp-focus-map');
     if (btnFocus) {
       btnFocus.onclick = () => {
@@ -653,6 +765,34 @@ export class BeremUI {
     }
 
     panel.classList.add('open');
+  }
+
+  setupRoadDetailTabEvents() {
+    const tabButtons = document.querySelectorAll('.btn-road-tab');
+    tabButtons.forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        const targetTab = btn.dataset.roadTab;
+        if (!targetTab) return;
+
+        // Update active tab button
+        tabButtons.forEach(b => b.classList.toggle('active', b === btn));
+
+        // Switch pane
+        const panes = {
+          'history': document.getElementById('road-tab-pane-history'),
+          'waypoints': document.getElementById('road-tab-pane-waypoints'),
+          'team': document.getElementById('road-tab-pane-team'),
+          'photos': document.getElementById('road-tab-pane-photos')
+        };
+
+        Object.keys(panes).forEach(key => {
+          if (panes[key]) {
+            panes[key].style.display = (key === targetTab) ? 'flex' : 'none';
+          }
+        });
+      };
+    });
   }
 
   lockRoadDetailSidePanel() {
@@ -792,9 +932,11 @@ export class BeremUI {
   // ==========================================================================
 
   setupAdvSegmentModalEvents() {
+    const btnSatellite = document.getElementById('btn-adv-map-satellite');
     const btnUndo = document.getElementById('btn-adv-map-undo');
     const btnClear = document.getElementById('btn-adv-map-clear');
 
+    if (btnSatellite) btnSatellite.addEventListener('click', () => this.toggleAdvSatelliteView());
     if (btnUndo) btnUndo.addEventListener('click', () => this.undoAdvPoint());
     if (btnClear) btnClear.addEventListener('click', () => this.clearAdvMiniMap());
   }
@@ -811,11 +953,27 @@ export class BeremUI {
         attributionControl: false
       });
 
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        maxZoom: 20,
-        subdomains: 'abcd',
-        attribution: '&copy; CartoDB'
-      }).addTo(this.advMiniMap);
+      // 1. Basemap Tile Layers (Zero-DOM-Destroy Opacity Switching & Persistent Cache)
+      this.advBaseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        keepBuffer: 12,
+        updateWhenIdle: false,
+        updateWhenZooming: true,
+        attribution: '&copy; Esri World Imagery'
+      });
+
+      this.advBaseOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        keepBuffer: 12,
+        updateWhenIdle: false,
+        updateWhenZooming: true,
+        attribution: '&copy; OpenStreetMap contributors'
+      });
+
+      // Mount both layers permanently to map so tile DOM elements are NEVER destroyed when switching
+      this.advBaseSatellite.addTo(this.advMiniMap).setOpacity(1);
+      this.advBaseOsm.addTo(this.advMiniMap).setOpacity(0);
+      this.advCurrentBasemap = 'satellite';
 
       this.advPolylineLayer = L.layerGroup().addTo(this.advMiniMap);
       this.advMarkersLayer = L.layerGroup().addTo(this.advMiniMap);
@@ -839,6 +997,36 @@ export class BeremUI {
     }
   }
 
+  toggleAdvSatelliteView() {
+    if (!this.advMiniMap || !this.advBaseSatellite || !this.advBaseOsm) return;
+
+    const btn = document.getElementById('btn-adv-map-satellite');
+
+    if (this.advCurrentBasemap === 'satellite') {
+      // Transition: Satellite -> OSM
+      this.advBaseSatellite.setOpacity(0);
+      this.advBaseOsm.setOpacity(1);
+      this.advBaseOsm.bringToBack();
+      this.advCurrentBasemap = 'osm';
+      if (btn) {
+        btn.innerHTML = '🛰️ Satelit';
+        btn.classList.remove('active');
+      }
+      this.showToast('Mode Tampilan OpenStreetMap Aktif', 'info');
+    } else {
+      // Transition: OSM -> Satellite
+      this.advBaseOsm.setOpacity(0);
+      this.advBaseSatellite.setOpacity(1);
+      this.advBaseSatellite.bringToBack();
+      this.advCurrentBasemap = 'satellite';
+      if (btn) {
+        btn.innerHTML = '🗺️ OSM';
+        btn.classList.add('active');
+      }
+      this.showToast('Mode Tampilan Satelit Esri Aktif', 'info');
+    }
+  }
+
   openAddSegmentModal() {
     // Reset form fields
     const nameInput = document.getElementById('adv-seg-name');
@@ -850,6 +1038,18 @@ export class BeremUI {
     document.querySelectorAll('input[name="adv-activity"]').forEach(cb => {
       cb.checked = (cb.value === 'Potong Rumput');
     });
+
+    // Sync satellite button text with active state
+    const btnSatellite = document.getElementById('btn-adv-map-satellite');
+    if (btnSatellite) {
+      if (this.advCurrentBasemap === 'satellite') {
+        btnSatellite.innerHTML = '🗺️ OSM';
+        btnSatellite.classList.add('active');
+      } else {
+        btnSatellite.innerHTML = '🛰️ Satelit';
+        btnSatellite.classList.remove('active');
+      }
+    }
 
     this.clearAdvMiniMap();
     this.openModal('modal-new-segment');

@@ -169,6 +169,7 @@
                   <div class="unified-search-filter-bar">
                     <span class="unified-search-icon">🔍</span>
                     <input type="text" id="search-input" placeholder="Cari ruas, patok STA (mis: STA 00+380), regu...">
+                    <button type="button" class="btn-search-clear-inline" id="btn-search-clear" title="Hapus teks pencarian" style="display:none;">✕</button>
                     <button type="button" class="btn-integrated-filter" id="btn-toggle-filter" title="Buka Pengaturan Filter Lanjutan">
                       <span class="filter-icon">⚙️</span>
                       <span class="filter-text">Filter</span>
@@ -178,31 +179,33 @@
                 </div>
               </div>
 
-              <!-- Right Dock: Combined Tab Switcher Button Group -->
+              <!-- Right Dock: Combined Zoom Controls, Basemap Suite, and Side Panel Tabs -->
               <div class="dock-group-right">
-                <div class="dock-panel-tab-group">
-                  <button type="button" class="btn-dock-tab" id="btn-tab-kpi" data-panel-tab="kpi" title="Buka / Tutup Target & Live Log">
-                    <span>📊 Target & Live Log</span>
-                    <span class="badge badge-green" id="kpi-completion-rate-pill">0%</span>
+                <!-- Unified Map Controls Pill: Zoom In/Out + Basemap Switcher -->
+                <div class="dock-map-controls-group">
+                  <button type="button" class="btn-dock-zoom" id="btn-map-zoom-in" title="Perbesar Peta (Zoom In)">
+                    ＋
                   </button>
-                  <button type="button" class="btn-dock-tab" id="btn-tab-analytics" data-panel-tab="analytics" title="Buka / Tutup Analisis Status & Kinerja">
-                    <span>📈 Analisis Status</span>
+                  <button type="button" class="btn-dock-zoom" id="btn-map-zoom-out" title="Perkecil Peta (Zoom Out)">
+                    －
+                  </button>
+                  <div class="dock-divider"></div>
+                  <button type="button" class="btn-dock-basemap active" id="btn-basemap-satellite" data-basemap="satellite" title="Citra Satelit Esri (Default)">
+                    🛰️ Satelit
+                  </button>
+                  <button type="button" class="btn-dock-basemap" id="btn-basemap-osm" data-basemap="osm" title="OpenStreetMap Standar">
+                    🗺️ OSM
+                  </button>
+                </div>
+
+                <!-- Single Unified Target & Analytics Dock Button -->
+                <div class="dock-panel-tab-group">
+                  <button type="button" class="btn-dock-tab" id="btn-tab-unified" title="Buka / Tutup Panel Target & Analisis Status">
+                    <span>📊 Target & Analisis Status</span>
+                    <span class="badge badge-green" id="kpi-completion-rate-pill">0%</span>
                   </button>
                 </div>
               </div>
-            </div>
-
-            <!-- Floating Bottom Bar -->
-            <div class="map-floating-bottom-bar">
-              <button type="button" class="btn-map-control" id="btn-fit-bounds" title="Pusatkan peta ke seluruh 20 ruas jalan">
-                🎯 Fit Semua Ruas
-              </button>
-              <button type="button" class="btn-map-control" id="btn-draw-bounds" title="Gambar kotak di peta untuk mengisolasi data di area tertentu">
-                📐 Filter Area Spasial
-              </button>
-              <button type="button" class="btn-map-control" id="btn-clear-bounds" title="Reset filter area spasial">
-                ✕ Reset Area
-              </button>
             </div>
 
             <!-- Floating Legend -->
@@ -224,207 +227,220 @@
           </div>
 
           <!-- =================================================================
-               POP-UP SIDE PANEL KANAN TERPADU: TARGET & ANALISIS
+               POP-UP SIDE PANEL KANAN TERPADU: TARGET & ANALISIS STATUS
                ================================================================= -->
-          <aside class="side-panel-drawer drawer-right" id="side-panel-unified">
-            <div class="side-panel-header">
-              <div class="panel-header-tab-bar">
-                <button type="button" class="btn-panel-header-tab active" id="header-tab-kpi" data-target-tab="kpi">
-                  📊 Target & Capaian
-                </button>
-                <button type="button" class="btn-panel-header-tab" id="header-tab-analytics" data-target-tab="analytics">
-                  📈 Analisis Status
-                </button>
+          <aside class="side-panel-drawer drawer-right unified-telemetry-drawer" id="side-panel-unified">
+            <div class="side-panel-header" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.95)); border-bottom: 1px solid rgba(56, 189, 248, 0.35);">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1.1rem;">📊</span>
+                <div>
+                  <h3 style="font-size: 0.92rem; color: #fff; margin: 0; font-weight: 800;">Target & Analisis Status</h3>
+                  <div class="text-xxs text-muted">Pemantauan Metrik Capaian & Kinerja Operasional</div>
+                </div>
               </div>
-              <button type="button" class="btn-close-side-panel" id="btn-close-unified-panel" title="Tutup Side Panel">&times;</button>
+              <button type="button" class="btn-close-side-panel" id="btn-close-unified-panel" title="Tutup Panel">&times;</button>
             </div>
-            <div class="side-panel-body">
-              <!-- SUB-TAB 1: TARGET CAPAIAN & LIVE LOG -->
-              <div class="side-panel-tab-content active" id="tab-content-kpi">
-                <section class="panel-card" style="margin-bottom: 0;">
-                  <div class="panel-card-header">
-                    <h3 style="font-size: 0.8rem; color: #fff;">Metrik Ringkas</h3>
-                    <span class="badge badge-green" id="kpi-completion-rate">0%</span>
+            
+            <div class="side-panel-body unified-telemetry-body" style="padding: 14px; gap: 14px; overflow-y: auto; overflow-x: hidden; height: 100%;">
+              <!-- 1. TOP SECTION: TARGET & CAPAIAN FISIK (Height Fit-Content) -->
+              <section class="panel-card" style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
+                <div class="panel-card-header" style="margin-bottom: 10px;">
+                  <span class="text-xs font-bold text-white uppercase tracking-wider">🎯 Target & Capaian Fisik</span>
+                  <span class="badge badge-green font-mono" id="kpi-completion-rate" style="font-size: 0.75rem; font-weight: 800;">0%</span>
+                </div>
+
+                <div class="kpi-grid">
+                  <div class="kpi-metric-box kpi-cyan">
+                    <div class="kpi-label">Total Ruas Target</div>
+                    <div class="kpi-value" id="kpi-total-km">0.0 Km</div>
+                    <div class="kpi-subtext">Wilayah Operasional</div>
                   </div>
 
-                  <div class="kpi-grid">
-                    <div class="kpi-metric-box kpi-cyan">
-                      <div class="kpi-label">Total Ruas Target</div>
-                      <div class="kpi-value" id="kpi-total-km">0.0 Km</div>
-                      <div class="kpi-subtext">Wilayah Operasional</div>
-                    </div>
-
-                    <div class="kpi-metric-box kpi-green">
-                      <div class="kpi-label">Telah Valid (Hijau)</div>
-                      <div class="kpi-value text-green" id="kpi-approved-km">0.0 Km</div>
-                      <div class="kpi-subtext">Tuntas & Terverifikasi</div>
-                    </div>
-
-                    <div class="kpi-metric-box kpi-yellow">
-                      <div class="kpi-label">Sedang Dikerjakan</div>
-                      <div class="kpi-value text-yellow" id="kpi-progress-km">0.0 Km</div>
-                      <div class="kpi-subtext">Dalam Penanganan</div>
-                    </div>
-
-                    <div class="kpi-metric-box kpi-red">
-                      <div class="kpi-label">Belum Ditangani</div>
-                      <div class="kpi-value text-red" id="kpi-pending-km">0.0 Km</div>
-                      <div class="kpi-subtext">Perlu Penugasan</div>
-                    </div>
+                  <div class="kpi-metric-box kpi-green">
+                    <div class="kpi-label">Telah Valid (Hijau)</div>
+                    <div class="kpi-value text-green" id="kpi-approved-km">0.0 Km</div>
+                    <div class="kpi-subtext">Tuntas & Terverifikasi</div>
                   </div>
 
-                  <div class="kpi-progress-wrapper" style="margin-top: 10px;" title="Progress Capaian Fisik Bahu Jalan">
-                    <div class="kpi-progress-bar" id="kpi-progress-bar" style="width: 0%;"></div>
-                  </div>
-                </section>
-
-                <!-- Live Work Log Table -->
-                <section class="panel-card live-log-container" style="flex: 1; margin-bottom: 0; min-height: 250px;">
-                  <div class="panel-card-header">
-                    <h3 style="font-size: 0.8rem; color: #fff;">⚡ Live Log Pengerjaan</h3>
-                    <button type="button" class="btn-action-primary" style="padding: 3px 8px; font-size: 0.7rem;" onclick="window.beremApp.refreshData()">
-                      🔄 Refresh
-                    </button>
+                  <div class="kpi-metric-box kpi-yellow">
+                    <div class="kpi-label">Sedang Dikerjakan</div>
+                    <div class="kpi-value text-yellow" id="kpi-progress-km">0.0 Km</div>
+                    <div class="kpi-subtext">Dalam Penanganan</div>
                   </div>
 
-                  <div class="table-responsive">
-                    <table class="berem-table">
-                      <thead>
-                        <tr>
-                          <th>ID</th>
-                          <th>Ruas / STA</th>
-                          <th>Kategori</th>
-                          <th>Regu</th>
-                          <th>Jarak</th>
-                          <th>GPS</th>
-                          <th>Status</th>
-                          <th class="text-right">Aksi</th>
-                        </tr>
-                      </thead>
-                      <tbody id="live-log-tbody"></tbody>
-                    </table>
+                  <div class="kpi-metric-box kpi-red">
+                    <div class="kpi-label">Belum Ditangani</div>
+                    <div class="kpi-value text-red" id="kpi-pending-km">0.0 Km</div>
+                    <div class="kpi-subtext">Perlu Penugasan</div>
                   </div>
-                </section>
-              </div>
+                </div>
 
-              <!-- SUB-TAB 2: ANALISIS STATUS & KINERJA -->
-              <div class="side-panel-tab-content" id="tab-content-analytics">
-                <section class="panel-card" style="margin-bottom: 0;">
-                  <div class="panel-card-header">
-                    <h3 style="font-size: 0.8rem; color: #fff;">Status Progres & Kategori (Km)</h3>
-                  </div>
-                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                    <div>
-                      <div class="text-xs font-semibold text-center text-muted mb-1">Status Progres</div>
-                      <div class="chart-box"><canvas id="chart-status"></canvas></div>
-                    </div>
-                    <div>
-                      <div class="text-xs font-semibold text-center text-muted mb-1">Kategori Kerja</div>
-                      <div class="chart-box"><canvas id="chart-category"></canvas></div>
-                    </div>
-                  </div>
-                </section>
+                <div class="kpi-progress-wrapper" style="margin-top: 12px;" title="Progress Capaian Fisik Bahu Jalan">
+                  <div class="kpi-progress-bar" id="kpi-progress-bar" style="width: 0%;"></div>
+                </div>
+              </section>
 
-                <section class="panel-card" style="margin-bottom: 0;">
-                  <div class="panel-card-header">
-                    <h3 style="font-size: 0.8rem; color: #fff;">👥 Kinerja Regu Lapangan (Km)</h3>
+              <!-- 2. BOTTOM SECTION: ANALISIS STATUS & KINERJA OPERASIONAL (Height Fit-Content) -->
+              <section class="panel-card" style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
+                <div class="panel-card-header" style="margin-bottom: 10px;">
+                  <span class="text-xs font-bold text-white uppercase tracking-wider">📈 Analisis Status & Kinerja</span>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                  <div style="background: rgba(3, 7, 18, 0.6); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                    <div class="text-xxs font-bold text-center text-muted uppercase mb-1">Status Progres</div>
+                    <div class="chart-box" style="height: 130px;"><canvas id="chart-status"></canvas></div>
                   </div>
-                  <div class="chart-box" style="height: 160px;">
+                  <div style="background: rgba(3, 7, 18, 0.6); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                    <div class="text-xxs font-bold text-center text-muted uppercase mb-1">Kategori Kerja</div>
+                    <div class="chart-box" style="height: 130px;"><canvas id="chart-category"></canvas></div>
+                  </div>
+                </div>
+
+                <div style="background: rgba(3, 7, 18, 0.6); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06); margin-bottom: 12px;">
+                  <div class="text-xxs font-bold text-center text-muted uppercase mb-1">👥 Kinerja Regu Lapangan (Km)</div>
+                  <div class="chart-box" style="height: 140px;">
                     <canvas id="chart-team"></canvas>
                   </div>
-                </section>
+                </div>
 
-                <section class="panel-card" style="margin-bottom: 0;">
-                  <div class="panel-card-header">
-                    <h3 style="font-size: 0.8rem; color: #fff;">⚡ Pusat Kendali Operasi</h3>
-                  </div>
-                  <div class="action-buttons-grid">
-                    <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
-                      📋 Buat Penugasan
-                    </button>
-                    <button type="button" class="btn-action-emerald" onclick="window.beremApp.switchView('approval')">
-                      ⚖️ Meja Approval
-                    </button>
-                  </div>
-                  <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); text-align: center;">
-                    <button type="button" class="btn-clear-all-chips" id="btn-reset-demo-data" style="width: 100%;">
-                      🔄 Reset Data Demo Default
-                    </button>
-                  </div>
-                </section>
-              </div>
+                <!-- Quick Operations Buttons -->
+                <div class="action-buttons-grid">
+                  <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
+                    📋 Buat Penugasan
+                  </button>
+                  <button type="button" class="btn-action-emerald" onclick="window.beremApp.switchView('approval')">
+                    ⚖️ Meja Approval
+                  </button>
+                </div>
+                <div style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); text-align: center;">
+                  <button type="button" class="btn-clear-all-chips" id="btn-reset-demo-data" style="width: 100%;">
+                    🔄 Reset Data Demo Default
+                  </button>
+                </div>
+              </section>
             </div>
           </aside>
 
           <!-- =================================================================
-               SLIDE-OUT RIGHT SIDE PANEL: DETAIL RUAS JALAN SPASIAL
+               SLIDE-OUT RIGHT SIDE PANEL: DETAIL RUAS JALAN & LOG HISTORY SPASIAL
                ================================================================= -->
           <aside class="side-panel-drawer drawer-right road-detail-drawer" id="side-panel-road-detail">
-            <div class="side-panel-header" style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95)); border-bottom: 1px solid rgba(56, 189, 248, 0.3);">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span class="badge badge-cyan" id="sp-detail-id">SEG-001</span>
-                <h3 style="font-size: 0.88rem; color: #fff; margin: 0;">Inspeksi Detail Ruas</h3>
+            <!-- Modern Cybernetic Glass Header -->
+            <div class="road-detail-header-hud">
+              <div class="road-detail-header-left">
+                <div class="road-id-glow-chip" id="sp-detail-id-wrapper">
+                  <span class="chip-dot"></span>
+                  <span id="sp-detail-id">SEG-001</span>
+                </div>
+                <div id="sp-detail-status-wrapper">
+                  <span id="sp-detail-status" class="badge badge-green">Selesai & Valid</span>
+                </div>
               </div>
               <button type="button" class="btn-close-side-panel" id="btn-close-road-detail" title="Tutup Detail">&times;</button>
             </div>
             
-            <div class="side-panel-body" style="padding: 16px; gap: 14px; overflow-y: auto;">
-              <!-- Road Title & Status Card -->
-              <div class="panel-card" style="margin-bottom: 0;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 6px;">
-                  <h4 id="sp-detail-name" style="color: #fff; font-size: 0.95rem; font-weight: 700; margin: 0; line-height: 1.3;">Nama Ruas Jalan</h4>
-                  <span id="sp-detail-status" class="badge badge-green">Selesai</span>
+            <div class="side-panel-body road-detail-body" style="padding: 14px; gap: 12px; overflow-y: auto;">
+              <!-- 1. Hero Road Identification Card -->
+              <div class="road-hero-banner-card">
+                <div class="road-hero-title-row">
+                  <h3 id="sp-detail-name" class="road-hero-name">Ruas Jembatan Merah Putih</h3>
                 </div>
-                <div class="text-xs text-muted" id="sp-detail-roadname" style="margin-bottom: 10px;">Koridor Utama</div>
-                
-                <!-- Key Specs Grid -->
-                <div class="adv-telemetry-grid" style="background: rgba(3, 7, 18, 0.6); padding: 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-                  <div>
-                    <div class="text-xxs text-muted">Rentang Patok STA</div>
-                    <div class="text-xs font-bold text-cyan font-mono" id="sp-detail-sta">STA 00+000 ➔ STA 00+097</div>
-                  </div>
-                  <div>
-                    <div class="text-xxs text-muted">Total Jarak</div>
-                    <div class="text-xs font-bold text-green font-mono" id="sp-detail-length">97 m (0,097 km)</div>
-                  </div>
-                  <div>
-                    <div class="text-xxs text-muted">Regu Pelaksana</div>
-                    <div class="text-xs font-semibold text-white" id="sp-detail-team">Regu Merah Putih</div>
-                  </div>
-                  <div>
-                    <div class="text-xxs text-muted">Pembaruan Terakhir</div>
-                    <div class="text-xs font-mono text-slate-300" id="sp-detail-updated">2026-08-25</div>
-                  </div>
+                <div class="road-hero-sub-row">
+                  <span class="road-corridor-tag" id="sp-detail-roadname">Koridor Utama Jembatan Merah Putih</span>
                 </div>
-              </div>
 
-              <!-- Activities Badges -->
-              <div class="panel-card" style="margin-bottom: 0;">
-                <div class="text-xs font-bold text-slate-300 uppercase mb-2">🌿 Lingkup Kegiatan Pemeliharaan</div>
-                <div id="sp-detail-activities" style="display: flex; flex-wrap: wrap; gap: 6px;">
-                  <span class="badge badge-emerald">Potong Rumput</span>
+                <!-- 4-Pill Cyber Telemetry Grid -->
+                <div class="road-telemetry-hud-grid">
+                  <div class="hud-mini-stat">
+                    <div class="hud-stat-label">📏 Panjang & STA</div>
+                    <div class="hud-stat-value text-green font-mono" id="sp-detail-length">97 m (0,097 km)</div>
+                    <div class="hud-stat-sub text-cyan font-mono" id="sp-detail-sta">STA 00+000 ➔ 00+097</div>
+                  </div>
+                  <div class="hud-mini-stat">
+                    <div class="hud-stat-label">👷 Regu Pelaksana</div>
+                    <div class="hud-stat-value text-white" id="sp-detail-team">Regu Merah Putih</div>
+                    <div class="hud-stat-sub text-slate-400 font-mono" id="sp-detail-team-id">TEAM-001</div>
+                  </div>
+                  <div class="hud-mini-stat">
+                    <div class="hud-stat-label">👨‍💼 Pengawas Lapangan</div>
+                    <div class="hud-stat-value text-amber" id="sp-detail-supervisor">Ir. Hendra Saputra, ST</div>
+                    <div class="hud-stat-sub text-slate-400" id="sp-detail-supervisor-contact">📞 0812-4411-0001</div>
+                  </div>
+                  <div class="hud-mini-stat">
+                    <div class="hud-stat-label">⏱️ Update Terakhir</div>
+                    <div class="hud-stat-value text-slate-300 font-mono" id="sp-detail-updated">2026-08-25 11:00</div>
+                    <div class="hud-stat-sub text-slate-500" id="sp-detail-category">🌿 Potong Rumput</div>
+                  </div>
                 </div>
               </div>
 
-              <!-- Split Slider Photo Comparison -->
-              <div class="panel-card" style="margin-bottom: 0;">
-                <div class="text-xs font-bold text-slate-300 uppercase mb-2">📷 Komparasi Visual (Before vs After)</div>
-                <div id="sp-detail-slider-container" style="border-radius: 6px; overflow: hidden; min-height: 180px;"></div>
+              <!-- 2. Inner Tab Switcher Navigation -->
+              <div class="road-inner-tab-bar">
+                <button type="button" class="btn-road-tab active" data-road-tab="history">
+                  <span>📜 Riwayat Pengerjaan</span>
+                  <span class="tab-count-pill" id="sp-tab-count-logs">0</span>
+                </button>
+                <button type="button" class="btn-road-tab" data-road-tab="waypoints">
+                  <span>📍 Titik Pin GPS</span>
+                  <span class="tab-count-pill" id="sp-tab-count-wp">0</span>
+                </button>
+                <button type="button" class="btn-road-tab" data-road-tab="team">
+                  <span>👥 Tim & Pengawas</span>
+                </button>
+                <button type="button" class="btn-road-tab" data-road-tab="photos">
+                  <span>📷 Visual Before/After</span>
+                </button>
               </div>
 
-              <!-- Notes / Keterangan -->
-              <div class="panel-card" style="margin-bottom: 0;">
-                <div class="text-xs font-bold text-slate-300 uppercase mb-1">📝 Catatan Lapangan</div>
-                <div class="text-xs text-slate-300" id="sp-detail-remarks" style="line-height: 1.4;">-</div>
+              <!-- TAB 1: RIWAYAT PENGERJAAN & LOG HISTORY -->
+              <div class="road-tab-pane active" id="road-tab-pane-history">
+                <div class="road-logs-timeline" id="sp-detail-worklogs-container">
+                  <!-- Rendered dynamically by UI -->
+                </div>
+              </div>
+
+              <!-- TAB 2: TITIK WAYPOINT KOORDINAT GPS -->
+              <div class="road-tab-pane" id="road-tab-pane-waypoints" style="display:none;">
+                <div class="road-waypoints-card-list" id="sp-detail-waypoints-list">
+                  <!-- Rendered dynamically by UI -->
+                </div>
+              </div>
+
+              <!-- TAB 3: PROFIL TIM & PENGAWAS LAPANGAN -->
+              <div class="road-tab-pane" id="road-tab-pane-team" style="display:none;">
+                <div class="team-profile-hud-card" id="sp-detail-team-profile-container">
+                  <!-- Rendered dynamically by UI -->
+                </div>
+              </div>
+
+              <!-- TAB 4: VISUAL BEFORE VS AFTER -->
+              <div class="road-tab-pane" id="road-tab-pane-photos" style="display:none;">
+                <div class="panel-card" style="margin-bottom: 0;">
+                  <div class="text-xs font-bold text-slate-300 uppercase mb-2">🌿 Lingkup Kegiatan Pemeliharaan</div>
+                  <div id="sp-detail-activities" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
+                    <span class="badge badge-emerald">Potong Rumput</span>
+                  </div>
+                  <div class="text-xs font-bold text-slate-300 uppercase mb-2">📷 Komparasi Visual Interaktif</div>
+                  <div id="sp-detail-slider-container" style="border-radius: 8px; overflow: hidden; min-height: 180px;"></div>
+                </div>
+              </div>
+
+              <!-- Notes / Catatan Lapangan -->
+              <div class="road-remarks-card">
+                <div class="remarks-header">
+                  <span>📝 Catatan Teknis & Rekomendasi Lapangan</span>
+                </div>
+                <div class="remarks-body text-slate-300 text-xs" id="sp-detail-remarks">-</div>
               </div>
 
               <!-- Action Buttons -->
-              <div style="display: flex; gap: 8px; margin-top: 4px;">
-                <button type="button" class="btn-action-primary" id="btn-sp-focus-map" style="flex: 1; padding: 8px; font-size: 0.78rem;">
+              <div class="road-footer-actions">
+                <button type="button" class="btn-action-primary" id="btn-sp-focus-map" style="flex: 1; padding: 10px; font-size: 0.8rem; font-weight: 700;">
                   🎯 Fokuskan Peta
                 </button>
-                <button type="button" class="btn-action-emerald" id="btn-sp-assign-team" style="flex: 1; padding: 8px; font-size: 0.78rem;">
-                  👥 Tugaskan Regu
+                <button type="button" class="btn-action-emerald" id="btn-sp-assign-team" style="flex: 1; padding: 10px; font-size: 0.8rem; font-weight: 700;">
+                  📋 Buat Penugasan Baru
                 </button>
               </div>
             </div>
@@ -901,6 +917,9 @@
 
               <!-- Floating Map Action Buttons -->
               <div class="adv-mini-map-floating-tools">
+                <button type="button" class="btn-map-control" id="btn-adv-map-satellite" title="Ganti Tampilan Satelit / OSM">
+                  🛰️ Satelit
+                </button>
                 <button type="button" class="btn-map-control" id="btn-adv-map-undo" title="Hapus titik koordinat terakhir">
                   ↩️ Undo Titik
                 </button>

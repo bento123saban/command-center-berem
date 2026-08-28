@@ -551,6 +551,11 @@
   z-index: 1;
 }
 
+/* High-Contrast Midnight Dark GIS Map Filter (Zero Watermark & Full Zoom to Lvl 19) */
+.dark-enterprise-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(115%) !important;
+}
+
 /* Floating Dock Toolbar on Top of Map */
 .map-floating-dock-bar {
   position: absolute;
@@ -570,6 +575,84 @@
   align-items: center;
   gap: 10px;
   pointer-events: auto;
+}
+
+.dock-map-controls-group {
+  display: flex;
+  align-items: center;
+  background: rgba(11, 17, 33, 0.95);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-color);
+  border-radius: 30px;
+  padding: 3px 5px;
+  gap: 3px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+
+.btn-dock-zoom {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #94a3b8;
+  font-size: 0.85rem;
+  font-weight: 800;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  user-select: none;
+  padding: 0;
+  line-height: 1;
+}
+
+.btn-dock-zoom:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(56, 189, 248, 0.4);
+  transform: scale(1.08);
+}
+
+.btn-dock-zoom:active {
+  transform: scale(0.92);
+}
+
+.dock-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 3px;
+}
+
+.btn-dock-basemap {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 20px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.btn-dock-basemap:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-dock-basemap.active {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45);
 }
 
 .dock-panel-tab-group {
@@ -664,6 +747,34 @@
 .unified-search-filter-bar input::placeholder {
   color: var(--text-muted);
   font-size: 0.78rem;
+}
+
+.btn-search-clear-inline {
+  background: rgba(255, 255, 255, 0.12);
+  border: none;
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  color: #94a3b8;
+  font-size: 0.7rem;
+  font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  margin-right: 4px;
+  transition: all 0.15s ease;
+  padding: 0;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.btn-search-clear-inline:hover {
+  background: rgba(239, 68, 68, 0.85);
+  color: #ffffff;
+  transform: scale(1.12);
 }
 
 .btn-integrated-filter {
@@ -797,6 +908,40 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Unified Telemetry Drawer & Body with Smooth Scroll */
+.unified-telemetry-drawer {
+  width: 440px;
+  max-width: calc(100vw - 32px);
+}
+
+.unified-telemetry-body {
+  flex: 1;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.unified-telemetry-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.unified-telemetry-body::-webkit-scrollbar-track {
+  background: rgba(3, 7, 18, 0.4);
+  border-radius: 4px;
+}
+
+.unified-telemetry-body::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
+}
+
+.unified-telemetry-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.65);
 }
 
 /* OSRM Waypoint Pin Markers on Mini-GIS Map (Exact Pixel-Perfect Centering) */
@@ -1126,12 +1271,372 @@
   opacity: 1;
 }
 
-/* Road Detail Right Side Panel Drawer */
+/* Road Detail Right Side Panel Drawer (Ultra-Modern HUD) */
 .road-detail-drawer {
-  width: 400px;
-  max-width: 90vw;
+  width: 480px;
+  max-width: calc(100vw - 28px);
   z-index: 650;
-  box-shadow: -6px 0 32px rgba(0, 0, 0, 0.88);
+  box-shadow: -8px 0 40px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(56, 189, 248, 0.25);
+  background: rgba(11, 17, 33, 0.97);
+  backdrop-filter: blur(24px);
+  display: flex;
+  flex-direction: column;
+}
+
+.road-detail-header-hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.95));
+  border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+}
+
+.road-detail-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.road-id-glow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(2, 132, 199, 0.2);
+  border: 1px solid #38bdf8;
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+}
+
+.road-id-glow-chip .chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+  animation: pulse-dot 1.8s infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.75); }
+}
+
+/* 1. Hero Identification Card */
+.road-hero-banner-card {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(3, 7, 18, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  position: relative;
+  height: fit-content;
+  min-height: fit-content;
+  overflow: visible;
+}
+
+.road-hero-banner-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #38bdf8, #10b981, #f59e0b);
+}
+
+.road-hero-name {
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 800;
+  margin: 0 0 4px 0;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  word-break: break-word;
+}
+
+.road-corridor-tag {
+  display: inline-block;
+  font-size: 0.74rem;
+  color: #94a3b8;
+  margin-bottom: 12px;
+  word-break: break-word;
+}
+
+/* 4-Pill Cyber Telemetry Grid */
+.road-telemetry-hud-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  height: fit-content;
+  min-height: fit-content;
+  overflow: visible;
+}
+
+.hud-mini-stat {
+  background: rgba(3, 7, 18, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  height: fit-content;
+  min-height: fit-content;
+  overflow: visible;
+  transition: all 0.2s ease;
+}
+
+.hud-mini-stat:hover {
+  border-color: rgba(56, 189, 248, 0.4);
+  background: rgba(15, 23, 42, 0.8);
+  transform: translateY(-1px);
+}
+
+.hud-stat-label {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+
+.hud-stat-value {
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.hud-stat-sub {
+  font-size: 0.68rem;
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+/* 2. Inner Tab Switcher Navigation */
+.road-inner-tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  background: rgba(3, 7, 18, 0.7);
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.btn-road-tab {
+  flex: 1 1 auto;
+  min-width: fit-content;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-road-tab:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.btn-road-tab.active {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+}
+
+.tab-count-pill {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  font-size: 0.6rem;
+  padding: 1px 5px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+
+/* Tab Content Panes */
+.road-tab-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Timeline & Log History Cards (Natural Flow Without Nested Scrollbars) */
+.road-logs-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.road-log-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-left: 3.5px solid #10b981;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: all 0.2s ease;
+}
+
+.road-log-card:hover {
+  background: rgba(15, 23, 42, 0.98);
+  border-color: rgba(56, 189, 248, 0.4);
+  transform: translateX(2px);
+}
+
+.road-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.road-log-title-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.road-log-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.road-log-remarks {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+  background: rgba(3, 7, 18, 0.5);
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  word-break: break-word;
+}
+
+.road-log-verifier {
+  font-size: 0.64rem;
+  color: #38bdf8;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* Waypoints Card List (Natural Flow) */
+.road-waypoints-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.waypoint-item-card {
+  background: rgba(15, 23, 42, 0.8);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 6px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  transition: all 0.15s ease;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.waypoint-item-card:hover {
+  background: rgba(15, 23, 42, 0.98);
+  border-color: #38bdf8;
+}
+
+/* Road Detail Body Scrollbar (Parent Scroll Container) */
+.road-detail-body {
+  flex: 1;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+}
+
+.road-detail-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.road-detail-body::-webkit-scrollbar-track {
+  background: rgba(3, 7, 18, 0.4);
+  border-radius: 4px;
+}
+
+.road-detail-body::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
+}
+
+.road-detail-body::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.65);
+}
+
+/* Team Profile HUD Card */
+.team-profile-hud-card {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.team-profile-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding-bottom: 6px;
+}
+
+/* Remarks and Footer Actions */
+.road-remarks-card {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.remarks-header {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.road-footer-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 /* ==========================================================================
@@ -1919,6 +2424,39 @@
   z-index: 500;
   display: flex;
   gap: 8px;
+}
+
+.btn-map-control {
+  background: rgba(11, 17, 33, 0.94);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+  color: #e2e8f0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 6px 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+
+.btn-map-control:hover {
+  background: rgba(15, 23, 42, 0.98);
+  border-color: var(--accent-cyan);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-map-control.active {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.5);
 }
 
 .adv-mini-map-hud {

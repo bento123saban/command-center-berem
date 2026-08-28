@@ -57,54 +57,31 @@ export class BeremMap {
         preferCanvas: true
       });
 
-      // 3. Add Custom Zoom Controls in top-right
-      L.control.zoom({ position: 'topright' }).addTo(this.map);
-
-      // 4. Multi-Basemap Suite (CartoDB Dark Matter as high-reliability primary)
-      const cartoDark = L.tileLayer(
-        'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-        {
-          maxZoom: 20,
-          subdomains: 'abcd',
-          attribution: '&copy; CartoDB & OpenStreetMap'
-        }
-      );
-
-      const esriSatellite = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-        {
+      // 3. Multi-Basemap Suite (Zero-DOM-Destroy Opacity Switching & Persistent Tile Cache)
+      this.baseLayers = {
+        'satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
           maxZoom: 19,
+          keepBuffer: 12,
+          updateWhenIdle: false,
+          updateWhenZooming: true,
           attribution: '&copy; Esri World Imagery'
-        }
-      );
-
-      const esriDarkGrayBase = L.tileLayer(
-        'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-        {
+        }),
+        'osm': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
-          attribution: '&copy; Esri Canvas'
-        }
-      );
-
-      const osm = L.tileLayer(
-        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-        {
-          maxZoom: 19,
+          keepBuffer: 12,
+          updateWhenIdle: false,
+          updateWhenZooming: true,
           attribution: '&copy; OpenStreetMap contributors'
-        }
-      );
-
-      // Add default base layer
-      cartoDark.addTo(this.map);
-
-      // Basemap layer switcher control
-      const baseMaps = {
-        "🌃 CartoDB Dark Matter (Default)": cartoDark,
-        "🛰️ Esri Satellite Imagery": esriSatellite,
-        "🌐 Esri Dark Canvas": esriDarkGrayBase,
-        "🗺️ OpenStreetMap Standard": osm
+        })
       };
-      L.control.layers(baseMaps, null, { position: 'topright', collapsed: true }).addTo(this.map);
+
+      // Add both basemap layers permanently to map so tiles are never destroyed from DOM/RAM
+      this.baseLayers.satellite.addTo(this.map).setOpacity(1);
+      this.baseLayers.osm.addTo(this.map).setOpacity(0);
+      this.currentBasemapKey = 'satellite';
+
+      // 4. Setup Unified Dock Controls (Zoom In/Out + Basemap Switcher)
+      this.setupDockMapControls();
 
       // 5. Initialize Feature Layers
       this.glowLayer = L.layerGroup().addTo(this.map);
@@ -114,7 +91,7 @@ export class BeremMap {
       this.drawLayer = L.layerGroup().addTo(this.map);
       this.heatmapLayer = L.layerGroup().addTo(this.map);
 
-      // 6. Setup Interactive Tools & Bounding Box Drawer
+      // 6. Setup Interactive Tools
       this.setupBoundingBoxDrawer();
       this.setupLiveCoordinateHUD();
       this.setupResizeSentinel();
@@ -145,6 +122,58 @@ export class BeremMap {
           resolve(false);
         }
       }, 150);
+    });
+  }
+
+  setupDockMapControls() {
+    // Zoom In / Out Buttons
+    const btnZoomIn = document.getElementById('btn-map-zoom-in');
+    const btnZoomOut = document.getElementById('btn-map-zoom-out');
+
+    if (btnZoomIn) {
+      btnZoomIn.onclick = (e) => {
+        e.preventDefault();
+        if (this.map) this.map.zoomIn();
+      };
+    }
+
+    if (btnZoomOut) {
+      btnZoomOut.onclick = (e) => {
+        e.preventDefault();
+        if (this.map) this.map.zoomOut();
+      };
+    }
+
+    // Basemap Switcher Buttons
+    const basemapButtons = document.querySelectorAll('.btn-dock-basemap');
+    basemapButtons.forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        const key = btn.dataset.basemap;
+        if (key) this.switchBasemap(key);
+      };
+    });
+  }
+
+  switchBasemap(targetKey) {
+    if (!this.baseLayers || !this.baseLayers[targetKey] || this.currentBasemapKey === targetKey) return;
+
+    // Zero-DOM-Destroy Opacity Transition (Instant 0ms)
+    Object.keys(this.baseLayers).forEach(key => {
+      if (key === targetKey) {
+        this.baseLayers[key].setOpacity(1);
+        this.baseLayers[key].bringToBack();
+      } else {
+        this.baseLayers[key].setOpacity(0);
+      }
+    });
+
+    this.currentBasemapKey = targetKey;
+
+    // Update dock basemap buttons UI
+    const buttons = document.querySelectorAll('.btn-dock-basemap');
+    buttons.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.basemap === targetKey);
     });
   }
 
