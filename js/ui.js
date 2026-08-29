@@ -1703,6 +1703,25 @@ export class BeremUI {
     }
   }
 
+  getTaskTypeBadge(type) {
+    const t = (type || 'routine').toLowerCase();
+    switch (t) {
+      case 'routine':
+      case 'rutin':
+        return '<span class="badge badge-cyan font-mono" style="font-size: 0.60rem;">🔄 Rutin</span>';
+      case 'complaint':
+      case 'pengaduan':
+      case 'aduan':
+        return '<span class="badge badge-amber font-mono" style="font-size: 0.60rem;">📢 Pengaduan</span>';
+      case 'urgent':
+      case 'urgensi':
+      case 'darurat':
+        return '<span class="badge badge-red font-mono" style="font-size: 0.60rem;">🚨 Urgensi</span>';
+      default:
+        return `<span class="badge badge-slate font-mono" style="font-size: 0.60rem;">📋 ${type || 'Tugas'}</span>`;
+    }
+  }
+
   getCategoryBadge(category) {
     const cat = category || 'Potong Rumput';
     switch (cat) {
@@ -1713,7 +1732,7 @@ export class BeremUI {
       case 'Bersihkan Lumut':
       case 'Pembersihan Lumut':
       case 'Bersih Lumut':
-        return '<span class="badge badge-cyan">🧼 Bersihkan Lumut</span>';
+        return '<span class="badge badge-cyan">⛏️ Bersihkan Lumut</span>';
       default:
         return `<span class="badge badge-neutral">🛠️ ${cat}</span>`;
     }
