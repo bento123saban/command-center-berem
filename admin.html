@@ -204,7 +204,7 @@
                 <div class="unified-search-filter-wrapper">
                   <div class="unified-search-filter-bar">
                     <span class="unified-search-icon">🔍</span>
-                    <input type="text" id="search-input" placeholder="Cari ruas, patok STA (mis: STA 00+380), regu...">
+                    <input type="text" id="search-input" placeholder="Cari nama ruas jalan, regu, atau kata kunci...">
                     <button type="button" class="btn-search-clear-inline" id="btn-search-clear" title="Hapus teks pencarian" style="display:none;">✕</button>
                     <button type="button" class="btn-integrated-filter" id="btn-toggle-filter" title="Buka Pengaturan Filter Lanjutan">
                       <span class="filter-icon">⚙️</span>
@@ -248,8 +248,19 @@
             <div class="time-travel-single-line" id="time-travel-hud">
               <div class="time-travel-lead-label">
                 <span class="time-travel-line-icon">⏳</span>
-                <span>Simulasi Siklus:</span>
+                <span>Simulasi:</span>
               </div>
+
+              <!-- Quick Day Preset Buttons (Numbers Only: 0, 5, 10, 15, 20, 30) -->
+              <div class="time-travel-presets-wrap">
+                <button type="button" class="btn-time-travel-chip active" data-days="0" title="Hari Ini (0 Hari)">0</button>
+                <button type="button" class="btn-time-travel-chip" data-days="5" title="Simulasi +5 Hari">5</button>
+                <button type="button" class="btn-time-travel-chip" data-days="10" title="Simulasi +10 Hari">10</button>
+                <button type="button" class="btn-time-travel-chip" data-days="15" title="Simulasi +15 Hari">15</button>
+                <button type="button" class="btn-time-travel-chip" data-days="20" title="Simulasi +20 Hari">20</button>
+                <button type="button" class="btn-time-travel-chip" data-days="30" title="Simulasi +30 Hari">30</button>
+              </div>
+
               <div class="time-travel-track-wrapper">
                 <!-- Floating Dynamic Bubble Tooltip on Slider Thumb -->
                 <div class="time-travel-floating-bubble" id="time-travel-bubble">Hari Ini (0 Hari)</div>
@@ -273,28 +284,30 @@
                     <span style="font-size: 0.9rem;">🛠️</span>
                     <span class="legend-popup-title">Siklus & Kondisi Pemeliharaan Berem</span>
                   </div>
-                  <button type="button" class="btn-close-legend-popup" id="btn-close-legend-popup" title="Tutup Legenda">&times;</button>
+                  <button type="button" class="btn-close-legend-popup" id="btn-close-legend-popup" title="Tutup Legenda">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                  </button>
                 </div>
-                <div class="legend-popup-body">
+                <div class="legend-popup-body" id="map-legend-body">
                   <div class="legend-item">
-                    <span class="legend-line" style="background:#10B981;"></span>
-                    <span>Bersih / Prima (0–5 Hari)</span>
+                    <span class="legend-line" id="legend-line-fresh" style="background:#10B981;"></span>
+                    <span id="legend-label-fresh">Bersih (0–5 Hari)</span>
                   </div>
                   <div class="legend-item">
-                    <span class="legend-line" style="background:#EAB308;"></span>
-                    <span>Mulai Tumbuh / Berlumut (6–9 Hari)</span>
+                    <span class="legend-line" id="legend-line-growth" style="background:#EAB308;"></span>
+                    <span id="legend-label-growth">Menurun (6–9 Hari)</span>
                   </div>
                   <div class="legend-item">
-                    <span class="legend-line" style="background:#F97316;"></span>
-                    <span>Mendekati Siklus (10–14 Hari)</span>
+                    <span class="legend-line" id="legend-line-warning" style="background:#F97316;"></span>
+                    <span id="legend-label-warning">Atensi (10–14 Hari)</span>
                   </div>
                   <div class="legend-item">
-                    <span class="legend-line" style="background:#EF4444;"></span>
-                    <span>Waktunya Pemeliharaan Ulang (≥15 Hari)</span>
+                    <span class="legend-line" id="legend-line-overdue" style="background:#EF4444;"></span>
+                    <span id="legend-label-overdue">Kritis (≥15 Hari)</span>
                   </div>
                   <div class="legend-item" style="border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 5px; margin-top: 4px;">
-                    <span class="legend-line" style="background: repeating-linear-gradient(90deg, #ec4899, #ec4899 4px, transparent 4px, transparent 8px);"></span>
-                    <span style="color: #f472b6; font-weight: 700;">🔥 Urgensi Pimpinan (Hotspot)</span>
+                    <span class="legend-line" id="legend-line-hotspot" style="background: #ec4899; box-shadow: 0 0 8px rgba(236, 72, 153, 0.8);"></span>
+                    <span id="legend-label-hotspot" style="color: #f472b6; font-weight: 700;">🔥 Urgensi Pimpinan (Hotspot)</span>
                   </div>
                 </div>
               </div>
@@ -313,7 +326,9 @@
                   <div class="text-xxs text-muted">Pemantauan Metrik Capaian & Kinerja Operasional</div>
                 </div>
               </div>
-              <button type="button" class="btn-close-side-panel" id="btn-close-unified-panel" title="Tutup Panel">&times;</button>
+              <button type="button" class="btn-close-side-panel" id="btn-close-unified-panel" title="Tutup Panel">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
             </div>
             
             <div class="side-panel-body unified-telemetry-body" style="padding: 14px; gap: 14px; overflow-y: auto; overflow-x: hidden; height: 100%;">
@@ -420,11 +435,10 @@
                   <span class="chip-dot"></span>
                   <span id="sp-detail-id">SEG-001</span>
                 </div>
-                <div id="sp-detail-status-wrapper">
-                  <span id="sp-detail-status" class="badge badge-green">Selesai & Valid</span>
-                </div>
               </div>
-              <button type="button" class="btn-close-side-panel" id="btn-close-road-detail" title="Tutup Detail">&times;</button>
+              <button type="button" class="btn-close-side-panel" id="btn-close-road-detail" title="Tutup Detail">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
             </div>
             
             <div class="side-panel-body road-detail-body" style="padding: 14px; gap: 12px; overflow-y: auto;">
@@ -433,16 +447,17 @@
                 <div class="road-hero-title-row">
                   <h3 id="sp-detail-name" class="road-hero-name">Ruas Jembatan Merah Putih</h3>
                 </div>
-                <div class="road-hero-sub-row">
+                <div class="road-hero-sub-row" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 4px;">
                   <span class="road-corridor-tag" id="sp-detail-roadname">Koridor Utama Jembatan Merah Putih</span>
+                  <span class="badge badge-cyan" id="sp-detail-district" style="font-size: 0.64rem; padding: 2px 6px;">🏛️ Kec. Sirimau</span>
+                  <span class="badge badge-purple" id="sp-detail-zone" style="font-size: 0.64rem; padding: 2px 6px;">📍 Zona 1 CBD</span>
                 </div>
 
                 <!-- 4-Pill Cyber Telemetry Grid -->
                 <div class="road-telemetry-hud-grid">
                   <div class="hud-mini-stat">
-                    <div class="hud-stat-label">📏 Panjang & STA</div>
+                    <div class="hud-stat-label">📏 Panjang Bahu Jalan</div>
                     <div class="hud-stat-value text-green font-mono" id="sp-detail-length">97 m (0,097 km)</div>
-                    <div class="hud-stat-sub text-cyan font-mono" id="sp-detail-sta">STA 00+000 ➔ 00+097</div>
                   </div>
                   <div class="hud-mini-stat">
                     <div class="hud-stat-label">👷 Regu Pelaksana</div>
@@ -462,21 +477,15 @@
                 </div>
               </div>
 
-              <!-- 2. Inner Tab Switcher Navigation -->
+              <!-- 2. Inner Tab Switcher Navigation (2 Tabs, Centered, No Wrap) -->
               <div class="road-inner-tab-bar">
                 <button type="button" class="btn-road-tab active" data-road-tab="history">
                   <span>📜 Riwayat Pengerjaan</span>
                   <span class="tab-count-pill" id="sp-tab-count-logs">0</span>
                 </button>
                 <button type="button" class="btn-road-tab" data-road-tab="waypoints">
-                  <span>📍 Titik Pin GPS</span>
+                  <span>📍 Titik GPS</span>
                   <span class="tab-count-pill" id="sp-tab-count-wp">0</span>
-                </button>
-                <button type="button" class="btn-road-tab" data-road-tab="team">
-                  <span>👥 Tim & Pengawas</span>
-                </button>
-                <button type="button" class="btn-road-tab" data-road-tab="photos">
-                  <span>📷 Visual Before/After</span>
                 </button>
               </div>
 
@@ -493,43 +502,16 @@
                   <!-- Rendered dynamically by UI -->
                 </div>
               </div>
+            </div>
 
-              <!-- TAB 3: PROFIL TIM & PENGAWAS LAPANGAN -->
-              <div class="road-tab-pane" id="road-tab-pane-team" style="display:none;">
-                <div class="team-profile-hud-card" id="sp-detail-team-profile-container">
-                  <!-- Rendered dynamically by UI -->
-                </div>
-              </div>
-
-              <!-- TAB 4: VISUAL BEFORE VS AFTER -->
-              <div class="road-tab-pane" id="road-tab-pane-photos" style="display:none;">
-                <div class="panel-card" style="margin-bottom: 0;">
-                  <div class="text-xs font-bold text-slate-300 uppercase mb-2">🌿 Lingkup Kegiatan Pemeliharaan</div>
-                  <div id="sp-detail-activities" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px;">
-                    <span class="badge badge-emerald">Potong Rumput</span>
-                  </div>
-                  <div class="text-xs font-bold text-slate-300 uppercase mb-2">📷 Komparasi Visual Interaktif</div>
-                  <div id="sp-detail-slider-container" style="border-radius: 8px; overflow: hidden; min-height: 180px;"></div>
-                </div>
-              </div>
-
-              <!-- Notes / Catatan Lapangan -->
-              <div class="road-remarks-card">
-                <div class="remarks-header">
-                  <span>📝 Catatan Teknis & Rekomendasi Lapangan</span>
-                </div>
-                <div class="remarks-body text-slate-300 text-xs" id="sp-detail-remarks">-</div>
-              </div>
-
-              <!-- Action Buttons -->
-              <div class="road-footer-actions">
-                <button type="button" class="btn-action-primary" id="btn-sp-focus-map" style="flex: 1; padding: 10px; font-size: 0.8rem; font-weight: 700;">
-                  🎯 Fokuskan Peta
-                </button>
-                <button type="button" class="btn-action-emerald" id="btn-sp-assign-team" style="flex: 1; padding: 10px; font-size: 0.8rem; font-weight: 700;">
-                  📋 Buat Penugasan Baru
-                </button>
-              </div>
+            <!-- Sticky Bottom Road Footer Actions -->
+            <div class="road-footer-actions">
+              <button type="button" class="btn-action-primary" id="btn-sp-focus-map" style="flex: 1; padding: 10px; font-size: 0.8rem; font-weight: 700;">
+                🎯 Fokuskan Peta
+              </button>
+              <button type="button" class="btn-action-emerald" id="btn-sp-assign-team" style="flex: 1; padding: 10px; font-size: 0.8rem; font-weight: 700;">
+                📋 Buat Penugasan Baru
+              </button>
             </div>
           </aside>
 
@@ -562,8 +544,10 @@
                 <!-- Search Input with Clear Button -->
                 <div class="cycles-search-box">
                   <span class="cycles-search-lens">🔍</span>
-                  <input type="text" id="cycles-search-input" class="cycles-search-field" placeholder="Cari nama ruas / STA..." autocomplete="off">
-                  <button type="button" class="cycles-search-clear-btn" id="btn-clear-cycles-search" title="Hapus pencarian">&times;</button>
+                  <input type="text" id="cycles-search-input" class="cycles-search-field" placeholder="Cari nama ruas jalan..." autocomplete="off">
+                  <button type="button" class="cycles-search-clear-btn" id="btn-clear-cycles-search" title="Hapus pencarian">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                  </button>
                 </div>
 
                 <!-- Sorting Selector -->
@@ -597,48 +581,48 @@
                 </div>
               </div>
 
-              <!-- Card 2: Prima / Bersih -->
-              <div class="cycles-filter-card" id="preset-cycle-fresh" onclick="window.beremApp.setCyclesStatusFilter('fresh')" role="button" tabindex="0" title="Klik untuk memfilter status Prima/Bersih">
-                <div class="cycles-card-glow-indicator" style="background: #10b981; box-shadow: 0 0 8px #10b981;"></div>
+              <!-- Card 2: Bersih -->
+              <div class="cycles-filter-card" id="preset-cycle-fresh" onclick="window.beremApp.setCyclesStatusFilter('fresh')" role="button" tabindex="0" title="Klik untuk memfilter status Bersih">
+                <div class="cycles-card-glow-indicator" id="barometer-glow-fresh" style="background: #10b981; box-shadow: 0 0 8px #10b981;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" style="color: #34d399;">🟢 Prima (0–5h)</span>
+                    <span class="cycles-card-title" id="barometer-title-fresh" style="color: #34d399;">🟢 Bersih (0–5h)</span>
                     <span class="badge-emerald-subtle font-mono" id="cycles-kpi-fresh-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" id="cycles-kpi-fresh-val">0 m (0,00 km)</div>
                 </div>
               </div>
 
-              <!-- Card 3: Mulai Tumbuh / Berlumut -->
-              <div class="cycles-filter-card" id="preset-cycle-growth" onclick="window.beremApp.setCyclesStatusFilter('growing')" role="button" tabindex="0" title="Klik untuk memfilter status Mulai Tumbuh/Berlumut">
-                <div class="cycles-card-glow-indicator" style="background: #eab308; box-shadow: 0 0 8px #eab308;"></div>
+              <!-- Card 3: Menurun -->
+              <div class="cycles-filter-card" id="preset-cycle-growth" onclick="window.beremApp.setCyclesStatusFilter('growing')" role="button" tabindex="0" title="Klik untuk memfilter status Menurun">
+                <div class="cycles-card-glow-indicator" id="barometer-glow-growth" style="background: #eab308; box-shadow: 0 0 8px #eab308;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" style="color: #fde047;">🟡 Tumbuh/Lumut (6–9h)</span>
+                    <span class="cycles-card-title" id="barometer-title-growth" style="color: #fde047;">🟡 Menurun (6–9h)</span>
                     <span class="badge-amber-subtle font-mono" id="cycles-kpi-growth-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" id="cycles-kpi-growth-val">0 m (0,00 km)</div>
                 </div>
               </div>
 
-              <!-- Card 4: Mendekati Siklus -->
-              <div class="cycles-filter-card" id="preset-cycle-warning" onclick="window.beremApp.setCyclesStatusFilter('warning')" role="button" tabindex="0" title="Klik untuk memfilter status Mendekati Siklus">
-                <div class="cycles-card-glow-indicator" style="background: #f97316; box-shadow: 0 0 8px #f97316;"></div>
+              <!-- Card 4: Atensi -->
+              <div class="cycles-filter-card" id="preset-cycle-warning" onclick="window.beremApp.setCyclesStatusFilter('warning')" role="button" tabindex="0" title="Klik untuk memfilter status Atensi">
+                <div class="cycles-card-glow-indicator" id="barometer-glow-warning" style="background: #f97316; box-shadow: 0 0 8px #f97316;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" style="color: #fb923c;">🟠 Mendekati (10–14h)</span>
+                    <span class="cycles-card-title" id="barometer-title-warning" style="color: #fb923c;">🟠 Atensi (10–14h)</span>
                     <span class="badge-orange-subtle font-mono" id="cycles-kpi-warning-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" id="cycles-kpi-warning-val">0 m (0,00 km)</div>
                 </div>
               </div>
 
-              <!-- Card 5: Wajib Dikerjakan -->
-              <div class="cycles-filter-card" id="preset-cycle-overdue" onclick="window.beremApp.setCyclesStatusFilter('overdue')" role="button" tabindex="0" title="Klik untuk memfilter status Wajib Dikerjakan">
-                <div class="cycles-card-glow-indicator pulse-red" style="background: #ef4444; box-shadow: 0 0 8px #ef4444;"></div>
+              <!-- Card 5: Kritis -->
+              <div class="cycles-filter-card" id="preset-cycle-overdue" onclick="window.beremApp.setCyclesStatusFilter('overdue')" role="button" tabindex="0" title="Klik untuk memfilter status Kritis">
+                <div class="cycles-card-glow-indicator pulse-red" id="barometer-glow-overdue" style="background: #ef4444; box-shadow: 0 0 8px #ef4444;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" style="color: #f87171;">🔴 Wajib Kerjakan (≥15h)</span>
+                    <span class="cycles-card-title" id="barometer-title-overdue" style="color: #f87171;">🔴 Kritis (≥15h)</span>
                     <span class="badge-red-subtle font-mono" id="cycles-kpi-overdue-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" style="color: #f87171;" id="cycles-kpi-overdue-val">0 m (0,00 km)</div>
@@ -764,7 +748,7 @@
                       LIVE GEOTAG AUDIT
                     </span>
                   </div>
-                  <p class="worklogs-deck-sub">Rekapitulasi fisik bahu jalan, verifikasi patok STA, tracking GPS, dan persetujuan foto Before-After</p>
+                  <p class="worklogs-deck-sub">Rekapitulasi fisik bahu jalan, tracking GPS, dan persetujuan foto Before-After</p>
                 </div>
               </div>
 
@@ -794,8 +778,10 @@
               <!-- Integrated Search Box -->
               <div class="worklogs-deck-search-box">
                 <span class="worklogs-deck-search-lens">🔍</span>
-                <input type="text" id="worklogs-search-input" class="worklogs-deck-search-input" placeholder="Cari ID log, nama ruas jalan, regu, patok STA, catatan..." autocomplete="off">
-                <button type="button" class="worklogs-deck-search-clear" id="btn-clear-worklogs-search" style="display:none;" title="Bersihkan pencarian">&times;</button>
+                <input type="text" id="worklogs-search-input" class="worklogs-deck-search-input" placeholder="Cari ID log, nama ruas jalan, regu, catatan..." autocomplete="off">
+                <button type="button" class="worklogs-deck-search-clear" id="btn-clear-worklogs-search" style="display:none;" title="Bersihkan pencarian">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
               </div>
 
               <!-- Interactive Metric HUD Pills -->
@@ -855,7 +841,9 @@
                   <p class="flyout-subtitle">Sesuaikan kriteria pencarian multi-parameter untuk analisis data spesifik</p>
                 </div>
               </div>
-              <button type="button" class="btn-close-flyout" id="btn-close-worklogs-flyout" title="Tutup Filter">✕</button>
+              <button type="button" class="btn-close-flyout" id="btn-close-worklogs-flyout" title="Tutup Filter">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              </button>
             </div>
 
             <div class="flyout-body">
@@ -922,16 +910,59 @@
                 <table class="enterprise-data-table" id="worklogs-master-table">
                   <thead>
                     <tr>
-                      <th>ID Log</th>
-                      <th>Waktu Submit</th>
-                      <th>Nama Ruas Jalan</th>
-                      <th>Patok STA</th>
-                      <th>Realisasi Fisik</th>
-                      <th>Regu Pelaksana</th>
-                      <th>Kategori</th>
-                      <th>Catatan Lapangan</th>
-                      <th style="text-align: center;">Status Validasi</th>
-                      <th style="text-align: center;">Aksi</th>
+                      <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('worklogs', 'id')" title="Urutkan ID Log">
+                        <div class="table-sort-wrap"><span>ID Log</span><span class="table-sort-icon" id="sort-icon-wl-id">↕</span></div>
+                      </th>
+                      <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('worklogs', 'timestamp')" title="Urutkan Waktu Submit">
+                        <div class="table-sort-wrap"><span>Waktu Submit</span><span class="table-sort-icon" id="sort-icon-wl-timestamp">↕</span></div>
+                      </th>
+                      <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('worklogs', 'segmentName')" title="Urutkan Nama Ruas Jalan">
+                        <div class="table-sort-wrap"><span>Nama Ruas Jalan</span><span class="table-sort-icon" id="sort-icon-wl-segmentName">↕</span></div>
+                      </th>
+                      <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('worklogs', 'distanceMeters')" title="Urutkan Realisasi Fisik">
+                        <div class="table-sort-wrap"><span>Realisasi Fisik</span><span class="table-sort-icon" id="sort-icon-wl-distanceMeters">↕</span></div>
+                      </th>
+                      <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('worklogs', 'teamName')" title="Urutkan Regu Pelaksana">
+                        <div class="table-sort-wrap"><span>Regu Pelaksana</span><span class="table-sort-icon" id="sort-icon-wl-teamName">↕</span></div>
+                      </th>
+                      <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('worklogs', 'category')" title="Urutkan Kategori">
+                        <div class="table-sort-wrap"><span>Kategori</span><span class="table-sort-icon" id="sort-icon-wl-category">↕</span></div>
+                      </th>
+                      <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('worklogs', 'remarks')" title="Urutkan Catatan Lapangan">
+                        <div class="table-sort-wrap"><span>Catatan Lapangan</span><span class="table-sort-icon" id="sort-icon-wl-remarks">↕</span></div>
+                      </th>
+                      <th class="table-sortable-th" style="text-align: center;" onclick="window.beremApp.toggleTableSort('worklogs', 'status')" title="Urutkan Status Validasi">
+                        <div class="table-sort-wrap" style="justify-content: center;"><span>Status Validasi</span><span class="table-sort-icon" id="sort-icon-wl-status">↕</span></div>
+                      </th>
+                      <th style="text-align: center; width: 60px;">Aksi</th>
+                    </tr>
+                    <tr class="table-column-filter-row">
+                      <th><input type="text" id="colfilter-wl-id" class="table-col-filter-input" placeholder="Filter ID..." oninput="window.beremApp.handleColumnFilter('worklogs', 'id', this.value)"></th>
+                      <th><input type="text" id="colfilter-wl-timestamp" class="table-col-filter-input" placeholder="Filter waktu..." oninput="window.beremApp.handleColumnFilter('worklogs', 'timestamp', this.value)"></th>
+                      <th><input type="text" id="colfilter-wl-segmentName" class="table-col-filter-input" placeholder="Filter ruas..." oninput="window.beremApp.handleColumnFilter('worklogs', 'segmentName', this.value)"></th>
+                      <th><input type="text" id="colfilter-wl-distanceMeters" class="table-col-filter-input" placeholder="Min meter..." oninput="window.beremApp.handleColumnFilter('worklogs', 'distanceMeters', this.value)"></th>
+                      <th><input type="text" id="colfilter-wl-teamName" class="table-col-filter-input" placeholder="Filter regu..." oninput="window.beremApp.handleColumnFilter('worklogs', 'teamName', this.value)"></th>
+                      <th>
+                        <select id="colfilter-wl-category" class="table-col-filter-select" onchange="window.beremApp.handleColumnFilter('worklogs', 'category', this.value)">
+                          <option value="all">Semua</option>
+                          <option value="Potong Rumput">🌿 Potong</option>
+                          <option value="Cabut Rumput">🌱 Cabut</option>
+                          <option value="Bersihkan Lumut">🧼 Lumut</option>
+                        </select>
+                      </th>
+                      <th><input type="text" id="colfilter-wl-remarks" class="table-col-filter-input" placeholder="Filter catatan..." oninput="window.beremApp.handleColumnFilter('worklogs', 'remarks', this.value)"></th>
+                      <th>
+                        <select id="colfilter-wl-status" class="table-col-filter-select" onchange="window.beremApp.handleColumnFilter('worklogs', 'status', this.value)">
+                          <option value="all">Semua</option>
+                          <option value="approved">✓ Valid</option>
+                          <option value="pending_approval">⏳ Verifikasi</option>
+                          <option value="in_progress">⚡ Dikerjakan</option>
+                          <option value="rejected">✕ Ditolak</option>
+                        </select>
+                      </th>
+                      <th style="text-align: center;">
+                        <button type="button" class="btn-table-col-reset" onclick="window.beremApp.resetColumnFilters('worklogs')" title="Reset Filter & Urutan Kolom">↺</button>
+                      </th>
                     </tr>
                   </thead>
                   <tbody id="worklogs-master-tbody">
@@ -1105,14 +1136,50 @@
               <table class="enterprise-data-table" id="bi-leaderboard-table">
                 <thead>
                   <tr>
-                    <th style="width: 70px; text-align: center;">Peringkat</th>
-                    <th>Regu Lapangan</th>
-                    <th>Pengawas Mandor</th>
-                    <th style="text-align: center;">Jumlah Personel</th>
-                    <th>Volume Selesai</th>
-                    <th>Tugas Aktif</th>
-                    <th style="text-align: center;">Indeks Kinerja</th>
-                    <th style="text-align: center;">Status Kesiapan</th>
+                    <th class="table-sortable-th" style="width: 100px; text-align: center;" onclick="window.beremApp.toggleTableSort('leaderboard', 'rank')" title="Urutkan Peringkat">
+                      <div class="table-sort-wrap" style="justify-content: center;"><span>Peringkat</span><span class="table-sort-icon" id="sort-icon-lb-rank">▲</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('leaderboard', 'name')" title="Urutkan Nama Regu">
+                      <div class="table-sort-wrap"><span>Regu Lapangan</span><span class="table-sort-icon" id="sort-icon-lb-name">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('leaderboard', 'supervisor')" title="Urutkan Pengawas Mandor">
+                      <div class="table-sort-wrap"><span>Pengawas Mandor</span><span class="table-sort-icon" id="sort-icon-lb-supervisor">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" style="text-align: center;" onclick="window.beremApp.toggleTableSort('leaderboard', 'membersCount')" title="Urutkan Jumlah Personel">
+                      <div class="table-sort-wrap" style="justify-content: center;"><span>Personel</span><span class="table-sort-icon" id="sort-icon-lb-membersCount">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('leaderboard', 'completedKm')" title="Urutkan Volume Selesai">
+                      <div class="table-sort-wrap"><span>Volume Selesai</span><span class="table-sort-icon" id="sort-icon-lb-completedKm">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" style="text-align: center;" onclick="window.beremApp.toggleTableSort('leaderboard', 'activeTasks')" title="Urutkan Tugas Aktif">
+                      <div class="table-sort-wrap" style="justify-content: center;"><span>Tugas Aktif</span><span class="table-sort-icon" id="sort-icon-lb-activeTasks">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" style="text-align: center;" onclick="window.beremApp.toggleTableSort('leaderboard', 'performanceIndex')" title="Urutkan Indeks Kinerja">
+                      <div class="table-sort-wrap" style="justify-content: center;"><span>Indeks Kinerja</span><span class="table-sort-icon" id="sort-icon-lb-performanceIndex">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" style="text-align: center;" onclick="window.beremApp.toggleTableSort('leaderboard', 'status')" title="Urutkan Status Kesiapan">
+                      <div class="table-sort-wrap" style="justify-content: center;"><span>Status</span><span class="table-sort-icon" id="sort-icon-lb-status">↕</span></div>
+                    </th>
+                    <th style="text-align: center; width: 50px;">Aksi</th>
+                  </tr>
+                  <tr class="table-column-filter-row">
+                    <th></th>
+                    <th><input type="text" id="colfilter-lb-name" class="table-col-filter-input" placeholder="Filter regu..." oninput="window.beremApp.handleColumnFilter('leaderboard', 'name', this.value)"></th>
+                    <th><input type="text" id="colfilter-lb-supervisor" class="table-col-filter-input" placeholder="Filter mandor..." oninput="window.beremApp.handleColumnFilter('leaderboard', 'supervisor', this.value)"></th>
+                    <th><input type="text" id="colfilter-lb-membersCount" class="table-col-filter-input" placeholder="Min org..." oninput="window.beremApp.handleColumnFilter('leaderboard', 'membersCount', this.value)"></th>
+                    <th><input type="text" id="colfilter-lb-completedKm" class="table-col-filter-input" placeholder="Min km..." oninput="window.beremApp.handleColumnFilter('leaderboard', 'completedKm', this.value)"></th>
+                    <th><input type="text" id="colfilter-lb-activeTasks" class="table-col-filter-input" placeholder="Tugas..." oninput="window.beremApp.handleColumnFilter('leaderboard', 'activeTasks', this.value)"></th>
+                    <th><input type="text" id="colfilter-lb-performanceIndex" class="table-col-filter-input" placeholder="Min %..." oninput="window.beremApp.handleColumnFilter('leaderboard', 'performanceIndex', this.value)"></th>
+                    <th>
+                      <select id="colfilter-lb-status" class="table-col-filter-select" onchange="window.beremApp.handleColumnFilter('leaderboard', 'status', this.value)">
+                        <option value="all">Semua</option>
+                        <option value="active">⚡ Bertugas</option>
+                        <option value="idle">🟢 Siaga</option>
+                      </select>
+                    </th>
+                    <th style="text-align: center;">
+                      <button type="button" class="btn-table-col-reset" onclick="window.beremApp.resetColumnFilters('leaderboard')" title="Reset Filter & Urutan Kolom">↺</button>
+                    </th>
                   </tr>
                 </thead>
                 <tbody id="bi-leaderboard-tbody">
@@ -1140,7 +1207,7 @@
                     <h2 class="cycles-main-title">Master Geodatabase Jaringan Ruas Jalan</h2>
                     <span class="badge badge-cyan" style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">GIS Inventory</span>
                   </div>
-                  <p class="cycles-sub-desc">Inventarisasi spasial koridor jalan, kalibrasi patok STA, konfigurasi siklus per-ruas, dan ekspor dataset GIS</p>
+                  <p class="cycles-sub-desc">Inventarisasi spasial koridor jalan, konfigurasi siklus per-ruas, dan ekspor dataset GIS</p>
                 </div>
               </div>
 
@@ -1149,7 +1216,7 @@
                 <!-- Search Box -->
                 <div class="cycles-search-box" style="min-width: 220px;">
                   <span class="cycles-search-lens">🔍</span>
-                  <input type="text" id="db-search-input" class="cycles-search-field" placeholder="Filter ruas atau patok STA..." autocomplete="off">
+                  <input type="text" id="db-search-input" class="cycles-search-field" placeholder="Filter nama ruas jalan atau kategori..." autocomplete="off">
                 </div>
 
                 <!-- Action Buttons -->
@@ -1172,17 +1239,65 @@
               <table class="enterprise-data-table" id="master-database-table" style="min-width: 1200px;">
                 <thead>
                   <tr>
-                    <th>ID Ruas</th>
-                    <th>Nama Ruas Jalan</th>
-                    <th>STA Awal</th>
-                    <th>STA Akhir</th>
-                    <th>Panjang Jarak</th>
-                    <th>Kategori</th>
-                    <th>Siklus Rutin</th>
-                    <th>Status Spasial</th>
-                    <th>Regu Pelaksana</th>
-                    <th>Update Terakhir</th>
-                    <th class="text-right">Aksi</th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'id')" title="Urutkan ID Ruas">
+                      <div class="table-sort-wrap"><span>ID Ruas</span><span class="table-sort-icon" id="sort-icon-db-id">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'name')" title="Urutkan Nama Ruas Jalan">
+                      <div class="table-sort-wrap"><span>Nama Ruas Jalan</span><span class="table-sort-icon" id="sort-icon-db-name">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'lengthMeter')" title="Urutkan Panjang Jarak">
+                      <div class="table-sort-wrap"><span>Panjang Jarak</span><span class="table-sort-icon" id="sort-icon-db-lengthMeter">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'category')" title="Urutkan Kategori">
+                      <div class="table-sort-wrap"><span>Kategori</span><span class="table-sort-icon" id="sort-icon-db-category">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'cycleDays')" title="Urutkan Standar Siklus">
+                      <div class="table-sort-wrap"><span>Siklus Rutin</span><span class="table-sort-icon" id="sort-icon-db-cycleDays">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'status')" title="Urutkan Status Spasial">
+                      <div class="table-sort-wrap"><span>Status Spasial</span><span class="table-sort-icon" id="sort-icon-db-status">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'assignedTo')" title="Urutkan Regu Pelaksana">
+                      <div class="table-sort-wrap"><span>Regu Pelaksana</span><span class="table-sort-icon" id="sort-icon-db-assignedTo">↕</span></div>
+                    </th>
+                    <th class="table-sortable-th" onclick="window.beremApp.toggleTableSort('database', 'lastUpdate')" title="Urutkan Update Terakhir">
+                      <div class="table-sort-wrap"><span>Update Terakhir</span><span class="table-sort-icon" id="sort-icon-db-lastUpdate">↕</span></div>
+                    </th>
+                    <th class="text-right" style="width: 80px;">Aksi</th>
+                  </tr>
+                  <tr class="table-column-filter-row">
+                    <th><input type="text" id="colfilter-db-id" class="table-col-filter-input" placeholder="Filter ID..." oninput="window.beremApp.handleColumnFilter('database', 'id', this.value)"></th>
+                    <th><input type="text" id="colfilter-db-name" class="table-col-filter-input" placeholder="Filter ruas..." oninput="window.beremApp.handleColumnFilter('database', 'name', this.value)"></th>
+                    <th><input type="text" id="colfilter-db-length" class="table-col-filter-input" placeholder="Min meter..." oninput="window.beremApp.handleColumnFilter('database', 'length', this.value)"></th>
+                    <th>
+                      <select id="colfilter-db-category" class="table-col-filter-select" onchange="window.beremApp.handleColumnFilter('database', 'category', this.value)">
+                        <option value="all">Semua</option>
+                        <option value="Potong Rumput">🌿 Potong</option>
+                        <option value="Cabut Rumput">🌱 Cabut</option>
+                        <option value="Bersihkan Lumut">🧼 Lumut</option>
+                      </select>
+                    </th>
+                    <th>
+                      <select id="colfilter-db-cycle" class="table-col-filter-select" onchange="window.beremApp.handleColumnFilter('database', 'cycle', this.value)">
+                        <option value="all">Semua</option>
+                        <option value="global">🌐 Global</option>
+                        <option value="custom">⚡ Khusus</option>
+                      </select>
+                    </th>
+                    <th>
+                      <select id="colfilter-db-status" class="table-col-filter-select" onchange="window.beremApp.handleColumnFilter('database', 'status', this.value)">
+                        <option value="all">Semua</option>
+                        <option value="approved">✓ Valid</option>
+                        <option value="in_progress">⚡ Sedang Dikerjakan</option>
+                        <option value="waiting_approval">⏳ Menunggu</option>
+                        <option value="pending">⚠️ Belum Dikerjakan</option>
+                      </select>
+                    </th>
+                    <th><input type="text" id="colfilter-db-assignedTo" class="table-col-filter-input" placeholder="Filter regu..." oninput="window.beremApp.handleColumnFilter('database', 'assignedTo', this.value)"></th>
+                    <th><input type="text" id="colfilter-db-lastUpdate" class="table-col-filter-input" placeholder="Filter waktu..." oninput="window.beremApp.handleColumnFilter('database', 'lastUpdate', this.value)"></th>
+                    <th style="text-align: center;">
+                      <button type="button" class="btn-table-col-reset" onclick="window.beremApp.resetColumnFilters('database')" title="Reset Filter & Urutan Kolom">↺</button>
+                    </th>
                   </tr>
                 </thead>
                 <tbody id="master-database-tbody"></tbody>
@@ -1252,7 +1367,7 @@
                       <h4 class="settings-pane-title">🌱 Standar Siklus Degradasi Global</h4>
                       <span class="badge badge-emerald font-mono" style="font-size: 0.65rem;">SLD Linier</span>
                     </div>
-                    <p class="settings-pane-desc">Konfigurasi interval waktu penuaan dan pertumbuhan vegetasi yang berlaku di peta GIS dan papan monitor koridor.</p>
+                    <p class="settings-pane-desc">Konfigurasi interval waktu siklus dan degradasi kebersihan bahu jalan (rumput & lumut) yang berlaku di peta GIS dan papan monitor koridor.</p>
                   </div>
 
                   <!-- Quick Seasonal Preset Pills -->
@@ -1271,30 +1386,30 @@
                       <span id="settings-preview-total-days" class="font-mono text-cyan font-bold" style="font-size: 0.8rem;">Siklus: 15 Hari</span>
                     </div>
                     <div id="settings-cycle-preview-track" style="display: flex; width: 100%; height: 28px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: inset 0 2px 6px rgba(0,0,0,0.7);">
-                      <div id="preview-slice-fresh" style="flex: 5; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;" title="Prima">0–5h</div>
-                      <div id="preview-slice-growth" style="flex: 4; background: #eab308; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;" title="Mulai Tumbuh">6–9h</div>
-                      <div id="preview-slice-warning" style="flex: 5; background: #f97316; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;" title="Mendekati Siklus">10–14h</div>
-                      <div id="preview-slice-overdue" style="flex: 6; background: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #ffffff;" title="Wajib Potong">≥15h</div>
+                      <div id="preview-slice-fresh" style="flex: 5; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;" title="Bersih">0–5h</div>
+                      <div id="preview-slice-growth" style="flex: 4; background: #eab308; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;" title="Menurun">6–9h</div>
+                      <div id="preview-slice-warning" style="flex: 5; background: #f97316; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;" title="Atensi">10–14h</div>
+                      <div id="preview-slice-overdue" style="flex: 6; background: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #ffffff;" title="Kritis">≥15h</div>
                     </div>
                     <div style="display: flex; justify-content: space-between; font-size: 0.65rem; font-family: 'JetBrains Mono', monospace; color: #94a3b8; margin-top: 6px;">
                       <span>Hari 0</span>
-                      <span id="preview-sta-mid">Hari 10</span>
-                      <span id="preview-sta-end">Hari ≥15 (Overdue)</span>
+                      <span id="preview-scale-mid">Hari 10</span>
+                      <span id="preview-scale-end">Hari ≥15 (Kritis)</span>
                     </div>
                   </div>
 
                   <!-- 4 Deluxe Stepper Cards (2x2 Grid) -->
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                    <!-- Card 1: Bersih / Prima -->
+                    <!-- Card 1: Bersih -->
                     <div class="deluxe-stepper-card theme-fresh">
                       <div class="deluxe-stepper-header">
                         <span class="deluxe-stepper-title">
                           <span class="color-dot-indicator" id="dot-color-fresh" style="background:#10b981;"></span>
-                          <span>Bersih / Prima</span>
+                          <span>Bersih</span>
                         </span>
                         <span class="badge badge-emerald font-mono" style="font-size: 0.6rem;">Hijau</span>
                       </div>
-                      <div class="deluxe-stepper-sub">Vegetasi bersih & prima (0 s/d batas)</div>
+                      <div class="deluxe-stepper-sub">Kondisi bersih optimal (0 s/d batas)</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action" onclick="window.beremApp.stepSetting('setting-fresh-days', -1, 1, 30)">−</button>
                         <div class="deluxe-stepper-input-wrap">
@@ -1305,16 +1420,16 @@
                       </div>
                     </div>
 
-                    <!-- Card 2: Mulai Tumbuh / Berlumut -->
+                    <!-- Card 2: Menurun -->
                     <div class="deluxe-stepper-card theme-growth">
                       <div class="deluxe-stepper-header">
                         <span class="deluxe-stepper-title">
                           <span class="color-dot-indicator" id="dot-color-growth" style="background:#eab308;"></span>
-                          <span>Mulai Tumbuh</span>
+                          <span>Menurun</span>
                         </span>
                         <span class="badge badge-yellow font-mono" style="font-size: 0.6rem;">Kuning</span>
                       </div>
-                      <div class="deluxe-stepper-sub">Mulai vegetasi tipis / lumut</div>
+                      <div class="deluxe-stepper-sub">Kebersihan mulai berkurang / lumut tipis</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action" onclick="window.beremApp.stepSetting('setting-growth-days', -1, 2, 45)">−</button>
                         <div class="deluxe-stepper-input-wrap">
@@ -1325,16 +1440,16 @@
                       </div>
                     </div>
 
-                    <!-- Card 3: Mendekati Siklus -->
+                    <!-- Card 3: Atensi -->
                     <div class="deluxe-stepper-card theme-warning">
                       <div class="deluxe-stepper-header">
                         <span class="deluxe-stepper-title">
                           <span class="color-dot-indicator" id="dot-color-warning" style="background:#f97316;"></span>
-                          <span>Mendekati Siklus</span>
+                          <span>Atensi</span>
                         </span>
                         <span class="badge badge-orange font-mono" style="font-size: 0.6rem;">Oranye</span>
                       </div>
-                      <div class="deluxe-stepper-sub">Peringatan pra-siklus potong</div>
+                      <div class="deluxe-stepper-sub">Perhatian khusus pra-batas siklus</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action" onclick="window.beremApp.stepSetting('setting-warning-days', -1, 3, 55)">−</button>
                         <div class="deluxe-stepper-input-wrap">
@@ -1345,16 +1460,16 @@
                       </div>
                     </div>
 
-                    <!-- Card 4: Wajib Dikerjakan -->
+                    <!-- Card 4: Kritis -->
                     <div class="deluxe-stepper-card theme-overdue">
                       <div class="deluxe-stepper-header">
                         <span class="deluxe-stepper-title">
                           <span class="color-dot-indicator" id="dot-color-overdue" style="background:#ef4444;"></span>
-                          <span>Wajib Dikerjakan</span>
+                          <span>Kritis</span>
                         </span>
                         <span class="badge badge-red font-mono" style="font-size: 0.6rem;">Merah</span>
                       </div>
-                      <div class="deluxe-stepper-sub">Batas Overdue siklus potong</div>
+                      <div class="deluxe-stepper-sub">Batas kritis wajib penanganan ulang</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action" onclick="window.beremApp.stepSetting('setting-cycle-days', -1, 5, 90)">−</button>
                         <div class="deluxe-stepper-input-wrap">
@@ -1393,19 +1508,19 @@
                     </div>
                     <div style="background: #060b18; border-radius: 6px; padding: 12px; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Prima (0-5h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Bersih (0-5h)</span>
                         <div style="flex: 1; height: 6px; background: #10b981; border-radius: 3px; box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);" id="sim-road-fresh"></div>
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Tumbuh (6-9h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Menurun (6-9h)</span>
                         <div style="flex: 1; height: 6px; background: #eab308; border-radius: 3px; box-shadow: 0 0 8px rgba(234, 179, 8, 0.6);" id="sim-road-growth"></div>
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Peringatan (10-14h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Atensi (10-14h)</span>
                         <div style="flex: 1; height: 6px; background: #f97316; border-radius: 3px; box-shadow: 0 0 8px rgba(249, 115, 22, 0.6);" id="sim-road-warning"></div>
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Overdue (≥15h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Kritis (≥15h)</span>
                         <div style="flex: 1; height: 6px; background: #ef4444; border-radius: 3px; box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);" id="sim-road-overdue"></div>
                       </div>
                     </div>
@@ -1447,19 +1562,19 @@
                   <!-- 4 Degradation Color Swatches (4-Col Grid) -->
                   <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
                     <div class="deluxe-color-swatch-box" style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #10b981; font-weight: 700;">🟢 Prima</span>
+                      <span style="font-size: 0.65rem; color: #10b981; font-weight: 700;">🟢 Bersih</span>
                       <input type="color" id="setting-color-fresh" value="#10b981" class="form-color-picker" style="height: 28px;">
                     </div>
                     <div class="deluxe-color-swatch-box" style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #eab308; font-weight: 700;">🟡 Tumbuh</span>
+                      <span style="font-size: 0.65rem; color: #eab308; font-weight: 700;">🟡 Menurun</span>
                       <input type="color" id="setting-color-growth" value="#eab308" class="form-color-picker" style="height: 28px;">
                     </div>
                     <div class="deluxe-color-swatch-box" style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #f97316; font-weight: 700;">🟠 Peringatan</span>
+                      <span style="font-size: 0.65rem; color: #f97316; font-weight: 700;">🟠 Atensi</span>
                       <input type="color" id="setting-color-warning" value="#f97316" class="form-color-picker" style="height: 28px;">
                     </div>
                     <div class="deluxe-color-swatch-box" style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #ef4444; font-weight: 700;">🔴 Overdue</span>
+                      <span style="font-size: 0.65rem; color: #ef4444; font-weight: 700;">🔴 Kritis</span>
                       <input type="color" id="setting-color-overdue" value="#ef4444" class="form-color-picker" style="height: 28px;">
                     </div>
                   </div>
@@ -1719,7 +1834,9 @@
           <div class="text-xs text-muted" id="sp-team-id" style="margin-top: 2px;">ID Regu • Pengawas Lapangan</div>
         </div>
       </div>
-      <button type="button" class="btn-close-side-panel" id="btn-close-team-panel" title="Tutup Panel">&times;</button>
+      <button type="button" class="btn-close-side-panel" id="btn-close-team-panel" title="Tutup Panel">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
     </div>
     
     <div class="side-panel-body" style="padding: 16px; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; height: 100%;">
@@ -1736,7 +1853,9 @@
   <aside class="offcanvas-drawer" id="offcanvas-filter">
     <div class="drawer-header">
       <h3>⚙️ Filter Data Terpadu</h3>
-      <button type="button" class="btn-close-drawer" id="btn-close-filter">&times;</button>
+      <button type="button" class="btn-close-drawer" id="btn-close-filter" title="Tutup Filter">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+      </button>
     </div>
 
     <div class="filter-form-group">
@@ -1797,7 +1916,9 @@
     <div class="modal-content-card">
       <div class="modal-header">
         <h3>📋 Penugasan Spasial Ruas Jalan</h3>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-task-assign">&times;</button>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-task-assign" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <form id="form-task-assign">
         <div class="modal-body">
@@ -1831,17 +1952,6 @@
           <div class="filter-form-group">
             <label for="assign-segment-select">Pilih Ruas Jalan Target</label>
             <select id="assign-segment-select" class="form-control-custom" required></select>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="filter-form-group">
-              <label for="assign-sta-start">Titik Patok STA Awal</label>
-              <input type="text" id="assign-sta-start" class="form-control-custom" placeholder="mis: STA 08+200" required>
-            </div>
-            <div class="filter-form-group">
-              <label for="assign-sta-end">Titik Patok STA Akhir</label>
-              <input type="text" id="assign-sta-end" class="form-control-custom" placeholder="mis: STA 09+500" required>
-            </div>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -1882,7 +1992,7 @@
           <div id="assign-directive-section" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 10px; margin-bottom: 12px; display: none;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
               <span class="text-xs font-bold text-red">🔥 Instruksi & Hotspot Pimpinan</span>
-              <span class="badge badge-red" style="font-size: 0.65rem;">Hotspot STA Focus</span>
+              <span class="badge badge-red" style="font-size: 0.65rem;">Hotspot Prioritas</span>
             </div>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px;">
               <div>
@@ -1890,8 +2000,8 @@
                 <input type="text" id="assign-directive-by" class="form-control-custom" value="Kepala Dinas PUPR">
               </div>
               <div>
-                <label style="font-size: 0.7rem; color: #94a3b8;">Hotspot Rentang STA</label>
-                <input type="text" id="assign-directive-hotspot" class="form-control-custom" placeholder="STA 02+050 - STA 02+180">
+                <label style="font-size: 0.7rem; color: #94a3b8;">Lokasi / Target Hotspot</label>
+                <input type="text" id="assign-directive-hotspot" class="form-control-custom" placeholder="mis: Tikungan KM 2 / Jembatan">
               </div>
             </div>
             <div>
@@ -1933,26 +2043,55 @@
             <p class="adv-modal-subtitle">Pilih koordinat titik secara linier di peta. Sistem otomatis melakukan routing presisi via OSRM Engine.</p>
           </div>
         </div>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-new-segment" title="Tutup Modal">&times;</button>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-new-segment" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <form id="form-advance-new-segment" class="adv-full-height-form">
         <div class="modal-body advance-segment-split-body">
-          <!-- LEFT COLUMN: FORM METADATA & PARAMETERS -->
+          <!-- LEFT COLUMN: FORM METADATA & STREAMLINED OSRM LOCATION -->
           <div class="adv-segment-left-pane">
-            <!-- 1. Nama Ruas Jalan -->
+            
+            <!-- 1. Nama Ruas Jalan (Otomatis dari OSRM) -->
             <div class="filter-form-group">
-              <label for="adv-seg-name">Nama Ruas Jalan <span class="text-red">*</span></label>
-              <input type="text" id="adv-seg-name" class="form-control-custom" placeholder="Contoh: Jl. Pattimura Sektor 2 / Oprit JMP" required>
+              <label for="adv-seg-name" style="display: flex; justify-content: space-between; align-items: center;">
+                <span>Nama Ruas Jalan <span class="text-red">*</span></span>
+                <span class="badge badge-cyan" id="adv-osrm-name-badge" style="font-size: 0.60rem; padding: 1px 6px;">⚡ Auto dari OSRM</span>
+              </label>
+              <div style="position: relative;">
+                <input type="text" id="adv-seg-name" class="form-control-custom" placeholder="Otomatis terisi saat klik peta (misal: Jl. Pattimura)..." required>
+                <button type="button" id="btn-adv-autofill-name" class="btn-input-accessory" title="Ambil ulang nama jalan dari OSRM">⚡ OSRM</button>
+              </div>
             </div>
 
-            <!-- 2. Keterangan / Deskripsi -->
+            <!-- 2. Lokasi Administratif: Kecamatan & Kelurahan / Desa (Otomatis Terpilih Langsung di Dropdown) -->
+            <div class="adv-form-grid-2">
+              <div class="filter-form-group">
+                <label for="adv-seg-district">Kecamatan <span class="text-red">*</span></label>
+                <select id="adv-seg-district" class="form-control-custom" required>
+                  <option value="Sirimau" selected>Sirimau</option>
+                  <option value="Nusaniwe">Nusaniwe</option>
+                  <option value="Baguala">Baguala</option>
+                  <option value="Teluk Ambon">Teluk Ambon</option>
+                  <option value="Leitimur Selatan">Leitimur Selatan</option>
+                </select>
+              </div>
+              <div class="filter-form-group">
+                <label for="adv-seg-subdistrict">Kelurahan / Desa <span class="text-red">*</span></label>
+                <select id="adv-seg-subdistrict" class="form-control-custom" required>
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+            </div>
+
+            <!-- 3. Keterangan / Detail Kondisi Lapangan (Opsional) -->
             <div class="filter-form-group">
               <label for="adv-seg-remarks">Keterangan / Detail Kondisi Lapangan</label>
-              <textarea id="adv-seg-remarks" class="form-control-custom" rows="2" placeholder="Tuliskan catatan kondisi bahu jalan, patok STA, atau deskripsi pengerjaan..."></textarea>
+              <textarea id="adv-seg-remarks" class="form-control-custom" rows="2" placeholder="Catatan kondisi bahu jalan, vegetasi rumput, drainase, atau detail pengerjaan..."></textarea>
             </div>
 
-            <!-- 3. Checkbox Pilihan Kegiatan (Bisa Multiple) -->
+            <!-- 4. Pilihan Kegiatan Pemeliharaan Bahu Jalan -->
             <div class="filter-form-group">
               <label>Pilihan Kegiatan Pemeliharaan Bahu Jalan <span class="text-red">*</span> (Bisa Multiple)</label>
               <div class="activity-checkbox-grid" style="grid-template-columns: repeat(3, 1fr);">
@@ -1980,9 +2119,9 @@
               </div>
             </div>
 
-            <!-- 3b. Segment Custom Growth Cycle Override (Manual Per-Ruas) -->
-            <div class="form-group" style="background: rgba(15, 23, 42, 0.7); padding: 10px 12px; border-radius: 8px; border: 1px dashed rgba(56, 189, 248, 0.35); margin-bottom: 12px;">
-              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 700; color: #38bdf8; margin-bottom: 0;">
+            <!-- 5. Segment Custom Growth Cycle Override (Manual Per-Ruas) -->
+            <div class="form-group" style="background: rgba(15, 23, 42, 0.7); padding: 9px 12px; border-radius: 8px; border: 1px dashed rgba(56, 189, 248, 0.35); margin-bottom: 10px;">
+              <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.76rem; font-weight: 700; color: #38bdf8; margin-bottom: 0;">
                 <input type="checkbox" id="adv-custom-cycle-enable" style="width: 15px; height: 15px; cursor: pointer;">
                 <span>⚡ Gunakan Siklus Khusus Ruas Ini (Override)</span>
               </label>
@@ -1990,18 +2129,17 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                   <div>
                     <label style="font-size: 0.68rem; color: #94a3b8; font-weight: 600;">Batas Hari Bersih (Hijau):</label>
-                    <input type="number" id="adv-cycle-fresh" min="1" max="30" value="5" class="form-control" style="padding: 5px 8px; font-size: 0.76rem;">
+                    <input type="number" id="adv-cycle-fresh" min="1" max="30" value="5" class="form-control" style="padding: 4px 8px; font-size: 0.74rem;">
                   </div>
                   <div>
                     <label style="font-size: 0.68rem; color: #94a3b8; font-weight: 600;">Wajib Pengerjaan Ulang (Merah):</label>
-                    <input type="number" id="adv-cycle-total" min="3" max="60" value="15" class="form-control" style="padding: 5px 8px; font-size: 0.76rem;">
+                    <input type="number" id="adv-cycle-total" min="3" max="60" value="15" class="form-control" style="padding: 4px 8px; font-size: 0.74rem;">
                   </div>
                 </div>
-                <div class="text-xs text-muted" style="margin-top: 4px; font-size: 0.65rem;">* Warna Mulai Tumbuh (Kuning) & Peringatan (Oranye) akan diinterpolasi otomatis.</div>
               </div>
             </div>
 
-            <!-- 4. Live Telemetri Kalkulasi Rute (Compact Font Size) -->
+            <!-- 6. Live Telemetri Kalkulasi Rute (Compact Font Size) -->
             <div class="adv-telemetry-card">
               <div class="adv-telemetry-header">
                 <span class="adv-telemetry-title">📊 Hasil Kalkulasi Spasial</span>
@@ -2009,21 +2147,19 @@
               </div>
               <div class="adv-telemetry-grid">
                 <div>
-                  <div class="adv-telemetry-label">Total Jarak</div>
+                  <div class="adv-telemetry-label">Total Jarak Bersih</div>
                   <div class="adv-telemetry-value text-green font-mono" id="adv-telemetry-distance">0 m (0,00 km)</div>
+                  <div class="adv-telemetry-sub" style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">*1 Jarak (Overlap diabaikan)</div>
                 </div>
                 <div>
                   <div class="adv-telemetry-label">Titik Terhubung</div>
                   <div class="adv-telemetry-value text-cyan font-mono" id="adv-telemetry-points">0 titik</div>
-                </div>
-                <div style="grid-column: span 2;">
-                  <div class="adv-telemetry-label">Rentang Patok STA</div>
-                  <div class="adv-telemetry-value text-white font-mono" id="adv-telemetry-sta">STA 00+000 ➔ STA 00+000</div>
+                  <div class="adv-telemetry-sub" style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">OSRM Snap Linier</div>
                 </div>
               </div>
             </div>
 
-            <!-- 5. Left Pane Action Buttons -->
+            <!-- 7. Left Pane Action Buttons -->
             <div class="adv-left-pane-actions">
               <button type="button" class="btn-clear-all-chips" data-close-modal="modal-new-segment" style="flex: 1; padding: 10px 14px;">Batal</button>
               <button type="submit" class="btn-action-emerald" id="btn-submit-adv-segment" style="flex: 2; padding: 10px 16px; font-size: 0.82rem;">
@@ -2034,16 +2170,36 @@
 
           <!-- RIGHT COLUMN: FULL HEIGHT INTERACTIVE EMBEDDED MINI-GIS MAP -->
           <div class="adv-segment-right-pane">
-            <!-- Helper Notice -->
-            <div class="adv-map-notice" id="adv-map-notice">
-              💡 <strong>Panduan:</strong> Klik titik-titik di peta secara berurutan. Seluruh titik akan terhubung secara linier dan otomatis menempel presisi pada aspal jalan raya via OSRM Routing Engine.
+            <!-- Search & Geolocation Bar (Top of Mini Map) -->
+            <div class="adv-map-toolbar">
+              <div class="adv-map-search-wrap">
+                <span class="adv-search-icon">🔍</span>
+                <input type="text" id="adv-map-search-input" class="adv-map-search-input" placeholder="Cari nama jalan, gedung, atau landmark di Kota Ambon...">
+                <button type="button" id="btn-adv-search-clear" class="btn-adv-search-clear" style="display: none;">✕</button>
+              </div>
+              <button type="button" id="btn-adv-locate-me" class="btn-map-control" title="Pusatkan peta ke lokasi GPS Anda">
+                🎯 GPS Saya
+              </button>
+              <button type="button" id="btn-adv-autofill-geo" class="btn-map-control" title="Deteksi otomatis nama jalan dan wilayah dari titik di peta">
+                ⚡ Auto-Detect
+              </button>
             </div>
 
-            <!-- Embedded Mini-GIS Map Container (Maximized Height) -->
+            <!-- Quick Landmark POI Jump Chips -->
+            <div class="adv-poi-chips-row">
+              <span class="adv-poi-lbl">Lompat Cepat:</span>
+              <button type="button" class="adv-poi-chip" data-lat="-3.6954" data-lng="128.1814">🏛️ Pusat Kota (Gubernur)</button>
+              <button type="button" class="adv-poi-chip" data-lat="-3.6596" data-lng="128.1890">🌉 Jembatan Merah Putih</button>
+              <button type="button" class="adv-poi-chip" data-lat="-3.6922" data-lng="128.1885">🏢 Pasar Mardika</button>
+              <button type="button" class="adv-poi-chip" data-lat="-3.6268" data-lng="128.2435">🏖️ Passo</button>
+              <button type="button" class="adv-poi-chip" data-lat="-3.6542" data-lng="128.1925">⚓ Poka / Unpatti</button>
+            </div>
+
+            <!-- Embedded Mini-GIS Map Container (Maximized Full Height) -->
             <div class="adv-mini-map-wrapper">
               <div id="adv-segment-mini-map" class="adv-mini-gis-map"></div>
 
-              <!-- Floating Map Action Buttons -->
+              <!-- Floating Map Action Buttons (Top-Right) -->
               <div class="adv-mini-map-floating-tools">
                 <button type="button" class="btn-map-control" id="btn-adv-map-satellite" title="Ganti Tampilan Satelit / OSM">
                   🛰️ Satelit
@@ -2056,9 +2212,23 @@
                 </button>
               </div>
 
-              <!-- Mini-Map Cursor HUD -->
+              <!-- Compact Unified Floating HUD (Bottom-Left Inside Map Container) -->
               <div class="adv-mini-map-hud" id="adv-mini-map-hud">
-                Lat: -3.6596 | Lng: 128.1890 | 0 Titik Terpilih
+                <div class="adv-hud-item">
+                  <span class="adv-hud-icon">📍</span>
+                  <span id="adv-hud-coords" class="font-mono text-cyan">Lat: -3.6596 | Lng: 128.1890</span>
+                </div>
+                <span class="adv-hud-sep">•</span>
+                <div class="adv-hud-item">
+                  <span id="adv-hud-points" class="text-white font-mono font-semibold">0 Titik</span>
+                </div>
+                <span class="adv-hud-sep">•</span>
+                <div class="adv-hud-item">
+                  <span class="adv-hud-icon">🛣️</span>
+                  <span style="color: #94a3b8;">Jarak:</span>
+                  <strong id="adv-hud-distance" class="text-green font-mono">0 m (0,00 km)</strong>
+                </div>
+                <span id="adv-hud-overlap-pill" class="badge badge-emerald" style="font-size: 0.60rem; padding: 1px 6px;">1 Jalur (Tanpa Overlap)</span>
               </div>
             </div>
           </div>
@@ -2074,7 +2244,9 @@
     <div class="modal-content-card modal-mobile-sim">
       <div class="modal-header" style="background: #0284c7;">
         <h3>📱 Portal Petugas Lapangan</h3>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-petugas-mobile">&times;</button>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-petugas-mobile" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <form id="form-petugas-report">
         <div class="modal-body">
@@ -2091,7 +2263,7 @@
           <!-- Geofencing Lock Widget -->
           <div class="geofence-status-box status-locked" id="petugas-geofence-status">
             <div class="font-semibold text-yellow">🔒 Geofencing Terkunci</div>
-            <div class="text-xs text-muted">Validasi GPS diperlukan untuk memastikan keberadaan Anda di titik patok.</div>
+            <div class="text-xs text-muted">Validasi GPS diperlukan untuk memastikan keberadaan Anda di lokasi ruas jalan.</div>
           </div>
 
           <button type="button" class="btn-action-emerald" id="btn-petugas-check-geofence" style="width: 100%; margin-bottom: 12px;">
@@ -2102,15 +2274,9 @@
           <input type="hidden" id="petugas-gps-lng" value="">
           <input type="hidden" id="petugas-geofence-valid" value="false">
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            <div class="filter-form-group">
-              <label for="petugas-sta-claim">Patok STA Klaim</label>
-              <input type="text" id="petugas-sta-claim" class="form-control-custom" placeholder="STA 08+200 - STA 09+500" required>
-            </div>
-            <div class="filter-form-group">
-              <label for="petugas-distance">Panjang Jarak (m)</label>
-              <input type="number" id="petugas-distance" class="form-control-custom" value="1000" required>
-            </div>
+          <div class="filter-form-group">
+            <label for="petugas-distance">Panjang Realisasi Pengerjaan (m)</label>
+            <input type="number" id="petugas-distance" class="form-control-custom" value="1000" min="10" required>
           </div>
 
           <div class="filter-form-group">
@@ -2143,11 +2309,12 @@
     <div class="modal-content-card">
       <div class="modal-header">
         <h3 id="modal-seg-title">Detail Segmen Ruas Jalan</h3>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-segment-detail">&times;</button>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-segment-detail" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="approval-meta-grid" style="margin-bottom: 14px;">
-          <div><strong>Patok STA:</strong> <span id="modal-seg-sta" class="font-mono text-cyan">-</span></div>
           <div><strong>Panjang Segmen:</strong> <span id="modal-seg-length">-</span></div>
           <div><strong>Kategori Saat Ini:</strong> <span id="modal-seg-category">-</span></div>
           <div><strong>Regu Pelaksana:</strong> <span id="modal-seg-team">-</span></div>
@@ -2174,14 +2341,16 @@
           <span>📝 Detail Laporan Log:</span>
           <span id="modal-log-id" class="font-mono text-cyan">-</span>
         </h3>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-log-detail">&times;</button>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-log-detail" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="approval-meta-grid" style="margin-bottom: 14px;">
           <div><strong>Ruas Jalan:</strong> <span id="modal-log-segment" class="text-white font-semibold">-</span></div>
           <div><strong>Regu Pelaksana:</strong> <span id="modal-log-team" class="text-white">-</span></div>
           <div><strong>Kategori Kegiatan:</strong> <span id="modal-log-category">-</span></div>
-          <div><strong>Klaim STA & Panjang:</strong> <span id="modal-log-sta" class="font-mono text-cyan">-</span> (<span id="modal-log-distance" class="text-green font-mono font-bold">-</span>)</div>
+          <div><strong>Panjang Pengerjaan:</strong> <span id="modal-log-distance" class="text-green font-mono font-bold">-</span></div>
           <div><strong>Waktu Pengerjaan:</strong> <span id="modal-log-time" class="font-mono">-</span></div>
           <div><strong>Status & Verifikator:</strong> <span id="modal-log-verifier">-</span></div>
           <div style="grid-column: span 2;"><strong>📍 Titik Koordinat GPS:</strong> <span id="modal-log-gps" class="font-mono text-slate-300">-</span></div>
@@ -2208,7 +2377,9 @@
     <div class="modal-content-card">
       <div class="modal-header">
         <h3>📑 WYSIWYG Export Wizard & Audit Trail</h3>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-export-wizard">&times;</button>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-export-wizard" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <p class="text-sm text-secondary mb-3">

@@ -43,6 +43,23 @@ class BeremEnterpriseApp {
       database: { page: 1, pageSize: 10 },
       audit: { page: 1, pageSize: 10 }
     };
+    this.tableState = {
+      database: {
+        sortCol: null,
+        sortDir: 'asc',
+        filters: {}
+      },
+      worklogs: {
+        sortCol: null,
+        sortDir: 'asc',
+        filters: {}
+      },
+      leaderboard: {
+        sortCol: 'completedKm',
+        sortDir: 'desc',
+        filters: {}
+      }
+    };
   }
 
   async init() {
@@ -134,6 +151,9 @@ class BeremEnterpriseApp {
       if (this.map && this.map.setSettings) {
         this.map.setSettings(this.activeSettings);
       }
+      if (this.ui && this.ui.setSettings) {
+        this.ui.setSettings(this.activeSettings);
+      }
 
       this.applyFiltersAndRefresh();
     } catch (err) {
@@ -154,8 +174,8 @@ class BeremEnterpriseApp {
     // Update KPIs & Telemetry
     this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
 
-    // Update Charts
-    this.charts.update(filteredSegments, filteredLogs, this.activeTeams);
+    // Update Charts & Leaderboard with Table Sort/Filter State
+    this.charts.update(filteredSegments, filteredLogs, this.activeTeams, false, this.tableState.leaderboard);
 
     // Update Active Filter Chips
     const chipsContainer = document.getElementById('active-filter-chips');
@@ -179,13 +199,14 @@ class BeremEnterpriseApp {
     // Update Kanban View
     this.ui.renderKanbanBoard(filteredSegments, this.activeTasks, (seg) => this.openSegmentModal(seg.id));
 
-    // Update Daily Work Logs Master View with Smart Filter State & Pagination
+    // Update Daily Work Logs Master View with Smart Filter State, Column Filter/Sort & Pagination
     this.ui.renderMasterWorkLogsView(
       this.activeLogs,
       filteredSegments,
       this.activeTeams,
       this.worklogsFilter,
-      this.pagination.worklogs
+      this.pagination.worklogs,
+      this.tableState.worklogs
     );
 
     // Update Approval Desk View with Pagination
@@ -194,8 +215,8 @@ class BeremEnterpriseApp {
     // Update Fleet Hub View
     this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs);
 
-    // Update Master Database Grid View with Pagination
-    this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database);
+    // Update Master Database Grid View with Column Filter/Sort & Pagination
+    this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
 
     // Update Audit Trail Ledger View with Pagination
     this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit);
@@ -215,7 +236,7 @@ class BeremEnterpriseApp {
         setTimeout(() => {
           if (this.charts) {
             const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-            this.charts.update(filteredSegments, filteredLogs, this.activeTeams, true);
+            this.charts.update(filteredSegments, filteredLogs, this.activeTeams, true, this.tableState.leaderboard);
           }
         }, delay);
       });
@@ -262,6 +283,22 @@ class BeremEnterpriseApp {
     window.addEventListener('berem:data-changed', () => {
       this.refreshData();
     });
+
+    // 1b. Reactive System Settings Invalidation & Immediate View Recalculation
+    const handleSettingsUpdate = (e) => {
+      const updated = e.detail;
+      if (updated) {
+        this.activeSettings = updated;
+        if (this.map && this.map.setSettings) this.map.setSettings(this.activeSettings);
+        if (this.ui && this.ui.setSettings) this.ui.setSettings(this.activeSettings);
+        this.applyFiltersAndRefresh();
+        if (this.currentView === 'settings') {
+          this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
+        }
+      }
+    };
+    window.addEventListener('berem:settings-updated', handleSettingsUpdate);
+    window.addEventListener('berem:settings-changed', handleSettingsUpdate);
 
     // 2. Real-Time Remote Events & Notifications
     window.addEventListener('berem:remote-event', (e) => {
@@ -414,6 +451,8 @@ class BeremEnterpriseApp {
     const timeTravelBubble = document.getElementById('time-travel-bubble');
 
     if (timeTravelSlider) {
+      const timeTravelChips = document.querySelectorAll('.btn-time-travel-chip');
+
       const updateBubblePosition = (days) => {
         const d = Number(days) || 0;
         const min = Number(timeTravelSlider.min) || 0;
@@ -433,6 +472,15 @@ class BeremEnterpriseApp {
         if (timeTravelBubble) {
           timeTravelBubble.classList.add('active');
         }
+
+        // Sync active state on number preset chips
+        if (timeTravelChips && timeTravelChips.length > 0) {
+          timeTravelChips.forEach(chip => {
+            const chipVal = Number(chip.getAttribute('data-days'));
+            chip.classList.toggle('active', chipVal === d);
+          });
+        }
+
         if (this.map && this.map.setTimeTravelOffset) {
           this.map.setTimeTravelOffset(d);
         }
@@ -440,6 +488,16 @@ class BeremEnterpriseApp {
         const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
         this.ui.renderCorridorCyclesDeck(filteredSegments, this.activeTasks, this.map, this.cyclesFilterKeyword, this.cyclesSortMode);
       };
+
+      // Click listener for number preset buttons (0, 5, 10, 15, 20, 30)
+      if (timeTravelChips && timeTravelChips.length > 0) {
+        timeTravelChips.forEach(chip => {
+          chip.addEventListener('click', () => {
+            const days = Number(chip.getAttribute('data-days')) || 0;
+            handleTimeTravelChange(days);
+          });
+        });
+      }
 
       timeTravelSlider.addEventListener('input', (e) => {
         handleTimeTravelChange(e.target.value);
@@ -640,8 +698,6 @@ class BeremEnterpriseApp {
         const category = document.getElementById('assign-category').value;
         const priority = document.getElementById('assign-priority') ? document.getElementById('assign-priority').value : 'Normal';
         const deadline = document.getElementById('assign-deadline').value;
-        const staStart = document.getElementById('assign-sta-start').value;
-        const staEnd = document.getElementById('assign-sta-end').value;
         const distance = parseInt(document.getElementById('assign-distance').value) || 500;
         const notes = document.getElementById('assign-notes').value;
 
@@ -650,7 +706,7 @@ class BeremEnterpriseApp {
         const taskType = checkedRadio ? checkedRadio.value : 'ROUTINE_CORRIDOR';
 
         const directiveIssuedBy = document.getElementById('assign-directive-by')?.value || 'Pimpinan Bidang Bina Marga';
-        const hotspotSTARange = document.getElementById('assign-directive-hotspot')?.value || `${staStart} - ${staEnd}`;
+        const hotspotLocation = document.getElementById('assign-directive-hotspot')?.value || '';
         const directiveNote = document.getElementById('assign-directive-notes')?.value || notes || '';
 
         await api.createTask({
@@ -662,11 +718,10 @@ class BeremEnterpriseApp {
           category,
           priority,
           dueDate: deadline || new Date().toISOString().split('T')[0],
-          staRange: `${staStart} - ${staEnd}`,
           targetLengthMeter: distance,
           duration: 'Est. 2 Hari',
           directiveIssuedBy,
-          hotspotSTARange,
+          hotspotLocation,
           directiveNote,
           notes
         });
@@ -690,8 +745,11 @@ class BeremEnterpriseApp {
       advSegmentForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = document.getElementById('adv-seg-name').value.trim();
+        const district = document.getElementById('adv-seg-district')?.value || 'Sirimau';
+        const subDistrict = document.getElementById('adv-seg-subdistrict')?.value || 'Honipopu';
+        const location = `Kec. ${district} (${subDistrict})`;
         const remarks = document.getElementById('adv-seg-remarks').value.trim();
-        
+
         // Collect checked activities
         const checkedActs = Array.from(document.querySelectorAll('input[name="adv-activity"]:checked')).map(cb => cb.value);
         if (checkedActs.length === 0) {
@@ -708,19 +766,18 @@ class BeremEnterpriseApp {
         }
 
         const primaryCat = checkedActs[0];
-        const staStart = "STA 00+000";
-        const staEnd = `STA 00+${String(Math.round(distanceMeter)).padStart(3, '0')}`;
 
         // Build standard GeoJSON LineString Feature (100% Offline & Stored Locally)
         const geojson = {
           type: "Feature",
           properties: {
             name,
-            staStart,
-            staEnd,
             lengthMeter: Math.round(distanceMeter),
             category: primaryCat,
-            activities: checkedActs
+            activities: checkedActs,
+            location,
+            district,
+            subDistrict
           },
           geometry: {
             type: "LineString",
@@ -733,7 +790,7 @@ class BeremEnterpriseApp {
           no: idx + 1,
           lat: Number(pt[0].toFixed(6)),
           lng: Number(pt[1].toFixed(6)),
-          label: idx === 0 ? 'Titik Awal (STA 00+000)' : (idx === this.ui.advPoints.length - 1 ? `Titik Akhir (${staEnd})` : `Titik Penanda ${idx + 1}`),
+          label: idx === 0 ? `STA 0+000 (${subDistrict})` : (idx === this.ui.advPoints.length - 1 ? `STA +${Math.round(distanceMeter)}m (${subDistrict})` : `Titik Penanda ${idx + 1}`),
           isStart: idx === 0,
           isEnd: idx === this.ui.advPoints.length - 1
         }));
@@ -752,12 +809,13 @@ class BeremEnterpriseApp {
 
         await api.createSegment({
           name,
-          staStart,
-          staEnd,
           lengthMeter: Math.round(distanceMeter),
           category: primaryCat,
           activities: checkedActs,
           remarks: remarks || `Kegiatan: ${checkedActs.join(', ')}`,
+          location,
+          district,
+          subDistrict,
           cycleConfig,
           coordinates: coords, // Full OSRM physical curve polyline coordinates
           waypoints: this.ui.advPoints, // Raw array of clicked [lat, lng] points
@@ -769,7 +827,7 @@ class BeremEnterpriseApp {
         });
 
         this.ui.closeModal('modal-new-segment');
-        this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m) & ${this.ui.advPoints.length} titik koordinat berhasil disimpan permanen!`, 'success');
+        this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m - Kec. ${district}, Kel. ${subDistrict}) berhasil disimpan!`, 'success');
       });
     }
 
@@ -799,7 +857,7 @@ class BeremEnterpriseApp {
         const cycleDays = parseInt(document.getElementById('setting-cycle-days').value) || 15;
 
         if (freshDays >= growthDays || growthDays >= warningDays || warningDays > cycleDays) {
-          this.ui.showToast('Validasi Gagal: Batas hari harus berurutan (Prima < Tumbuh < Peringatan <= Siklus)!', 'warning');
+          this.ui.showToast('Validasi Gagal: Batas hari harus berurutan (Bersih < Menurun < Atensi <= Kritis)!', 'warning');
           return;
         }
 
@@ -832,12 +890,15 @@ class BeremEnterpriseApp {
         if (this.map && this.map.setSettings) {
           this.map.setSettings(this.activeSettings);
         }
+        if (this.ui && this.ui.setSettings) {
+          this.ui.setSettings(this.activeSettings);
+        }
 
-        // Immediately re-render everything with new thresholds and colors!
+        // Immediately re-render everything with new thresholds and colors across all views!
         this.applyFiltersAndRefresh();
+        this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
 
-        this.ui.closeModal('modal-system-settings');
-        this.ui.showToast('Pengaturan sistem & siklus degradasi GIS berhasil disimpan!', 'success');
+        this.ui.showToast('💾 Pengaturan sistem & standar siklus degradasi berhasil disimpan dan disinkronkan ke seluruh modul!', 'success');
       });
     }
 
@@ -1052,7 +1113,7 @@ class BeremEnterpriseApp {
 
     statusBox.innerHTML = `
       <div class="font-semibold text-cyan animate-pulse">🛰️ Mengunci Koordinat Satelit GPS...</div>
-      <div class="text-xs text-muted">Menghitung jarak spasial ke patok ${segment.staStart}...</div>
+      <div class="text-xs text-muted">Menghitung jarak spasial ke lokasi ${segment.name}...</div>
     `;
 
     setTimeout(() => {
@@ -1062,7 +1123,7 @@ class BeremEnterpriseApp {
 
       statusBox.className = 'geofence-status-box status-unlocked';
       statusBox.innerHTML = `
-        <div class="font-semibold text-green">✅ Geofencing Valid (${distanceMeters.toFixed(1)}m dari Patok)</div>
+        <div class="font-semibold text-green">✅ Geofencing Valid (${distanceMeters.toFixed(1)}m dari Lokasi Ruas)</div>
         <div class="text-xs text-slate-300">
           Koordinat: <strong>${simulatedLat.toFixed(5)}, ${simulatedLng.toFixed(5)}</strong> (Akurasi Presisi ±3m).
         </div>
@@ -1086,7 +1147,6 @@ class BeremEnterpriseApp {
     const segId = selectedOpt ? selectedOpt.getAttribute('data-seg-id') : null;
     const teamName = document.getElementById('petugas-team-select').value;
     const category = document.getElementById('petugas-category').value;
-    const staClaim = document.getElementById('petugas-sta-claim').value;
     const distanceMeters = parseInt(document.getElementById('petugas-distance').value) || 1000;
     const remarks = document.getElementById('petugas-remarks').value || 'Pekerjaan selesai sesuai SOP';
     const gpsLat = parseFloat(document.getElementById('petugas-gps-lat').value) || -6.2000;
@@ -1096,7 +1156,7 @@ class BeremEnterpriseApp {
     const segment = await api.getSegmentById(segId);
 
     const beforePhoto = segment ? segment.beforePhoto : '';
-    const afterPhoto = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='40' fill='%234ade80' font-size='16' font-family='sans-serif' font-weight='bold'>[FOTO AFTER] ${staClaim}</text><path d='M0,250 Q100,240 200,250 T400,245 L400,300 L0,300 Z' fill='%23166534'/><text x='20' y='80' fill='%23ffffff' font-size='14' font-family='sans-serif'>Kondisi: ${category} Selesai 100%</text><text x='20' y='110' fill='%2394a3b8' font-size='12' font-family='sans-serif'>Pelaksana: ${teamName}</text></svg>`;
+    const afterPhoto = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='40' fill='%234ade80' font-size='16' font-family='sans-serif' font-weight='bold'>[FOTO AFTER] ${segment ? segment.name : 'Selesai 100%'}</text><path d='M0,250 Q100,240 200,250 T400,245 L400,300 L0,300 Z' fill='%23166534'/><text x='20' y='80' fill='%23ffffff' font-size='14' font-family='sans-serif'>Kondisi: ${category} Selesai 100%</text><text x='20' y='110' fill='%2394a3b8' font-size='12' font-family='sans-serif'>Pelaksana: ${teamName}</text></svg>`;
 
     await api.submitWorkLog({
       taskId,
@@ -1104,7 +1164,6 @@ class BeremEnterpriseApp {
       segmentName: segment ? segment.name : 'Ruas Jalan',
       teamName,
       category,
-      staClaim,
       distanceMeters,
       gpsLat,
       gpsLng,
@@ -1119,7 +1178,7 @@ class BeremEnterpriseApp {
   }
 
   async handleApproveLog(logId) {
-    await api.approveWorkLog(logId, 'Admin Pusat (Bambang)', 'Foto Before-After dan STA terverifikasi sesuai spesifikasi teknis.');
+    await api.approveWorkLog(logId, 'Admin Pusat (Bambang)', 'Foto Before-After dan realisasi fisik terverifikasi sesuai spesifikasi teknis.');
     this.ui.showToast(`Laporan ${logId} Disetujui! Segmen jalan berubah menjadi Hijau (Selesai).`, 'success');
   }
 
@@ -1147,7 +1206,6 @@ class BeremEnterpriseApp {
         teamId: "TEAM-A",
         teamName: "Regu Alpha (Budi S.)",
         category: pendingSeg.category || "Potong Rumput",
-        staRange: `${pendingSeg.staStart} - ${pendingSeg.staEnd}`,
         targetLengthMeter: pendingSeg.lengthMeter,
         deadline: new Date(Date.now() + 3600000 * 4).toISOString().replace('T', ' ').slice(0, 16),
         notes: "Simulasi penugasan otomatis sistem"
@@ -1161,7 +1219,6 @@ class BeremEnterpriseApp {
           segmentName: inProgSeg.name,
           teamName: inProgSeg.assignedTo || "Regu Beta",
           category: inProgSeg.category || "Bersih Lumut",
-          staClaim: `${inProgSeg.staStart} - ${inProgSeg.staEnd}`,
           distanceMeters: inProgSeg.lengthMeter,
           gpsLat: inProgSeg.coordinates[0][0],
           gpsLng: inProgSeg.coordinates[0][1],
@@ -1407,7 +1464,6 @@ class BeremEnterpriseApp {
     this.ui.setText('modal-log-segment', roadName);
     this.ui.setText('modal-log-team', `👥 ${log.teamName || '-'}`);
     this.ui.setText('modal-log-category', log.category || '-');
-    this.ui.setText('modal-log-sta', log.staClaim || '-');
     this.ui.setText('modal-log-distance', `${distM.toLocaleString('id-ID')} m (${(distM / 1000).toFixed(2)} km)`);
     this.ui.setText('modal-log-time', `🕒 ${log.startTime || '-'} s/d ${log.endTime || log.timestamp || '-'}`);
     this.ui.setText('modal-log-verifier', `${statusTxt} • ${log.verifiedBy || log.supervisor || 'Pengawas Lapangan'} (${log.verifiedAt || log.timestamp || '-'})`);
@@ -1448,7 +1504,6 @@ class BeremEnterpriseApp {
       segmentName: task.segmentName || task.segmentId,
       teamName: task.teamName,
       category: task.category,
-      staClaim: log.staClaim || task.staRange,
       distanceMeters: log.distanceMeters || task.targetLengthMeter,
       startTime: log.startTime || task.assignedDate,
       endTime: log.endTime || log.timestamp || 'Dalam Pengerjaan',
@@ -1466,7 +1521,6 @@ class BeremEnterpriseApp {
     document.getElementById('modal-log-segment').textContent = logData.segmentName;
     document.getElementById('modal-log-team').textContent = logData.teamName;
     document.getElementById('modal-log-category').textContent = logData.category;
-    document.getElementById('modal-log-sta').textContent = logData.staClaim;
     document.getElementById('modal-log-distance').textContent = `${(logData.distanceMeters || 0).toLocaleString('id-ID')} m`;
     document.getElementById('modal-log-time').textContent = `${logData.startTime} s/d ${logData.endTime}`;
     document.getElementById('modal-log-verifier').textContent = `${logData.verifiedBy} (${logData.verifiedAt})`;
@@ -1496,10 +1550,10 @@ class BeremEnterpriseApp {
   // WYSIWYG Export Wizard
   exportToCSV() {
     const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    let csvContent = "\uFEFFID Segmen,Nama Ruas,STA Awal,STA Akhir,Panjang (Meter),Panjang (Km),Kategori,Status,Regu Pelaksana,Terakhir Diperbarui\n";
+    let csvContent = "\uFEFFID Segmen,Nama Ruas,Panjang (Meter),Panjang (Km),Kategori,Status,Regu Pelaksana,Terakhir Diperbarui\n";
 
     filteredSegments.forEach(s => {
-      csvContent += `"${s.id}","${s.name}","${s.staStart}","${s.staEnd}",${s.lengthMeter},${s.lengthKm},"${s.category || ''}","${s.status}","${s.assignedTo || ''}","${s.lastUpdate || ''}"\n`;
+      csvContent += `"${s.id}","${s.name}",${s.lengthMeter},${s.lengthKm},"${s.category || ''}","${s.status}","${s.assignedTo || ''}","${s.lastUpdate || ''}"\n`;
     });
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1546,10 +1600,10 @@ class BeremEnterpriseApp {
 
   exportWorkLogsToCSV() {
     const logs = this.activeLogs || [];
-    let csvContent = "\uFEFFID Log,ID Penugasan,Ruas Jalan,Patok STA Klaim,Panjang (Meter),Panjang (Km),Regu Pelaksana,Kategori,Status Validasi,Waktu Mulai,Waktu Selesai,Geofence Valid,Latitude,Longitude,Catatan Lapangan\n";
+    let csvContent = "\uFEFFID Log,ID Penugasan,Ruas Jalan,Panjang (Meter),Panjang (Km),Regu Pelaksana,Kategori,Status Validasi,Waktu Mulai,Waktu Selesai,Geofence Valid,Latitude,Longitude,Catatan Lapangan\n";
 
     logs.forEach(l => {
-      csvContent += `"${l.id}","${l.taskId || ''}","${l.segmentName || l.segmentId || ''}","${l.staClaim || ''}",${l.distanceMeters || 0},${((l.distanceMeters || 0)/1000).toFixed(3)},"${l.teamName || ''}","${l.category || ''}","${l.status || ''}","${l.startTime || ''}","${l.endTime || l.timestamp || ''}","${l.geofenceValid ? 'YA' : 'TIDAK'}",${l.gpsLat || ''},${l.gpsLng || ''},"${(l.remarks || '').replace(/"/g, '""')}"\n`;
+      csvContent += `"${l.id}","${l.taskId || ''}","${l.segmentName || l.segmentId || ''}",${l.distanceMeters || 0},${((l.distanceMeters || 0)/1000).toFixed(3)},"${l.teamName || ''}","${l.category || ''}","${l.status || ''}","${l.startTime || ''}","${l.endTime || l.timestamp || ''}","${l.geofenceValid ? 'YA' : 'TIDAK'}",${l.gpsLat || ''},${l.gpsLng || ''},"${(l.remarks || '').replace(/"/g, '""')}"\n`;
     });
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -1565,6 +1619,109 @@ class BeremEnterpriseApp {
 
   exportToPrintPDF() {
     window.print();
+  }
+
+  // =========================================================================
+  // UNIVERSAL INTERACTIVE TABLE COLUMN SORT & FILTER CONTROLLER
+  // =========================================================================
+
+  toggleTableSort(tableKey, columnKey) {
+    const state = this.tableState[tableKey];
+    if (!state) return;
+
+    if (state.sortCol === columnKey) {
+      if (state.sortDir === 'asc') {
+        state.sortDir = 'desc';
+      } else {
+        state.sortCol = (tableKey === 'leaderboard' ? 'completedKm' : null);
+        state.sortDir = (tableKey === 'leaderboard' ? 'desc' : 'asc');
+      }
+    } else {
+      state.sortCol = columnKey;
+      state.sortDir = 'asc';
+    }
+
+    this.applyFiltersAndRefresh();
+  }
+
+  handleColumnFilter(tableKey, field, value) {
+    const state = this.tableState[tableKey];
+    if (!state) return;
+
+    state.filters[field] = (value || '').trim();
+    if (this.pagination && this.pagination[tableKey]) {
+      this.pagination[tableKey].page = 1;
+    }
+
+    this.applyFiltersAndRefresh();
+  }
+
+  resetColumnFilters(tableKey) {
+    const state = this.tableState[tableKey];
+    if (state) {
+      state.sortCol = (tableKey === 'leaderboard' ? 'completedKm' : null);
+      state.sortDir = (tableKey === 'leaderboard' ? 'desc' : 'asc');
+      state.filters = {};
+    }
+
+    if (tableKey === 'worklogs') {
+      // 1. Reset main worklogs filter state
+      this.worklogsFilter = {
+        keyword: '',
+        team: 'all',
+        status: 'all',
+        category: 'all',
+        geofence: 'all',
+        dateStart: '',
+        dateEnd: '',
+        preset: 'all'
+      };
+
+      // 2. Reset top search input & clear button
+      const searchInput = document.getElementById('input-search-worklogs');
+      if (searchInput) searchInput.value = '';
+
+      const clearSearchBtn = document.getElementById('btn-clear-worklogs-search');
+      if (clearSearchBtn) clearSearchBtn.style.display = 'none';
+
+      // 3. Reset flyout drawer inputs
+      const flyoutFields = [
+        { id: 'worklogs-filter-team', def: 'all' },
+        { id: 'worklogs-filter-status', def: 'all' },
+        { id: 'worklogs-filter-cat', def: 'all' },
+        { id: 'worklogs-filter-geofence', def: 'all' },
+        { id: 'worklogs-filter-date-start', def: '' },
+        { id: 'worklogs-filter-date-end', def: '' }
+      ];
+      flyoutFields.forEach(f => {
+        const el = document.getElementById(f.id);
+        if (el) el.value = f.def;
+      });
+
+      const badgeFilter = document.getElementById('worklogs-active-filter-badge');
+      if (badgeFilter) badgeFilter.style.display = 'none';
+    } else if (tableKey === 'database') {
+      const dbSearch = document.getElementById('db-search-input');
+      if (dbSearch) dbSearch.value = '';
+    }
+
+    if (this.pagination && this.pagination[tableKey]) {
+      this.pagination[tableKey].page = 1;
+    }
+
+    // Reset DOM inputs in table filter row
+    const prefix = tableKey === 'database' ? 'colfilter-db-' : (tableKey === 'worklogs' ? 'colfilter-wl-' : 'colfilter-lb-');
+    const filterInputs = document.querySelectorAll(`[id^="${prefix}"]`);
+    filterInputs.forEach(el => {
+      if (el.tagName === 'SELECT') {
+        el.value = 'all';
+      } else {
+        el.value = '';
+      }
+    });
+
+    this.applyFiltersAndRefresh();
+    this.ui.showToast(`Seluruh filter dan urutan tabel telah dikembalikan ke kondisi awal!`, 'info');
   }
 }
 

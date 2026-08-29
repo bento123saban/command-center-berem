@@ -88,13 +88,12 @@ export class FilterEngine {
         }
       }
 
-      // Keyword / Search filter (Search in segment name, ID, or STA)
+      // Keyword / Search filter (Search in segment name or ID)
       if (this.filters.keyword) {
         const kw = this.filters.keyword.toLowerCase().trim();
         const matchName = (seg.name || '').toLowerCase().includes(kw);
-        const matchSta = `${seg.staStart} ${seg.staEnd}`.toLowerCase().includes(kw);
         const matchId = (seg.id || '').toLowerCase().includes(kw);
-        if (!matchName && !matchSta && !matchId) return false;
+        if (!matchName && !matchId) return false;
       }
 
       // Spatial Bounding Box Filter

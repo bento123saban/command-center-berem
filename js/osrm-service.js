@@ -198,6 +198,7 @@ export class OSRMService {
       const segmentResults = await Promise.all(segmentPromises);
 
       const mergedCoords = [];
+      const allStreetNames = [];
 
       segmentResults.forEach((seg, idx) => {
         if (idx === 0) {
@@ -206,16 +207,25 @@ export class OSRMService {
           // Omit the first coordinate of subsequent segments to avoid duplicate adjacent points
           mergedCoords.push(...seg.coordinates.slice(1));
         }
+        if (seg.streetNames && seg.streetNames.length > 0) {
+          allStreetNames.push(...seg.streetNames);
+        }
       });
 
       // Calculate Non-Overlapping / Deduplicated Unique Physical Road Distance
       const finalCoords = mergedCoords.length > 0 ? mergedCoords : latLngPoints;
       const uniqueDistanceMeters = this.calculateUniqueRoadDistance(finalCoords);
 
+      // Extract unique clean street names and primary name
+      const cleanNames = [...new Set(allStreetNames.filter(n => n && n.toLowerCase() !== 'unnamed road' && n.toLowerCase() !== 'unnamed'))];
+      const primaryRoadName = cleanNames.length > 0 ? cleanNames[0] : '';
+
       const result = {
         coordinates: finalCoords,
         distanceMeters: uniqueDistanceMeters,
         durationSeconds: Math.round(uniqueDistanceMeters / 10),
+        streetNames: cleanNames,
+        primaryRoadName: primaryRoadName,
         success: true,
         source: 'osrm_bidirectional_snapping',
         cached: false
@@ -225,7 +235,7 @@ export class OSRMService {
       this.memoryCache.set(cacheKey, result);
       await this.indexedDbCache.set(cacheKey, result);
 
-      console.log(`🛣️ Bidirectional OSRM Route berhasil di-generate (Jarak Unik Tanpa Tumpang Tindih: ${result.distanceMeters}m, ${result.coordinates.length} titik)`);
+      console.log(`🛣️ Bidirectional OSRM Route berhasil di-generate (Jalan: "${primaryRoadName || 'Auto'}", Jarak Unik: ${result.distanceMeters}m, ${result.coordinates.length} titik)`);
       return result;
     } catch (err) {
       console.warn('Pairwise bidirectional OSRM snap failed, falling back to direct calculation:', err);
@@ -347,8 +357,8 @@ export class OSRMService {
 
     // 1. Try Forward Routing on primary fast OSRM cluster
     const forwardEndpoints = [
-      `${this.baseUrl}/route/v1/driving/${forwardQuery}?overview=full&geometries=geojson&continue_straight=true`,
-      `${this.baseUrl}/match/v1/driving/${forwardQuery}?overview=full&geometries=geojson`
+      `${this.baseUrl}/route/v1/driving/${forwardQuery}?overview=full&geometries=geojson&continue_straight=true&steps=true`,
+      `${this.baseUrl}/match/v1/driving/${forwardQuery}?overview=full&geometries=geojson&steps=true`
     ];
 
     for (const url of forwardEndpoints) {
@@ -363,6 +373,27 @@ export class OSRMService {
         if (json.code === 'Ok') {
           const route = (json.routes && json.routes[0]) || (json.matchings && json.matchings[0]);
           if (route && route.geometry && route.geometry.coordinates) {
+            // Extract road / street names from steps and waypoints
+            const streetNames = [];
+            if (route.legs) {
+              route.legs.forEach(leg => {
+                if (leg.steps) {
+                  leg.steps.forEach(step => {
+                    if (step.name && step.name.trim() && step.name.toLowerCase() !== 'unnamed road') {
+                      streetNames.push(step.name.trim());
+                    }
+                  });
+                }
+              });
+            }
+            if (json.waypoints) {
+              json.waypoints.forEach(wp => {
+                if (wp.name && wp.name.trim() && wp.name.toLowerCase() !== 'unnamed road') {
+                  streetNames.push(wp.name.trim());
+                }
+              });
+            }
+
             // If not an excessive one-way detour loop (< 2.2x direct distance or short distance)
             if (directDist <= 25 || route.distance <= directDist * 2.2) {
               return {
@@ -370,7 +401,8 @@ export class OSRMService {
                   Number(lat.toFixed(6)),
                   Number(lng.toFixed(6))
                 ]),
-                distanceMeters: Math.round(route.distance)
+                distanceMeters: Math.round(route.distance),
+                streetNames: [...new Set(streetNames)]
               };
             }
           }
@@ -380,8 +412,8 @@ export class OSRMService {
 
     // 2. Forward routing took a one-way loop detour. Query reverse direction (ptB -> ptA) along the one-way road!
     const reverseEndpoints = [
-      `${this.baseUrl}/route/v1/driving/${reverseQuery}?overview=full&geometries=geojson&continue_straight=true`,
-      `${this.baseUrl}/match/v1/driving/${reverseQuery}?overview=full&geometries=geojson`
+      `${this.baseUrl}/route/v1/driving/${reverseQuery}?overview=full&geometries=geojson&continue_straight=true&steps=true`,
+      `${this.baseUrl}/match/v1/driving/${reverseQuery}?overview=full&geometries=geojson&steps=true`
     ];
 
     for (const url of reverseEndpoints) {
@@ -396,6 +428,26 @@ export class OSRMService {
         if (json.code === 'Ok') {
           const route = (json.routes && json.routes[0]) || (json.matchings && json.matchings[0]);
           if (route && route.geometry && route.geometry.coordinates) {
+            const streetNames = [];
+            if (route.legs) {
+              route.legs.forEach(leg => {
+                if (leg.steps) {
+                  leg.steps.forEach(step => {
+                    if (step.name && step.name.trim() && step.name.toLowerCase() !== 'unnamed road') {
+                      streetNames.push(step.name.trim());
+                    }
+                  });
+                }
+              });
+            }
+            if (json.waypoints) {
+              json.waypoints.forEach(wp => {
+                if (wp.name && wp.name.trim() && wp.name.toLowerCase() !== 'unnamed road') {
+                  streetNames.push(wp.name.trim());
+                }
+              });
+            }
+
             if (directDist <= 25 || route.distance <= directDist * 2.2) {
               // Convert and reverse coordinates back to ptA -> ptB direction!
               const coords = route.geometry.coordinates.map(([lng, lat]) => [
@@ -406,7 +458,8 @@ export class OSRMService {
 
               return {
                 coordinates: coords,
-                distanceMeters: Math.round(route.distance)
+                distanceMeters: Math.round(route.distance),
+                streetNames: [...new Set(streetNames)]
               };
             }
           }
@@ -417,7 +470,8 @@ export class OSRMService {
     // 3. Fallback: Direct physical connection between ptA and ptB
     return {
       coordinates: [ptA, ptB],
-      distanceMeters: Math.round(directDist)
+      distanceMeters: Math.round(directDist),
+      streetNames: []
     };
   }
 

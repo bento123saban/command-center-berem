@@ -1654,32 +1654,97 @@ class BeremEnterpriseAPI {
   }
 
   // =========================================================================
-  // SYSTEM SETTINGS CONFIGURATION CRUD
+  // ENTERPRISE SYSTEM SETTINGS CONFIGURATION CRUD (DUAL-LAYER STORAGE RESILIENCE)
   // =========================================================================
 
   async getSettings() {
-    const db = await this.getDB();
-    const settings = await this.getFromStore(db, 'settings', 'system_settings');
-    return settings || DEFAULT_INITIAL_DATA.settings;
+    try {
+      const db = await this.getDB();
+      let settings = await this.getFromStore(db, 'settings', 'system_settings');
+      if (settings && settings.degradationCycles) {
+        // Cache to localStorage for instantaneous synchronous access & cross-session safety
+        try {
+          localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(settings));
+        } catch (e) { /* ignore storage quota */ }
+        return settings;
+      }
+    } catch (err) {
+      console.warn('⚠️ IndexedDB settings fetch fallback to localStorage cache:', err);
+    }
+
+    // 2. Fallback to LocalStorage Cache
+    try {
+      const cached = localStorage.getItem('BEREM_ENTERPRISE_SETTINGS_CACHE');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && parsed.degradationCycles) return parsed;
+      }
+    } catch (e) { /* ignore parse error */ }
+
+    // 3. Fallback to Default Built-in Seed Data
+    const defaultSettings = DEFAULT_INITIAL_DATA.settings;
+    try {
+      const db = await this.getDB();
+      await this.putToStore(db, 'settings', defaultSettings);
+      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(defaultSettings));
+    } catch (e) { /* ignore */ }
+
+    return defaultSettings;
   }
 
   async updateSettings(settingsData) {
     const db = await this.getDB();
     const current = await this.getSettings();
+
+    // Deep merge for nested config branches (degradationCycles, colors, gis, operational, sync)
     const merged = {
       ...current,
       ...settingsData,
+      degradationCycles: {
+        ...(current.degradationCycles || {}),
+        ...(settingsData.degradationCycles || {})
+      },
+      colors: {
+        ...(current.colors || {}),
+        ...(settingsData.colors || {})
+      },
+      gis: {
+        ...(current.gis || {}),
+        ...(settingsData.gis || {})
+      },
+      operational: {
+        ...(current.operational || {}),
+        ...(settingsData.operational || {})
+      },
       id: 'system_settings',
-      lastUpdated: this.getTimestamp()
+      lastUpdated: this.getTimestamp(),
+      updatedAt: this.getTimestamp()
     };
+
+    // 1. Persist to IndexedDB
     await this.putToStore(db, 'settings', merged);
-    await this.addAuditLog("Pengaturan Sistem", "Memperbarui konfigurasi global siklus rumput & parameter operasional", "Admin Root");
+
+    // 2. Persist to LocalStorage Cache (Immediate availability)
+    try {
+      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(merged));
+    } catch (e) { /* ignore quota */ }
+
+    // 3. Record in Immutable Audit Ledger
+    const dc = merged.degradationCycles;
+    const auditDetail = `Siklus: Bersih (0-${dc.freshDays}h) → Menurun (${dc.freshDays + 1}-${dc.growthDays}h) → Atensi (${dc.growthDays + 1}-${dc.warningDays}h) → Kritis (≥${dc.cycleDays}h) | Garis GIS: ${merged.gis?.lineWeight || 6}px`;
+    await this.addAuditLog("Update Pengaturan Sistem", auditDetail, "Admin Root Enterprise");
+
+    // 4. Real-Time Multi-Tab Broadcast Synchronization
     if (this.syncStream) {
       this.syncStream.broadcast('SETTINGS_UPDATED', merged);
     }
+
+    // 5. Reactive DOM Custom Events for Instant View Engine Refresh
     if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('berem:settings-updated', { detail: merged }));
       window.dispatchEvent(new CustomEvent('berem:settings-changed', { detail: merged }));
     }
+
     return merged;
   }
 
@@ -1808,40 +1873,20 @@ class BeremEnterpriseAPI {
     tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
 
     await new Promise((resolve) => { tx.oncomplete = resolve; });
+
+    try {
+      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_INITIAL_DATA.settings));
+    } catch (e) { /* ignore */ }
+
     await this.addAuditLog("Reset Database IndexedDB", "Seluruh dataset dikembalikan ke kondisi default rute OSRM Kota Ambon", "Admin Root");
     this.notifyChange();
-  }
-
-  // =========================================================================
-  // ENTITY 0: GLOBAL SYSTEM SETTINGS CRUD
-  // =========================================================================
-
-  async getSettings() {
-    const db = await this.getDB();
-    let settings = await this.getFromStore(db, 'settings', 'system_settings');
-    if (!settings) {
-      settings = DEFAULT_INITIAL_DATA.settings;
-      await this.putToStore(db, 'settings', settings);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('berem:settings-updated', { detail: DEFAULT_INITIAL_DATA.settings }));
+      window.dispatchEvent(new CustomEvent('berem:settings-changed', { detail: DEFAULT_INITIAL_DATA.settings }));
     }
-    return settings;
   }
 
-  async updateSettings(newSettings) {
-    const db = await this.getDB();
-    const current = await this.getSettings();
-    const merged = {
-      ...current,
-      ...newSettings,
-      id: 'system_settings',
-      updatedAt: this.getTimestamp()
-    };
-    await this.putToStore(db, 'settings', merged);
-    await this.addAuditLog("Update Pengaturan Sistem", "Memperbarui konfigurasi global siklus degradasi & operasional GIS", "Admin Root");
-    if (this.syncStream) {
-      this.syncStream.broadcast('SETTINGS_UPDATED', merged);
-    }
-    return merged;
-  }
+
 
   // =========================================================================
   // ENTITY 1: RUAS JALAN (SEGMENTS) CRUD

@@ -13,6 +13,7 @@ export class BeremUI {
     this.currentRole = 'admin';
     this.activeModal = null;
     this.roadDetailLocked = false;
+    this.systemSettings = null;
     window.beremUI = this;
 
     // Advanced Linear Segment Creator Mini-GIS State
@@ -24,6 +25,8 @@ export class BeremUI {
     this.advMarkersLayer = null;
     this.advPolylineLayer = null;
     this.advCalculatedDistance = 0;
+    this.advTraversedDistance = 0;
+    this.advOverlapDistance = 0;
     this.advCalculatedCoordinates = [];
   }
 
@@ -36,6 +39,62 @@ export class BeremUI {
     this.setupPopUpSidePanels();
     this.setupAdvSegmentModalEvents();
     this.setupDispatchTableSearch();
+  }
+
+  // Set and propagate System Settings across UI Barometers, Legends, and Decks
+  setSettings(settings) {
+    this.systemSettings = settings;
+    if (!settings) return;
+
+    const dc = settings.degradationCycles || settings.cycles || { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 };
+    const colors = settings.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899' };
+
+    // 1. Update Map Legend Popup text & color lines
+    this.setText('legend-label-fresh', `Bersih (0–${dc.freshDays} Hari)`);
+    this.setText('legend-label-growth', `Menurun (${dc.freshDays + 1}–${dc.growthDays} Hari)`);
+    this.setText('legend-label-warning', `Atensi (${dc.growthDays + 1}–${dc.warningDays} Hari)`);
+    this.setText('legend-label-overdue', `Kritis (≥${dc.cycleDays} Hari)`);
+
+    const lineFresh = document.getElementById('legend-line-fresh');
+    if (lineFresh) lineFresh.style.background = colors.fresh || '#10b981';
+    const lineGrowth = document.getElementById('legend-line-growth');
+    if (lineGrowth) lineGrowth.style.background = colors.growth || '#eab308';
+    const lineWarning = document.getElementById('legend-line-warning');
+    if (lineWarning) lineWarning.style.background = colors.warning || '#f97316';
+    const lineOverdue = document.getElementById('legend-line-overdue');
+    if (lineOverdue) lineOverdue.style.background = colors.overdue || '#ef4444';
+    const lineHotspot = document.getElementById('legend-line-hotspot');
+    if (lineHotspot) {
+      lineHotspot.style.background = colors.hotspot || '#ec4899';
+      lineHotspot.style.boxShadow = `0 0 8px ${colors.hotspot || '#ec4899'}`;
+    }
+
+    // 2. Update Barometer KPI Card Titles & Glow Indicators in #view-cycles
+    this.setText('barometer-title-fresh', `🟢 Bersih (0–${dc.freshDays}h)`);
+    this.setText('barometer-title-growth', `🟡 Menurun (${dc.freshDays + 1}–${dc.growthDays}h)`);
+    this.setText('barometer-title-warning', `🟠 Atensi (${dc.growthDays + 1}–${dc.warningDays}h)`);
+    this.setText('barometer-title-overdue', `🔴 Kritis (≥${dc.cycleDays}h)`);
+
+    const glowFresh = document.getElementById('barometer-glow-fresh');
+    if (glowFresh) {
+      glowFresh.style.background = colors.fresh || '#10b981';
+      glowFresh.style.boxShadow = `0 0 8px ${colors.fresh || '#10b981'}`;
+    }
+    const glowGrowth = document.getElementById('barometer-glow-growth');
+    if (glowGrowth) {
+      glowGrowth.style.background = colors.growth || '#eab308';
+      glowGrowth.style.boxShadow = `0 0 8px ${colors.growth || '#eab308'}`;
+    }
+    const glowWarning = document.getElementById('barometer-glow-warning');
+    if (glowWarning) {
+      glowWarning.style.background = colors.warning || '#f97316';
+      glowWarning.style.boxShadow = `0 0 8px ${colors.warning || '#f97316'}`;
+    }
+    const glowOverdue = document.getElementById('barometer-glow-overdue');
+    if (glowOverdue) {
+      glowOverdue.style.background = colors.overdue || '#ef4444';
+      glowOverdue.style.boxShadow = `0 0 8px ${colors.overdue || '#ef4444'}`;
+    }
   }
 
   // Sub-Tab Switcher for View 2 (Spatial Dispatch: Kanban vs Detailed History Table)
@@ -495,17 +554,18 @@ export class BeremUI {
 
     container.innerHTML = paginatedItems.map(({ segment, intervals, totalLen, oldestDays, worstStatus, cleanedMeters, cleanedPct }) => {
       const isCustomCycle = segment.cycleConfig && segment.cycleConfig.isCustom;
-      const cycleLimit = isCustomCycle ? segment.cycleConfig.cycleDays : 15;
+      const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 15;
+      const cycleLimit = isCustomCycle ? segment.cycleConfig.cycleDays : globalCycleDays;
       
       let statusBadge = '';
       if (worstStatus === 'overdue') {
-        statusBadge = `<span class="badge badge-red font-bold blink">🔴 OVERDUE (Hari ke-${oldestDays})</span>`;
+        statusBadge = `<span class="badge badge-red font-bold blink">🔴 KRITIS (Hari ke-${oldestDays})</span>`;
       } else if (worstStatus === 'warning') {
-        statusBadge = `<span class="badge badge-amber font-bold">🟠 MENDEKATI SIKLUS (Hari ke-${oldestDays})</span>`;
+        statusBadge = `<span class="badge badge-amber font-bold">🟠 ATENSI (Hari ke-${oldestDays})</span>`;
       } else if (worstStatus === 'growing') {
-        statusBadge = `<span class="badge badge-yellow font-bold">🟡 MULAI TUMBUH (Hari ke-${oldestDays})</span>`;
+        statusBadge = `<span class="badge badge-yellow font-bold">🟡 MENURUN (Hari ke-${oldestDays})</span>`;
       } else {
-        statusBadge = `<span class="badge badge-green font-bold">🟢 PRIMA & BERSIH (Hari ke-${oldestDays})</span>`;
+        statusBadge = `<span class="badge badge-green font-bold">🟢 BERSIH (Hari ke-${oldestDays})</span>`;
       }
 
       const cycleBadge = isCustomCycle
@@ -515,10 +575,9 @@ export class BeremUI {
       // Render Straight-Line Ribbon Diagram (SLD)
       const ribbonSlicesHtml = intervals.map(inv => {
         return `
-          <div class="sld-slice" style="flex: ${inv.lengthM}; background-color: ${inv.color};" title="${inv.staStart} ➔ ${inv.staEnd} (${inv.lengthM}m) | Usia Siklus: ${inv.daysElapsed} Hari | ${inv.label} | Tim: ${inv.teamName}">
+          <div class="sld-slice" style="flex: ${inv.lengthM}; background-color: ${inv.color};" title="Panjang: ${inv.lengthM}m (${Math.round(inv.startM)}m - ${Math.round(inv.endM)}m) | Usia Siklus: ${inv.daysElapsed} Hari (${inv.label}) | Tim: ${inv.teamName}">
             <div class="sld-slice-label">
-              <span class="font-mono">${inv.staStart}</span>
-              <span class="font-bold">${inv.daysElapsed}h</span>
+              <span class="font-bold font-mono">${inv.daysElapsed}h (${inv.lengthM}m)</span>
             </div>
           </div>
         `;
@@ -544,9 +603,9 @@ export class BeremUI {
               ${ribbonSlicesHtml}
             </div>
             <div class="sld-ribbon-scale">
-              <span>${segment.staStart || 'STA 00+000'}</span>
+              <span>Titik Awal (0 m)</span>
               <span class="font-mono text-muted">📏 Total Panjang: ${(totalLen).toLocaleString('id-ID')} Meter</span>
-              <span>${segment.staEnd || `STA 00+${totalLen}`}</span>
+              <span>Titik Akhir (${(totalLen).toLocaleString('id-ID')} m)</span>
             </div>
           </div>
 
@@ -641,7 +700,7 @@ export class BeremUI {
   // VIEW 4: DAILY WORK LOGS MASTER HUB (ALL LOGS AGGREGATED + SMART FILTER)
   // =========================================================================
 
-  renderMasterWorkLogsView(workLogs, segments, teams, filterState = {}, pagination = { page: 1, pageSize: 10 }) {
+  renderMasterWorkLogsView(workLogs, segments, teams, filterState = {}, pagination = { page: 1, pageSize: 10 }, tableState = null) {
     const tbody = document.getElementById('worklogs-master-tbody');
     if (!tbody) return;
 
@@ -657,6 +716,24 @@ export class BeremUI {
     } = filterState;
 
     const logList = (workLogs && workLogs.length > 0) ? workLogs : [];
+    const tState = tableState || window.beremApp?.tableState?.worklogs || { sortCol: null, sortDir: 'asc', filters: {} };
+    const colFilters = tState.filters || {};
+
+    // 0. Update sort icon states on header
+    ['id', 'timestamp', 'segmentName', 'distanceMeters', 'teamName', 'category', 'remarks', 'status'].forEach(col => {
+      const icon = document.getElementById(`sort-icon-wl-${col}`);
+      const th = icon?.closest('th');
+      if (icon && th) {
+        if (tState.sortCol === col) {
+          th.classList.toggle('sort-asc', tState.sortDir === 'asc');
+          th.classList.toggle('sort-desc', tState.sortDir === 'desc');
+          icon.textContent = tState.sortDir === 'asc' ? '▲' : '▼';
+        } else {
+          th.classList.remove('sort-asc', 'sort-desc');
+          icon.textContent = '↕';
+        }
+      }
+    });
 
     // 1. Calculate and update KPI Barometer
     const totalLogs = logList.length;
@@ -717,7 +794,6 @@ export class BeremUI {
         (l.id && l.id.toLowerCase().includes(kw)) ||
         (l.segmentName && l.segmentName.toLowerCase().includes(kw)) ||
         (l.teamName && l.teamName.toLowerCase().includes(kw)) ||
-        (l.staClaim && l.staClaim.toLowerCase().includes(kw)) ||
         (l.remarks && l.remarks.toLowerCase().includes(kw))
       );
     }
@@ -820,6 +896,40 @@ export class BeremUI {
       }
     });
 
+    // 5b. Apply In-Table Column Filters
+    if (colFilters.id) {
+      const q = colFilters.id.toLowerCase();
+      filtered = filtered.filter(l => (l.id || '').toLowerCase().includes(q));
+    }
+    if (colFilters.timestamp) {
+      const q = colFilters.timestamp.toLowerCase();
+      filtered = filtered.filter(l => (l.timestamp || l.date || '').toLowerCase().includes(q));
+    }
+    if (colFilters.segmentName) {
+      const q = colFilters.segmentName.toLowerCase();
+      filtered = filtered.filter(l => (l.segmentName || l.segmentId || '').toLowerCase().includes(q));
+    }
+    if (colFilters.distanceMeters) {
+      const minM = parseFloat(colFilters.distanceMeters);
+      if (!isNaN(minM)) {
+        filtered = filtered.filter(l => (Number(l.distanceMeters) || 0) >= minM);
+      }
+    }
+    if (colFilters.teamName) {
+      const q = colFilters.teamName.toLowerCase();
+      filtered = filtered.filter(l => (l.teamName || '').toLowerCase().includes(q));
+    }
+    if (colFilters.category && colFilters.category !== 'all') {
+      filtered = filtered.filter(l => l.category === colFilters.category);
+    }
+    if (colFilters.remarks) {
+      const q = colFilters.remarks.toLowerCase();
+      filtered = filtered.filter(l => (l.remarks || '').toLowerCase().includes(q));
+    }
+    if (colFilters.status && colFilters.status !== 'all') {
+      filtered = filtered.filter(l => l.status === colFilters.status);
+    }
+
     // 6. Render Table Content
     if (filtered.length === 0) {
       this.renderPaginationControls('worklogs-pagination', {
@@ -830,22 +940,51 @@ export class BeremUI {
       });
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" class="text-center text-muted" style="padding: 36px 16px;">
-            <div style="font-size: 1.4rem; margin-bottom: 6px;">🔍</div>
-            <div style="font-size: 0.9rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px;">Tidak Ada Log Sesuai Kriteria Filter</div>
-            <div style="font-size: 0.75rem; color: #94a3b8;">Coba ganti kata kunci pencarian atau klik tombol "Reset" di atas.</div>
+          <td colspan="9" style="padding: 36px 16px; text-align: center !important;">
+            <div class="table-empty-state-card">
+              <div style="font-size: 1.8rem; margin-bottom: 8px;">🔍</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px;">Tidak Ada Log Sesuai Kriteria Filter</div>
+              <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px; line-height: 1.4;">Data log kerja tidak ditemukan berdasarkan kata kunci pencarian atau filter kolom aktif.</div>
+              <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="window.beremApp.resetColumnFilters('worklogs')">
+                <span>↺</span> Reset Seluruh Filter
+              </button>
+            </div>
           </td>
         </tr>
       `;
       return;
     }
 
-    // Sort newest logs first
-    const sorted = [...filtered].sort((a, b) => {
-      const dateA = new Date(a.timestamp || a.date || 0);
-      const dateB = new Date(b.timestamp || b.date || 0);
-      return dateB - dateA;
-    });
+    // 7. Sort Logs (Custom column sort or default newest first)
+    let sorted = [...filtered];
+    if (tState.sortCol) {
+      const dir = tState.sortDir === 'desc' ? -1 : 1;
+      const col = tState.sortCol;
+      sorted.sort((a, b) => {
+        let valA, valB;
+        if (col === 'distanceMeters') {
+          valA = Number(a.distanceMeters) || 0;
+          valB = Number(b.distanceMeters) || 0;
+        } else if (col === 'timestamp') {
+          valA = new Date(a.timestamp || a.date || 0).getTime();
+          valB = new Date(b.timestamp || b.date || 0).getTime();
+        } else {
+          valA = a[col] || '';
+          valB = b[col] || '';
+        }
+
+        if (typeof valA === 'number' && typeof valB === 'number') {
+          return (valA - valB) * dir;
+        }
+        return String(valA).localeCompare(String(valB), 'id', { numeric: true }) * dir;
+      });
+    } else {
+      sorted.sort((a, b) => {
+        const dateA = new Date(a.timestamp || a.date || 0);
+        const dateB = new Date(b.timestamp || b.date || 0);
+        return dateB - dateA;
+      });
+    }
 
     // Pagination Slicing
     const pageSize = pagination.pageSize || 10;
@@ -893,7 +1032,6 @@ export class BeremUI {
           <td><span class="font-mono text-cyan font-bold">${log.id}</span></td>
           <td><span class="font-mono text-muted text-xs">🕒 ${dateStr}</span></td>
           <td><strong class="text-white">${roadName}</strong></td>
-          <td><span class="font-mono text-cyan font-bold">📍 ${log.staClaim || '-'}</span></td>
           <td><span class="font-mono font-bold text-green">${distM.toLocaleString('id-ID')} m</span> <span class="text-xs text-muted font-mono">(${(distM / 1000).toFixed(2)} km)</span></td>
           <td><span class="font-medium text-slate-200">👥 ${log.teamName || '-'}</span> <span class="text-xs text-muted">(${supervisor})</span></td>
           <td>${categoryBadge}</td>
@@ -1086,18 +1224,114 @@ export class BeremUI {
     }).join('');
   }
 
-  // Render View 6: Master Road Database Table Grid (with Pagination)
-  renderMasterDatabaseTable(segments, pagination = { page: 1, pageSize: 10 }) {
+  // Render View 6: Master Road Database Table Grid (with Interactive Sorting, Column Filtering & Pagination)
+  renderMasterDatabaseTable(segments, pagination = { page: 1, pageSize: 10 }, tableState = null) {
     const tbody = document.getElementById('master-database-tbody');
     if (!tbody) return;
 
-    const segmentList = segments || [];
+    let segmentList = segments || [];
+    const state = tableState || window.beremApp?.tableState?.database || { sortCol: null, sortDir: 'asc', filters: {} };
+    const filters = state.filters || {};
+
+    // 1. Update sort icon states on header
+    ['id', 'name', 'lengthMeter', 'category', 'cycleDays', 'status', 'assignedTo', 'lastUpdate'].forEach(col => {
+      const icon = document.getElementById(`sort-icon-db-${col}`);
+      const th = icon?.closest('th');
+      if (icon && th) {
+        if (state.sortCol === col) {
+          th.classList.toggle('sort-asc', state.sortDir === 'asc');
+          th.classList.toggle('sort-desc', state.sortDir === 'desc');
+          icon.textContent = state.sortDir === 'asc' ? '▲' : '▼';
+        } else {
+          th.classList.remove('sort-asc', 'sort-desc');
+          icon.textContent = '↕';
+        }
+      }
+    });
+
+    // 2. Apply Column-specific filters
+    if (filters.id) {
+      const q = filters.id.toLowerCase();
+      segmentList = segmentList.filter(s => (s.id || '').toLowerCase().includes(q));
+    }
+    if (filters.name) {
+      const q = filters.name.toLowerCase();
+      segmentList = segmentList.filter(s => (s.name || '').toLowerCase().includes(q));
+    }
+    if (filters.length) {
+      const minLen = parseFloat(filters.length);
+      if (!isNaN(minLen)) {
+        segmentList = segmentList.filter(s => (s.lengthMeter || 0) >= minLen);
+      }
+    }
+    if (filters.category && filters.category !== 'all') {
+      segmentList = segmentList.filter(s => s.category === filters.category);
+    }
+    if (filters.cycle && filters.cycle !== 'all') {
+      if (filters.cycle === 'custom') {
+        segmentList = segmentList.filter(s => s.cycleConfig && s.cycleConfig.isCustom);
+      } else if (filters.cycle === 'global') {
+        segmentList = segmentList.filter(s => !s.cycleConfig || !s.cycleConfig.isCustom);
+      }
+    }
+    if (filters.status && filters.status !== 'all') {
+      segmentList = segmentList.filter(s => s.status === filters.status);
+    }
+    if (filters.assignedTo) {
+      const q = filters.assignedTo.toLowerCase();
+      segmentList = segmentList.filter(s => (s.assignedTo || '').toLowerCase().includes(q));
+    }
+    if (filters.lastUpdate) {
+      const q = filters.lastUpdate.toLowerCase();
+      segmentList = segmentList.filter(s => (s.lastUpdate || '').toLowerCase().includes(q));
+    }
+
+    // 3. Apply Column Sorting
+    if (state.sortCol) {
+      const dir = state.sortDir === 'desc' ? -1 : 1;
+      const col = state.sortCol;
+      segmentList = [...segmentList].sort((a, b) => {
+        let valA, valB;
+        if (col === 'cycleDays') {
+          const globalDays = this.systemSettings?.degradationCycles?.cycleDays || 15;
+          valA = (a.cycleConfig && a.cycleConfig.isCustom) ? Number(a.cycleConfig.cycleDays) : globalDays;
+          valB = (b.cycleConfig && b.cycleConfig.isCustom) ? Number(b.cycleConfig.cycleDays) : globalDays;
+        } else if (col === 'lengthMeter') {
+          valA = Number(a.lengthMeter) || 0;
+          valB = Number(b.lengthMeter) || 0;
+        } else {
+          valA = a[col] || '';
+          valB = b[col] || '';
+        }
+
+        if (typeof valA === 'number' && typeof valB === 'number') {
+          return (valA - valB) * dir;
+        }
+        return String(valA).localeCompare(String(valB), 'id', { numeric: true }) * dir;
+      });
+    }
+
+    // 4. Handle Empty State
     if (segmentList.length === 0) {
       this.renderPaginationControls('database-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'ruas' });
-      tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-6">Tidak ada data segmen ruas jalan.</td></tr>`;
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" style="padding: 36px 16px; text-align: center !important;">
+            <div class="table-empty-state-card">
+              <div style="font-size: 1.8rem; margin-bottom: 8px;">🗄️</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px;">Tidak Ada Ruas Jalan Sesuai Filter</div>
+              <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px; line-height: 1.4;">Data ruas jalan tidak ditemukan berdasarkan kata kunci pencarian atau filter kolom aktif.</div>
+              <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="window.beremApp.resetColumnFilters('database')">
+                <span>↺</span> Reset Seluruh Filter
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
       return;
     }
 
+    // 5. Pagination & Render Rows
     const pageSize = pagination.pageSize || 10;
     const totalPages = Math.max(1, Math.ceil(segmentList.length / pageSize));
     const currentPage = Math.max(1, Math.min(pagination.page || 1, totalPages));
@@ -1116,9 +1350,10 @@ export class BeremUI {
       const statusBadge = this.getLogStatusBadge(seg.status);
       const catBadge = this.getCategoryBadge(seg.category);
       const isCustomCycle = seg.cycleConfig && seg.cycleConfig.isCustom;
+      const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 15;
       const cycleBadge = isCustomCycle
         ? `<span class="badge badge-purple" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 700;" title="Siklus Khusus Ruas Ini: ${seg.cycleConfig.cycleDays} Hari">⚡ Khusus (${seg.cycleConfig.cycleDays}h)</span>`
-        : `<span class="badge badge-cyan" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 600;" title="Mengikuti Siklus Standar Global Kota">🌐 Standar Kota</span>`;
+        : `<span class="badge badge-cyan" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 600;" title="Mengikuti Siklus Standar Global Kota (${globalCycleDays} Hari)">🌐 Global (${globalCycleDays}h)</span>`;
 
       return `
         <tr>
@@ -1126,8 +1361,6 @@ export class BeremUI {
             ${seg.id}
           </td>
           <td><strong class="text-white">${seg.name}</strong></td>
-          <td class="font-mono">${seg.staStart}</td>
-          <td class="font-mono">${seg.staEnd}</td>
           <td class="font-mono">${(seg.lengthMeter).toLocaleString('id-ID')} m (${(seg.lengthMeter/1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</td>
           <td>${catBadge}</td>
           <td>${cycleBadge}</td>
@@ -1375,7 +1608,7 @@ export class BeremUI {
       return `
         <tr class="log-row" data-log-id="${log.id}">
           <td><span class="font-mono text-cyan font-bold">${log.id}</span></td>
-          <td><strong class="text-white">${log.segmentName || 'Ruas Jalan'}</strong> <span class="text-xs text-cyan font-mono">(${log.staClaim || '-'})</span></td>
+          <td><strong class="text-white">${log.segmentName || 'Ruas Jalan'}</strong></td>
           <td>${categoryBadge}</td>
           <td><span class="text-slate-200 font-medium">${log.teamName || '-'}</span></td>
           <td><span class="font-mono text-green">${(log.distanceMeters || 0).toLocaleString('id-ID')} m</span></td>
@@ -1404,15 +1637,15 @@ export class BeremUI {
     const cat = category || 'Potong Rumput';
     switch (cat) {
       case 'Potong Rumput':
-        return '<span class="badge badge-emerald font-bold">🌿 Potong Rumput</span>';
+        return '<span class="badge badge-emerald">🌿 Potong Rumput</span>';
       case 'Cabut Rumput':
-        return '<span class="badge badge-green font-bold">🌱 Cabut Rumput</span>';
+        return '<span class="badge badge-emerald">🌱 Cabut Rumput</span>';
       case 'Bersihkan Lumut':
       case 'Pembersihan Lumut':
       case 'Bersih Lumut':
-        return '<span class="badge badge-cyan font-bold">🧼 Bersihkan Lumut</span>';
+        return '<span class="badge badge-cyan">🧼 Bersihkan Lumut</span>';
       default:
-        return `<span class="badge badge-neutral font-semibold">🛠️ ${cat}</span>`;
+        return `<span class="badge badge-neutral">🛠️ ${cat}</span>`;
     }
   }
 
@@ -1542,11 +1775,8 @@ export class BeremUI {
                 </div>
 
                 <div style="background: rgba(0,0,0,0.25); padding: 6px 8px; border-radius: 6px; margin-bottom: 6px; font-size: 0.74rem;">
-                  <div style="color: #f8fafc; font-weight: 600; margin-bottom: 2px;">
+                  <div style="color: #f8fafc; font-weight: 600;">
                     🛣️ ${roadName}
-                  </div>
-                  <div class="text-slate-400 font-mono" style="font-size: 0.68rem;">
-                    Patok: ${log.staClaim || '-'}
                   </div>
                 </div>
 
@@ -1598,15 +1828,20 @@ export class BeremUI {
 
     // 1. Header & ID
     this.setText('sp-detail-id', seg.id);
-    const statusEl = document.getElementById('sp-detail-status');
-    if (statusEl) {
-      statusEl.outerHTML = `<span id="sp-detail-status">${this.getLogStatusBadge(seg.status)}</span>`;
-    }
 
     // 2. Hero Information
     this.setText('sp-detail-name', seg.name);
     this.setText('sp-detail-roadname', seg.roadName || seg.name);
-    this.setText('sp-detail-sta', `${seg.staStart} ➔ ${seg.staEnd}`);
+
+    const locText = typeof seg.location === 'string' 
+      ? seg.location 
+      : (seg.district && seg.subDistrict 
+          ? `Kec. ${seg.district} • ${seg.subDistrict}` 
+          : (seg.district ? `Kec. ${seg.district}` : 'Kota Ambon'));
+    this.setText('sp-detail-district', `📍 ${locText}`);
+    const zoneEl = document.getElementById('sp-detail-zone');
+    if (zoneEl) zoneEl.style.display = 'none';
+
     const kmText = (seg.lengthMeter / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
     this.setText('sp-detail-length', `${seg.lengthMeter.toLocaleString('id-ID')} m (${kmText} km)`);
     
@@ -1622,7 +1857,6 @@ export class BeremUI {
     this.setText('sp-detail-supervisor-contact', supervisorContact);
     this.setText('sp-detail-updated', seg.lastUpdate || '-');
     this.setText('sp-detail-category', `🌿 ${seg.category || 'Potong Rumput'}`);
-    this.setText('sp-detail-remarks', seg.remarks || 'Kondisi bahu jalan siap pemeliharaan rutin sesuai standar teknis.');
 
     // 3. Tab Counts
     this.setText('sp-tab-count-logs', workLogs.length);
@@ -1655,7 +1889,7 @@ export class BeremUI {
               </div>
               <div class="road-log-meta">
                 <span class="font-semibold text-white">🌿 ${log.category || 'Pemeliharaan'}</span>
-                <span class="font-mono text-slate-300">📏 ${log.distanceMeters || seg.lengthMeter} m (${log.staClaim || seg.staStart + ' - ' + seg.staEnd})</span>
+                <span class="font-mono text-slate-300">📏 ${(log.distanceMeters || seg.lengthMeter).toLocaleString('id-ID')} m</span>
               </div>
               <div class="road-log-meta">
                 <span class="text-slate-400">👷 ${log.teamName || teamName}</span>
@@ -1707,70 +1941,10 @@ export class BeremUI {
       }
     }
 
-    // 6. Render Tab 3: Profil Tim & Pengawas
-    const teamProfileContainer = document.getElementById('sp-detail-team-profile-container');
-    if (teamProfileContainer) {
-      if (team) {
-        teamProfileContainer.innerHTML = `
-          <div class="team-profile-row">
-            <span class="text-xs text-muted">ID Regu & Nama</span>
-            <span class="text-xs font-bold text-cyan font-mono">${team.id} • ${team.name}</span>
-          </div>
-          <div class="team-profile-row">
-            <span class="text-xs text-muted">Pengawas / Korlap</span>
-            <span class="text-xs font-bold text-amber">${team.supervisor || supervisorName}</span>
-          </div>
-          <div class="team-profile-row">
-            <span class="text-xs text-muted">Kontak Hotline</span>
-            <span class="text-xs font-mono text-white">${team.contact || '-'}</span>
-          </div>
-          <div class="team-profile-row">
-            <span class="text-xs text-muted">Kekuatan Personil</span>
-            <span class="text-xs font-bold text-green">${team.membersCount || 6} Personil Lapangan</span>
-          </div>
-          <div class="team-profile-row" style="flex-direction: column; align-items: flex-start; gap: 4px;">
-            <span class="text-xs text-muted">Spesialisasi & Zona</span>
-            <span class="text-xs text-slate-200">${team.specialization || 'Pemeliharaan Rutin Koridor Berem'}</span>
-          </div>
-          <div class="team-profile-row" style="flex-direction: column; align-items: flex-start; gap: 4px; border-bottom: none;">
-            <span class="text-xs text-muted">Alat & Armada Kerja</span>
-            <span class="text-xs text-slate-300" style="background: rgba(3,7,18,0.6); padding: 6px 8px; border-radius: 6px; width: 100%; border: 1px solid rgba(255,255,255,0.05);">
-              🚜 ${team.equipment || '3x Mesin Rumput, 1x Dump Truck Mini, Rambu K3'}
-            </span>
-          </div>
-          <div style="padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.05);">
-            <button type="button" class="btn-action-primary" style="width: 100%; padding: 8px; font-size: 0.75rem; font-weight: 600;" onclick="window.beremUI.openTeamDetailSidePanel('${team.id}')">
-              📋 Lihat Profil Penuh & Log Kerja Regu
-            </button>
-          </div>
-        `;
-      } else {
-        teamProfileContainer.innerHTML = `
-          <div style="text-align: center; padding: 20px; color: #94a3b8; font-size: 0.76rem;">
-            Ruas ini belum memiliki tim atau pengawas yang ditugaskan secara spesifik.
-          </div>
-        `;
-      }
-    }
-
-    // 7. Render Tab 4: Activities & Photo Slider
-    const actsContainer = document.getElementById('sp-detail-activities');
-    if (actsContainer) {
-      const acts = seg.activities && seg.activities.length > 0 
-        ? seg.activities 
-        : (seg.category ? [seg.category] : ['Potong Rumput']);
-      actsContainer.innerHTML = acts.map(act => `<span class="badge badge-emerald">🌿 ${act}</span>`).join('');
-    }
-
-    const sliderContainer = document.getElementById('sp-detail-slider-container');
-    if (sliderContainer) {
-      sliderContainer.innerHTML = this.createInteractiveSliderHTML(seg.beforePhoto, seg.afterPhoto, 190);
-    }
-
-    // 8. Setup Inner Tab Switching
+    // 6. Setup Inner Tab Switching
     this.setupRoadDetailTabEvents();
 
-    // 9. Connect Focus and Assign buttons
+    // 7. Connect Focus and Assign buttons
     const btnFocus = document.getElementById('btn-sp-focus-map');
     if (btnFocus) {
       btnFocus.onclick = () => {
@@ -1805,9 +1979,7 @@ export class BeremUI {
         // Switch pane
         const panes = {
           'history': document.getElementById('road-tab-pane-history'),
-          'waypoints': document.getElementById('road-tab-pane-waypoints'),
-          'team': document.getElementById('road-tab-pane-team'),
-          'photos': document.getElementById('road-tab-pane-photos')
+          'waypoints': document.getElementById('road-tab-pane-waypoints')
         };
 
         Object.keys(panes).forEach(key => {
@@ -1844,14 +2016,12 @@ export class BeremUI {
 
     const segmentSelect = document.getElementById('assign-segment-select');
     const teamSelect = document.getElementById('assign-team-select');
-    const staStartInput = document.getElementById('assign-sta-start');
-    const staEndInput = document.getElementById('assign-sta-end');
     const distanceInput = document.getElementById('assign-distance');
     const categorySelect = document.getElementById('assign-category');
 
     segmentSelect.innerHTML = segments.map(s => `
       <option value="${s.id}" ${segmentId === s.id ? 'selected' : ''}>
-        ${s.name} (${s.staStart} - ${s.staEnd}) [${s.status.toUpperCase()}]
+        ${s.name} (${(s.lengthMeter || 0).toLocaleString('id-ID')} m) [${s.status.toUpperCase()}]
       </option>
     `).join('');
 
@@ -1862,10 +2032,8 @@ export class BeremUI {
     const updateFields = () => {
       const selectedSeg = segments.find(s => s.id === segmentSelect.value);
       if (selectedSeg) {
-        staStartInput.value = selectedSeg.staStart;
-        staEndInput.value = selectedSeg.staEnd;
-        distanceInput.value = selectedSeg.lengthMeter;
-        if (selectedSeg.category) categorySelect.value = selectedSeg.category;
+        if (distanceInput) distanceInput.value = selectedSeg.lengthMeter;
+        if (selectedSeg.category && categorySelect) categorySelect.value = selectedSeg.category;
       }
     };
 
@@ -1877,12 +2045,13 @@ export class BeremUI {
   async openPetugasModal() {
     const tasks = await api.getTasks();
     const teams = await api.getTeams();
+    const segments = await api.getSegments();
+    const segmentMap = new Map((segments || []).map(s => [s.id, s]));
     const modal = document.getElementById('modal-petugas-mobile');
     if (!modal) return;
 
     const teamSelect = document.getElementById('petugas-team-select');
     const taskSelect = document.getElementById('petugas-task-select');
-    const staInput = document.getElementById('petugas-sta-claim');
     const distanceInput = document.getElementById('petugas-distance');
     const categorySelect = document.getElementById('petugas-category');
 
@@ -1895,11 +2064,15 @@ export class BeremUI {
       if (filteredTasks.length === 0) {
         taskSelect.innerHTML = `<option value="">(Tidak ada tugas aktif untuk regu ini)</option>`;
       } else {
-        taskSelect.innerHTML = filteredTasks.map(t => `
-          <option value="${t.id}" data-seg-id="${t.segmentId}" data-sta="${t.staRange}" data-dist="${t.targetLengthMeter}" data-cat="${t.category}">
-            ${t.id}: ${t.staRange} (${t.category})
-          </option>
-        `).join('');
+        taskSelect.innerHTML = filteredTasks.map(t => {
+          const seg = segmentMap.get(t.segmentId);
+          const rName = t.segmentName || (seg ? seg.name : t.segmentId);
+          return `
+            <option value="${t.id}" data-seg-id="${t.segmentId}" data-dist="${t.targetLengthMeter}" data-cat="${t.category}">
+              ${t.id}: ${rName} (${t.targetLengthMeter} m - ${t.category})
+            </option>
+          `;
+        }).join('');
       }
       updateTaskDetails();
     };
@@ -1907,9 +2080,8 @@ export class BeremUI {
     const updateTaskDetails = () => {
       const opt = taskSelect.options[taskSelect.selectedIndex];
       if (opt && opt.value) {
-        staInput.value = opt.getAttribute('data-sta') || '';
-        distanceInput.value = opt.getAttribute('data-dist') || '';
-        categorySelect.value = opt.getAttribute('data-cat') || 'Potong Rumput';
+        if (distanceInput) distanceInput.value = opt.getAttribute('data-dist') || '';
+        if (categorySelect) categorySelect.value = opt.getAttribute('data-cat') || 'Potong Rumput';
       }
     };
 
@@ -1955,14 +2127,465 @@ export class BeremUI {
   // ADVANCED ROAD SEGMENT CREATOR & MINI-GIS ENGINE (PURE LINEAR OSRM)
   // ==========================================================================
 
+  // =========================================================================
+  // OSRM SMART ROAD & KECAMATAN / KELURAHAN GEOGRAPHIC ENGINE (KOTA AMBON)
+  // =========================================================================
+
+  get AMBON_ADMIN() {
+    return {
+      'Sirimau': {
+        kelurahan: [
+          'Kelurahan Ahusen',
+          'Kelurahan Amantelu',
+          'Kelurahan Batu Gajah',
+          'Kelurahan Batu Meja',
+          'Kelurahan Honipopu',
+          'Kelurahan Karang Panjang',
+          'Kelurahan Pandan Kasturi',
+          'Kelurahan Rijali',
+          'Kelurahan Uritetu',
+          'Kelurahan Waihoka'
+        ],
+        desaNegeri: [
+          'Negeri Batu Merah',
+          'Negeri Hative Kecil',
+          'Negeri Soya',
+          'Desa Galala'
+        ]
+      },
+      'Nusaniwe': {
+        kelurahan: [
+          'Kelurahan Benteng',
+          'Kelurahan Kudamati',
+          'Kelurahan Mangga Dua',
+          'Kelurahan Nusaniwe',
+          'Kelurahan Silale',
+          'Kelurahan Urimessing',
+          'Kelurahan Waihaong',
+          'Kelurahan Wainitu'
+        ],
+        desaNegeri: [
+          'Negeri Amahusu',
+          'Negeri Latuhalat',
+          'Negeri Nusaniwe',
+          'Negeri Seilale',
+          'Negeri Urimessing'
+        ]
+      },
+      'Baguala': {
+        kelurahan: [
+          'Kelurahan Lateri'
+        ],
+        desaNegeri: [
+          'Negeri Halong',
+          'Negeri Passo',
+          'Desa Latta',
+          'Desa Nania',
+          'Desa Negeri Lama',
+          'Desa Waiheru'
+        ]
+      },
+      'Teluk Ambon': {
+        kelurahan: [
+          'Kelurahan Tihu'
+        ],
+        desaNegeri: [
+          'Desa Hunuth / Durian Patah',
+          'Desa Poka',
+          'Desa Rumah Tiga',
+          'Desa Wayame',
+          'Negeri Hative Besar',
+          'Negeri Laha',
+          'Negeri Tawiri'
+        ]
+      },
+      'Leitimur Selatan': {
+        kelurahan: [],
+        desaNegeri: [
+          'Negeri Ema',
+          'Negeri Hatalai',
+          'Negeri Hukurila',
+          'Negeri Hutumuri',
+          'Negeri Kilang',
+          'Negeri Leahari',
+          'Negeri Naku',
+          'Negeri Rutong'
+        ]
+      }
+    };
+  }
+
+  populateAdvSubDistricts(districtName, selectedSubDistrict = null) {
+    const select = document.getElementById('adv-seg-subdistrict');
+    if (!select) return;
+
+    const data = this.AMBON_ADMIN[districtName] || this.AMBON_ADMIN['Sirimau'];
+    let html = '';
+
+    if (data.kelurahan && data.kelurahan.length > 0) {
+      html += `<optgroup label="🏢 Kelurahan (${data.kelurahan.length})">`;
+      data.kelurahan.forEach(name => {
+        const cleanQuery = (selectedSubDistrict || '').toLowerCase().replace(/kelurahan|desa|negeri/g, '').trim();
+        const isSel = selectedSubDistrict === name || (cleanQuery && name.toLowerCase().includes(cleanQuery));
+        html += `<option value="${name}" ${isSel ? 'selected' : ''}>${name}</option>`;
+      });
+      html += `</optgroup>`;
+    }
+
+    if (data.desaNegeri && data.desaNegeri.length > 0) {
+      html += `<optgroup label="🌴 Negeri Adat / Desa (${data.desaNegeri.length})">`;
+      data.desaNegeri.forEach(name => {
+        const cleanQuery = (selectedSubDistrict || '').toLowerCase().replace(/kelurahan|desa|negeri/g, '').trim();
+        const isSel = selectedSubDistrict === name || (cleanQuery && name.toLowerCase().includes(cleanQuery));
+        html += `<option value="${name}" ${isSel ? 'selected' : ''}>${name}</option>`;
+      });
+      html += `</optgroup>`;
+    }
+
+    select.innerHTML = html;
+  }
+
+  classifyAmbonAdminLocation(lat, lng, streetName = '') {
+    const sName = (streetName || '').toLowerCase();
+    
+    // Check specific landmark street names first
+    if (sName.includes('jembatan merah putih') || sName.includes('jmp')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Desa Poka' };
+    }
+    if (sName.includes('pattimura') || sName.includes('ay patty') || sName.includes('uritetu')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Uritetu' };
+    }
+    if (sName.includes('honipopu') || sName.includes('sultan hairun') || sName.includes('anthony rebok') || sName.includes('slamet riyadi')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Honipopu' };
+    }
+    if (sName.includes('batu meja')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Batu Meja' };
+    }
+    if (sName.includes('batu gajah')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Batu Gajah' };
+    }
+    if (sName.includes('ahusen')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Ahusen' };
+    }
+    if (sName.includes('rijali')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Rijali' };
+    }
+    if (sName.includes('karang panjang')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Karang Panjang' };
+    }
+    if (sName.includes('waihoka')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Waihoka' };
+    }
+    if (sName.includes('pandan kasturi')) {
+      return { district: 'Sirimau', subDistrict: 'Kelurahan Pandan Kasturi' };
+    }
+    if (sName.includes('batu merah') || sName.includes('sudirman')) {
+      return { district: 'Sirimau', subDistrict: 'Negeri Batu Merah' };
+    }
+    if (sName.includes('galala')) {
+      return { district: 'Sirimau', subDistrict: 'Desa Galala' };
+    }
+    if (sName.includes('soya')) {
+      return { district: 'Sirimau', subDistrict: 'Negeri Soya' };
+    }
+    if (sName.includes('hative kecil')) {
+      return { district: 'Sirimau', subDistrict: 'Negeri Hative Kecil' };
+    }
+
+    // Nusaniwe
+    if (sName.includes('benteng')) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Benteng' };
+    }
+    if (sName.includes('kudamati')) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Kudamati' };
+    }
+    if (sName.includes('mangga dua')) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Mangga Dua' };
+    }
+    if (sName.includes('wainitu')) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Wainitu' };
+    }
+    if (sName.includes('waihaong')) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Waihaong' };
+    }
+    if (sName.includes('silale')) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Silale' };
+    }
+    if (sName.includes('urimessing')) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Urimessing' };
+    }
+    if (sName.includes('latuhalat')) {
+      return { district: 'Nusaniwe', subDistrict: 'Negeri Latuhalat' };
+    }
+    if (sName.includes('amahusu')) {
+      return { district: 'Nusaniwe', subDistrict: 'Negeri Amahusu' };
+    }
+    if (sName.includes('seilale')) {
+      return { district: 'Nusaniwe', subDistrict: 'Negeri Seilale' };
+    }
+
+    // Baguala
+    if (sName.includes('passo')) {
+      return { district: 'Baguala', subDistrict: 'Negeri Passo' };
+    }
+    if (sName.includes('lateri')) {
+      return { district: 'Baguala', subDistrict: 'Kelurahan Lateri' };
+    }
+    if (sName.includes('halong')) {
+      return { district: 'Baguala', subDistrict: 'Negeri Halong' };
+    }
+    if (sName.includes('waiheru')) {
+      return { district: 'Baguala', subDistrict: 'Desa Waiheru' };
+    }
+    if (sName.includes('nania')) {
+      return { district: 'Baguala', subDistrict: 'Desa Nania' };
+    }
+    if (sName.includes('latta')) {
+      return { district: 'Baguala', subDistrict: 'Desa Latta' };
+    }
+    if (sName.includes('negeri lama')) {
+      return { district: 'Baguala', subDistrict: 'Desa Negeri Lama' };
+    }
+
+    // Teluk Ambon
+    if (sName.includes('poka')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Desa Poka' };
+    }
+    if (sName.includes('rumah tiga') || sName.includes('rumahtiga')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Desa Rumah Tiga' };
+    }
+    if (sName.includes('wayame')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Desa Wayame' };
+    }
+    if (sName.includes('hunuth') || sName.includes('durian patah')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Desa Hunuth / Durian Patah' };
+    }
+    if (sName.includes('laha') || sName.includes('bandara')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Negeri Laha' };
+    }
+    if (sName.includes('tawiri')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Negeri Tawiri' };
+    }
+    if (sName.includes('hative besar')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Negeri Hative Besar' };
+    }
+    if (sName.includes('tihu')) {
+      return { district: 'Teluk Ambon', subDistrict: 'Kelurahan Tihu' };
+    }
+
+    // Leitimur Selatan
+    if (sName.includes('hukurila')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Hukurila' };
+    }
+    if (sName.includes('rutong')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Rutong' };
+    }
+    if (sName.includes('hutumuri')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Hutumuri' };
+    }
+    if (sName.includes('leahari')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Leahari' };
+    }
+    if (sName.includes('kilang')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Kilang' };
+    }
+    if (sName.includes('ema')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Ema' };
+    }
+    if (sName.includes('hatalai')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Hatalai' };
+    }
+    if (sName.includes('naku')) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Naku' };
+    }
+
+    // Spatial Point-in-BBox Classifiers for Kota Ambon
+    if (lat <= -3.705 && lng >= 128.180) {
+      return { district: 'Leitimur Selatan', subDistrict: 'Negeri Hukurila' };
+    }
+    if (lat <= -3.690 && lng <= 128.175) {
+      return { district: 'Nusaniwe', subDistrict: 'Kelurahan Benteng' };
+    }
+    if (lat >= -3.655 && lng >= 128.210) {
+      return { district: 'Baguala', subDistrict: 'Negeri Passo' };
+    }
+    if (lat >= -3.670 && lng <= 128.195) {
+      return { district: 'Teluk Ambon', subDistrict: 'Desa Poka' };
+    }
+    return { district: 'Sirimau', subDistrict: 'Kelurahan Honipopu' };
+  }
+
+  syncOsrmRoadAndLocation(force = false) {
+    if (!this.advPoints || this.advPoints.length === 0) {
+      if (force) this.showToast('Klik titik di peta terlebih dahulu untuk mendeteksi data OSRM!', 'warning');
+      return;
+    }
+
+    const nameInput = document.getElementById('adv-seg-name');
+    const districtSelect = document.getElementById('adv-seg-district');
+    const subDistrictSelect = document.getElementById('adv-seg-subdistrict');
+    const roadName = this.advCurrentRoadName || '';
+    const midPt = this.advPoints[Math.floor(this.advPoints.length / 2)];
+    const loc = this.classifyAmbonAdminLocation(midPt[0], midPt[1], roadName);
+
+    if (nameInput && (force || !nameInput.value)) {
+      if (roadName) {
+        nameInput.value = roadName.startsWith('Jalan') || roadName.startsWith('Jl.') ? roadName : `Jl. ${roadName}`;
+      } else if (!nameInput.value) {
+        nameInput.value = `Ruas ${loc.district} (${loc.subDistrict})`;
+      }
+    }
+
+    if (districtSelect && (force || !districtSelect.dataset.manual)) {
+      districtSelect.value = loc.district;
+      this.populateAdvSubDistricts(loc.district, loc.subDistrict);
+      if (subDistrictSelect && loc.subDistrict) {
+        subDistrictSelect.value = loc.subDistrict;
+      }
+    }
+
+    const nameBadge = document.getElementById('adv-osrm-name-badge');
+    if (nameBadge) {
+      nameBadge.textContent = roadName ? `✓ OSRM: ${roadName}` : '⚡ Auto dari OSRM';
+      nameBadge.className = 'badge badge-cyan';
+    }
+
+    if (force) {
+      this.showToast(`Data OSRM disinkronkan: ${roadName || 'Ruas'} (Kec. ${loc.district} - Kel. ${loc.subDistrict})`, 'success');
+    }
+  }
+
+  setupAdvSearchAndPOI() {
+    const searchInput = document.getElementById('adv-map-search-input');
+    const clearBtn = document.getElementById('btn-adv-search-clear');
+    const locateBtn = document.getElementById('btn-adv-locate-me');
+    const autofillGeoBtn = document.getElementById('btn-adv-autofill-geo');
+    const autofillNameBtn = document.getElementById('btn-adv-autofill-name');
+    const autofillLocBtn = document.getElementById('btn-adv-autofill-loc');
+    const districtSelect = document.getElementById('adv-seg-district');
+    const subDistrictSelect = document.getElementById('adv-seg-subdistrict');
+
+    // Dynamic Sub-District filter on District change
+    if (districtSelect) {
+      districtSelect.onchange = (e) => {
+        districtSelect.dataset.manual = 'true';
+        this.populateAdvSubDistricts(e.target.value);
+      };
+    }
+    if (subDistrictSelect) {
+      subDistrictSelect.onchange = () => {
+        if (districtSelect) districtSelect.dataset.manual = 'true';
+      };
+    }
+
+    // POI Quick Jump Chips
+    document.querySelectorAll('.adv-poi-chip').forEach(chip => {
+      chip.onclick = () => {
+        const lat = parseFloat(chip.getAttribute('data-lat'));
+        const lng = parseFloat(chip.getAttribute('data-lng'));
+        if (!isNaN(lat) && !isNaN(lng) && this.advMiniMap) {
+          this.advMiniMap.flyTo([lat, lng], 17, { duration: 1.2 });
+          this.showToast(`Peta beralih ke: ${chip.textContent.trim()}`, 'info');
+        }
+      };
+    });
+
+    // Locate Me GPS
+    if (locateBtn) {
+      locateBtn.onclick = () => {
+        if (!navigator.geolocation) {
+          this.showToast('Browser tidak mendukung Geolocation GPS', 'warning');
+          return;
+        }
+        locateBtn.innerHTML = '⏳ GPS...';
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            locateBtn.innerHTML = '🎯 GPS Saya';
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            if (this.advMiniMap) {
+              this.advMiniMap.flyTo([lat, lng], 18, { duration: 1.2 });
+              L.circleMarker([lat, lng], {
+                radius: 8,
+                fillColor: '#38bdf8',
+                color: '#ffffff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.9
+              }).addTo(this.advMarkersLayer).bindPopup("📍 Posisi GPS Anda Saat Ini").openPopup();
+              this.showToast('GPS terdeteksi & peta dipusatkan!', 'success');
+            }
+          },
+          (err) => {
+            locateBtn.innerHTML = '🎯 GPS Saya';
+            this.showToast('Gagal mengakses GPS: ' + err.message, 'warning');
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      };
+    }
+
+    // Auto-detect triggers
+    if (autofillGeoBtn) autofillGeoBtn.onclick = () => this.syncOsrmRoadAndLocation(true);
+    if (autofillNameBtn) autofillNameBtn.onclick = () => this.syncOsrmRoadAndLocation(true);
+    if (autofillLocBtn) autofillLocBtn.onclick = () => this.syncOsrmRoadAndLocation(true);
+
+    // Search bar with debounce
+    let debounceTimer = null;
+    if (searchInput) {
+      searchInput.oninput = () => {
+        if (clearBtn) clearBtn.style.display = searchInput.value ? 'block' : 'none';
+        clearTimeout(debounceTimer);
+        const q = searchInput.value.trim();
+        if (q.length < 3) return;
+
+        debounceTimer = setTimeout(async () => {
+          try {
+            const resp = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q + ', Ambon, Maluku')}&viewbox=128.05,-3.78,128.32,-3.60&bounded=1&limit=1`);
+            if (resp.ok) {
+              const results = await resp.json();
+              if (results && results.length > 0) {
+                const item = results[0];
+                const lat = parseFloat(item.lat);
+                const lng = parseFloat(item.lon);
+                if (this.advMiniMap) {
+                  this.advMiniMap.flyTo([lat, lng], 17, { duration: 1.2 });
+                  this.showToast(`Lokasi ditemukan: ${item.display_name.split(',')[0]}`, 'success');
+                }
+              }
+            }
+          } catch (e) {
+            // fallback
+          }
+        }, 600);
+      };
+    }
+
+    if (clearBtn) {
+      clearBtn.onclick = () => {
+        if (searchInput) searchInput.value = '';
+        clearBtn.style.display = 'none';
+      };
+    }
+  }
+
   setupAdvSegmentModalEvents() {
     const btnSatellite = document.getElementById('btn-adv-map-satellite');
     const btnUndo = document.getElementById('btn-adv-map-undo');
     const btnClear = document.getElementById('btn-adv-map-clear');
+    const districtSelect = document.getElementById('adv-seg-district');
 
     if (btnSatellite) btnSatellite.addEventListener('click', () => this.toggleAdvSatelliteView());
     if (btnUndo) btnUndo.addEventListener('click', () => this.undoAdvPoint());
     if (btnClear) btnClear.addEventListener('click', () => this.clearAdvMiniMap());
+
+    if (districtSelect) {
+      districtSelect.addEventListener('change', () => {
+        this.populateAdvSubDistricts(districtSelect.value);
+      });
+    }
+
+    this.setupAdvSearchAndPOI();
   }
 
   initAdvMiniMap() {
@@ -2004,9 +2627,9 @@ export class BeremUI {
 
       this.advMiniMap.on('click', (e) => this.handleAdvMiniMapClick(e));
       this.advMiniMap.on('mousemove', (e) => {
-        const hud = document.getElementById('adv-mini-map-hud');
-        if (hud) {
-          hud.textContent = `Lat: ${e.latlng.lat.toFixed(5)} | Lng: ${e.latlng.lng.toFixed(5)} | ${this.advPoints.length} Titik Terpilih`;
+        const coordsEl = document.getElementById('adv-hud-coords');
+        if (coordsEl) {
+          coordsEl.textContent = `Lat: ${e.latlng.lat.toFixed(5)} | Lng: ${e.latlng.lng.toFixed(5)}`;
         }
       });
     }
@@ -2054,9 +2677,33 @@ export class BeremUI {
   openAddSegmentModal() {
     // Reset form fields
     const nameInput = document.getElementById('adv-seg-name');
+    const districtSelect = document.getElementById('adv-seg-district');
     const remarksInput = document.getElementById('adv-seg-remarks');
-    if (nameInput) nameInput.value = '';
+    const searchInput = document.getElementById('adv-map-search-input');
+    const clearSearch = document.getElementById('btn-adv-search-clear');
+
+    if (nameInput) {
+      nameInput.value = '';
+      delete nameInput.dataset.manual;
+      nameInput.oninput = () => { nameInput.dataset.manual = 'true'; };
+    }
+    if (districtSelect) {
+      districtSelect.value = 'Sirimau';
+      delete districtSelect.dataset.manual;
+    }
+    this.populateAdvSubDistricts('Sirimau');
+
     if (remarksInput) remarksInput.value = '';
+    if (searchInput) searchInput.value = '';
+    if (clearSearch) clearSearch.style.display = 'none';
+
+    this.advCurrentRoadName = '';
+
+    const nameBadge = document.getElementById('adv-osrm-name-badge');
+    if (nameBadge) {
+      nameBadge.className = 'badge badge-cyan';
+      nameBadge.textContent = '⚡ Auto dari OSRM';
+    }
 
     // Reset activities to default (all 3 activities checked)
     document.querySelectorAll('input[name="adv-activity"]').forEach(cb => {
@@ -2111,10 +2758,23 @@ export class BeremUI {
 
     if (this.advPoints.length < 2) {
       this.advCalculatedDistance = 0;
+      this.advTraversedDistance = 0;
+      this.advOverlapDistance = 0;
       this.advCalculatedCoordinates = this.advPoints;
+
       this.setText('adv-telemetry-distance', '0 m (0,00 km)');
       this.setText('adv-telemetry-points', `${this.advPoints.length} titik dipilih`);
-      this.setText('adv-telemetry-sta', 'STA 00+000 ➔ STA 00+000');
+
+      // Update Floating Bottom-Left HUD on Map
+      this.setText('adv-hud-points', `${this.advPoints.length} Titik`);
+      this.setText('adv-hud-distance', '0 m (0,00 km)');
+
+      const overlapPill = document.getElementById('adv-hud-overlap-pill');
+      if (overlapPill) {
+        overlapPill.className = 'badge badge-emerald';
+        overlapPill.textContent = '1 Jalur (Tanpa Overlap)';
+      }
+
       const statEl = document.getElementById('adv-telemetry-status');
       if (statEl) {
         statEl.className = 'badge badge-yellow';
@@ -2132,10 +2792,15 @@ export class BeremUI {
     const result = await osrmService.getSnappedRoute(this.advPoints, 'route');
 
     if (result && result.coordinates && result.coordinates.length > 0) {
-      this.advCalculatedDistance = result.distanceMeters;
+      // 1. Calculate unique physical road corridor distance (deduplicate multiple lines passing the same road segment)
+      const distanceAnalysis = this.calculateUniqueRoadDistance(result.coordinates);
+
+      this.advCalculatedDistance = distanceAnalysis.uniqueMeters;
+      this.advTraversedDistance = distanceAnalysis.traversedMeters;
+      this.advOverlapDistance = distanceAnalysis.overlapMeters;
       this.advCalculatedCoordinates = result.coordinates;
 
-      // Draw glow underlay
+      // 2. Draw glow underlay
       L.polyline(result.coordinates, {
         color: 'rgba(56, 189, 248, 0.4)',
         weight: 12,
@@ -2143,7 +2808,7 @@ export class BeremUI {
         lineJoin: 'round'
       }).addTo(this.advPolylineLayer);
 
-      // Draw road line
+      // 3. Draw primary road line
       L.polyline(result.coordinates, {
         color: '#38bdf8',
         weight: 5,
@@ -2151,18 +2816,164 @@ export class BeremUI {
         lineJoin: 'round'
       }).addTo(this.advPolylineLayer);
 
-      const mFormatted = result.distanceMeters.toLocaleString('id-ID');
-      const kmFormatted = (result.distanceMeters / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+      const uniqueMFormatted = distanceAnalysis.uniqueMeters.toLocaleString('id-ID');
+      const uniqueKmFormatted = (distanceAnalysis.uniqueMeters / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
-      this.setText('adv-telemetry-distance', `${mFormatted} m (${kmFormatted} km)`);
+      // 4. Extract Road Name and Location from OSRM automatically
+      const roadNameFromOsrm = result.primaryRoadName || (result.streetNames && result.streetNames[0]) || '';
+      this.advCurrentRoadName = roadNameFromOsrm;
+      const midPt = result.coordinates[Math.floor(result.coordinates.length / 2)];
+      const loc = this.classifyAmbonAdminLocation(midPt[0], midPt[1], roadNameFromOsrm);
+
+      const nameInput = document.getElementById('adv-seg-name');
+      const districtSelect = document.getElementById('adv-seg-district');
+
+      if (nameInput && (!nameInput.dataset.manual || !nameInput.value)) {
+        if (roadNameFromOsrm) {
+          nameInput.value = roadNameFromOsrm.startsWith('Jalan') || roadNameFromOsrm.startsWith('Jl.') ? roadNameFromOsrm : `Jl. ${roadNameFromOsrm}`;
+        }
+      }
+
+      if (districtSelect && (!districtSelect.dataset.manual)) {
+        districtSelect.value = loc.district;
+        this.populateAdvSubDistricts(loc.district, loc.subDistrict);
+        const subDistrictSelect = document.getElementById('adv-seg-subdistrict');
+        if (subDistrictSelect && loc.subDistrict) {
+          subDistrictSelect.value = loc.subDistrict;
+        }
+      }
+
+      const nameBadge = document.getElementById('adv-osrm-name-badge');
+      if (nameBadge) {
+        nameBadge.textContent = roadNameFromOsrm ? `✓ OSRM: ${roadNameFromOsrm}` : '⚡ Auto dari OSRM';
+        nameBadge.className = 'badge badge-cyan';
+      }
+
+      // 5. Update Left Pane Telemetry Card
+      this.setText('adv-telemetry-distance', `${uniqueMFormatted} m (${uniqueKmFormatted} km)`);
       this.setText('adv-telemetry-points', `${this.advPoints.length} titik (${result.coordinates.length} simpul jalan)`);
-      this.setText('adv-telemetry-sta', `STA 00+000 ➔ STA 00+${String(result.distanceMeters).padStart(3, '0')}`);
+
+      // 6. Update Floating Bottom-Left HUD on Map
+      this.setText('adv-hud-points', `${this.advPoints.length} Titik (${result.coordinates.length} Simpul)`);
+      this.setText('adv-hud-distance', `${uniqueMFormatted} m (${uniqueKmFormatted} km)`);
+
+      const overlapPill = document.getElementById('adv-hud-overlap-pill');
+      if (overlapPill) {
+        if (distanceAnalysis.overlapMeters > 0) {
+          overlapPill.className = 'badge badge-amber';
+          overlapPill.textContent = `⚠️ 1 Jalur (${distanceAnalysis.overlapMeters.toLocaleString('id-ID')}m overlap diabaikan)`;
+        } else {
+          overlapPill.className = 'badge badge-emerald';
+          overlapPill.textContent = `✨ 1 Jalur (Tanpa Overlap)`;
+        }
+      }
 
       if (statEl) {
         statEl.className = 'badge badge-green';
-        statEl.textContent = '✓ OSRM Road Snapped';
+        statEl.textContent = distanceAnalysis.overlapMeters > 0 ? '✓ OSRM (1 Jarak / Overlap Diabaikan)' : '✓ OSRM Road Snapped';
       }
     }
+  }
+
+  // Calculate unique physical road corridor distance (deduplicate overlapping/backtracking paths on the same road)
+  calculateUniqueRoadDistance(coordinates, spatialToleranceMeters = 8) {
+    if (!coordinates || coordinates.length < 2) {
+      return {
+        traversedMeters: 0,
+        uniqueMeters: 0,
+        overlapMeters: 0,
+        overlapRatio: 0
+      };
+    }
+
+    const getDist = (lat1, lon1, lat2, lon2) => {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    };
+
+    let totalTraversed = 0;
+    const stepSizeM = 5; // 5 meter micro-sampling for high spatial fidelity
+    const spatialGrid = new Map();
+    const cellSizeDeg = 0.00018; // ~20m grid bucket
+
+    const getCellKey = (lat, lng) => `${Math.floor(lat / cellSizeDeg)}:${Math.floor(lng / cellSizeDeg)}`;
+
+    let uniqueDistance = 0;
+    let globalStepCounter = 0;
+
+    for (let i = 0; i < coordinates.length - 1; i++) {
+      const p1 = coordinates[i];
+      const p2 = coordinates[i + 1];
+      const segDist = getDist(p1[0], p1[1], p2[0], p2[1]);
+      totalTraversed += segDist;
+
+      if (segDist === 0) continue;
+
+      const numSteps = Math.max(1, Math.ceil(segDist / stepSizeM));
+      const subDist = segDist / numSteps;
+
+      for (let s = 0; s < numSteps; s++) {
+        const frac = (s + 0.5) / numSteps;
+        const midLat = p1[0] + (p2[0] - p1[0]) * frac;
+        const midLng = p1[1] + (p2[1] - p1[1]) * frac;
+
+        const rx = Math.floor(midLat / cellSizeDeg);
+        const ry = Math.floor(midLng / cellSizeDeg);
+
+        let isDuplicate = false;
+
+        // Check 3x3 neighboring cells in spatial grid
+        for (let dx = -1; dx <= 1 && !isDuplicate; dx++) {
+          for (let dy = -1; dy <= 1 && !isDuplicate; dy++) {
+            const key = `${rx + dx}:${ry + dy}`;
+            const cellSteps = spatialGrid.get(key);
+            if (cellSteps) {
+              for (let prev of cellSteps) {
+                if (globalStepCounter - prev.globalIdx > 3) {
+                  const d = getDist(midLat, midLng, prev.lat, prev.lng);
+                  if (d <= spatialToleranceMeters) {
+                    isDuplicate = true;
+                    break;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        if (!isDuplicate) {
+          uniqueDistance += subDist;
+          const selfKey = getCellKey(midLat, midLng);
+          if (!spatialGrid.has(selfKey)) {
+            spatialGrid.set(selfKey, []);
+          }
+          spatialGrid.get(selfKey).push({
+            lat: midLat,
+            lng: midLng,
+            globalIdx: globalStepCounter
+          });
+        }
+
+        globalStepCounter++;
+      }
+    }
+
+    const roundedTraversed = Math.round(totalTraversed);
+    const roundedUnique = Math.min(roundedTraversed, Math.round(uniqueDistance));
+    const overlapMeters = Math.max(0, roundedTraversed - roundedUnique);
+    const overlapRatio = roundedTraversed > 0 ? (overlapMeters / roundedTraversed) : 0;
+
+    return {
+      traversedMeters: roundedTraversed,
+      uniqueMeters: roundedUnique,
+      overlapMeters,
+      overlapRatio
+    };
   }
 
   undoAdvPoint() {
@@ -2174,14 +2985,41 @@ export class BeremUI {
   clearAdvMiniMap() {
     this.advPoints = [];
     this.advCalculatedDistance = 0;
+    this.advTraversedDistance = 0;
+    this.advOverlapDistance = 0;
     this.advCalculatedCoordinates = [];
+    this.advCurrentRoadName = '';
+
+    const nameInput = document.getElementById('adv-seg-name');
+    const districtSelect = document.getElementById('adv-seg-district');
+    if (nameInput) delete nameInput.dataset.manual;
+    if (districtSelect) {
+      delete districtSelect.dataset.manual;
+      districtSelect.value = 'Sirimau';
+    }
+    this.populateAdvSubDistricts('Sirimau');
+
+    const nameBadge = document.getElementById('adv-osrm-name-badge');
+    if (nameBadge) {
+      nameBadge.className = 'badge badge-cyan';
+      nameBadge.textContent = '⚡ Auto dari OSRM';
+    }
 
     if (this.advMarkersLayer) this.advMarkersLayer.clearLayers();
     if (this.advPolylineLayer) this.advPolylineLayer.clearLayers();
 
     this.setText('adv-telemetry-distance', '0 m (0,00 km)');
     this.setText('adv-telemetry-points', '0 titik');
-    this.setText('adv-telemetry-sta', 'STA 00+000 ➔ STA 00+000');
+
+    this.setText('adv-hud-points', '0 Titik');
+    this.setText('adv-hud-distance', '0 m (0,00 km)');
+
+    const overlapPill = document.getElementById('adv-hud-overlap-pill');
+    if (overlapPill) {
+      overlapPill.className = 'badge badge-emerald';
+      overlapPill.textContent = '1 Jalur (Tanpa Overlap)';
+    }
+
     const statEl = document.getElementById('adv-telemetry-status');
     if (statEl) {
       statEl.className = 'badge badge-yellow';
@@ -2198,14 +3036,15 @@ export class BeremUI {
   }
 
   populateSettingsView(settings, segments = [], teams = [], workLogs = []) {
-    const s = settings || window.beremApp?.activeSettings || {
-      cycles: { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 },
+    const s = settings || this.systemSettings || window.beremApp?.activeSettings || {
+      degradationCycles: { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 },
       colors: { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899' },
       gis: { lineWeight: 6, defaultBasemap: 'satellite', defaultZoom: 13 },
       operational: { dailyProductivityMeter: 100, approvalMode: 'manual' }
     };
 
-    const cycles = s.cycles || {};
+    this.systemSettings = s;
+    const cycles = s.degradationCycles || s.cycles || {};
     const colors = s.colors || {};
     const gis = s.gis || {};
     const op = s.operational || {};
@@ -2320,10 +3159,10 @@ export class BeremUI {
       sliceOverdue.textContent = `≥${cycleDays}h`;
     }
 
-    const staMid = document.getElementById('preview-sta-mid');
-    const staEnd = document.getElementById('preview-sta-end');
-    if (staMid) staMid.textContent = `Hari ${growthDays}`;
-    if (staEnd) staEnd.textContent = `Hari ≥${cycleDays} (Overdue)`;
+    const scaleMid = document.getElementById('preview-scale-mid');
+    const scaleEnd = document.getElementById('preview-scale-end');
+    if (scaleMid) scaleMid.textContent = `Hari ${growthDays}`;
+    if (scaleEnd) scaleEnd.textContent = `Hari ≥${cycleDays} (Overdue)`;
 
     // Live Road Polyline Simulator
     const simWeight = Math.max(3, Math.min(14, lineWeight));
@@ -2359,8 +3198,8 @@ export class BeremUI {
     }
     if (simHotspot) {
       simHotspot.style.height = `${simWeight + 2}px`;
-      simHotspot.style.background = `repeating-linear-gradient(45deg, ${colorHotspot}, ${colorHotspot} 8px, #831843 8px, #831843 16px)`;
-      simHotspot.style.boxShadow = `0 0 12px ${colorHotspot}cc`;
+      simHotspot.style.background = colorHotspot;
+      simHotspot.style.boxShadow = `0 0 14px ${colorHotspot}, 0 0 24px ${colorHotspot}88`;
     }
 
     // Dynamic Productivity Network Capacity Calculation

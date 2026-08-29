@@ -323,7 +323,7 @@ export class BeremMap {
       return {
         color: colors.fresh || '#10b981',
         glow: 'rgba(16, 185, 129, 0.45)',
-        label: `Prima / Bersih Total (0–${freshDays} Hari)`,
+        label: `Bersih (0–${freshDays} Hari)`,
         statusKey: 'fresh'
       };
     }
@@ -331,7 +331,7 @@ export class BeremMap {
       return {
         color: colors.growth || '#eab308',
         glow: 'rgba(234, 179, 8, 0.45)',
-        label: `Mulai Tumbuh (${freshDays + 1}–${growthDays} Hari)`,
+        label: `Menurun (${freshDays + 1}–${growthDays} Hari)`,
         statusKey: 'growing'
       };
     }
@@ -339,14 +339,14 @@ export class BeremMap {
       return {
         color: colors.warning || '#f97316',
         glow: 'rgba(249, 115, 22, 0.45)',
-        label: `Mendekati Siklus (${growthDays + 1}–${cycleDays - 1} Hari)`,
+        label: `Atensi (${growthDays + 1}–${cycleDays - 1} Hari)`,
         statusKey: 'warning'
       };
     }
     return {
       color: colors.overdue || '#ef4444',
       glow: 'rgba(239, 68, 68, 0.55)',
-      label: `Waktunya Pengerjaan Ulang (≥${cycleDays} Hari)`,
+      label: `Kritis (≥${cycleDays} Hari)`,
       statusKey: 'overdue'
     };
   }
@@ -431,8 +431,6 @@ export class BeremMap {
       return [{
         startM: 0,
         endM: totalLen,
-        staStart: segment.staStart || 'STA 00+000',
-        staEnd: segment.staEnd || `STA 00+${String(totalLen).padStart(3, '0')}`,
         lengthM: totalLen,
         daysElapsed: daysElapsed,
         color: colorInfo.color,
@@ -496,13 +494,9 @@ export class BeremMap {
 
     return intervals.map(inv => {
       const colorInfo = this.calculateDegradationColor(inv.daysElapsed, cycleConfig);
-      const staStart = `STA 00+${String(Math.round(inv.startM)).padStart(3, '0')}`;
-      const staEnd = `STA 00+${String(Math.round(inv.endM)).padStart(3, '0')}`;
       return {
         startM: inv.startM,
         endM: inv.endM,
-        staStart: staStart,
-        staEnd: staEnd,
         lengthM: Math.round(inv.endM - inv.startM),
         daysElapsed: inv.daysElapsed,
         color: colorInfo.color,
@@ -520,6 +514,10 @@ export class BeremMap {
     if (!this.map) return;
     this.currentSegments = segments || [];
     if (tasks) this.currentTasks = tasks;
+
+    const lineWeight = (this.systemSettings && this.systemSettings.gis && this.systemSettings.gis.lineWeight)
+      ? Number(this.systemSettings.gis.lineWeight)
+      : 6;
 
     this.glowLayer.clearLayers();
     this.segmentsLayer.clearLayers();
@@ -547,7 +545,7 @@ export class BeremMap {
         // Clean, crisp solid degradation polyline (no border / halo)
         const subLine = L.polyline(subCoords, {
           color: inv.color,
-          weight: 6,
+          weight: lineWeight,
           opacity: 1.0,
           lineCap: 'round',
           lineJoin: 'round',
@@ -558,7 +556,7 @@ export class BeremMap {
         const tooltipContent = `
           <div class="degradation-telemetry-tooltip">
             <div class="tooltip-title font-bold text-white">${seg.name}</div>
-            <div class="tooltip-sta font-mono text-cyan">${inv.staStart} ➔ ${inv.staEnd} (${inv.lengthM} m)</div>
+            <div class="tooltip-sta font-mono text-cyan">Panjang Segmen: ${inv.lengthM} m (${Math.round(inv.startM)}m - ${Math.round(inv.endM)}m)</div>
             <div class="tooltip-status" style="color: ${inv.color}; font-weight: 700; margin-top: 2px;">
               ⏱️ ${inv.daysElapsed} Hari Lalu • ${inv.label}
             </div>
@@ -574,12 +572,12 @@ export class BeremMap {
 
         // Sub-polyline events: clean elevation on hover
         subLine.on('mouseover', () => {
-          subLine.setStyle({ weight: 9, opacity: 1.0 });
+          subLine.setStyle({ weight: lineWeight + 3, opacity: 1.0 });
           subLine.bringToFront();
         });
 
         subLine.on('mouseout', () => {
-          subLine.setStyle({ weight: 6, opacity: 1.0 });
+          subLine.setStyle({ weight: lineWeight, opacity: 1.0 });
         });
 
         subLine.on('click', () => {
@@ -596,20 +594,23 @@ export class BeremMap {
         const d = segTask.executiveDirectives;
         const hotspotCoords = coords;
 
+        const hotspotColor = (this.systemSettings && this.systemSettings.colors && this.systemSettings.colors.hotspot)
+          ? this.systemSettings.colors.hotspot
+          : '#ec4899';
         const hotspotLine = L.polyline(hotspotCoords, {
-          color: '#ec4899', // Hot Neon Pink
-          weight: 6,
-          opacity: 0.95,
-          dashArray: '10, 8',
+          color: hotspotColor, // Hot Neon Pink Solid
+          weight: Math.max(4, lineWeight + 1),
+          opacity: 1.0,
           className: 'berem-hotspot-pulse',
-          lineCap: 'round'
+          lineCap: 'round',
+          lineJoin: 'round'
         });
 
         hotspotLine.bindTooltip(`
           <div style="font-family: 'Plus Jakarta Sans', sans-serif;">
             <div style="font-weight: 800; color: #ec4899;">🔥 URGENSI PIMPINAN (${d.issuedBy || 'Pimpinan'})</div>
             <div style="font-size: 0.75rem; color: #fff;">${d.instructionNote || 'Prioritaskan pembersihan'}</div>
-            <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">Target: ${d.hotspotSTARange || d.targetDate || 'Segera'}</div>
+            <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">Target: ${d.hotspotLocation || d.hotspotSTARange || d.targetDate || 'Segera'}</div>
           </div>
         `, { sticky: true, className: 'berem-custom-map-tooltip' });
 
@@ -732,7 +733,7 @@ export class BeremMap {
       <div class="spatial-inspector-popup">
         <div class="popup-header">
           <div class="popup-title">${seg.name}</div>
-          <div class="popup-sta">${seg.staStart} ➔ ${seg.staEnd}</div>
+          <div class="popup-sta font-mono">📏 ${(seg.lengthMeter).toLocaleString('id-ID')} Meter</div>
         </div>
         <div class="popup-status-row">
           ${statusMap[seg.status] || ''}

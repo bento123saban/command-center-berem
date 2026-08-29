@@ -66,7 +66,7 @@ export class BeremCharts {
     });
   }
 
-  update(segments, workLogs, teams, forceResize = false) {
+  update(segments, workLogs, teams, forceResize = false, tableState = null) {
     if (!window.Chart) return;
 
     const segList = segments || [];
@@ -86,7 +86,7 @@ export class BeremCharts {
     this.renderBICategoryDistChart(segList);
 
     // 3. Executive Leaderboard Table
-    this.renderBILeaderboard(segList, logList, teamList);
+    this.renderBILeaderboard(segList, logList, teamList, tableState);
 
     if (forceResize) {
       this.resizeAll();
@@ -576,9 +576,28 @@ export class BeremCharts {
   // 3. EXECUTIVE LEADERBOARD TABLE RENDERER
   // =========================================================================
 
-  renderBILeaderboard(segments, workLogs, teams) {
+  renderBILeaderboard(segments, workLogs, teams, tableState = null) {
     const tbody = document.getElementById('bi-leaderboard-tbody');
     if (!tbody) return;
+
+    const state = tableState || window.beremApp?.tableState?.leaderboard || { sortCol: 'completedKm', sortDir: 'desc', filters: {} };
+    const filters = state.filters || {};
+
+    // 1. Update sort icon states on leaderboard header
+    ['rank', 'name', 'supervisor', 'membersCount', 'completedKm', 'activeTasks', 'performanceIndex', 'status'].forEach(col => {
+      const icon = document.getElementById(`sort-icon-lb-${col}`);
+      const th = icon?.closest('th');
+      if (icon && th) {
+        if (state.sortCol === col) {
+          th.classList.toggle('sort-asc', state.sortDir === 'asc');
+          th.classList.toggle('sort-desc', state.sortDir === 'desc');
+          icon.textContent = state.sortDir === 'asc' ? '▲' : '▼';
+        } else {
+          th.classList.remove('sort-asc', 'sort-desc');
+          icon.textContent = '↕';
+        }
+      }
+    });
 
     const teamList = teams && teams.length > 0 ? teams : [
       { id: 'REGU-01', name: 'Regu Alpha', supervisor: 'Bambang Sudarmono', membersCount: 6, contact: '0812-8899-1001' },
@@ -588,7 +607,7 @@ export class BeremCharts {
       { id: 'REGU-05', name: 'Regu Epsilon', supervisor: 'Rudi Hartono', membersCount: 7, contact: '0813-9876-5432' }
     ];
 
-    const rankingData = teamList.map(team => {
+    let rankingData = teamList.map(team => {
       let completedKm = 0;
       let activeTasks = 0;
       let hasActiveTask = false;
@@ -615,8 +634,83 @@ export class BeremCharts {
       };
     });
 
-    // Sort leaderboard by completedKm descending
-    rankingData.sort((a, b) => b.completedKm - a.completedKm);
+    // 2. Apply Column Filters
+    if (filters.name) {
+      const q = filters.name.toLowerCase();
+      rankingData = rankingData.filter(t => (t.name || '').toLowerCase().includes(q) || (t.id || '').toLowerCase().includes(q));
+    }
+    if (filters.supervisor) {
+      const q = filters.supervisor.toLowerCase();
+      rankingData = rankingData.filter(t => (t.supervisor || '').toLowerCase().includes(q));
+    }
+    if (filters.membersCount) {
+      const minM = parseInt(filters.membersCount);
+      if (!isNaN(minM)) {
+        rankingData = rankingData.filter(t => (t.membersCount || 0) >= minM);
+      }
+    }
+    if (filters.completedKm) {
+      const minKm = parseFloat(filters.completedKm);
+      if (!isNaN(minKm)) {
+        rankingData = rankingData.filter(t => t.completedKm >= minKm);
+      }
+    }
+    if (filters.activeTasks) {
+      const minTasks = parseInt(filters.activeTasks);
+      if (!isNaN(minTasks)) {
+        rankingData = rankingData.filter(t => t.activeTasks >= minTasks);
+      }
+    }
+    if (filters.performanceIndex) {
+      const minIdx = parseInt(filters.performanceIndex);
+      if (!isNaN(minIdx)) {
+        rankingData = rankingData.filter(t => t.performanceIndex >= minIdx);
+      }
+    }
+    if (filters.status && filters.status !== 'all') {
+      rankingData = rankingData.filter(t => (filters.status === 'active' ? t.hasActiveTask : !t.hasActiveTask));
+    }
+
+    // 3. Apply Column Sorting
+    const sortCol = state.sortCol || 'completedKm';
+    const dir = state.sortDir === 'desc' ? -1 : 1;
+
+    rankingData.sort((a, b) => {
+      let valA, valB;
+      if (sortCol === 'rank' || sortCol === 'completedKm') {
+        valA = a.completedKm;
+        valB = b.completedKm;
+      } else if (sortCol === 'status') {
+        valA = a.hasActiveTask ? 1 : 0;
+        valB = b.hasActiveTask ? 1 : 0;
+      } else {
+        valA = a[sortCol] || 0;
+        valB = b[sortCol] || 0;
+      }
+
+      if (typeof valA === 'number' && typeof valB === 'number') {
+        return (valA - valB) * dir;
+      }
+      return String(valA).localeCompare(String(valB), 'id', { numeric: true }) * dir;
+    });
+
+    if (rankingData.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="9" style="padding: 36px 16px; text-align: center !important;">
+            <div class="table-empty-state-card">
+              <div style="font-size: 1.8rem; margin-bottom: 8px;">🏆</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px;">Tidak Ada Regu Sesuai Filter</div>
+              <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px; line-height: 1.4;">Data regu lapangan tidak ditemukan berdasarkan kriteria filter kolom aktif.</div>
+              <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="window.beremApp.resetColumnFilters('leaderboard')">
+                <span>↺</span> Reset Seluruh Filter
+              </button>
+            </div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
 
     const medals = ['🥇 Juara 1', '🥈 Juara 2', '🥉 Juara 3'];
 
@@ -639,6 +733,9 @@ export class BeremCharts {
           <td style="text-align: center;"><span class="font-mono ${t.activeTasks > 0 ? 'text-yellow font-bold' : 'text-muted'}">${t.activeTasks} Segmen</span></td>
           <td style="text-align: center;"><span class="font-mono font-bold ${t.performanceIndex >= 90 ? 'text-green' : 'text-yellow'}" style="font-size: 0.92rem;">${t.performanceIndex}%</span></td>
           <td style="text-align: center;">${statusBadge}</td>
+          <td style="text-align: center;">
+            <button class="btn-table-action" onclick="window.beremApp.ui.openTeamModal('${t.id}')" title="Detail Regu">🔍</button>
+          </td>
         </tr>
       `;
     }).join('');
