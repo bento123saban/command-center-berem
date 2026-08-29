@@ -55,7 +55,7 @@
 
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/enterprise.css">
+  <link rel="stylesheet" href="css/enterprise.css?v=2.2">
 </head>
 <body>
 
@@ -1913,111 +1913,313 @@
        MODAL: ADMIN TASK ASSIGNMENT (SPATIAL DISPATCHER)
        ========================================================================= -->
   <div class="modal-backdrop" id="modal-task-assign">
-    <div class="modal-content-card">
-      <div class="modal-header">
-        <h3>📋 Penugasan Spasial Ruas Jalan</h3>
+    <div class="modal-content-card modal-task-assign-card" style="max-width: 840px; width: 94%; max-height: 90vh; display: flex; flex-direction: column;">
+      <!-- TOP HEADER (Cyber-Enterprise Aesthetic) -->
+      <div class="modal-header adv-modal-header" style="padding: 14px 20px; flex-shrink: 0;">
+        <div class="adv-modal-title-group">
+          <div class="adv-modal-icon-badge" style="background: rgba(14, 165, 233, 0.15); border-color: rgba(56, 189, 248, 0.35);">
+            📋
+          </div>
+          <div>
+            <div class="adv-modal-main-title">
+              <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: #ffffff;">Penerbitan SPK Penugasan Lapangan</h3>
+              <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 2px 8px;">Enterprise Multi-Dispatch</span>
+            </div>
+            <p class="adv-modal-subtitle" style="margin: 0; font-size: 0.72rem; color: #94a3b8;">
+              Konfigurasi penugasan terpadu dengan multi-kategori, multi-ruas jalan, alokasi multi-regu, serta durasi operasional presisi.
+            </p>
+          </div>
+        </div>
         <button type="button" class="btn-close-drawer" data-close-modal="modal-task-assign" title="Tutup Modal">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <form id="form-task-assign">
-        <div class="modal-body">
-          <!-- 1. Task Type Selector (Dual-Tier Dispatch Mode) -->
-          <div class="filter-form-group" style="margin-bottom: 12px;">
-            <label style="font-weight: 700; color: #f8fafc; font-size: 0.8rem; margin-bottom: 6px; display: block;">Tipe Moda Penugasan</label>
-            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
-              <label class="task-type-radio-card active" id="card-type-routine" style="cursor: pointer; background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.4); border-radius: 6px; padding: 8px; text-align: center;">
+
+      <form id="form-task-assign" style="display: flex; flex-direction: column; flex: 1; overflow: hidden; margin: 0;">
+        <div class="modal-body" style="flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px;">
+          
+          <!-- 1. TIPE & MODA PENUGASAN (Cyber Cards) -->
+          <div class="assign-section-box">
+            <div class="assign-section-title">
+              <span>🎯 Tipe & Moda Penugasan SPK</span>
+              <span class="badge badge-cyan font-mono" style="font-size: 0.62rem;">Direktif Dispatcher</span>
+            </div>
+            <div class="task-type-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+              <label class="task-type-radio-card active" id="card-type-routine">
                 <input type="radio" name="assign-task-type" value="ROUTINE_CORRIDOR" checked style="display: none;">
-                <div style="font-size: 1.1rem; margin-bottom: 2px;">🌱</div>
-                <div style="font-size: 0.72rem; font-weight: 700; color: #38bdf8;">Koridor Rutin</div>
-                <div style="font-size: 0.62rem; color: #94a3b8;">Otonomi Mandor</div>
+                <div class="task-type-icon">🌱</div>
+                <div class="task-type-name text-cyan">Koridor Rutin</div>
+                <div class="task-type-desc">Otonomi Mandor Lapangan</div>
               </label>
 
-              <label class="task-type-radio-card" id="card-type-urgent" style="cursor: pointer; background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 6px; padding: 8px; text-align: center;">
+              <label class="task-type-radio-card" id="card-type-urgent">
                 <input type="radio" name="assign-task-type" value="LEADERSHIP_URGENT" style="display: none;">
-                <div style="font-size: 1.1rem; margin-bottom: 2px;">🔥</div>
-                <div style="font-size: 0.72rem; font-weight: 700; color: #f87171;">Urgensi Pimpinan</div>
-                <div style="font-size: 0.62rem; color: #94a3b8;">Hotspot Prioritas</div>
+                <div class="task-type-icon">🔥</div>
+                <div class="task-type-name text-red">Urgensi Pimpinan</div>
+                <div class="task-type-desc">Hotspot Prioritas Utama</div>
               </label>
 
-              <label class="task-type-radio-card" id="card-type-bko" style="cursor: pointer; background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.2); border-radius: 6px; padding: 8px; text-align: center;">
+              <label class="task-type-radio-card" id="card-type-bko">
                 <input type="radio" name="assign-task-type" value="EMERGENCY_BKO" style="display: none;">
-                <div style="font-size: 1.1rem; margin-bottom: 2px;">⚡</div>
-                <div style="font-size: 0.72rem; font-weight: 700; color: #c084fc;">BKO Darurat</div>
-                <div style="font-size: 0.62rem; color: #94a3b8;">Lintas Wilayah</div>
+                <div class="task-type-icon">⚡</div>
+                <div class="task-type-name text-purple">BKO Darurat</div>
+                <div class="task-type-desc">Mobilisasi Lintas Wilayah</div>
               </label>
             </div>
           </div>
 
-          <div class="filter-form-group">
-            <label for="assign-segment-select">Pilih Ruas Jalan Target</label>
-            <select id="assign-segment-select" class="form-control-custom" required></select>
+          <!-- 2. KATEGORI PEKERJAAN (MULTI-SELECT CYBER CARDS) -->
+          <div class="assign-section-box">
+            <div class="assign-section-title">
+              <span>🌿 Kategori Pekerjaan</span>
+              <span class="badge badge-emerald" id="assign-cat-count-badge">3 Kategori Dipilih</span>
+            </div>
+            <p style="font-size: 0.72rem; color: #94a3b8; margin: -4px 0 8px 0;">
+              Pilih 1 atau beberapa kategori tugas yang dilaksanakan secara simultan dalam SPK ini.
+            </p>
+            <div class="category-select-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+              <label class="category-select-card" id="card-cat-potong">
+                <input type="checkbox" name="assign-category-cb" value="Potong Rumput" checked style="display: none;">
+                <div class="cat-card-body">
+                  <span class="cat-icon">🌿</span>
+                  <div class="cat-info">
+                    <span class="cat-title">Potong Rumput</span>
+                    <span class="cat-subtitle">Bahu & Koridor Utama</span>
+                  </div>
+                  <span class="cat-check-badge">✓</span>
+                </div>
+              </label>
+
+              <label class="category-select-card" id="card-cat-cabut">
+                <input type="checkbox" name="assign-category-cb" value="Cabut Rumput" checked style="display: none;">
+                <div class="cat-card-body">
+                  <span class="cat-icon">🌱</span>
+                  <div class="cat-info">
+                    <span class="cat-title">Cabut Rumput</span>
+                    <span class="cat-subtitle">Pembersihan Akar & Kerb</span>
+                  </div>
+                  <span class="cat-check-badge">✓</span>
+                </div>
+              </label>
+
+              <label class="category-select-card" id="card-cat-lumut">
+                <input type="checkbox" name="assign-category-cb" value="Bersihkan Lumut" checked style="display: none;">
+                <div class="cat-card-body">
+                  <span class="cat-icon">⛏️</span>
+                  <div class="cat-info">
+                    <span class="cat-title">Bersihkan Lumut</span>
+                    <span class="cat-subtitle">Pengikisan Kerak & Bahu</span>
+                  </div>
+                  <span class="cat-check-badge">✓</span>
+                </div>
+              </label>
+            </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-            <div class="filter-form-group">
-              <label for="assign-team-select">Tugaskan ke Regu</label>
-              <select id="assign-team-select" class="form-control-custom" required></select>
+          <!-- 3. TARGET RUAS JALAN (MULTI-SELECT & SPATIAL INTEGRATION) -->
+          <div class="assign-section-box">
+            <div class="assign-section-title">
+              <span>🛣️ Target Ruas Jalan (Multi-Select)</span>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <span class="badge badge-cyan font-mono" id="assign-selected-seg-count">0 Ruas Terpilih</span>
+                <span class="badge badge-green font-mono" id="assign-selected-seg-dist">0 m</span>
+              </div>
             </div>
-            <div class="filter-form-group">
-              <label for="assign-category">Kategori Pekerjaan</label>
-              <select id="assign-category" class="form-control-custom" required>
-                <option value="Potong Rumput">🌿 Potong Rumput</option>
-                <option value="Cabut Rumput">🌱 Cabut Rumput</option>
-                <option value="Bersihkan Lumut">🧼 Bersihkan Lumut</option>
-              </select>
-            </div>
-          </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
-            <div class="filter-form-group">
-              <label for="assign-distance">Target Jarak (m)</label>
-              <input type="number" id="assign-distance" class="form-control-custom" min="50" step="50" value="500" required>
+            <!-- Road Filter & Search Toolbar -->
+            <div style="display: flex; gap: 8px; margin-bottom: 8px; align-items: center;">
+              <div style="position: relative; flex: 1;">
+                <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.8rem; color: #94a3b8;">🔍</span>
+                <input type="text" id="assign-seg-search" class="form-control-custom" placeholder="Cari nama jalan atau kecamatan..." style="padding-left: 32px; font-size: 0.76rem;">
+              </div>
+              <button type="button" id="btn-assign-seg-select-all" class="btn-input-accessory" style="padding: 6px 10px; font-size: 0.72rem;" title="Pilih Semua Ruas">
+                ✓ Pilih Semua
+              </button>
+              <button type="button" id="btn-assign-seg-clear-all" class="btn-input-accessory" style="padding: 6px 10px; font-size: 0.72rem;" title="Reset Pilihan Ruas">
+                ✕ Reset
+              </button>
             </div>
-            <div class="filter-form-group">
-              <label for="assign-priority">Prioritas</label>
-              <select id="assign-priority" class="form-control-custom">
-                <option value="Normal">Normal</option>
-                <option value="Tinggi" selected>🔥 Tinggi</option>
-                <option value="Kritis">⚠️ Kritis</option>
-              </select>
-            </div>
-            <div class="filter-form-group">
-              <label for="assign-deadline">Target Selesai</label>
-              <input type="date" id="assign-deadline" class="form-control-custom" value="2026-08-30">
-            </div>
-          </div>
 
-          <!-- Directive Specific Section (Hotspot & Executive Notes) -->
-          <div id="assign-directive-section" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 10px; margin-bottom: 12px; display: none;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-              <span class="text-xs font-bold text-red">🔥 Instruksi & Hotspot Pimpinan</span>
-              <span class="badge badge-red" style="font-size: 0.65rem;">Hotspot Prioritas</span>
+            <!-- Scrollable Multi-Select Road Segments Grid -->
+            <div id="assign-segments-grid" class="multi-select-scroll-grid" style="max-height: 200px; overflow-y: auto; padding-right: 4px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <!-- Populated dynamically via ui.js -->
             </div>
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px;">
+
+            <!-- Spatial Custom Range Action Row & Applied Corridors Badge Bar -->
+            <div id="assign-custom-corridors-container" style="display: none; margin-top: 10px; padding: 8px 12px; background: rgba(3, 7, 18, 0.7); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 0.72rem; font-weight: 700; color: #38bdf8;">🗺️ Custom Spatial Corridors Terpilih</span>
+                <span class="badge badge-emerald font-mono" id="assign-custom-corridors-total-dist">0 m</span>
+              </div>
+              <div id="assign-custom-corridors-chips" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+                <!-- Populated dynamically via ui.js -->
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.08);">
               <div>
-                <label style="font-size: 0.7rem; color: #94a3b8;">Pemberi Instruksi</label>
-                <input type="text" id="assign-directive-by" class="form-control-custom" value="Kepala Dinas PUPR">
+                <div style="font-size: 0.72rem; font-weight: 700; color: #f8fafc;">Butuh titik koordinat / range khusus di peta?</div>
+                <div style="font-size: 0.64rem; color: #94a3b8;">Digitasi Titik 1-2 (Area A), Titik 3-4 (Area B), Titik 5-9 (Area C)</div>
+              </div>
+              <button type="button" id="btn-assign-open-spatial-picker" class="btn-action-primary" style="padding: 6px 14px; font-size: 0.74rem; display: flex; align-items: center; gap: 6px;">
+                🗺️ Buka Peta Spasial GIS (Custom Waypoint)
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. ALOKASI REGU PELAKSANA LAPANGAN (MULTI-SELECT) -->
+          <div class="assign-section-box">
+            <div class="assign-section-title">
+              <span>👥 Alokasi Regu Pelaksana Lapangan</span>
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <span class="badge badge-cyan font-mono" id="assign-selected-team-count">0 Regu Terpilih</span>
+                <span class="badge badge-emerald font-mono" id="assign-selected-team-workforce">0 Personel</span>
+              </div>
+            </div>
+            <p style="font-size: 0.72rem; color: #94a3b8; margin: -4px 0 8px 0;">
+              Pilih 1 atau beberapa regu lapangan yang ditugaskan secara simultan (*multi-team deployment*).
+            </p>
+
+            <div id="assign-teams-grid" class="multi-team-grid" style="max-height: 180px; overflow-y: auto; padding-right: 4px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">
+              <!-- Populated dynamically via ui.js -->
+            </div>
+          </div>
+
+          <!-- 5. JADWAL OPERASIONAL, WAKTU MULAI & DURASI PENGERJAAN -->
+          <div class="assign-section-box">
+            <div class="assign-section-title">
+              <span>⏱️ Jadwal Operasional & Durasi Pengerjaan</span>
+              <span class="badge badge-amber font-mono" style="font-size: 0.62rem;">Live Estimasi Target</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px;">
+              <!-- Waktu Mulai -->
+              <div>
+                <label for="assign-start-time" style="font-size: 0.72rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; display: block;">
+                  📅 Waktu Mulai Operasional <span class="text-red">*</span>
+                </label>
+                <input type="datetime-local" id="assign-start-time" class="form-control-custom" required style="font-size: 0.76rem;">
+                
+                <!-- Quick Time Presets -->
+                <div style="display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap;">
+                  <button type="button" class="btn-time-preset" data-preset="today_morning">Hari Ini 08:00</button>
+                  <button type="button" class="btn-time-preset" data-preset="tomorrow_morning">Besok Pagi 07:30</button>
+                  <button type="button" class="btn-time-preset" data-preset="day_after">Lusa 08:00</button>
+                </div>
+              </div>
+
+              <!-- Durasi Kerja -->
+              <div>
+                <label for="assign-duration-val" style="font-size: 0.72rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; display: block;">
+                  ⏳ Durasi Pengerjaan <span class="text-red">*</span>
+                </label>
+                <div style="display: flex; gap: 6px;">
+                  <input type="number" id="assign-duration-val" class="form-control-custom" min="1" max="90" value="3" required style="font-size: 0.76rem; width: 65%;">
+                  <select id="assign-duration-unit" class="form-control-custom" style="font-size: 0.76rem; width: 35%;">
+                    <option value="days" selected>Hari</option>
+                    <option value="hours">Jam</option>
+                  </select>
+                </div>
+
+                <!-- Quick Duration Chips -->
+                <div style="display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap;">
+                  <button type="button" class="btn-duration-preset" data-days="1">1 Hari</button>
+                  <button type="button" class="btn-duration-preset active" data-days="3">3 Hari</button>
+                  <button type="button" class="btn-duration-preset" data-days="5">5 Hari</button>
+                  <button type="button" class="btn-duration-preset" data-days="7">7 Hari</button>
+                  <button type="button" class="btn-duration-preset" data-days="14">14 Hari</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- LIVE ESTIMASI TARGET SELESAI BANNER -->
+            <div id="assign-eta-banner" class="assign-eta-card" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.12), rgba(16, 185, 129, 0.12)); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+              <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="font-size: 1.3rem;">🏁</div>
+                <div>
+                  <div style="font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.5px; color: #94a3b8; font-weight: 700;">Target Penyelesaian SPK</div>
+                  <div id="assign-eta-text" style="font-size: 0.84rem; font-weight: 700; color: #38bdf8;" class="font-mono">
+                    Memuat kalkulasi...
+                  </div>
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <span class="badge badge-emerald font-mono" id="assign-eta-badge" style="font-size: 0.68rem; padding: 3px 8px;">
+                  3 Hari Kerja
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6. PRIORITAS & CATATAN OPERASIONAL -->
+          <div class="assign-section-box">
+            <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 12px;">
+              <div>
+                <label for="assign-priority" style="font-size: 0.72rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; display: block;">
+                  Tingkat Prioritas
+                </label>
+                <select id="assign-priority" class="form-control-custom" style="font-size: 0.76rem;">
+                  <option value="Normal">🟢 Normal (Standar)</option>
+                  <option value="Tinggi" selected>🔥 Tinggi (Prioritas)</option>
+                  <option value="Kritis">⚠️ Kritis (BKO Darurat)</option>
+                </select>
               </div>
               <div>
-                <label style="font-size: 0.7rem; color: #94a3b8;">Lokasi / Target Hotspot</label>
-                <input type="text" id="assign-directive-hotspot" class="form-control-custom" placeholder="mis: Tikungan KM 2 / Jembatan">
+                <label for="assign-notes" style="font-size: 0.72rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; display: block;">
+                  Catatan Operasional Dispatcher (Opsional)
+                </label>
+                <input type="text" id="assign-notes" class="form-control-custom" placeholder="Instruksi tambahan, titik kumpul, APD khusus..." style="font-size: 0.76rem;">
+              </div>
+            </div>
+          </div>
+
+          <!-- 7. DIREKTIF KHUSUS & INSTRUKSI PIMPINAN (KONDISIONAL) -->
+          <div id="assign-directive-section" class="assign-section-box" style="display: none; background: rgba(239, 68, 68, 0.06); border-color: rgba(239, 68, 68, 0.35);">
+            <div class="assign-section-title">
+              <span class="text-red">🔥 Instruksi & Hotspot Pimpinan</span>
+              <span class="badge badge-red" style="font-size: 0.62rem;">Prioritas Utama</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px;">
+              <div>
+                <label style="font-size: 0.70rem; color: #94a3b8; font-weight: 600;">Pemberi Instruksi</label>
+                <input type="text" id="assign-directive-by" class="form-control-custom" value="Kepala Dinas PUPR Kota Ambon" style="font-size: 0.76rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.70rem; color: #94a3b8; font-weight: 600;">Lokasi / Target Hotspot</label>
+                <input type="text" id="assign-directive-hotspot" class="form-control-custom" placeholder="mis: Tikungan KM 2 / Jembatan Merah Putih" style="font-size: 0.76rem;">
               </div>
             </div>
             <div>
-              <label style="font-size: 0.7rem; color: #94a3b8;">Catatan Instruksi Urgensi</label>
-              <textarea id="assign-directive-notes" class="form-control-custom" rows="2" placeholder="Contoh: Pemangkasan semak menghalangi rambu lalu lintas sebelum kunjungan pimpinan..."></textarea>
+              <label style="font-size: 0.70rem; color: #94a3b8; font-weight: 600;">Catatan Instruksi Urgensi</label>
+              <textarea id="assign-directive-notes" class="form-control-custom" rows="2" placeholder="Pemangkasan semak menghalangi jarak pandang rambu lalu lintas sebelum agenda peninjauan pimpinan..." style="font-size: 0.76rem;"></textarea>
             </div>
           </div>
 
-          <div class="filter-form-group">
-            <label for="assign-notes">Catatan Tambahan Dispatcher</label>
-            <textarea id="assign-notes" class="form-control-custom" rows="2" placeholder="Instruksi operasional tambahan bagi mandor lapangan..."></textarea>
+          <!-- 8. EXECUTIVE LIVE TELEMETRY SUMMARY HUD -->
+          <div id="assign-summary-hud" class="assign-summary-hud-card" style="background: rgba(3, 7, 18, 0.85); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 10px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+              <span style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #38bdf8;">📊 Ringkasan Eksekutif SPK</span>
+              <span class="badge badge-cyan font-mono" style="font-size: 0.60rem;">Siap Terbit</span>
+            </div>
+            <div class="assign-hud-metrics-row" style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.72rem; color: #cbd5e1;">
+              <div>🛣️ <strong id="hud-summary-segments" class="text-white">0 Ruas</strong></div>
+              <div>📏 <strong id="hud-summary-distance" class="text-green font-mono">0 m (0,00 km)</strong></div>
+              <div>👥 <strong id="hud-summary-teams" class="text-cyan">0 Regu (0 Org)</strong></div>
+              <div>🌿 <strong id="hud-summary-categories" class="text-emerald">3 Kategori</strong></div>
+              <div>⏱️ <strong id="hud-summary-eta" class="text-amber font-mono">-</strong></div>
+            </div>
           </div>
+
         </div>
-        <div class="modal-footer">
-          <button type="button" class="btn-clear-all-chips" data-close-modal="modal-task-assign">Batal</button>
-          <button type="submit" class="btn-action-primary">🚀 Terbitkan Penugasan ke Lapangan</button>
+
+        <!-- FOOTER ACTIONS -->
+        <div class="modal-footer" style="padding: 12px 20px; border-top: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.95); flex-shrink: 0; display: flex; justify-content: space-between; align-items: center;">
+          <button type="button" class="btn-clear-all-chips" data-close-modal="modal-task-assign" style="padding: 8px 16px;">
+            ✕ Batal
+          </button>
+          <button type="submit" class="btn-action-primary" id="btn-submit-task-assign" style="padding: 9px 20px; font-size: 0.82rem; display: flex; align-items: center; gap: 8px;">
+            🚀 Terbitkan SPK Penugasan
+          </button>
         </div>
       </form>
     </div>
@@ -2234,6 +2436,173 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: SUPER ADVANCED MULTI-AREA SPATIAL RANGE PICKER GIS
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-spatial-range-picker">
+    <div class="modal-content-card modal-advance-segment-card">
+      <!-- HEADER -->
+      <div class="modal-header adv-modal-header">
+        <div class="adv-modal-title-group">
+          <div class="adv-modal-icon-badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">🗺️</div>
+          <div>
+            <div class="adv-modal-main-title">
+              <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Spatial Custom Range Picker GIS</h3>
+              <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 2px 7px;">Multi-Area & Multi-Waypoint Routing</span>
+            </div>
+            <p class="adv-modal-subtitle">Tentukan jangkauan kerja khusus di peta: Area A (Titik 1-2), Area B (Titik 3-4), dan Area C (Titik 5-9). Sistem otomatis melakukan snap ke bentuk jalan.</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-spatial-range-picker" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="adv-full-height-form">
+        <div class="modal-body advance-segment-split-body">
+          <!-- LEFT COLUMN: CORRIDOR MANAGER & AGGREGATE TELEMETRY -->
+          <div class="adv-segment-left-pane">
+            
+            <!-- Toolbar Tambah Koridor -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <div>
+                <span style="font-size: 0.76rem; font-weight: 700; color: #f8fafc;">📍 Daftar Koridor / Area</span>
+                <div style="font-size: 0.64rem; color: #94a3b8;">Klik koridor untuk memilih & menambah titik</div>
+              </div>
+              <button type="button" id="btn-spatial-add-corridor" class="btn-action-primary" style="padding: 6px 12px; font-size: 0.72rem; display: flex; align-items: center; gap: 4px;">
+                <span>+ Tambah Koridor / Area</span>
+              </button>
+            </div>
+
+            <!-- Scrollable Corridor Cards List -->
+            <div id="spatial-corridors-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto; padding-right: 4px; margin-bottom: 10px;">
+              <!-- Populated dynamically via ui.js -->
+            </div>
+
+            <!-- Panel Pengaturan Koridor Aktif / Terpilih (Edit & Delete Controls) -->
+            <div id="spatial-active-corridor-box" class="adv-active-corridor-box" style="margin-bottom: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 0.72rem; font-weight: 700; color: #38bdf8;">⚡ Koridor Terpilih (Aktif):</span>
+                <span class="badge badge-cyan font-mono" id="spatial-active-corridor-badge" style="font-size: 0.58rem;">Sedang Aktif</span>
+              </div>
+              <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+                <textarea id="spatial-active-corridor-input-name" class="form-control-custom" rows="2" placeholder="Ketik nama jalan / area / deskripsi koridor..." style="font-size: 0.74rem; padding: 6px 10px; flex: 1; resize: vertical; min-height: 48px; line-height: 1.3;"></textarea>
+                <button type="button" id="btn-spatial-active-save-name" class="btn-action-primary" style="padding: 6px 10px; font-size: 0.68rem; align-self: stretch; display: flex; align-items: center; justify-content: center;" title="Simpan perubahan nama">
+                  💾 Simpan
+                </button>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
+                <button type="button" id="btn-spatial-active-focus" class="btn-input-accessory" style="padding: 5px 6px; font-size: 0.65rem; color: #38bdf8; display: flex; align-items: center; justify-content: center; gap: 3px;" title="Pusatkan peta ke garis koridor">
+                  🎯 Fokus
+                </button>
+                <button type="button" id="btn-spatial-active-reset" class="btn-input-accessory" style="padding: 5px 6px; font-size: 0.65rem; color: #f59e0b; display: flex; align-items: center; justify-content: center; gap: 3px;" title="Kosongkan titik untuk digitasi ulang">
+                  ↩️ Re-Digitasi
+                </button>
+                <button type="button" id="btn-spatial-active-del" class="btn-input-accessory" style="padding: 5px 6px; font-size: 0.65rem; color: #ef4444; display: flex; align-items: center; justify-content: center; gap: 3px;" title="Hapus koridor ini">
+                  🗑️ Hapus
+                </button>
+              </div>
+            </div>
+
+            <!-- Petunjuk Singkat -->
+            <div style="font-size: 0.64rem; color: #94a3b8; margin-bottom: 10px; line-height: 1.4; padding: 4px 6px;">
+              💡 <em>Klik peta untuk menambah titik rute. Klik <strong>+ Tambah Koridor</strong> untuk digitasi area terpisah.</em>
+            </div>
+
+            <!-- Unified Compact Summary & Apply Container -->
+            <div style="background: rgba(3, 7, 18, 0.85); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 8px 10px; margin-top: auto; display: flex; flex-direction: column; gap: 6px;">
+              <!-- Mini Telemetry Row (Small Fonts) -->
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div style="display: flex; align-items: center; gap: 4px;">
+                  <span style="font-size: 0.65rem; color: #94a3b8;">Total:</span>
+                  <strong class="font-mono text-green" id="spatial-telemetry-total-distance" style="font-size: 0.76rem;">0 m (0,00 km)</strong>
+                </div>
+                <div style="display: flex; gap: 4px; align-items: center;">
+                  <span class="badge badge-cyan font-mono" id="spatial-telemetry-corridors-count" style="font-size: 0.58rem; padding: 1px 5px;">0 Koridor</span>
+                  <span class="badge badge-blue font-mono" id="spatial-telemetry-total-points" style="font-size: 0.58rem; padding: 1px 5px;">0 Titik</span>
+                </div>
+              </div>
+
+              <!-- Action Buttons Row -->
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn-clear-all-chips" data-close-modal="modal-spatial-range-picker" style="flex: 1; padding: 6px 10px; font-size: 0.70rem;">
+                  Batal
+                </button>
+                <button type="button" class="btn-action-emerald" id="btn-spatial-apply-to-assign" style="flex: 2; padding: 6px 12px; font-size: 0.74rem; display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 700;">
+                  <span>✓ Terapkan ke Form Penugasan</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: FULL HEIGHT INTERACTIVE EMBEDDED LEAFLET GIS MAP -->
+          <div class="adv-segment-right-pane">
+            <!-- Search & Geolocation Bar (Top of Mini Map) -->
+            <div class="adv-map-toolbar">
+              <div class="adv-map-search-wrap">
+                <span class="adv-search-icon">🔍</span>
+                <input type="text" id="spatial-map-search-input" class="adv-map-search-input" placeholder="Cari lokasi jalan, gedung, atau landmark di Kota Ambon...">
+                <button type="button" id="btn-spatial-search-clear" class="btn-adv-search-clear" style="display: none;">✕</button>
+              </div>
+              <button type="button" id="btn-spatial-locate-me" class="btn-map-control" title="Pusatkan peta ke lokasi GPS Anda">
+                🎯 GPS Saya
+              </button>
+              <button type="button" id="btn-spatial-fit-all" class="btn-map-control" title="Pusatkan seluruh koridor ke layar">
+                🔍 Fit Koridor
+              </button>
+            </div>
+
+            <!-- Quick Landmark POI Jump Chips -->
+            <div class="adv-poi-chips-row">
+              <span class="adv-poi-lbl">Lompat Cepat:</span>
+              <button type="button" class="spatial-poi-chip" data-lat="-3.6954" data-lng="128.1814">🏛️ Pusat Kota</button>
+              <button type="button" class="spatial-poi-chip" data-lat="-3.6596" data-lng="128.1890">🌉 Jembatan Merah Putih</button>
+              <button type="button" class="spatial-poi-chip" data-lat="-3.6922" data-lng="128.1885">🏢 Pasar Mardika</button>
+              <button type="button" class="spatial-poi-chip" data-lat="-3.6268" data-lng="128.2435">🏖️ Passo</button>
+              <button type="button" class="spatial-poi-chip" data-lat="-3.6542" data-lng="128.1925">⚓ Poka / Unpatti</button>
+            </div>
+
+            <!-- Embedded Mini-GIS Map Container (Maximized Full Height) -->
+            <div class="adv-mini-map-wrapper">
+              <div id="spatial-range-mini-map" class="adv-mini-gis-map"></div>
+
+              <!-- Floating Map Action Buttons (Top-Right) -->
+              <div class="adv-mini-map-floating-tools">
+                <button type="button" class="btn-map-control" id="btn-spatial-map-satellite" title="Ganti Tampilan Satelit / OSM">
+                  🛰️ Satelit
+                </button>
+                <button type="button" class="btn-map-control" id="btn-spatial-map-undo" title="Hapus titik koordinat terakhir pada koridor aktif">
+                  ↩️ Undo Titik
+                </button>
+                <button type="button" class="btn-map-control" id="btn-spatial-map-clear" title="Bersihkan seluruh titik pada koridor aktif">
+                  ✕ Reset Koridor
+                </button>
+              </div>
+
+              <!-- Compact Unified Floating HUD (Bottom-Left Inside Map Container) -->
+              <div class="adv-mini-map-hud" id="spatial-mini-map-hud">
+                <div class="adv-hud-item">
+                  <span class="adv-hud-icon">📍</span>
+                  <span id="spatial-hud-active-label" class="font-mono text-cyan font-semibold">Koridor 1 Aktif</span>
+                </div>
+                <span class="adv-hud-sep">•</span>
+                <div class="adv-hud-item">
+                  <span id="spatial-hud-total-points" class="text-white font-mono font-semibold">0 Titik</span>
+                </div>
+                <span class="adv-hud-sep">•</span>
+                <div class="adv-hud-item">
+                  <span class="adv-hud-icon">🛣️</span>
+                  <span style="color: #94a3b8;">Total:</span>
+                  <strong id="spatial-hud-total-distance" class="text-green font-mono">0 m</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -682,52 +682,130 @@ class BeremEnterpriseApp {
       });
     }
 
-    // 3. Admin Task Assignment Form Submit
+    // 3. Admin Task Assignment Form Submit (Enterprise Multi-Dispatch: Multi-Segment, Multi-Category, Multi-Team)
     const assignForm = document.getElementById('form-task-assign');
     if (assignForm) {
       assignForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const segmentId = document.getElementById('assign-segment-select').value;
-        const segment = this.activeSegments.find(s => s.id === segmentId);
-        const segmentName = segment ? (segment.name || segment.roadName || segment.id) : segmentId;
-        
-        const teamSelect = document.getElementById('assign-team-select');
-        const teamId = teamSelect.value;
-        const teamName = teamSelect.options[teamSelect.selectedIndex].text.split(' - ')[0];
-        
-        const category = document.getElementById('assign-category').value;
-        const priority = document.getElementById('assign-priority') ? document.getElementById('assign-priority').value : 'Normal';
-        const deadline = document.getElementById('assign-deadline').value;
-        const distance = parseInt(document.getElementById('assign-distance').value) || 500;
-        const notes = document.getElementById('assign-notes').value;
 
-        // Selected Task Type
+        // 1. Gather Selected Segments & Custom Spatial Corridors
+        const selectedSegIds = Array.from(this.ui.assignSelectedSegmentIds || []);
+        const customCorridors = this.ui.assignCustomCorridors || [];
+
+        if (selectedSegIds.length === 0 && customCorridors.length === 0) {
+          this.ui.showToast('Pilih minimal 1 ruas jalan atau tentukan koridor kustom di peta!', 'warning');
+          return;
+        }
+
+        // 2. Gather Selected Teams
+        const selectedTeamIds = Array.from(this.ui.assignSelectedTeamIds || []);
+        if (selectedTeamIds.length === 0) {
+          this.ui.showToast('Pilih minimal 1 regu pelaksana lapangan!', 'warning');
+          return;
+        }
+
+        // 3. Gather Selected Categories
+        const selectedCategories = Array.from(this.ui.assignSelectedCategories || []);
+        if (selectedCategories.length === 0) {
+          this.ui.showToast('Pilih minimal 1 kategori pekerjaan!', 'warning');
+          return;
+        }
+
+        // 4. Gather Schedule & Task Metadata
         const checkedRadio = document.querySelector('input[name="assign-task-type"]:checked');
         const taskType = checkedRadio ? checkedRadio.value : 'ROUTINE_CORRIDOR';
 
-        const directiveIssuedBy = document.getElementById('assign-directive-by')?.value || 'Pimpinan Bidang Bina Marga';
+        const startTimeInput = document.getElementById('assign-start-time')?.value;
+        const priority = document.getElementById('assign-priority')?.value || 'Tinggi';
+        const notes = document.getElementById('assign-notes')?.value || '';
+
+        const dueDate = this.ui.assignCalculatedDueDate || (new Date().toISOString().split('T')[0]);
+        const durationLabel = this.ui.assignCalculatedDurationLabel || 'Est. 3 Hari Kerja';
+
+        const directiveIssuedBy = document.getElementById('assign-directive-by')?.value || 'Kepala Dinas PUPR Kota Ambon';
         const hotspotLocation = document.getElementById('assign-directive-hotspot')?.value || '';
         const directiveNote = document.getElementById('assign-directive-notes')?.value || notes || '';
 
-        await api.createTask({
-          taskType,
-          segmentId,
-          segmentName,
-          teamId,
-          teamName,
-          category,
-          priority,
-          dueDate: deadline || new Date().toISOString().split('T')[0],
-          targetLengthMeter: distance,
-          duration: 'Est. 2 Hari',
-          directiveIssuedBy,
-          hotspotLocation,
-          directiveNote,
-          notes
-        });
+        // Combine categories label
+        const categoryLabel = selectedCategories.join(' + ');
 
+        // Team map & names
+        const teamObjects = selectedTeamIds.map(tId => (this.activeTeams || []).find(t => t.id === tId) || { id: tId, name: `Regu ${tId}` });
+        const combinedTeamNames = teamObjects.map(t => t.name).join(', ');
+
+        const createdTasks = [];
+
+        // A. Generate tasks for predefined road segments
+        for (const segId of selectedSegIds) {
+          const seg = (this.activeSegments || []).find(s => s.id === segId);
+          const segmentName = seg ? (seg.name || seg.roadName || seg.id) : segId;
+          const targetLengthMeter = seg ? (seg.lengthMeter || 500) : 500;
+
+          // Assign to each selected team
+          for (const teamObj of teamObjects) {
+            const taskRecord = await api.createTask({
+              taskType,
+              segmentId: segId,
+              segmentName,
+              teamId: teamObj.id,
+              teamName: teamObj.name,
+              category: categoryLabel,
+              categories: selectedCategories,
+              priority,
+              assignedDate: startTimeInput ? startTimeInput.split('T')[0] : (new Date().toISOString().split('T')[0]),
+              startTime: startTimeInput || new Date().toISOString(),
+              dueDate: dueDate,
+              targetLengthMeter,
+              duration: durationLabel,
+              directiveIssuedBy,
+              hotspotLocation,
+              directiveNote,
+              notes: notes ? `${notes} (Regu: ${combinedTeamNames})` : `Multi-Dispatch SPK: ${categoryLabel}`
+            });
+
+            createdTasks.push(taskRecord);
+          }
+        }
+
+        // B. Generate tasks for custom spatial corridors
+        for (const corr of customCorridors) {
+          const corridorName = corr.name || 'Custom Spatial Corridor';
+          const targetLengthMeter = corr.distanceMeters || 250;
+
+          for (const teamObj of teamObjects) {
+            const taskRecord = await api.createTask({
+              taskType,
+              segmentId: corr.id || `custom-corr-${Date.now()}`,
+              segmentName: `📍 ${corridorName}`,
+              teamId: teamObj.id,
+              teamName: teamObj.name,
+              category: categoryLabel,
+              categories: selectedCategories,
+              priority,
+              assignedDate: startTimeInput ? startTimeInput.split('T')[0] : (new Date().toISOString().split('T')[0]),
+              startTime: startTimeInput || new Date().toISOString(),
+              dueDate: dueDate,
+              targetLengthMeter,
+              duration: durationLabel,
+              directiveIssuedBy,
+              hotspotLocation: hotspotLocation || corridorName,
+              directiveNote,
+              isCustomSpatial: true,
+              coordinates: corr.coordinates || corr.points || [],
+              notes: notes ? `${notes} (Regu: ${combinedTeamNames})` : `Custom Spatial SPK: ${categoryLabel}`
+            });
+
+            createdTasks.push(taskRecord);
+          }
+        }
+
+        // Reset custom corridors
+        this.ui.assignCustomCorridors = [];
+
+        await this.refreshData();
         this.ui.closeModal('modal-task-assign');
-        this.ui.showToast(`Penugasan (${taskType}) berhasil diterbitkan untuk ${teamName}!`, 'success');
+        const totalTargets = selectedSegIds.length + customCorridors.length;
+        this.ui.showToast(`🚀 Sukses! Berhasil menerbitkan ${createdTasks.length} SPK Penugasan untuk ${totalTargets} Target Koridor ke ${teamObjects.length} Regu Lapangan.`, 'success');
       });
     }
 

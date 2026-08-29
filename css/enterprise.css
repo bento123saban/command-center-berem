@@ -5784,5 +5784,598 @@
   }
 }
 
+/* =========================================================================
+   ENTERPRISE MULTI-DISPATCH TASK ASSIGNMENT MODAL STYLES (PREMIUM CYBER GIS)
+   ========================================================================= */
+
+.modal-task-assign-card {
+  max-width: 860px !important;
+  width: 95% !important;
+  max-height: 92vh !important;
+  border-radius: 12px !important;
+  background: #0d1527 !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(56, 189, 248, 0.15) !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.assign-section-box {
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  padding: 12px 16px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  transition: all 0.2s ease !important;
+}
+
+.assign-section-box:hover {
+  border-color: rgba(56, 189, 248, 0.3) !important;
+}
+
+.assign-section-title {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  font-size: 0.80rem !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+  margin-bottom: 8px !important;
+}
+
+/* 1. Task Type Radio Cards */
+.task-type-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+
+.task-type-radio-card {
+  cursor: pointer !important;
+  background: rgba(30, 41, 59, 0.5) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 8px !important;
+  padding: 12px 8px !important;
+  text-align: center !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  user-select: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.task-type-radio-card:hover {
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  background: rgba(30, 41, 59, 0.8) !important;
+  transform: translateY(-2px) !important;
+}
+
+.task-type-radio-card.active,
+.task-type-radio-card:has(input:checked) {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.3) !important;
+}
+
+.task-type-icon {
+  font-size: 1.35rem !important;
+  margin-bottom: 4px !important;
+  line-height: 1 !important;
+}
+
+.task-type-name {
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+  margin-bottom: 2px !important;
+}
+
+.task-type-desc {
+  font-size: 0.64rem !important;
+  color: #94a3b8 !important;
+}
+
+/* 2. Category Multi-Select Cards */
+.category-select-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+
+.category-select-card {
+  cursor: pointer !important;
+  background: rgba(30, 41, 59, 0.5) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  user-select: none !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.category-select-card:hover {
+  border-color: rgba(16, 185, 129, 0.5) !important;
+  background: rgba(30, 41, 59, 0.8) !important;
+  transform: translateY(-1px) !important;
+}
+
+.category-select-card.active,
+.category-select-card:has(input:checked) {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.25) !important;
+}
+
+.cat-card-body {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  gap: 8px !important;
+}
+
+.cat-icon {
+  font-size: 1.3rem !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+.cat-info {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  min-width: 0 !important;
+}
+
+.cat-title {
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  line-height: 1.2 !important;
+}
+
+.cat-subtitle {
+  font-size: 0.62rem !important;
+  color: #94a3b8 !important;
+  line-height: 1.2 !important;
+  margin-top: 2px !important;
+}
+
+.cat-check-badge {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 0.70rem !important;
+  font-weight: 800 !important;
+  color: transparent !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  flex-shrink: 0 !important;
+  transition: all 0.2s ease !important;
+}
+
+.category-select-card:has(input:checked) .cat-check-badge,
+.category-select-card.active .cat-check-badge {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6) !important;
+}
+
+/* 3. Road Segment Multi-Select Cards */
+.multi-select-scroll-grid {
+  max-height: 220px !important;
+  overflow-y: auto !important;
+  padding-right: 6px !important;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+.road-select-card {
+  background: rgba(30, 41, 59, 0.5) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  cursor: pointer !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  transition: all 0.18s ease !important;
+  user-select: none !important;
+  position: relative !important;
+  box-sizing: border-box !important;
+}
+
+.road-select-card:hover {
+  border-color: rgba(56, 189, 248, 0.4) !important;
+  background: rgba(30, 41, 59, 0.8) !important;
+  transform: translateY(-1px) !important;
+}
+
+.road-select-card:has(input:checked),
+.road-select-card.active {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25) !important;
+}
+
+.road-select-card-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+
+.road-select-card-name {
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  line-height: 1.3 !important;
+  word-break: break-word !important;
+}
+
+.road-select-card-meta {
+  font-size: 0.66rem !important;
+  color: #94a3b8 !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+  margin-top: 2px !important;
+}
+
+.road-select-card-bottom {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  width: 100% !important;
+  padding-top: 6px !important;
+  margin-top: 4px !important;
+  border-top: 1px dashed rgba(255, 255, 255, 0.1) !important;
+}
+
+.road-select-card .cat-check-badge {
+  width: 18px !important;
+  height: 18px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 0.65rem !important;
+  font-weight: 800 !important;
+  color: transparent !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  flex-shrink: 0 !important;
+  transition: all 0.2s ease !important;
+}
+
+.road-select-card:has(input:checked) .cat-check-badge,
+.road-select-card.active .cat-check-badge {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6) !important;
+}
+
+.btn-card-del-segment {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border: 1px solid rgba(239, 68, 68, 0.35) !important;
+  color: #ef4444 !important;
+  padding: 3px 8px !important;
+  font-size: 0.65rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  border-radius: 4px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  transition: all 0.2s ease !important;
+}
+
+.btn-card-del-segment:hover {
+  background: rgba(239, 68, 68, 0.25) !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+/* 4. Team Multi-Select Cards */
+.multi-team-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 10px !important;
+  width: 100% !important;
+}
+
+.assign-team-card {
+  background: rgba(30, 41, 59, 0.5) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  transition: all 0.18s ease !important;
+  user-select: none !important;
+}
+
+.assign-team-card:hover {
+  border-color: rgba(56, 189, 248, 0.4) !important;
+  background: rgba(30, 41, 59, 0.8) !important;
+  transform: translateY(-1px) !important;
+}
+
+.assign-team-card:has(input:checked),
+.assign-team-card.active {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25) !important;
+}
+
+.assign-team-card-info {
+  flex: 1 !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.assign-team-card-title {
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.assign-team-card-sub {
+  font-size: 0.64rem !important;
+  color: #94a3b8 !important;
+  margin-top: 2px !important;
+}
+
+.assign-team-card .cat-check-badge {
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 0.70rem !important;
+  font-weight: 800 !important;
+  color: transparent !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  flex-shrink: 0 !important;
+  transition: all 0.2s ease !important;
+}
+
+.assign-team-card:has(input:checked) .cat-check-badge,
+.assign-team-card.active .cat-check-badge {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6) !important;
+}
+
+/* 5. Schedule & Duration Presets */
+.btn-time-preset,
+.btn-duration-preset {
+  background: rgba(15, 23, 42, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 6px !important;
+  padding: 4px 10px !important;
+  font-size: 0.68rem !important;
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+  font-family: inherit !important;
+}
+
+.btn-time-preset:hover,
+.btn-duration-preset:hover {
+  border-color: #38bdf8 !important;
+  color: #38bdf8 !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+}
+
+.btn-duration-preset.active {
+  background: linear-gradient(135deg, #0284c7, #0369a1) !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35) !important;
+}
+
+/* 6. Live ETA & Summary HUD */
+.assign-eta-card {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(16, 185, 129, 0.16)) !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+  border-radius: 8px !important;
+  padding: 10px 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.assign-summary-hud-card {
+  background: rgba(3, 7, 18, 0.9) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border-radius: 10px !important;
+  padding: 12px 16px !important;
+  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* 7. Input Controls inside Assign Modal */
+.modal-task-assign-card .form-control-custom {
+  background: rgba(15, 23, 42, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 6px !important;
+  color: #f8fafc !important;
+  font-size: 0.78rem !important;
+  padding: 8px 12px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  transition: all 0.2s ease !important;
+}
+
+.modal-task-assign-card .form-control-custom:focus {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35) !important;
+  outline: none !important;
+}
+
+.modal-task-assign-card .btn-input-accessory {
+  background: rgba(30, 41, 59, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 6px !important;
+  color: #94a3b8 !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  white-space: nowrap !important;
+  padding: 6px 12px !important;
+}
+
+.modal-task-assign-card .btn-input-accessory:hover {
+  background: rgba(56, 189, 248, 0.15) !important;
+  border-color: #38bdf8 !important;
+  color: #38bdf8 !important;
+}
+
+/* =========================================================================
+   SUPER ADVANCED MULTI-AREA SPATIAL RANGE PICKER GIS STYLES
+   ========================================================================= */
+
+.corridor-list-card {
+  background: rgba(30, 41, 59, 0.5) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+
+.corridor-list-card:hover {
+  background: rgba(30, 41, 59, 0.8) !important;
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+
+.corridor-list-card.active {
+  background: rgba(14, 165, 233, 0.15) !important;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25) !important;
+}
+
+.corridor-card-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+}
+
+.corridor-card-title-wrap {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.corridor-color-dot {
+  width: 10px !important;
+  height: 10px !important;
+  border-radius: 50% !important;
+  display: inline-block !important;
+  box-shadow: 0 0 6px currentColor !important;
+}
+
+.corridor-card-name {
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+}
+
+.corridor-card-meta {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  font-size: 0.66rem !important;
+  color: #94a3b8 !important;
+}
+
+.spatial-poi-chip {
+  background: rgba(15, 23, 42, 0.7) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 20px !important;
+  color: #cbd5e1 !important;
+  font-size: 0.65rem !important;
+  padding: 3px 9px !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  white-space: nowrap !important;
+}
+
+.spatial-poi-chip:hover {
+  background: rgba(56, 189, 248, 0.2) !important;
+  border-color: #38bdf8 !important;
+  color: #38bdf8 !important;
+  transform: translateY(-1px) !important;
+}
+
+.assign-corridor-chip {
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+  border-radius: 6px !important;
+  padding: 4px 8px !important;
+  font-size: 0.68rem !important;
+  color: #f8fafc !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.adv-active-corridor-box {
+  background: rgba(15, 23, 42, 0.95) !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  border-radius: 8px !important;
+  padding: 10px 12px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
+}
+
+/* Custom High-Contrast Dark Popups for Spatial GIS Map */
+#spatial-range-mini-map .leaflet-popup-content-wrapper {
+  background: #0b1329 !important;
+  border: 1.5px solid #38bdf8 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7) !important;
+  color: #f8fafc !important;
+  padding: 4px !important;
+}
+
+#spatial-range-mini-map .leaflet-popup-tip {
+  background: #0b1329 !important;
+  border: 1.5px solid #38bdf8 !important;
+}
+
+#spatial-range-mini-map .leaflet-popup-content {
+  margin: 10px 12px !important;
+  line-height: 1.4 !important;
+}
+
+
 
 

@@ -2097,38 +2097,1206 @@ export class BeremUI {
     if (panel) panel.classList.remove('open');
   }
 
-  async openAssignModal(segmentId = null) {
+  // =========================================================================
+  // ENTERPRISE MULTI-DISPATCH TASK ASSIGNMENT ENGINE
+  // =========================================================================
+
+  async openAssignModal(preselectedSegmentId = null) {
     const segments = await api.getSegments();
     const teams = await api.getTeams();
     const modal = document.getElementById('modal-task-assign');
     if (!modal) return;
 
-    const segmentSelect = document.getElementById('assign-segment-select');
-    const teamSelect = document.getElementById('assign-team-select');
-    const distanceInput = document.getElementById('assign-distance');
-    const categorySelect = document.getElementById('assign-category');
+    this.assignAvailableSegments = segments || [];
+    this.assignAvailableTeams = teams || [];
 
-    segmentSelect.innerHTML = segments.map(s => `
-      <option value="${s.id}" ${segmentId === s.id ? 'selected' : ''}>
-        ${s.name} (${(s.lengthMeter || 0).toLocaleString('id-ID')} m) [${s.status.toUpperCase()}]
-      </option>
-    `).join('');
+    // State initialization
+    if (preselectedSegmentId) {
+      this.assignSelectedSegmentIds = new Set([preselectedSegmentId]);
+    } else if (this.assignAvailableSegments.length > 0) {
+      this.assignSelectedSegmentIds = new Set([this.assignAvailableSegments[0].id]);
+    } else {
+      this.assignSelectedSegmentIds = new Set();
+    }
 
-    teamSelect.innerHTML = teams.map(t => `
-      <option value="${t.id}">${t.name} - Pengawas: ${t.supervisor || t.leader || '-'} (${t.membersCount} Personel)</option>
-    `).join('');
+    // Default select first team
+    if (this.assignAvailableTeams.length > 0) {
+      this.assignSelectedTeamIds = new Set([this.assignAvailableTeams[0].id]);
+    } else {
+      this.assignSelectedTeamIds = new Set();
+    }
 
-    const updateFields = () => {
-      const selectedSeg = segments.find(s => s.id === segmentSelect.value);
-      if (selectedSeg) {
-        if (distanceInput) distanceInput.value = selectedSeg.lengthMeter;
-        if (selectedSeg.category && categorySelect) categorySelect.value = selectedSeg.category;
-      }
-    };
+    // Default select all 3 categories
+    this.assignSelectedCategories = new Set(['Potong Rumput', 'Cabut Rumput', 'Bersihkan Lumut']);
 
-    segmentSelect.onchange = updateFields;
-    updateFields();
+    // Custom Spatial Corridors state
+    this.assignCustomCorridors = this.assignCustomCorridors || [];
+
+    // Render components
+    this.renderAssignCategoriesState();
+    this.renderAssignSegmentsList();
+    this.renderAssignCustomCorridorsState();
+    this.renderAssignTeamsList();
+    this.initAssignTimeAndDuration();
+    this.setupAssignModalEvents();
+    this.updateAssignSummaryHUD();
+
     this.openModal('modal-task-assign');
+  }
+
+  renderAssignCategoriesState() {
+    document.querySelectorAll('input[name="assign-category-cb"]').forEach(cb => {
+      cb.checked = this.assignSelectedCategories.has(cb.value);
+    });
+    const countBadge = document.getElementById('assign-cat-count-badge');
+    if (countBadge) {
+      countBadge.textContent = `${this.assignSelectedCategories.size} Kategori Dipilih`;
+    }
+  }
+
+  renderAssignSegmentsList(keyword = '') {
+    const grid = document.getElementById('assign-segments-grid');
+    if (!grid) return;
+
+    const q = (keyword || '').toLowerCase().trim();
+    const filtered = (this.assignAvailableSegments || []).filter(s => {
+      if (!q) return true;
+      const n = (s.name || s.roadName || '').toLowerCase();
+      const d = (s.district || '').toLowerCase();
+      const sub = (s.subDistrict || '').toLowerCase();
+      return n.includes(q) || d.includes(q) || sub.includes(q);
+    });
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 16px; color: #94a3b8; font-size: 0.72rem;">
+          Tidak ada ruas jalan yang sesuai dengan pencarian "${keyword}".
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = filtered.map(s => {
+      const isChecked = this.assignSelectedSegmentIds.has(s.id);
+      const distFormatted = (s.lengthMeter || 0).toLocaleString('id-ID');
+      const distKm = ((s.lengthMeter || 0) / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const statusBadge = s.status === 'urgent' 
+        ? '<span class="badge badge-red" style="font-size: 0.58rem; padding: 1px 4px;">Kritis</span>'
+        : (s.status === 'warning' ? '<span class="badge badge-yellow" style="font-size: 0.58rem; padding: 1px 4px;">Atensi</span>' : '<span class="badge badge-green" style="font-size: 0.58rem; padding: 1px 4px;">Terjadwal</span>');
+
+      return `
+        <div class="road-select-card ${isChecked ? 'active' : ''}" data-seg-id="${s.id}">
+          <!-- Top Row: Road Name & Check Status Badge -->
+          <div class="road-select-card-header">
+            <div class="road-select-card-name" title="${s.name}">${s.name}</div>
+            <div class="cat-check-badge">✓</div>
+          </div>
+          
+          <!-- Middle Row: Meta (Location, Distance, Status Badge) -->
+          <div class="road-select-card-meta">
+            <span>📍 ${s.district || 'Ambon'}</span>
+            <span class="font-mono text-green font-bold">📏 ${distFormatted} m (${distKm} km)</span>
+            ${statusBadge}
+          </div>
+
+          <!-- Bottom Action Row inside Card: Explicit Delete Button -->
+          <div class="road-select-card-bottom">
+            <span class="font-mono text-cyan" style="font-size: 0.62rem;">${s.id}</span>
+            <button type="button" class="btn-card-del-segment btn-delete-master-segment" data-seg-id="${s.id}" data-seg-name="${s.name}" title="Hapus ruas jalan ini dari sistem">
+              🗑️ Hapus Ruas
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Attach click listeners to cards
+    grid.querySelectorAll('.road-select-card').forEach(card => {
+      card.onclick = (e) => {
+        if (e.target.closest('.btn-delete-master-segment')) return;
+        e.preventDefault();
+        const segId = card.getAttribute('data-seg-id');
+        if (this.assignSelectedSegmentIds.has(segId)) {
+          this.assignSelectedSegmentIds.delete(segId);
+        } else {
+          this.assignSelectedSegmentIds.add(segId);
+        }
+        this.renderAssignSegmentsList(document.getElementById('assign-seg-search')?.value || '');
+        this.updateAssignSummaryHUD();
+      };
+    });
+
+    // Attach delete listener on each road segment
+    grid.querySelectorAll('.btn-delete-master-segment').forEach(btn => {
+      btn.onclick = async (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const segId = btn.getAttribute('data-seg-id');
+        const segName = btn.getAttribute('data-seg-name') || segId;
+        if (confirm(`Apakah Anda yakin ingin menghapus ruas jalan "${segName}" [${segId}] secara permanen dari sistem?`)) {
+          await api.deleteSegment(segId);
+          this.assignSelectedSegmentIds.delete(segId);
+          this.assignAvailableSegments = (this.assignAvailableSegments || []).filter(s => s.id !== segId);
+          if (window.beremApp) {
+            await window.beremApp.refreshData();
+          }
+          this.renderAssignSegmentsList(document.getElementById('assign-seg-search')?.value || '');
+          this.updateAssignSummaryHUD();
+          this.showToast(`✓ Ruas jalan "${segName}" berhasil dihapus dari sistem!`, 'success');
+        }
+      };
+    });
+
+    this.updateAssignSegmentBadges();
+  }
+
+  updateAssignSegmentBadges() {
+    const countEl = document.getElementById('assign-selected-seg-count');
+    const distEl = document.getElementById('assign-selected-seg-dist');
+
+    let totalMeters = 0;
+    (this.assignAvailableSegments || []).forEach(s => {
+      if (this.assignSelectedSegmentIds.has(s.id)) {
+        totalMeters += (s.lengthMeter || 0);
+      }
+    });
+
+    const kmFormatted = (totalMeters / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    if (countEl) countEl.textContent = `${this.assignSelectedSegmentIds.size} Ruas Terpilih`;
+    if (distEl) distEl.textContent = `${totalMeters.toLocaleString('id-ID')} m (${kmFormatted} km)`;
+  }
+
+  renderAssignTeamsList() {
+    const grid = document.getElementById('assign-teams-grid');
+    if (!grid) return;
+
+    grid.innerHTML = (this.assignAvailableTeams || []).map(t => {
+      const isChecked = this.assignSelectedTeamIds.has(t.id);
+      const supervisor = t.supervisor || t.leader || 'Mandor Lapangan';
+      const count = t.membersCount || t.members || 8;
+      const activeTasksCount = t.activeTasks || 0;
+      const statusBadge = activeTasksCount > 0 
+        ? `<span class="badge badge-amber" style="font-size: 0.58rem; padding: 1px 5px;">⚡ ${activeTasksCount} Tugas</span>`
+        : `<span class="badge badge-emerald" style="font-size: 0.58rem; padding: 1px 5px;">🟢 Siap</span>`;
+
+      return `
+        <label class="assign-team-card ${isChecked ? 'active' : ''}" data-team-id="${t.id}">
+          <input type="checkbox" name="assign-team-cb" value="${t.id}" ${isChecked ? 'checked' : ''} style="display: none;">
+          <div class="assign-team-card-info">
+            <div class="assign-team-card-title">${t.name}</div>
+            <div class="assign-team-card-sub">
+              <span>👨‍💼 ${supervisor} • 👥 ${count} Personel</span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            ${statusBadge}
+            <div class="cat-check-badge">
+              ✓
+            </div>
+          </div>
+        </label>
+      `;
+    }).join('');
+
+    // Attach click listeners to team cards
+    grid.querySelectorAll('.assign-team-card').forEach(card => {
+      card.onclick = (e) => {
+        e.preventDefault();
+        const teamId = card.getAttribute('data-team-id');
+        if (this.assignSelectedTeamIds.has(teamId)) {
+          if (this.assignSelectedTeamIds.size > 1) {
+            this.assignSelectedTeamIds.delete(teamId);
+          } else {
+            this.showToast('Minimal harus ada 1 regu pelaksana terpilih!', 'warning');
+            return;
+          }
+        } else {
+          this.assignSelectedTeamIds.add(teamId);
+        }
+        this.renderAssignTeamsList();
+        this.updateAssignSummaryHUD();
+      };
+    });
+
+    this.updateAssignTeamBadges();
+  }
+
+  updateAssignTeamBadges() {
+    const countEl = document.getElementById('assign-selected-team-count');
+    const workforceEl = document.getElementById('assign-selected-team-workforce');
+
+    let totalWorkforce = 0;
+    (this.assignAvailableTeams || []).forEach(t => {
+      if (this.assignSelectedTeamIds.has(t.id)) {
+        totalWorkforce += (t.membersCount || t.members || 8);
+      }
+    });
+
+    if (countEl) countEl.textContent = `${this.assignSelectedTeamIds.size} Regu Terpilih`;
+    if (workforceEl) workforceEl.textContent = `Total ${totalWorkforce} Personel`;
+  }
+
+  initAssignTimeAndDuration() {
+    const timeInput = document.getElementById('assign-start-time');
+    if (timeInput) {
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      tomorrow.setHours(8, 0, 0, 0);
+
+      const yyyy = tomorrow.getFullYear();
+      const mm = String(tomorrow.getMonth() + 1).padStart(2, '0');
+      const dd = String(tomorrow.getDate()).padStart(2, '0');
+      const hh = String(tomorrow.getHours()).padStart(2, '0');
+      const min = String(tomorrow.getMinutes()).padStart(2, '0');
+
+      timeInput.value = `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+    }
+
+    this.calculateAndRenderAssignETA();
+  }
+
+  calculateAndRenderAssignETA() {
+    const timeInput = document.getElementById('assign-start-time');
+    const durationInput = document.getElementById('assign-duration-val');
+    const unitSelect = document.getElementById('assign-duration-unit');
+    const etaTextEl = document.getElementById('assign-eta-text');
+    const etaBadgeEl = document.getElementById('assign-eta-badge');
+    const hudEtaEl = document.getElementById('hud-summary-eta');
+
+    if (!timeInput || !durationInput) return;
+
+    let startDate = new Date(timeInput.value);
+    if (isNaN(startDate.getTime())) {
+      startDate = new Date();
+    }
+
+    const durationVal = parseFloat(durationInput.value) || 1;
+    const unit = unitSelect ? unitSelect.value : 'days';
+
+    const targetDate = new Date(startDate.getTime());
+    if (unit === 'hours') {
+      targetDate.setHours(targetDate.getHours() + Math.round(durationVal));
+    } else {
+      targetDate.setDate(targetDate.getDate() + Math.round(durationVal));
+      targetDate.setHours(17, 0, 0, 0);
+    }
+
+    const daysName = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const monthsName = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const dayStr = daysName[targetDate.getDay()];
+    const dateNum = targetDate.getDate();
+    const monthStr = monthsName[targetDate.getMonth()];
+    const yearNum = targetDate.getFullYear();
+    const hourStr = String(targetDate.getHours()).padStart(2, '0');
+    const minStr = String(targetDate.getMinutes()).padStart(2, '0');
+
+    const formattedETA = `${dayStr}, ${dateNum} ${monthStr} ${yearNum} • ${hourStr}:${minStr} WIT`;
+    const durationSummary = unit === 'hours' ? `${durationVal} Jam Kerja` : `${durationVal} Hari Kerja`;
+
+    if (etaTextEl) etaTextEl.textContent = formattedETA;
+    if (etaBadgeEl) etaBadgeEl.textContent = durationSummary;
+    if (hudEtaEl) hudEtaEl.textContent = `${durationVal} ${unit === 'hours' ? 'Jam' : 'Hari'} (${dateNum} ${monthStr.slice(0, 3)})`;
+
+    this.assignCalculatedDueDate = `${yearNum}-${String(targetDate.getMonth() + 1).padStart(2, '0')}-${String(dateNum).padStart(2, '0')}`;
+    this.assignCalculatedDurationLabel = durationSummary;
+  }
+
+  setupAssignModalEvents() {
+    // 1. Task Type Radio Cards
+    document.querySelectorAll('.task-type-radio-card').forEach(card => {
+      card.onclick = () => {
+        document.querySelectorAll('.task-type-radio-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+        const input = card.querySelector('input[type="radio"]');
+        if (input) input.checked = true;
+
+        const directiveSection = document.getElementById('assign-directive-section');
+        if (directiveSection) {
+          directiveSection.style.display = (input && (input.value === 'LEADERSHIP_URGENT' || input.value === 'EMERGENCY_BKO')) ? 'block' : 'none';
+        }
+      };
+    });
+
+    // 2. Category Checkboxes
+    document.querySelectorAll('input[name="assign-category-cb"]').forEach(cb => {
+      cb.onchange = () => {
+        if (cb.checked) {
+          this.assignSelectedCategories.add(cb.value);
+        } else {
+          if (this.assignSelectedCategories.size > 1) {
+            this.assignSelectedCategories.delete(cb.value);
+          } else {
+            cb.checked = true;
+            this.showToast('Minimal harus ada 1 kategori pekerjaan terpilih!', 'warning');
+            return;
+          }
+        }
+        const countBadge = document.getElementById('assign-cat-count-badge');
+        if (countBadge) countBadge.textContent = `${this.assignSelectedCategories.size} Kategori Dipilih`;
+        this.updateAssignSummaryHUD();
+      };
+    });
+
+    // 3. Road Segment Search Input
+    const searchInput = document.getElementById('assign-seg-search');
+    if (searchInput) {
+      searchInput.oninput = (e) => {
+        this.renderAssignSegmentsList(e.target.value);
+      };
+    }
+
+    // 4. "Pilih Semua" & "Reset" Segments Buttons
+    const btnSelectAll = document.getElementById('btn-assign-seg-select-all');
+    if (btnSelectAll) {
+      btnSelectAll.onclick = () => {
+        (this.assignAvailableSegments || []).forEach(s => this.assignSelectedSegmentIds.add(s.id));
+        this.renderAssignSegmentsList(searchInput ? searchInput.value : '');
+        this.updateAssignSummaryHUD();
+      };
+    }
+
+    const btnClearAll = document.getElementById('btn-assign-seg-clear-all');
+    if (btnClearAll) {
+      btnClearAll.onclick = () => {
+        this.assignSelectedSegmentIds.clear();
+        this.renderAssignSegmentsList(searchInput ? searchInput.value : '');
+        this.updateAssignSummaryHUD();
+      };
+    }
+
+    // 5. Open Spatial GIS Modal Shortcut
+    const btnSpatialPicker = document.getElementById('btn-assign-open-spatial-picker');
+    if (btnSpatialPicker) {
+      btnSpatialPicker.onclick = () => {
+        const firstSegId = Array.from(this.assignSelectedSegmentIds)[0] || null;
+        this.openSpatialRangePickerModal(firstSegId);
+      };
+    }
+
+    // 6. Time Presets
+    document.querySelectorAll('.btn-time-preset').forEach(btn => {
+      btn.onclick = () => {
+        const preset = btn.getAttribute('data-preset');
+        const timeInput = document.getElementById('assign-start-time');
+        if (!timeInput) return;
+
+        const target = new Date();
+        if (preset === 'today_morning') {
+          target.setHours(8, 0, 0, 0);
+        } else if (preset === 'tomorrow_morning') {
+          target.setDate(target.getDate() + 1);
+          target.setHours(7, 30, 0, 0);
+        } else if (preset === 'day_after') {
+          target.setDate(target.getDate() + 2);
+          target.setHours(8, 0, 0, 0);
+        }
+
+        const yyyy = target.getFullYear();
+        const mm = String(target.getMonth() + 1).padStart(2, '0');
+        const dd = String(target.getDate()).padStart(2, '0');
+        const hh = String(target.getHours()).padStart(2, '0');
+        const min = String(target.getMinutes()).padStart(2, '0');
+
+        timeInput.value = `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+        this.calculateAndRenderAssignETA();
+      };
+    });
+
+    // 7. Duration Presets
+    document.querySelectorAll('.btn-duration-preset').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.btn-duration-preset').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const days = btn.getAttribute('data-days');
+        const durationInput = document.getElementById('assign-duration-val');
+        const unitSelect = document.getElementById('assign-duration-unit');
+        if (durationInput) durationInput.value = days;
+        if (unitSelect) unitSelect.value = 'days';
+
+        this.calculateAndRenderAssignETA();
+      };
+    });
+
+    // 8. Start Time & Duration input change
+    const timeInput = document.getElementById('assign-start-time');
+    const durationInput = document.getElementById('assign-duration-val');
+    const unitSelect = document.getElementById('assign-duration-unit');
+
+    if (timeInput) timeInput.onchange = () => this.calculateAndRenderAssignETA();
+    if (durationInput) durationInput.oninput = () => this.calculateAndRenderAssignETA();
+    if (unitSelect) unitSelect.onchange = () => this.calculateAndRenderAssignETA();
+  }
+
+  // =========================================================================
+  // MULTI-AREA SPATIAL RANGE PICKER GIS ENGINE
+  // =========================================================================
+
+  initSpatialRangeMiniMap() {
+    const container = document.getElementById('spatial-range-mini-map');
+    if (!container) return;
+
+    if (!this.spatialRangeMiniMap && typeof L !== 'undefined') {
+      this.spatialRangeMiniMap = L.map('spatial-range-mini-map', {
+        center: [-3.6596, 128.1890],
+        zoom: 16,
+        zoomControl: true,
+        attributionControl: false
+      });
+
+      this.spatialBaseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        keepBuffer: 12,
+        updateWhenIdle: false,
+        updateWhenZooming: true,
+        attribution: '&copy; Esri World Imagery'
+      });
+
+      this.spatialBaseOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        keepBuffer: 12,
+        updateWhenIdle: false,
+        updateWhenZooming: true,
+        attribution: '&copy; OpenStreetMap contributors'
+      });
+
+      this.spatialBaseSatellite.addTo(this.spatialRangeMiniMap).setOpacity(1);
+      this.spatialBaseOsm.addTo(this.spatialRangeMiniMap).setOpacity(0);
+      this.spatialCurrentBasemap = 'satellite';
+
+      this.spatialPolylineLayer = L.layerGroup().addTo(this.spatialRangeMiniMap);
+      this.spatialMarkersLayer = L.layerGroup().addTo(this.spatialRangeMiniMap);
+
+      this.spatialRangeMiniMap.on('click', (e) => this.handleSpatialRangeMapClick(e));
+
+      // Setup POI and search events
+      this.setupSpatialRangeSearchAndPOI();
+      this.setupSpatialRangeModalButtons();
+    }
+
+    if (this.spatialRangeMiniMap) {
+      [50, 150, 300, 600].forEach(d => {
+        setTimeout(() => {
+          if (this.spatialRangeMiniMap) this.spatialRangeMiniMap.invalidateSize();
+        }, d);
+      });
+    }
+  }
+
+  setupSpatialRangeModalButtons() {
+    const btnSat = document.getElementById('btn-spatial-map-satellite');
+    const btnUndo = document.getElementById('btn-spatial-map-undo');
+    const btnClear = document.getElementById('btn-spatial-map-clear');
+    const btnAddCorridor = document.getElementById('btn-spatial-add-corridor');
+    const btnApply = document.getElementById('btn-spatial-apply-to-assign');
+    const btnFitAll = document.getElementById('btn-spatial-fit-all');
+    const btnLocateMe = document.getElementById('btn-spatial-locate-me');
+
+    if (btnSat) {
+      btnSat.onclick = () => {
+        if (!this.spatialRangeMiniMap || !this.spatialBaseSatellite || !this.spatialBaseOsm) return;
+        if (this.spatialCurrentBasemap === 'satellite') {
+          this.spatialBaseSatellite.setOpacity(0);
+          this.spatialBaseOsm.setOpacity(1);
+          this.spatialCurrentBasemap = 'osm';
+          btnSat.innerHTML = '🛰️ Satelit';
+          btnSat.classList.remove('active');
+          this.showToast('Mode OSM Aktif', 'info');
+        } else {
+          this.spatialBaseOsm.setOpacity(0);
+          this.spatialBaseSatellite.setOpacity(1);
+          this.spatialCurrentBasemap = 'satellite';
+          btnSat.innerHTML = '🗺️ OSM';
+          btnSat.classList.add('active');
+          this.showToast('Mode Satelit Aktif', 'info');
+        }
+      };
+    }
+
+    if (btnUndo) btnUndo.onclick = () => this.undoSpatialPoint();
+    if (btnClear) btnClear.onclick = () => this.clearSpatialCorridor();
+    if (btnAddCorridor) btnAddCorridor.onclick = () => this.addNewSpatialCorridor();
+    if (btnApply) btnApply.onclick = () => this.applySpatialCorridorsToTaskAssign();
+
+    if (btnFitAll) {
+      btnFitAll.onclick = () => {
+        if (!this.spatialRangeMiniMap) return;
+        const allPts = [];
+        (this.spatialCorridors || []).forEach(c => {
+          if (c.coordinates && c.coordinates.length > 0) {
+            c.coordinates.forEach(pt => allPts.push(pt));
+          } else if (c.points && c.points.length > 0) {
+            c.points.forEach(pt => allPts.push(pt));
+          }
+        });
+        if (allPts.length > 0) {
+          const bounds = L.latLngBounds(allPts);
+          this.spatialRangeMiniMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+        } else {
+          this.spatialRangeMiniMap.setView([-3.6596, 128.1890], 16);
+        }
+      };
+    }
+
+    if (btnLocateMe) {
+      btnLocateMe.onclick = () => {
+        if (navigator.geolocation && this.spatialRangeMiniMap) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              this.spatialRangeMiniMap.setView([pos.coords.latitude, pos.coords.longitude], 18);
+              this.showToast('📍 Berhasil mengarahkan ke GPS Anda', 'success');
+            },
+            () => this.showToast('Gagal membaca GPS browser', 'warning')
+          );
+        }
+      };
+    }
+
+    // Active Corridor Box Action Listeners
+    const btnActiveSaveName = document.getElementById('btn-spatial-active-save-name');
+    const inputActiveName = document.getElementById('spatial-active-corridor-input-name');
+    const btnActiveFocus = document.getElementById('btn-spatial-active-focus');
+    const btnActiveReset = document.getElementById('btn-spatial-active-reset');
+    const btnActiveDel = document.getElementById('btn-spatial-active-del');
+
+    if (btnActiveSaveName && inputActiveName) {
+      btnActiveSaveName.onclick = () => {
+        const val = inputActiveName.value.trim();
+        const corr = (this.spatialCorridors || [])[this.activeSpatialCorridorIndex];
+        if (corr && val) {
+          corr.name = val;
+          corr.userRenamed = true;
+          this.renderSpatialCorridorsList();
+          this.recalculateSpatialRangeRoutes();
+          this.showToast(`✓ Nama koridor berhasil diubah menjadi "${val}"`, 'success');
+        }
+      };
+      inputActiveName.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          btnActiveSaveName.click();
+        }
+      };
+    }
+
+    if (btnActiveFocus) {
+      btnActiveFocus.onclick = () => this.focusSpatialCorridor(this.activeSpatialCorridorIndex);
+    }
+
+    if (btnActiveReset) {
+      btnActiveReset.onclick = () => this.resetSpatialCorridorPoints(this.activeSpatialCorridorIndex);
+    }
+
+    if (btnActiveDel) {
+      btnActiveDel.onclick = () => this.removeSpatialCorridor(this.activeSpatialCorridorIndex);
+    }
+  }
+
+  setupSpatialRangeSearchAndPOI() {
+    const searchInput = document.getElementById('spatial-map-search-input');
+    const clearBtn = document.getElementById('btn-spatial-search-clear');
+
+    document.querySelectorAll('.spatial-poi-chip').forEach(btn => {
+      btn.onclick = () => {
+        const lat = parseFloat(btn.getAttribute('data-lat'));
+        const lng = parseFloat(btn.getAttribute('data-lng'));
+        if (this.spatialRangeMiniMap && !isNaN(lat) && !isNaN(lng)) {
+          this.spatialRangeMiniMap.flyTo([lat, lng], 17, { duration: 0.8 });
+        }
+      };
+    });
+
+    if (searchInput) {
+      let debounceTimer;
+      searchInput.oninput = () => {
+        clearTimeout(debounceTimer);
+        const q = searchInput.value.trim();
+        if (clearBtn) clearBtn.style.display = q ? 'block' : 'none';
+        if (!q || q.length < 3) return;
+
+        debounceTimer = setTimeout(async () => {
+          try {
+            const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q + ', Ambon, Maluku, Indonesia')}&limit=1`);
+            const data = await res.json();
+            if (data && data.length > 0 && this.spatialRangeMiniMap) {
+              const lat = parseFloat(data[0].lat);
+              const lon = parseFloat(data[0].lon);
+              this.spatialRangeMiniMap.flyTo([lat, lon], 17, { duration: 0.8 });
+            }
+          } catch (e) {}
+        }, 500);
+      };
+    }
+
+    if (clearBtn && searchInput) {
+      clearBtn.onclick = () => {
+        searchInput.value = '';
+        clearBtn.style.display = 'none';
+      };
+    }
+  }
+
+  openSpatialRangePickerModal(segmentId = null) {
+    this.closeModal('modal-task-assign');
+
+    const colors = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#f43f5e', '#06b6d4', '#ec4899'];
+
+    // Load existing custom corridors if any, or initialize first corridor
+    if (!this.spatialCorridors || this.spatialCorridors.length === 0) {
+      this.spatialCorridors = (this.assignCustomCorridors && this.assignCustomCorridors.length > 0)
+        ? JSON.parse(JSON.stringify(this.assignCustomCorridors))
+        : [{
+            id: 'corr-1',
+            name: 'Area A - Koridor 1',
+            color: colors[0],
+            points: [],
+            coordinates: [],
+            distanceMeters: 0,
+            roadName: ''
+          }];
+    }
+
+    this.activeSpatialCorridorIndex = 0;
+    this.openModal('modal-spatial-range-picker');
+    this.initSpatialRangeMiniMap();
+
+    // If segmentId passed and corridor is empty, optionally focus that segment's location
+    if (segmentId && this.spatialCorridors[0].points.length === 0 && this.assignAvailableSegments) {
+      const seg = this.assignAvailableSegments.find(s => s.id === segmentId);
+      if (seg && seg.coordinates && seg.coordinates.length > 0) {
+        setTimeout(() => {
+          if (this.spatialRangeMiniMap) {
+            this.spatialRangeMiniMap.setView(seg.coordinates[0], 17);
+          }
+        }, 200);
+      }
+    }
+
+    this.renderSpatialCorridorsList();
+    this.recalculateSpatialRangeRoutes();
+  }
+
+  async handleSpatialRangeMapClick(e) {
+    if (!this.spatialCorridors || this.spatialCorridors.length === 0) return;
+    const corr = this.spatialCorridors[this.activeSpatialCorridorIndex] || this.spatialCorridors[0];
+    if (!corr) return;
+
+    const lat = Number(e.latlng.lat.toFixed(6));
+    const lng = Number(e.latlng.lng.toFixed(6));
+
+    corr.points.push([lat, lng]);
+    await this.recalculateSpatialRangeRoutes();
+  }
+
+  async recalculateSpatialRangeRoutes() {
+    if (!this.spatialRangeMiniMap) return;
+    this.spatialMarkersLayer.clearLayers();
+    this.spatialPolylineLayer.clearLayers();
+
+    let globalPointCounter = 1;
+    let totalAccumulatedDistance = 0;
+    let totalPointsAcrossAll = 0;
+
+    for (let cIdx = 0; cIdx < this.spatialCorridors.length; cIdx++) {
+      const corr = this.spatialCorridors[cIdx];
+      const isActive = cIdx === this.activeSpatialCorridorIndex;
+      const color = corr.color || '#38bdf8';
+
+      // 1. Draw Numbered Pins with Running Continuous Global Numbers & Drag-to-Edit Capability
+      corr.points.forEach((pt, ptIdx) => {
+        totalPointsAcrossAll++;
+        const pinNum = globalPointCounter++;
+        const pin = L.divIcon({
+          className: 'osrm-waypoint-pin-wrapper',
+          html: `<div class="waypoint-pin-circle" style="border-color:${color}; color:${color}; font-weight:800; background:rgba(3, 7, 18, 0.95); cursor: grab;" title="Geser pin untuk mengubah posisi">${pinNum}</div>`,
+          iconSize: [26, 26],
+          iconAnchor: [13, 13]
+        });
+
+        const marker = L.marker(pt, { icon: pin, draggable: true }).addTo(this.spatialMarkersLayer);
+
+        marker.on('dragend', async (ev) => {
+          const newPos = ev.target.getLatLng();
+          corr.points[ptIdx] = [Number(newPos.lat.toFixed(6)), Number(newPos.lng.toFixed(6))];
+          this.activeSpatialCorridorIndex = cIdx;
+          await this.recalculateSpatialRangeRoutes();
+          this.showToast(`📍 Titik #${pinNum} (${corr.name}) berhasil digeser!`, 'info');
+        });
+
+        marker.bindPopup(`
+          <div style="font-family: inherit; font-size: 0.74rem; min-width: 150px;">
+            <div style="font-weight: 700; color: ${color}; margin-bottom: 4px;">📍 Titik #${pinNum}</div>
+            <div style="color: #cbd5e1; font-size: 0.68rem; margin-bottom: 2px;">${corr.name}</div>
+            <div style="color: #94a3b8; font-size: 0.62rem; margin-bottom: 6px;">Geser pin untuk mengatur ulang jalur jalan.</div>
+            <div style="display: flex; gap: 4px;">
+              <button type="button" class="btn-input-accessory" onclick="window.beremUI.removeSpatialPoint(${cIdx}, ${ptIdx})" style="padding: 2px 6px; font-size: 0.62rem; color: #ef4444;">🗑️ Hapus Titik Ini</button>
+            </div>
+          </div>
+        `);
+      });
+
+      // 2. Perform OSRM Road Snap Routing
+      if (corr.points.length >= 2) {
+        const result = await osrmService.getSnappedRoute(corr.points, 'route');
+        if (result && result.coordinates && result.coordinates.length > 0) {
+          const dAnalysis = this.calculateUniqueRoadDistance(result.coordinates);
+          corr.distanceMeters = dAnalysis.uniqueMeters;
+          corr.coordinates = result.coordinates;
+
+          if (result.primaryRoadName && (!corr.roadName || !corr.userRenamed)) {
+            corr.roadName = result.primaryRoadName;
+            const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+            corr.name = `Area ${letters[cIdx] || (cIdx+1)} - ${corr.roadName}`;
+          }
+
+          // Draw Glow Underlay
+          L.polyline(result.coordinates, {
+            color: color,
+            opacity: isActive ? 0.4 : 0.2,
+            weight: isActive ? 12 : 8,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(this.spatialPolylineLayer);
+
+          // Draw Primary Polyline with Click Popup for Line Editing & Deletion
+          const polyline = L.polyline(result.coordinates, {
+            color: color,
+            opacity: isActive ? 1.0 : 0.75,
+            weight: isActive ? 5 : 4,
+            lineCap: 'round',
+            lineJoin: 'round',
+            dashArray: isActive ? null : '6, 6'
+          }).addTo(this.spatialPolylineLayer);
+
+          polyline.on('click', (ev) => {
+            if (ev && ev.originalEvent) {
+              L.DomEvent.stopPropagation(ev.originalEvent);
+            }
+          });
+
+          polyline.bindPopup(`
+            <div style="font-family: inherit; min-width: 200px; padding: 2px;">
+              <div style="font-size: 0.82rem; font-weight: 700; color: ${color}; margin-bottom: 3px;">
+                ${corr.name}
+              </div>
+              <div style="font-size: 0.70rem; color: #94a3b8; margin-bottom: 8px;">
+                📍 ${corr.points.length} Titik Waypoint • 📏 <strong class="text-green">${dAnalysis.uniqueMeters.toLocaleString('id-ID')} m</strong>
+              </div>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
+                <button type="button" class="btn-input-accessory" onclick="window.beremUI.selectSpatialCorridor(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem; color: #38bdf8; font-weight: 600;">
+                  ✏️ Edit Garis
+                </button>
+                <button type="button" class="btn-input-accessory" onclick="window.beremUI.editSpatialCorridorName(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem;">
+                  🏷️ Ganti Nama
+                </button>
+                <button type="button" class="btn-input-accessory" onclick="window.beremUI.resetSpatialCorridorPoints(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem; color: #f59e0b;">
+                  ↩️ Re-Digitasi
+                </button>
+                <button type="button" class="btn-input-accessory" onclick="window.beremUI.removeSpatialCorridor(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem; color: #ef4444;">
+                  🗑️ Hapus
+                </button>
+              </div>
+            </div>
+          `);
+
+          totalAccumulatedDistance += dAnalysis.uniqueMeters;
+        }
+      } else {
+        corr.distanceMeters = 0;
+        corr.coordinates = corr.points;
+      }
+    }
+
+    // 3. Update Left Sidebar Telemetry Card
+    const totalKm = (totalAccumulatedDistance / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    this.setText('spatial-telemetry-corridors-count', `${this.spatialCorridors.length} Koridor`);
+    this.setText('spatial-telemetry-total-distance', `${totalAccumulatedDistance.toLocaleString('id-ID')} m (${totalKm} km)`);
+    this.setText('spatial-telemetry-total-points', `${totalPointsAcrossAll} Titik`);
+
+    // 4. Update Floating HUD
+    const activeCorr = this.spatialCorridors[this.activeSpatialCorridorIndex];
+    if (activeCorr) {
+      this.setText('spatial-hud-active-label', `${activeCorr.name} (${activeCorr.points.length} Titik)`);
+    }
+    this.setText('spatial-hud-total-points', `${totalPointsAcrossAll} Titik Total`);
+    this.setText('spatial-hud-total-distance', `${totalAccumulatedDistance.toLocaleString('id-ID')} m`);
+
+    this.renderSpatialCorridorsList();
+    this.syncSpatialActiveCorridorBox();
+  }
+
+  syncSpatialActiveCorridorBox() {
+    const activeCorr = (this.spatialCorridors || [])[this.activeSpatialCorridorIndex];
+    const nameInput = document.getElementById('spatial-active-corridor-input-name');
+    const badge = document.getElementById('spatial-active-corridor-badge');
+
+    if (activeCorr) {
+      if (nameInput && document.activeElement !== nameInput) {
+        nameInput.value = activeCorr.name || '';
+      }
+      if (badge) {
+        badge.textContent = `${activeCorr.points.length} Titik • ${(activeCorr.distanceMeters || 0).toLocaleString('id-ID')} m`;
+        badge.style.borderColor = activeCorr.color || '#38bdf8';
+        badge.style.color = activeCorr.color || '#38bdf8';
+      }
+    }
+  }
+
+  renderSpatialCorridorsList() {
+    const list = document.getElementById('spatial-corridors-list');
+    if (!list) return;
+
+    list.innerHTML = (this.spatialCorridors || []).map((corr, idx) => {
+      const isActive = idx === this.activeSpatialCorridorIndex;
+      const color = corr.color || '#38bdf8';
+      const ptsCount = corr.points.length;
+      const distStr = corr.distanceMeters ? `${corr.distanceMeters.toLocaleString('id-ID')} m` : (ptsCount < 2 ? 'Klik peta...' : '0 m');
+
+      return `
+        <div class="corridor-list-card ${isActive ? 'active' : ''}" data-corridor-idx="${idx}" style="${isActive ? `border-left: 4px solid ${color} !important;` : ''}">
+          <div class="corridor-card-header">
+            <div class="corridor-card-title-wrap">
+              <span class="corridor-color-dot" style="background:${color}; color:${color};"></span>
+              <strong class="corridor-card-name" style="color: ${isActive ? '#ffffff' : '#e2e8f0'}; font-size: 0.78rem;">${corr.name}</strong>
+              ${isActive ? '<span class="badge badge-cyan font-mono" style="font-size: 0.58rem; padding: 1px 4px;">Sedang Aktif</span>' : ''}
+            </div>
+            <div style="display: flex; gap: 4px; align-items: center;">
+              <button type="button" class="btn-input-accessory btn-focus-corridor" data-corridor-idx="${idx}" style="padding: 2px 6px; font-size: 0.62rem;" title="Pusatkan peta ke koridor">🎯</button>
+            </div>
+          </div>
+          <div class="corridor-card-meta">
+            <span>📍 ${ptsCount} Titik Waypoint (Drag pin di peta)</span>
+            <span class="font-mono text-green font-bold">📏 ${distStr}</span>
+          </div>
+          <div style="display: flex; gap: 4px; align-items: center; margin-top: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn-input-accessory btn-select-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem; color: #38bdf8; font-weight: 600;">✏️ Edit Garis</button>
+            <button type="button" class="btn-input-accessory btn-rename-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem;">🏷️ Ganti Nama</button>
+            <button type="button" class="btn-input-accessory btn-reset-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem; color: #f59e0b;">↩️ Re-Digitasi</button>
+            <button type="button" class="btn-input-accessory btn-del-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem; color: #ef4444;">🗑️ Hapus</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Attach click events on corridor cards
+    list.querySelectorAll('.corridor-list-card').forEach(card => {
+      card.onclick = (e) => {
+        if (e.target.closest('.btn-focus-corridor') || e.target.closest('.btn-select-corridor') || e.target.closest('.btn-rename-corridor') || e.target.closest('.btn-reset-corridor') || e.target.closest('.btn-del-corridor')) return;
+        const idx = parseInt(card.getAttribute('data-corridor-idx'), 10);
+        this.selectSpatialCorridor(idx);
+      };
+    });
+
+    list.querySelectorAll('.btn-select-corridor').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
+        this.selectSpatialCorridor(idx);
+      };
+    });
+
+    list.querySelectorAll('.btn-focus-corridor').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
+        this.focusSpatialCorridor(idx);
+      };
+    });
+
+    list.querySelectorAll('.btn-rename-corridor').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
+        this.editSpatialCorridorName(idx);
+      };
+    });
+
+    list.querySelectorAll('.btn-reset-corridor').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
+        this.resetSpatialCorridorPoints(idx);
+      };
+    });
+
+    list.querySelectorAll('.btn-del-corridor').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
+        this.removeSpatialCorridor(idx);
+      };
+    });
+  }
+
+  selectSpatialCorridor(idx) {
+    if (!this.spatialCorridors || !this.spatialCorridors[idx]) return;
+    this.activeSpatialCorridorIndex = idx;
+    this.focusSpatialCorridor(idx);
+  }
+
+  focusSpatialCorridor(idx) {
+    const corr = this.spatialCorridors[idx];
+    if (corr && this.spatialRangeMiniMap) {
+      this.activeSpatialCorridorIndex = idx;
+      if (corr.coordinates && corr.coordinates.length > 0) {
+        this.spatialRangeMiniMap.fitBounds(L.latLngBounds(corr.coordinates), { padding: [40, 40], maxZoom: 18 });
+      } else if (corr.points && corr.points.length > 0) {
+        this.spatialRangeMiniMap.setView(corr.points[0], 17);
+      }
+      this.renderSpatialCorridorsList();
+      this.recalculateSpatialRangeRoutes();
+    }
+  }
+
+  editSpatialCorridorName(idx) {
+    const corr = this.spatialCorridors[idx];
+    if (!corr) return;
+    this.selectSpatialCorridor(idx);
+    const textarea = document.getElementById('spatial-active-corridor-input-name');
+    if (textarea) {
+      textarea.value = corr.name;
+      textarea.focus();
+      textarea.select();
+      this.showToast(`✏️ Edit nama/deskripsi pada textarea panel kiri bawah, lalu klik "Simpan"`, 'info');
+    }
+  }
+
+  resetSpatialCorridorPoints(idx) {
+    const corr = this.spatialCorridors[idx];
+    if (!corr) return;
+    corr.points = [];
+    corr.coordinates = [];
+    corr.distanceMeters = 0;
+    this.activeSpatialCorridorIndex = idx;
+    this.recalculateSpatialRangeRoutes();
+    this.showToast(`Titik pada "${corr.name}" telah di-reset. Silakan klik peta untuk digitasi ulang.`, 'info');
+  }
+
+  removeSpatialPoint(corridorIdx, pointIdx) {
+    const corr = this.spatialCorridors[corridorIdx];
+    if (corr && corr.points && corr.points.length > pointIdx) {
+      corr.points.splice(pointIdx, 1);
+      this.activeSpatialCorridorIndex = corridorIdx;
+      this.recalculateSpatialRangeRoutes();
+      this.showToast('Titik koordinat berhasil dihapus', 'info');
+    }
+  }
+
+  addNewSpatialCorridor() {
+    // 1. Validasi: Cek apakah ada koridor yang masih kosong (0 titik)
+    const emptyCorridor = (this.spatialCorridors || []).find(c => !c.points || c.points.length === 0);
+    if (emptyCorridor) {
+      this.showToast(`⚠️ "${emptyCorridor.name}" masih kosong! Harap klik titik di peta terlebih dahulu sebelum menambah koridor baru.`, 'warning');
+      const emptyIdx = this.spatialCorridors.indexOf(emptyCorridor);
+      if (emptyIdx !== -1) {
+        this.selectSpatialCorridor(emptyIdx);
+      }
+      return;
+    }
+
+    // 2. Validasi: Cek apakah ada koridor yang baru memiliki 1 titik (belum membentuk rute)
+    const incompleteCorridor = (this.spatialCorridors || []).find(c => c.points && c.points.length === 1);
+    if (incompleteCorridor) {
+      this.showToast(`⚠️ "${incompleteCorridor.name}" baru memiliki 1 titik! Tentukan minimal 2 titik untuk membentuk rute jalan sebelum menambah koridor baru.`, 'warning');
+      const incIdx = this.spatialCorridors.indexOf(incompleteCorridor);
+      if (incIdx !== -1) {
+        this.selectSpatialCorridor(incIdx);
+      }
+      return;
+    }
+
+    const colors = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#f43f5e', '#06b6d4', '#ec4899'];
+    const letters = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+    const nextIdx = this.spatialCorridors.length;
+    const nextColor = colors[nextIdx % colors.length];
+    const letter = letters[nextIdx % letters.length];
+
+    this.spatialCorridors.push({
+      id: `corr-${Date.now()}-${nextIdx}`,
+      name: `Area ${letter} - Koridor ${nextIdx + 1}`,
+      color: nextColor,
+      points: [],
+      coordinates: [],
+      distanceMeters: 0,
+      roadName: ''
+    });
+
+    this.activeSpatialCorridorIndex = this.spatialCorridors.length - 1;
+    this.renderSpatialCorridorsList();
+    this.recalculateSpatialRangeRoutes();
+    this.showToast(`📍 Area ${letter} (Koridor ${nextIdx + 1}) siap! Silakan klik titik di peta.`, 'info');
+  }
+
+  removeSpatialCorridor(idx) {
+    if (!this.spatialCorridors || this.spatialCorridors.length <= 1) {
+      if (this.spatialCorridors && this.spatialCorridors[0]) {
+        this.spatialCorridors[0].points = [];
+        this.spatialCorridors[0].coordinates = [];
+        this.spatialCorridors[0].distanceMeters = 0;
+        this.spatialCorridors[0].name = 'Area A - Koridor 1';
+      }
+      this.recalculateSpatialRangeRoutes();
+      this.showToast('Titik koridor telah dibersihkan', 'info');
+      return;
+    }
+
+    this.spatialCorridors.splice(idx, 1);
+    if (this.activeSpatialCorridorIndex >= this.spatialCorridors.length) {
+      this.activeSpatialCorridorIndex = this.spatialCorridors.length - 1;
+    }
+    this.renderSpatialCorridorsList();
+    this.recalculateSpatialRangeRoutes();
+    this.showToast('Koridor berhasil dihapus', 'info');
+  }
+
+  undoSpatialPoint() {
+    const corr = this.spatialCorridors[this.activeSpatialCorridorIndex];
+    if (corr && corr.points.length > 0) {
+      corr.points.pop();
+      this.recalculateSpatialRangeRoutes();
+      this.showToast('Titik terakhir dibatalkan', 'info');
+    }
+  }
+
+  clearSpatialCorridor() {
+    const corr = this.spatialCorridors[this.activeSpatialCorridorIndex];
+    if (corr) {
+      corr.points = [];
+      corr.coordinates = [];
+      corr.distanceMeters = 0;
+      this.recalculateSpatialRangeRoutes();
+      this.showToast('Titik pada koridor aktif telah di-reset', 'info');
+    }
+  }
+
+  applySpatialCorridorsToTaskAssign() {
+    const validCorridors = (this.spatialCorridors || []).filter(c => c.points && c.points.length >= 2);
+
+    if (validCorridors.length === 0) {
+      this.showToast('⚠️ Belum ada koridor yang valid! Harap tentukan minimal 2 titik rute jalan di peta.', 'warning');
+      return;
+    }
+
+    const ignoredCount = (this.spatialCorridors || []).length - validCorridors.length;
+    this.assignCustomCorridors = validCorridors;
+
+    this.closeModal('modal-spatial-range-picker');
+    this.openModal('modal-task-assign');
+
+    this.renderAssignCustomCorridorsState();
+    this.updateAssignSummaryHUD();
+
+    if (ignoredCount > 0) {
+      this.showToast(`✓ ${validCorridors.length} Koridor diterapkan (${ignoredCount} koridor kosong diabaikan).`, 'info');
+    } else {
+      this.showToast(`✓ ${validCorridors.length} Koridor Spasial berhasil diterapkan ke SPK!`, 'success');
+    }
+  }
+
+  editCustomCorridorOnMap(idx) {
+    this.closeModal('modal-task-assign');
+    this.openSpatialRangePickerModal();
+    setTimeout(() => {
+      this.selectSpatialCorridor(idx);
+    }, 250);
+  }
+
+  renderAssignCustomCorridorsState() {
+    const container = document.getElementById('assign-custom-corridors-container');
+    const chipsWrap = document.getElementById('assign-custom-corridors-chips');
+    const totalDistEl = document.getElementById('assign-custom-corridors-total-dist');
+
+    if (!container || !chipsWrap) return;
+
+    if (!this.assignCustomCorridors || this.assignCustomCorridors.length === 0) {
+      container.style.display = 'none';
+      chipsWrap.innerHTML = '';
+      return;
+    }
+
+    container.style.display = 'block';
+    let sumM = 0;
+    chipsWrap.innerHTML = this.assignCustomCorridors.map((c, i) => {
+      sumM += (c.distanceMeters || 0);
+      const color = c.color || '#38bdf8';
+      return `
+        <div class="assign-corridor-chip">
+          <span class="corridor-color-dot" style="background:${color}; color:${color};"></span>
+          <span><strong>${c.name}</strong> (${(c.distanceMeters || 0).toLocaleString('id-ID')} m)</span>
+          <button type="button" class="btn-edit-assign-corridor" data-corr-idx="${i}" style="background:none; border:none; color:#38bdf8; cursor:pointer; padding:0 3px; font-size:0.75rem;" title="Edit rute garis di peta">✏️</button>
+          <button type="button" class="btn-remove-assign-corridor" data-corr-idx="${i}" style="background:none; border:none; color:#ef4444; cursor:pointer; padding:0 3px; font-weight:700; font-size:0.75rem;" title="Hapus koridor ini">🗑️</button>
+        </div>
+      `;
+    }).join('');
+
+    if (totalDistEl) {
+      totalDistEl.textContent = `Total: ${sumM.toLocaleString('id-ID')} m (${(sumM / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km)`;
+    }
+
+    chipsWrap.querySelectorAll('.btn-edit-assign-corridor').forEach(btn => {
+      btn.onclick = () => {
+        const idx = parseInt(btn.getAttribute('data-corr-idx'), 10);
+        this.editCustomCorridorOnMap(idx);
+      };
+    });
+
+    chipsWrap.querySelectorAll('.btn-remove-assign-corridor').forEach(btn => {
+      btn.onclick = () => {
+        const idx = parseInt(btn.getAttribute('data-corr-idx'), 10);
+        this.assignCustomCorridors.splice(idx, 1);
+        this.renderAssignCustomCorridorsState();
+        this.updateAssignSummaryHUD();
+        this.showToast('Koridor kustom dihapus dari SPK', 'info');
+      };
+    });
+  }
+
+  updateAssignSummaryHUD() {
+    const hudSeg = document.getElementById('hud-summary-segments');
+    const hudDist = document.getElementById('hud-summary-distance');
+    const hudTeam = document.getElementById('hud-summary-teams');
+    const hudCat = document.getElementById('hud-summary-categories');
+
+    let totalMeters = 0;
+    (this.assignAvailableSegments || []).forEach(s => {
+      if (this.assignSelectedSegmentIds.has(s.id)) {
+        totalMeters += (s.lengthMeter || 0);
+      }
+    });
+
+    let customCorridorsMeters = 0;
+    (this.assignCustomCorridors || []).forEach(c => {
+      customCorridorsMeters += (c.distanceMeters || 0);
+    });
+    totalMeters += customCorridorsMeters;
+
+    let totalWorkforce = 0;
+    (this.assignAvailableTeams || []).forEach(t => {
+      if (this.assignSelectedTeamIds.has(t.id)) {
+        totalWorkforce += (t.membersCount || t.members || 8);
+      }
+    });
+
+    const km = (totalMeters / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const totalTargetsCount = this.assignSelectedSegmentIds.size + (this.assignCustomCorridors ? this.assignCustomCorridors.length : 0);
+
+    if (hudSeg) {
+      if (this.assignCustomCorridors && this.assignCustomCorridors.length > 0) {
+        hudSeg.textContent = `${this.assignSelectedSegmentIds.size} Ruas + ${this.assignCustomCorridors.length} Koridor Kustom`;
+      } else {
+        hudSeg.textContent = `${this.assignSelectedSegmentIds.size} Ruas`;
+      }
+    }
+    if (hudDist) hudDist.textContent = `${totalMeters.toLocaleString('id-ID')} m (${km} km)`;
+    if (hudTeam) hudTeam.textContent = `${this.assignSelectedTeamIds.size} Regu (${totalWorkforce} Org)`;
+    if (hudCat) hudCat.textContent = `${this.assignSelectedCategories.size} Kategori`;
+
+    const submitBtn = document.getElementById('btn-submit-task-assign');
+    if (submitBtn) {
+      submitBtn.innerHTML = `🚀 Terbitkan SPK Penugasan (${totalTargetsCount} Target • ${this.assignSelectedTeamIds.size} Regu)`;
+    }
   }
 
   async openPetugasModal() {
