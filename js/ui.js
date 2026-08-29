@@ -176,6 +176,18 @@ export class BeremUI {
   }
 
   switchView(viewId) {
+    // Seamless alias routing for merged views
+    if (viewId === 'fleet') {
+      viewId = 'kanban';
+      this.setOpsViewMode('fleet');
+    } else if (viewId === 'approval') {
+      viewId = 'worklogs';
+      this.setWorklogsViewMode('cards');
+    } else if (viewId === 'audit') {
+      viewId = 'settings';
+      this.setSettingsViewMode('audit');
+    }
+
     this.currentView = viewId;
 
     // Update Tab Classes
@@ -201,12 +213,12 @@ export class BeremUI {
     const breadcrumbIcon = document.getElementById('breadcrumb-icon');
     const viewNames = {
       gis: { name: 'LIVE WEB GIS MAP', icon: '🌐' },
-      kanban: { name: 'SPATIAL DISPATCH & KANBAN', icon: '📋' },
-      approval: { name: 'QA/QC APPROVAL DESK', icon: '⚖️' },
-      fleet: { name: 'ARMADA & REGU KERJA', icon: '👥' },
+      cycles: { name: 'SIKLUS RUTIN & SLD KORIDOR', icon: '🔄' },
+      kanban: { name: 'OPERASIONAL & ARMADA REGU', icon: '⚡' },
+      worklogs: { name: 'JURNAL LOG & MEJA QA/QC', icon: '📝' },
       analytics: { name: 'EXECUTIVE BI ANALYTICS', icon: '📊' },
-      database: { name: 'MASTER ROAD DATABASE', icon: '🗄️' },
-      audit: { name: 'AUDIT TRAIL LEDGER', icon: '🛡️' }
+      database: { name: 'MASTER GEODATABASE RUAS', icon: '🗄️' },
+      settings: { name: 'PENGATURAN & JEJAK AUDIT', icon: '⚙️' }
     };
     if (breadcrumb) {
       breadcrumb.textContent = viewNames[viewId]?.name || viewId.toUpperCase();
@@ -215,9 +227,55 @@ export class BeremUI {
       breadcrumbIcon.textContent = viewNames[viewId]?.icon || '🌐';
     }
 
+    if (viewId === 'settings') {
+      this.populateSettingsView(
+        window.beremApp?.activeSettings,
+        window.beremApp?.activeSegments,
+        window.beremApp?.activeTeams,
+        window.beremApp?.activeLogs
+      );
+    }
+
     if (this.onViewChange) {
       this.onViewChange(viewId);
     }
+  }
+
+  setOpsViewMode(mode) {
+    const isKanban = mode === 'kanban';
+    const btnKanban = document.getElementById('btn-subtab-kanban');
+    const btnFleet = document.getElementById('btn-subtab-fleet');
+    const secKanban = document.getElementById('ops-section-kanban');
+    const secFleet = document.getElementById('ops-section-fleet');
+
+    if (btnKanban) btnKanban.classList.toggle('active', isKanban);
+    if (btnFleet) btnFleet.classList.toggle('active', !isKanban);
+    if (secKanban) secKanban.style.display = isKanban ? 'block' : 'none';
+    if (secFleet) secFleet.style.display = isKanban ? 'none' : 'block';
+  }
+
+  setWorklogsViewMode(mode) {
+    const isTable = mode === 'table';
+    const btnTable = document.getElementById('btn-subtab-worklog-table');
+    const btnCards = document.getElementById('btn-subtab-worklog-cards');
+    const secTable = document.getElementById('worklogs-section-table');
+    const secCards = document.getElementById('worklogs-section-cards');
+
+    if (btnTable) btnTable.classList.toggle('active', isTable);
+    if (btnCards) btnCards.classList.toggle('active', !isTable);
+    if (secTable) secTable.style.display = isTable ? 'flex' : 'none';
+    if (secCards) secCards.style.display = isTable ? 'none' : 'flex';
+  }
+
+  setSettingsViewMode(mode) {
+    const tabs = ['cycles', 'ops', 'audit', 'backup'];
+    tabs.forEach(t => {
+      const btn = document.getElementById(`btn-subtab-settings-${t}`);
+      const sec = document.getElementById(`settings-section-${t}`);
+      const isActive = t === mode;
+      if (btn) btn.classList.toggle('active', isActive);
+      if (sec) sec.style.display = isActive ? 'block' : 'none';
+    });
   }
 
   // Interactive Before/After Split Slider Handler
@@ -608,9 +666,17 @@ export class BeremUI {
 
     this.setText('badge-worklogs-count', totalLogs);
     this.setText('worklogs-stat-total', `${totalLogs} Log`);
-    this.setText('worklogs-stat-meters', `${totalMeters.toLocaleString('id-ID')} m (${(totalMeters / 1000).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} km)`);
-    this.setText('worklogs-stat-pending', `${pendingLogs.length} Menunggu QA`);
-    this.setText('worklogs-stat-approved', `${approvedLogs.length} Terverifikasi`);
+    this.setText('worklogs-stat-meters', totalMeters > 0 ? `${(totalMeters / 1000).toFixed(1)} km` : '0 m');
+    this.setText('worklogs-stat-pending', `${pendingLogs.length} Log`);
+    this.setText('worklogs-stat-approved', `${approvedLogs.length} Log`);
+
+    // Dynamic badge counter on Meja QA/QC subtab button
+    const btnSubtabCards = document.getElementById('btn-subtab-worklog-cards');
+    if (btnSubtabCards) {
+      btnSubtabCards.innerHTML = pendingLogs.length > 0 
+        ? `⚖️ Meja QA/QC <span class="badge badge-yellow blink" style="font-size:0.65rem; padding:1px 6px; margin-left:4px;">${pendingLogs.length}</span>` 
+        : `⚖️ Meja QA/QC`;
+    }
 
     // 2. Populate Team Filter Dropdown if needed
     const teamSelect = document.getElementById('worklogs-filter-team');
@@ -1197,7 +1263,7 @@ export class BeremUI {
   }
 
   // Update Core KPIs
-  updateKPIs(segments, workLogs) {
+  updateKPIs(segments, workLogs, teams) {
     let totalKm = 0;
     let approvedKm = 0;
     let inProgressKm = 0;
@@ -1230,6 +1296,43 @@ export class BeremUI {
     const barEl = document.getElementById('kpi-progress-bar');
     if (barEl) barEl.style.width = `${completionRate}%`;
 
+    // Dynamic Spatial Status Spectrum Bar
+    const segGreenPct = totalKm > 0 ? ((approvedKm / totalKm) * 100).toFixed(1) : 0;
+    const segYellowPct = totalKm > 0 ? ((inProgressKm / totalKm) * 100).toFixed(1) : 0;
+    const segRedPct = totalKm > 0 ? Math.max(0, (100 - segGreenPct - segYellowPct)).toFixed(1) : 0;
+    const elG = document.getElementById('spectrum-seg-green');
+    const elY = document.getElementById('spectrum-seg-yellow');
+    const elR = document.getElementById('spectrum-seg-red');
+    if (elG) elG.style.width = `${segGreenPct}%`;
+    if (elY) elY.style.width = `${segYellowPct}%`;
+    if (elR) elR.style.width = `${segRedPct}%`;
+
+    // Active Crew Deployments Telemetry in Map Side Drawer
+    const teamsContainer = document.getElementById('drawer-active-teams-list');
+    if (teamsContainer) {
+      const teamList = (teams && teams.length > 0) ? teams : (window.beremApp?.teams || []);
+      if (teamList.length > 0) {
+        teamsContainer.innerHTML = teamList.map(t => {
+          const isAssigned = t.assignedSegment && t.assignedSegment !== '-';
+          const statusDot = isAssigned 
+            ? '<span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981; display: inline-block;"></span>' 
+            : '<span style="width: 8px; height: 8px; border-radius: 50%; background: #64748b; display: inline-block;"></span>';
+          const statusText = isAssigned 
+            ? `<span class="text-cyan font-mono" style="font-weight: 700;">${t.assignedSegment}</span>` 
+            : `<span class="text-muted">Standby</span>`;
+          return `
+            <div class="drawer-team-pill">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                ${statusDot}
+                <span style="font-weight: 600; color: #f1f5f9;">${t.name}</span>
+              </div>
+              <div>${statusText}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
     // Header and Sidebar Badges Sync
     const badgeEl = document.getElementById('header-approval-badge');
     if (badgeEl) {
@@ -1237,7 +1340,8 @@ export class BeremUI {
       badgeEl.style.display = pendingApprovalLogs.length > 0 ? 'inline-flex' : 'none';
     }
 
-    this.setText('badge-worklogs-count', workLogs.length);
+    this.setText('badge-kanban-count', (window.beremApp?.tasks?.length || 4));
+    this.setText('badge-worklogs-count', pendingApprovalLogs.length > 0 ? `${pendingApprovalLogs.length} QA` : workLogs.length);
 
     const sidebarApprovalBadge = document.getElementById('badge-approval-count');
     if (sidebarApprovalBadge) {
@@ -2086,11 +2190,15 @@ export class BeremUI {
   }
 
   // =========================================================================
-  // ENTERPRISE SYSTEM SETTINGS MODAL
+  // ENTERPRISE SYSTEM SETTINGS & AUDIT WORKSPACE
   // =========================================================================
 
-  async openSettingsModal(settings, segments = [], teams = [], workLogs = []) {
-    const s = settings || {
+  openSettingsModal() {
+    this.switchView('settings');
+  }
+
+  populateSettingsView(settings, segments = [], teams = [], workLogs = []) {
+    const s = settings || window.beremApp?.activeSettings || {
       cycles: { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 },
       colors: { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899' },
       gis: { lineWeight: 6, defaultBasemap: 'satellite', defaultZoom: 13 },
@@ -2139,7 +2247,6 @@ export class BeremUI {
     this.setText('health-stat-teams', `${teamList.length} Regu`);
     this.setText('health-stat-logs', `${logList.length} Log`);
 
-    this.setupSettingsTabs();
     this.updateSettingsPreview();
 
     // Attach real-time input listeners to update preview bar & road simulator live
@@ -2152,8 +2259,6 @@ export class BeremUI {
         el.onchange = () => this.updateSettingsPreview();
       }
     });
-
-    this.openModal('modal-system-settings');
   }
 
   updateSettingsPreview() {
@@ -2257,6 +2362,73 @@ export class BeremUI {
       simHotspot.style.background = `repeating-linear-gradient(45deg, ${colorHotspot}, ${colorHotspot} 8px, #831843 8px, #831843 16px)`;
       simHotspot.style.boxShadow = `0 0 12px ${colorHotspot}cc`;
     }
+
+    // Dynamic Productivity Network Capacity Calculation
+    const activeCrews = (window.beremApp?.activeTeams?.length) || 4;
+    const dailyTotalM = targetProd * activeCrews;
+    const weeklyTotalKm = (dailyTotalM * 5) / 1000;
+    this.setText('lbl-sim-daily-total', `${dailyTotalM.toLocaleString('id-ID')} meter per hari`);
+    this.setText('lbl-sim-weekly-total', `${weeklyTotalKm.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} km per minggu`);
+
+    this.updateRadioCardStates();
+  }
+
+  stepSetting(id, delta, min, max, step = 1) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    let val = parseFloat(el.value) || 0;
+    val += delta * step;
+    if (min !== undefined && val < min) val = min;
+    if (max !== undefined && val > max) val = max;
+    el.value = val;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    this.updateSettingsPreview();
+  }
+
+  setBasemap(mode) {
+    const el = document.getElementById('setting-default-basemap');
+    if (el) {
+      el.value = mode;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    this.updateRadioCardStates();
+  }
+
+  setApprovalMode(mode) {
+    const el = document.getElementById('setting-approval-mode');
+    if (el) {
+      el.value = mode;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    this.updateRadioCardStates();
+  }
+
+  setProductivityQuick(val) {
+    const el = document.getElementById('setting-productivity-target');
+    if (el) {
+      el.value = val;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    document.querySelectorAll('.deluxe-quick-chip-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.textContent.includes(String(val)));
+    });
+    this.updateSettingsPreview();
+  }
+
+  updateRadioCardStates() {
+    const basemapVal = document.getElementById('setting-default-basemap')?.value || 'satellite';
+    const cardSat = document.getElementById('card-basemap-satellite');
+    const cardOsm = document.getElementById('card-basemap-osm');
+    if (cardSat) cardSat.classList.toggle('active', basemapVal === 'satellite');
+    if (cardOsm) cardOsm.classList.toggle('active', basemapVal === 'osm');
+
+    const apprVal = document.getElementById('setting-approval-mode')?.value || 'manual';
+    const cardMan = document.getElementById('card-approval-manual');
+    const cardFast = document.getElementById('card-approval-fast_track');
+    if (cardMan) cardMan.classList.toggle('active', apprVal === 'manual');
+    if (cardFast) cardFast.classList.toggle('active', apprVal === 'fast_track');
   }
 
   setupSettingsTabs() {

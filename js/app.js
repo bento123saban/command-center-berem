@@ -151,8 +151,8 @@ class BeremEnterpriseApp {
     // Update GIS Map with complete unified road segments and center marker
     this.map.renderSegments(filteredSegments, this.activeTasks);
 
-    // Update KPIs
-    this.ui.updateKPIs(filteredSegments, filteredLogs);
+    // Update KPIs & Telemetry
+    this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
 
     // Update Charts
     this.charts.update(filteredSegments, filteredLogs, this.activeTeams);
@@ -169,7 +169,11 @@ class BeremEnterpriseApp {
       this.cyclesFilterKeyword,
       this.cyclesSortMode,
       this.cyclesStatusFilter,
-      this.pagination.cycles
+      this.cyclesCurrentPage,
+      (page) => {
+        this.cyclesCurrentPage = page;
+        this.applyFiltersAndRefresh();
+      }
     );
 
     // Update Kanban View
@@ -215,7 +219,38 @@ class BeremEnterpriseApp {
           }
         }, delay);
       });
+    } else if (viewId === 'settings') {
+      this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
+      this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit);
     }
+  }
+
+  setOpsViewMode(mode) {
+    this.ui.setOpsViewMode(mode);
+  }
+
+  setWorklogsViewMode(mode) {
+    this.ui.setWorklogsViewMode(mode);
+  }
+
+  setSettingsViewMode(mode) {
+    this.ui.setSettingsViewMode(mode);
+  }
+
+  stepSetting(id, delta, min, max, step = 1) {
+    this.ui.stepSetting(id, delta, min, max, step);
+  }
+
+  setBasemap(mode) {
+    this.ui.setBasemap(mode);
+  }
+
+  setApprovalMode(mode) {
+    this.ui.setApprovalMode(mode);
+  }
+
+  setProductivityQuick(val) {
+    this.ui.setProductivityQuick(val);
   }
 
   switchView(viewId) {
