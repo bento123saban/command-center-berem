@@ -678,19 +678,19 @@
             </div>
           </div>
 
-          <!-- Sub-Section 1: Papan Alur Kanban -->
+          <!-- Sub-Section 1: Papan Alur Kanban (Tugas Manual Admin) -->
           <div id="ops-section-kanban" class="ops-subview-section active">
             <div class="kanban-board-grid">
-              <!-- Col 1: Pending (Merah) -->
+              <!-- Col 1: Terjadwal (Biru / Cyan) -->
               <div class="kanban-column">
                 <div class="kanban-col-header">
-                  <span class="kanban-col-title text-red">⚠️ Belum Ditugaskan</span>
-                  <span class="badge badge-red font-mono" id="kanban-count-pending">0</span>
+                  <span class="kanban-col-title text-cyan">📅 Terjadwal</span>
+                  <span class="badge badge-cyan font-mono" id="kanban-count-scheduled">0</span>
                 </div>
-                <div class="kanban-cards-list" id="kanban-col-pending"></div>
+                <div class="kanban-cards-list" id="kanban-col-scheduled"></div>
               </div>
 
-              <!-- Col 2: In Progress (Kuning) -->
+              <!-- Col 2: Sedang Dikerjakan (Kuning) -->
               <div class="kanban-column">
                 <div class="kanban-col-header">
                   <span class="kanban-col-title text-yellow">⚡ Sedang Dikerjakan</span>
@@ -699,16 +699,16 @@
                 <div class="kanban-cards-list" id="kanban-col-progress"></div>
               </div>
 
-              <!-- Col 3: Submitted / Waiting Approval -->
+              <!-- Col 3: Menunggu Validasi (Amber / Blink) -->
               <div class="kanban-column">
                 <div class="kanban-col-header">
-                  <span class="kanban-col-title text-yellow">⏳ Menunggu Validasi</span>
-                  <span class="badge badge-yellow blink font-mono" id="kanban-count-submitted">0</span>
+                  <span class="kanban-col-title text-amber">⏳ Menunggu Validasi</span>
+                  <span class="badge badge-amber blink font-mono" id="kanban-count-submitted">0</span>
                 </div>
                 <div class="kanban-cards-list" id="kanban-col-submitted"></div>
               </div>
 
-              <!-- Col 4: Approved / Selesai (Hijau) -->
+              <!-- Col 4: Selesai & Valid (Hijau) -->
               <div class="kanban-column">
                 <div class="kanban-col-header">
                   <span class="kanban-col-title text-green">✓ Selesai & Valid</span>

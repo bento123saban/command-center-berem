@@ -196,8 +196,8 @@ class BeremEnterpriseApp {
       }
     );
 
-    // Update Kanban View
-    this.ui.renderKanbanBoard(filteredSegments, this.activeTasks, (seg) => this.openSegmentModal(seg.id));
+    // Update Kanban View (Tugas Manual Admin Saja)
+    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id));
 
     // Update Daily Work Logs Master View with Smart Filter State, Column Filter/Sort & Pagination
     this.ui.renderMasterWorkLogsView(
@@ -1535,7 +1535,36 @@ class BeremEnterpriseApp {
     this.ui.showToast(`Log penugasan ${task.id} dimuat`, 'success');
   }
 
-  openAssignModal(segmentId) {
+  async updateTaskStatus(taskId, newStatus) {
+    try {
+      const updated = await api.updateTask(taskId, { status: newStatus });
+      if (updated) {
+        let statusLabel = newStatus;
+        if (newStatus === 'in_progress') statusLabel = 'Sedang Dikerjakan';
+        else if (newStatus === 'waiting_approval') statusLabel = 'Menunggu Validasi';
+        else if (newStatus === 'approved') statusLabel = 'Selesai & Valid';
+        else if (newStatus === 'scheduled') statusLabel = 'Terjadwal';
+
+        this.ui.showToast(`Status tugas ${taskId} berhasil diubah ke: ${statusLabel}`, 'success');
+        await this.refreshData();
+      }
+    } catch (e) {
+      this.ui.showToast(`Gagal update status tugas: ${e.message}`, 'error');
+    }
+  }
+
+  async openTaskDetailModal(taskId) {
+    const task = this.activeTasks?.find(t => t.id === taskId) || (await api.getTaskById(taskId));
+    if (!task) return;
+
+    if (task.segmentId) {
+      this.openSegmentModal(task.segmentId);
+    } else {
+      this.ui.showToast(`Tugas ${task.id} (${task.segmentName || 'Ruas'})`, 'info');
+    }
+  }
+
+  openAssignModal(segmentId = null) {
     this.ui.openAssignModal(segmentId);
   }
 

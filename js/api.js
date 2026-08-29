@@ -1052,7 +1052,7 @@ const DEFAULT_INITIAL_DATA = {
       "targetLengthMeter": 288,
       "progressLengthMeter": 150,
       "category": "Bersihkan Lumut",
-      "status": "in_progress",
+      "status": "waiting_approval",
       "priority": "Normal",
       "assignedDate": "2026-08-28",
       "dueDate": "2026-08-30",
@@ -1185,7 +1185,7 @@ const DEFAULT_INITIAL_DATA = {
       "targetLengthMeter": 534,
       "progressLengthMeter": 200,
       "category": "Potong Rumput",
-      "status": "in_progress",
+      "status": "scheduled",
       "priority": "Tinggi",
       "assignedDate": "2026-08-28",
       "dueDate": "2026-08-30",
@@ -1271,7 +1271,7 @@ const DEFAULT_INITIAL_DATA = {
       "targetLengthMeter": 191,
       "progressLengthMeter": 90,
       "category": "Potong Rumput",
-      "status": "in_progress",
+      "status": "scheduled",
       "priority": "Normal",
       "assignedDate": "2026-08-28",
       "dueDate": "2026-08-29",
@@ -2053,6 +2053,11 @@ class BeremEnterpriseAPI {
     return tasks.filter(t => t.segmentId === segmentId);
   }
 
+  async getTaskById(taskId) {
+    const db = await this.getDB();
+    return await this.getFromStore(db, 'tasks', taskId);
+  }
+
   async createTask(taskData) {
     const db = await this.getDB();
     const tasks = await this.getAllFromStore(db, 'tasks');
@@ -2081,7 +2086,7 @@ class BeremEnterpriseAPI {
       targetLengthMeter: Number(taskData.targetLengthMeter) || 100,
       progressLengthMeter: 0,
       category: taskData.category || 'Potong Rumput',
-      status: taskData.status || 'in_progress',
+      status: taskData.status || 'scheduled',
       priority: taskData.priority || 'Normal',
       assignedDate: taskData.assignedDate || this.getTimestamp().split(' ')[0],
       dueDate: taskData.dueDate || this.getTimestamp().split(' ')[0],
@@ -2105,7 +2110,7 @@ class BeremEnterpriseAPI {
         teamId: newTask.teamId,
         assignedTo: newTask.teamName,
         supervisor: newTask.supervisor,
-        status: 'in_progress'
+        status: newTask.status === 'scheduled' ? 'pending' : (newTask.status === 'in_progress' ? 'in_progress' : 'waiting_approval')
       });
     }
 
@@ -2114,6 +2119,37 @@ class BeremEnterpriseAPI {
       this.syncStream.broadcast(newTask.taskType === 'LEADERSHIP_URGENT' ? 'URGENT_HOTSPOT' : 'TASK_ASSIGNED', newTask);
     }
     return newTask;
+  }
+
+  async updateTask(taskId, updates) {
+    const db = await this.getDB();
+    const task = await this.getFromStore(db, 'tasks', taskId);
+    if (!task) return null;
+
+    const updated = { ...task, ...updates, lastUpdated: this.getTimestamp() };
+    if (updates.status === 'approved' || updates.status === 'completed') {
+      updated.completedDate = updated.completedDate || this.getTimestamp().split(' ')[0];
+    }
+    await this.putToStore(db, 'tasks', updated);
+
+    // Update associated segment status if relevant
+    if (updated.segmentId) {
+      if (updated.status === 'approved' || updated.status === 'completed') {
+        await this.updateSegment(updated.segmentId, { status: 'approved' });
+      } else if (updated.status === 'in_progress' || updated.status === 'progress') {
+        await this.updateSegment(updated.segmentId, { status: 'in_progress', assignedTo: updated.teamName });
+      } else if (updated.status === 'waiting_approval' || updated.status === 'submitted') {
+        await this.updateSegment(updated.segmentId, { status: 'waiting_approval' });
+      } else if (updated.status === 'scheduled' || updated.status === 'pending') {
+        await this.updateSegment(updated.segmentId, { status: 'pending', assignedTo: updated.teamName });
+      }
+    }
+
+    await this.addAuditLog("Update Tugas", `Status penugasan [${taskId}] ➔ ${updated.status}`, "Dispatcher");
+    if (this.syncStream) {
+      this.syncStream.broadcast('TASK_UPDATED', updated);
+    }
+    return updated;
   }
 
   getTaskTypeBadge(taskType) {

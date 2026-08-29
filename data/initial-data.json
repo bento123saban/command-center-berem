@@ -108,7 +108,7 @@
       "specialization": "Bahu Jalan & Pembersihan Saluran",
       "status": "active",
       "assignedSegment": "-",
-      "completedKm": 0.0
+      "completedKm": 0
     },
     {
       "id": "TEAM-003",
@@ -120,7 +120,7 @@
       "specialization": "Pemangkasan Ranting & Vegetasi",
       "status": "active",
       "assignedSegment": "-",
-      "completedKm": 0.0
+      "completedKm": 0
     },
     {
       "id": "TEAM-004",
@@ -132,7 +132,7 @@
       "specialization": "Pembersihan Bahu Jalan & Berem",
       "status": "active",
       "assignedSegment": "-",
-      "completedKm": 0.0
+      "completedKm": 0
     }
   ],
   "tasks": [
@@ -145,7 +145,7 @@
       "staRange": "STA 00+000 - STA 00+097",
       "targetLengthMeter": 97,
       "category": "Potong Rumput",
-      "status": "completed",
+      "status": "approved",
       "priority": "Tinggi",
       "assignedDate": "2026-08-25"
     }

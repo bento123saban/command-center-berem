@@ -646,50 +646,120 @@ export class BeremUI {
     }).join('');
   }
 
-  // Render View 3: Spatial Dispatcher Kanban Board
-  renderKanbanBoard(segments, tasks, onCardClick) {
-    const colPending = document.getElementById('kanban-col-pending');
+  // Render View 3: Spatial Dispatcher Kanban Board (Manual Admin Tasks Only)
+  renderKanbanBoard(tasks, onCardClick) {
+    const colScheduled = document.getElementById('kanban-col-scheduled') || document.getElementById('kanban-col-pending');
     const colProgress = document.getElementById('kanban-col-progress');
     const colSubmitted = document.getElementById('kanban-col-submitted');
     const colApproved = document.getElementById('kanban-col-approved');
 
-    if (!colPending || !colProgress || !colSubmitted || !colApproved) return;
+    if (!colScheduled || !colProgress || !colSubmitted || !colApproved) return;
 
-    const cards = { pending: [], progress: [], submitted: [], approved: [] };
+    const cards = { scheduled: [], progress: [], submitted: [], approved: [] };
+    const taskList = Array.isArray(tasks) ? tasks : [];
 
-    segments.forEach(seg => {
-      const categoryBadge = this.getCategoryBadge(seg.category);
-      const cardHTML = `
-        <div class="kanban-task-card" onclick="window.beremApp.openSegmentModal('${seg.id}')">
-          <div class="kanban-card-tag-row">
-            <span class="font-mono text-cyan text-xs font-semibold">${seg.id}</span>
-            ${categoryBadge}
+    taskList.forEach(task => {
+      const typeBadge = this.getTaskTypeBadge(task.taskType);
+      const categoryBadge = this.getCategoryBadge(task.category || 'Potong Rumput');
+      const priorityBadge = task.priority === 'Tinggi' || task.priority === 'Kritis'
+        ? `<span class="badge badge-red font-mono" style="font-size: 0.60rem;">🔥 ${task.priority}</span>`
+        : `<span class="badge badge-slate font-mono" style="font-size: 0.60rem;">${task.priority || 'Normal'}</span>`;
+
+      // Status Action Buttons
+      let actionBtnHTML = '';
+      const st = (task.status || 'scheduled').toLowerCase();
+
+      if (st === 'scheduled' || st === 'pending' || st === 'terjadwal') {
+        actionBtnHTML = `
+          <button type="button" class="btn-kanban-action btn-kanban-start" onclick="event.stopPropagation(); window.beremApp.updateTaskStatus('${task.id}', 'in_progress')" title="Mulai pengerjaan tugas di lapangan">
+            ⚡ Mulai Dikerjakan ➔
+          </button>
+        `;
+      } else if (st === 'in_progress' || st === 'progress' || st === 'sedang_dikerjakan') {
+        actionBtnHTML = `
+          <button type="button" class="btn-kanban-action btn-kanban-submit" onclick="event.stopPropagation(); window.beremApp.updateTaskStatus('${task.id}', 'waiting_approval')" title="Ajukan hasil kerja mandor ke meja validasi">
+            📤 Ajukan Validasi ➔
+          </button>
+        `;
+      } else if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
+        actionBtnHTML = `
+          <button type="button" class="btn-kanban-action btn-kanban-approve" onclick="event.stopPropagation(); window.beremApp.updateTaskStatus('${task.id}', 'approved')" title="Validasi dan setujui hasil pekerjaan">
+            ✓ Setujui & Validasi ➔
+          </button>
+        `;
+      } else {
+        actionBtnHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span class="badge badge-green" style="font-size: 0.62rem; padding: 3px 8px;">✓ Selesai & Valid</span>
+            <button type="button" class="btn-input-accessory" style="padding: 2px 6px; font-size: 0.62rem;" onclick="event.stopPropagation(); window.beremApp.focusSegmentOnMap('${task.segmentId}')" title="Lihat lokasi di peta GIS">📍 GIS</button>
           </div>
-          <div class="kanban-task-title">${seg.name}</div>
-          <div class="kanban-task-sta">${seg.staStart} ➔ ${seg.staEnd}</div>
-          <div class="kanban-task-meta">
-            <span>📏 ${(seg.lengthMeter).toLocaleString('id-ID')} m</span>
-            <span>👥 ${seg.assignedTo || 'Belum Ditugaskan'}</span>
+        `;
+      }
+
+      const cardHTML = `
+        <div class="kanban-task-card" onclick="window.beremApp.openTaskDetailModal('${task.id}')" style="cursor: pointer;">
+          <div class="kanban-card-tag-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <span class="font-mono text-cyan text-xs font-bold">${task.id}</span>
+              ${priorityBadge}
+            </div>
+            ${typeBadge}
+          </div>
+          <div class="kanban-task-title" style="font-size: 0.82rem; font-weight: 700; color: #ffffff; margin-bottom: 4px;">
+            ${task.segmentName || `Ruas ${task.segmentId || '-'}`}
+          </div>
+          <div class="kanban-task-sta" style="font-size: 0.70rem; color: #94a3b8; margin-bottom: 6px;">
+            ${task.staRange || 'STA 00+000 - Selesai'} • ${categoryBadge}
+          </div>
+          <div class="kanban-task-meta" style="font-size: 0.70rem; color: #cbd5e1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px;">
+            <span>👥 <strong>${task.teamName || task.assignedTo || 'Regu Belum Ditugaskan'}</strong></span>
+            <span>📏 ${(task.targetLengthMeter || task.lengthMeter || 0).toLocaleString('id-ID')} m</span>
+            <span>📅 Batas: ${task.dueDate || task.assignedDate || '-'}</span>
+            <span>👨‍💼 ${task.supervisor || 'Pengawas'}</span>
+          </div>
+          <div class="kanban-card-action-bar">
+            ${actionBtnHTML}
           </div>
         </div>
       `;
 
-      if (seg.status === 'approved') cards.approved.push(cardHTML);
-      else if (seg.status === 'waiting_approval') cards.submitted.push(cardHTML);
-      else if (seg.status === 'in_progress' || seg.status === 'progress') cards.progress.push(cardHTML);
-      else cards.pending.push(cardHTML);
+      if (st === 'approved' || st === 'completed' || st === 'selesai') {
+        cards.approved.push(cardHTML);
+      } else if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
+        cards.submitted.push(cardHTML);
+      } else if (st === 'in_progress' || st === 'progress' || st === 'sedang_dikerjakan') {
+        cards.progress.push(cardHTML);
+      } else {
+        cards.scheduled.push(cardHTML);
+      }
     });
 
-    colPending.innerHTML = cards.pending.join('') || '<div class="text-xs text-muted text-center py-4">Kosong</div>';
-    colProgress.innerHTML = cards.progress.join('') || '<div class="text-xs text-muted text-center py-4">Kosong</div>';
-    colSubmitted.innerHTML = cards.submitted.join('') || '<div class="text-xs text-muted text-center py-4">Kosong</div>';
-    colApproved.innerHTML = cards.approved.join('') || '<div class="text-xs text-muted text-center py-4">Kosong</div>';
+    const emptyScheduled = `
+      <div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">
+        Belum ada tugas terjadwal.<br>
+        <button type="button" class="btn-action-primary" style="margin-top: 8px; padding: 4px 10px; font-size: 0.70rem;" onclick="window.beremApp.openAssignModal()">
+          ➕ Buat Penugasan Baru
+        </button>
+      </div>
+    `;
+    const emptyProgress = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas sedang dikerjakan.</div>';
+    const emptySubmitted = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas menunggu validasi.</div>';
+    const emptyApproved = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Belum ada tugas selesai & valid.</div>';
+
+    colScheduled.innerHTML = cards.scheduled.join('') || emptyScheduled;
+    colProgress.innerHTML = cards.progress.join('') || emptyProgress;
+    colSubmitted.innerHTML = cards.submitted.join('') || emptySubmitted;
+    colApproved.innerHTML = cards.approved.join('') || emptyApproved;
 
     // Update Column Badges
-    this.setText('kanban-count-pending', cards.pending.length);
+    this.setText('kanban-count-scheduled', cards.scheduled.length);
+    this.setText('kanban-count-pending', cards.scheduled.length);
     this.setText('kanban-count-progress', cards.progress.length);
     this.setText('kanban-count-submitted', cards.submitted.length);
     this.setText('kanban-count-approved', cards.approved.length);
+
+    // Update Nav Tab Badge
+    this.setText('badge-kanban-count', taskList.length);
   }
 
   // =========================================================================

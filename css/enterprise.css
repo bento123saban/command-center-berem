@@ -1894,6 +1894,71 @@
   padding-top: 6px;
 }
 
+.kanban-card-action-bar {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.btn-kanban-action {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: none;
+}
+
+.btn-kanban-start {
+  background: rgba(14, 165, 233, 0.2);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.btn-kanban-start:hover {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+  transform: translateY(-1px);
+}
+
+.btn-kanban-submit {
+  background: rgba(234, 179, 8, 0.2);
+  color: #facc15;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+}
+.btn-kanban-submit:hover {
+  background: #ca8a04;
+  color: #ffffff;
+  border-color: #ca8a04;
+  transform: translateY(-1px);
+}
+
+.btn-kanban-approve {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+.btn-kanban-approve:hover {
+  background: #059669;
+  color: #ffffff;
+  border-color: #059669;
+  transform: translateY(-1px);
+}
+
+.text-cyan {
+  color: #38bdf8 !important;
+}
+
+.text-amber {
+  color: #fbbf24 !important;
+}
+
 /* ==========================================================================
    INTERACTIVE BEFORE / AFTER SLIDER COMPONENT
    ========================================================================== */
