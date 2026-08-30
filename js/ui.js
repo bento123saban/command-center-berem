@@ -650,90 +650,256 @@ export class BeremUI {
   renderKanbanBoard(tasks, onCardClick) {
     const colScheduled = document.getElementById('kanban-col-scheduled') || document.getElementById('kanban-col-pending');
     const colProgress = document.getElementById('kanban-col-progress');
+    const colOverdue = document.getElementById('kanban-col-overdue');
     const colSubmitted = document.getElementById('kanban-col-submitted');
-    const colApproved = document.getElementById('kanban-col-approved');
 
-    if (!colScheduled || !colProgress || !colSubmitted || !colApproved) return;
+    if (!colScheduled || !colProgress || !colSubmitted) return;
 
-    const cards = { scheduled: [], progress: [], submitted: [], approved: [] };
+    // Groups storage
+    // Scheduled is grouped by Urgency: { kritis: [], tinggi: [], normal: [] }
+    const scheduledGroups = { kritis: [], tinggi: [], normal: [] };
+    // Other columns are grouped by Date: { [dateStr]: [] }
+    const progressGroups = {};
+    const overdueGroups = {};
+    const submittedGroups = {};
+
+    let countScheduled = 0;
+    let countProgress = 0;
+    let countOverdue = 0;
+    let countSubmitted = 0;
+
     const taskList = Array.isArray(tasks) ? tasks : [];
 
-    taskList.forEach(task => {
-      const typeBadge = this.getTaskTypeBadge(task.taskType);
-      const categoryBadge = this.getCategoryBadge(task.category || 'Potong Rumput');
-      const priorityBadge = task.priority === 'Tinggi' || task.priority === 'Kritis'
-        ? `<span class="badge badge-red font-mono" style="font-size: 0.60rem;">🔥 ${task.priority}</span>`
-        : `<span class="badge badge-slate font-mono" style="font-size: 0.60rem;">${task.priority || 'Normal'}</span>`;
+    const sourceTitles = {
+      'LEADERSHIP_URGENT': '🏛️ Arahan Pimpinan',
+      'CITIZEN_REPORT': '📢 Aduan Warga',
+      'EMERGENCY_BKO': '⚡ Tanggap Darurat',
+      'OTHER_SOURCE': '📌 Lainnya',
+      'INTER_AGENCY_REQUEST': '🏢 Lintas Instansi',
+      'CITY_EVENT': '🎪 Event Kota',
+      'ROUTINE_CORRIDOR': '🔄 Siklus Rutin'
+    };
 
-      // Status Action Buttons
-      let actionBtnHTML = '';
-      const st = (task.status || 'scheduled').toLowerCase();
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-      if (st === 'scheduled' || st === 'pending' || st === 'terjadwal') {
-        actionBtnHTML = `
-          <button type="button" class="btn-kanban-action btn-kanban-start" onclick="event.stopPropagation(); window.beremApp.updateTaskStatus('${task.id}', 'in_progress')" title="Mulai pengerjaan tugas di lapangan">
-            ⚡ Mulai Dikerjakan ➔
-          </button>
-        `;
-      } else if (st === 'in_progress' || st === 'progress' || st === 'sedang_dikerjakan') {
-        actionBtnHTML = `
-          <button type="button" class="btn-kanban-action btn-kanban-submit" onclick="event.stopPropagation(); window.beremApp.updateTaskStatus('${task.id}', 'waiting_approval')" title="Ajukan hasil kerja mandor ke meja validasi">
-            📤 Ajukan Validasi ➔
-          </button>
-        `;
-      } else if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
-        actionBtnHTML = `
-          <button type="button" class="btn-kanban-action btn-kanban-approve" onclick="event.stopPropagation(); window.beremApp.updateTaskStatus('${task.id}', 'approved')" title="Validasi dan setujui hasil pekerjaan">
-            ✓ Setujui & Validasi ➔
-          </button>
-        `;
-      } else {
-        actionBtnHTML = `
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span class="badge badge-green" style="font-size: 0.62rem; padding: 3px 8px;">✓ Selesai & Valid</span>
-            <button type="button" class="btn-input-accessory" style="padding: 2px 6px; font-size: 0.62rem;" onclick="event.stopPropagation(); window.beremApp.focusSegmentOnMap('${task.segmentId}')" title="Lihat lokasi di peta GIS">📍 GIS</button>
-          </div>
-        `;
+    // Date formatting helper for group headers
+    const formatGroupDate = (rawDate) => {
+      if (!rawDate || rawDate === 'Tanpa Tanggal') return 'Tanpa Tanggal';
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+
+      const tomorrow = new Date(now);
+      tomorrow.setDate(now.getDate() + 1);
+      const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+
+      const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      let formatted = rawDate;
+      if (rawDate.includes('-')) {
+        const parts = rawDate.split('-');
+        if (parts.length === 3) {
+          const d = parseInt(parts[2], 10);
+          const m = monthsShort[parseInt(parts[1], 10) - 1] || parts[1];
+          formatted = `${d} ${m} ${parts[0]}`;
+        }
       }
 
+      if (rawDate === todayStr) return `Hari Ini (${formatted.split(' ')[0]} ${formatted.split(' ')[1]})`;
+      if (rawDate === yesterdayStr) return `Kemarin (${formatted.split(' ')[0]} ${formatted.split(' ')[1]})`;
+      if (rawDate === tomorrowStr) return `Besok (${formatted.split(' ')[0]} ${formatted.split(' ')[1]})`;
+      return formatted;
+    };
+
+    taskList.forEach(task => {
+      // Ignore completed/approved tasks from active operational Kanban board
+      const st = (task.status || 'scheduled').toLowerCase();
+      if (st === 'approved' || st === 'completed' || st === 'selesai' || st === 'valid') {
+        return;
+      }
+
+      // 1. Urgency Info (Icon & Color for Header)
+      const p = (task.priority || 'Normal').trim();
+      let urgencyIcon = '🟢';
+      let urgencyColor = '#10b981';
+      let urgencyBg = 'rgba(16, 185, 129, 0.15)';
+      let urgencyBorder = 'rgba(16, 185, 129, 0.4)';
+      let urgencyLevel = 'normal';
+
+      if (p.toLowerCase() === 'kritis' || p.toLowerCase() === 'critical' || p.toLowerCase() === 'darurat') {
+        urgencyIcon = '⚠️';
+        urgencyColor = '#ef4444';
+        urgencyBg = 'rgba(239, 68, 68, 0.18)';
+        urgencyBorder = 'rgba(239, 68, 68, 0.45)';
+        urgencyLevel = 'kritis';
+      } else if (p.toLowerCase() === 'tinggi' || p.toLowerCase() === 'high' || p.toLowerCase() === 'urgent') {
+        urgencyIcon = '🔥';
+        urgencyColor = '#f59e0b';
+        urgencyBg = 'rgba(245, 158, 11, 0.18)';
+        urgencyBorder = 'rgba(245, 158, 11, 0.45)';
+        urgencyLevel = 'tinggi';
+      }
+
+      // 2. Road Name
+      const roadName = task.segmentName || (task.segmentId ? `Ruas ${task.segmentId}` : 'Ruas Jalan');
+
+      // 3. Source Name & Distance
+      let sourceName = sourceTitles[task.taskType] || '🎯 Sumber SPK';
+      if (task.taskType === 'OTHER_SOURCE' && task.directiveIssuedBy && task.directiveIssuedBy.trim()) {
+        sourceName = `📌 ${task.directiveIssuedBy.trim()}`;
+      } else if (task.taskType === 'CITIZEN_REPORT' && task.directiveIssuedBy && task.directiveIssuedBy.trim()) {
+        sourceName = `📢 ${task.directiveIssuedBy.trim()}`;
+      }
+      const distM = Number(task.targetLengthMeter || task.lengthMeter) || 0;
+
+      // 4. Supervisor & Formatted Date
+      const teamObj = (window.beremApp?.activeTeams || []).find(t => t.id === task.teamId || t.name === task.teamName);
+      const supervisor = task.supervisor || (teamObj ? (teamObj.supervisor || teamObj.leader || teamObj.name) : (task.teamName || 'Mandor'));
+
+      let rawDate = task.assignedDate || task.dueDate || (task.startTime ? task.startTime.split('T')[0] : '');
+      let dateFormatted = '-';
+      if (rawDate) {
+        if (rawDate.includes('-')) {
+          const parts = rawDate.split('-');
+          if (parts.length === 3) {
+            const d = parseInt(parts[2], 10);
+            const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const m = monthsShort[parseInt(parts[1], 10) - 1] || parts[1];
+            dateFormatted = `${d} ${m}`;
+          } else {
+            dateFormatted = rawDate;
+          }
+        } else {
+          dateFormatted = rawDate;
+        }
+      }
+
+      // 5. Overdue detection
+      const taskDueDate = task.dueDate || (task.assignedDate || '');
+      const isOverdue = (st === 'overdue') || ((st === 'scheduled' || st === 'in_progress' || st === 'pending') && taskDueDate && taskDueDate < todayStr);
+
       const cardHTML = `
-        <div class="kanban-task-card" onclick="window.beremApp.openTaskDetailModal('${task.id}')" style="cursor: pointer;">
-          <div class="kanban-card-tag-row" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <div style="display: flex; align-items: center; gap: 5px;">
-              <span class="font-mono text-cyan text-xs font-bold">${task.id}</span>
-              ${priorityBadge}
+        <div class="kanban-task-card" onclick="window.beremApp.openTaskDetailModal('${task.id}')" style="cursor: pointer; border-left: 3.5px solid ${urgencyColor}; padding: 10px 12px;" title="Klik untuk melihat detail penugasan">
+          <!-- 1. Header: Logo Urgensi (Square) + Nama Ruas Jalan (Warna Urgensi) -->
+          <div class="kanban-card-header" style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <div class="kanban-urgency-square" style="background: ${urgencyBg}; border: 1px solid ${urgencyBorder}; font-size: 0.80rem; box-shadow: 0 0 8px ${urgencyBg};" title="Urgensi: ${task.priority || 'Normal'}">
+              ${urgencyIcon}
             </div>
-            ${typeBadge}
+            <div class="kanban-task-title" style="font-size: 0.84rem; font-weight: 700; color: ${urgencyColor}; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;" title="${roadName}">
+              ${roadName}
+            </div>
           </div>
-          <div class="kanban-task-title" style="font-size: 0.82rem; font-weight: 700; color: #ffffff; margin-bottom: 4px;">
-            ${task.segmentName || `Ruas ${task.segmentId || '-'}`}
+
+          <!-- 2. Sumber & Jarak -->
+          <div class="kanban-card-row-source-dist" style="display: flex; justify-content: space-between; align-items: center; font-size: 0.70rem; margin-bottom: 5px;">
+            <span style="color: #38bdf8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%;" title="${sourceName}">
+              ${sourceName}
+            </span>
+            <span class="font-mono font-bold text-green" style="flex-shrink: 0; font-size: 0.68rem;">
+              📏 ${distM.toLocaleString('id-ID')} m
+            </span>
           </div>
-          <div class="kanban-task-sta" style="font-size: 0.70rem; color: #94a3b8; margin-bottom: 6px;">
-            ${task.staRange || 'STA 00+000 - Selesai'} • ${categoryBadge}
-          </div>
-          <div class="kanban-task-meta" style="font-size: 0.70rem; color: #cbd5e1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 8px;">
-            <span>👥 <strong>${task.teamName || task.assignedTo || 'Regu Belum Ditugaskan'}</strong></span>
-            <span>📏 ${(task.targetLengthMeter || task.lengthMeter || 0).toLocaleString('id-ID')} m</span>
-            <span>📅 Batas: ${task.dueDate || task.assignedDate || '-'}</span>
-            <span>👨‍💼 ${task.supervisor || 'Pengawas'}</span>
-          </div>
-          <div class="kanban-card-action-bar">
-            ${actionBtnHTML}
+
+          <!-- 3. Pengawas & Tanggal -->
+          <div class="kanban-card-row-supervisor-date" style="display: flex; justify-content: space-between; align-items: center; font-size: 0.67rem; color: #94a3b8;">
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%;" title="Pengawas: ${supervisor}">
+              👨‍💼 ${supervisor}
+            </span>
+            <span class="font-mono" style="color: #cbd5e1; flex-shrink: 0;">
+              📅 ${dateFormatted}
+            </span>
           </div>
         </div>
       `;
 
-      if (st === 'approved' || st === 'completed' || st === 'selesai') {
-        cards.approved.push(cardHTML);
-      } else if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
-        cards.submitted.push(cardHTML);
+      // Grouping dispatch
+      const dateKey = rawDate || 'Tanpa Tanggal';
+
+      if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
+        if (!submittedGroups[dateKey]) submittedGroups[dateKey] = [];
+        submittedGroups[dateKey].push(cardHTML);
+        countSubmitted++;
+      } else if (isOverdue) {
+        if (!overdueGroups[dateKey]) overdueGroups[dateKey] = [];
+        overdueGroups[dateKey].push(cardHTML);
+        countOverdue++;
       } else if (st === 'in_progress' || st === 'progress' || st === 'sedang_dikerjakan') {
-        cards.progress.push(cardHTML);
+        if (!progressGroups[dateKey]) progressGroups[dateKey] = [];
+        progressGroups[dateKey].push(cardHTML);
+        countProgress++;
       } else {
-        cards.scheduled.push(cardHTML);
+        scheduledGroups[urgencyLevel].push(cardHTML);
+        countScheduled++;
       }
     });
 
+    // Helper: Render Urgency Groups (for Scheduled column) as Accordions
+    const renderUrgencySection = (title, icon, color, list) => {
+      if (!list || list.length === 0) return '';
+      return `
+        <div class="kanban-group-accordion">
+          <div class="kanban-group-acc-header" onclick="this.closest('.kanban-group-accordion').classList.toggle('collapsed')" role="button" tabindex="0" title="Klik untuk melipat / membuka grup" style="border-left: 3px solid ${color};">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <svg class="acc-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9l6 6 6-6"/>
+              </svg>
+              <span style="font-size: 0.68rem; font-weight: 800; color: ${color}; letter-spacing: 0.4px;">${icon} ${title}</span>
+            </div>
+            <span class="badge font-mono" style="font-size: 0.58rem; padding: 1px 6px; background: ${color}20; color: ${color}; border: 1px solid ${color}40;">${list.length}</span>
+          </div>
+          <div class="kanban-group-acc-body">
+            ${list.join('')}
+          </div>
+        </div>
+      `;
+    };
+
+    // Helper: Render Date Groups (for Overdue, Progress, Submitted columns) as Accordions
+    const renderDateGroupsSection = (groupsMap, themeColor = '#38bdf8') => {
+      const keys = Object.keys(groupsMap);
+      if (keys.length === 0) return '';
+
+      // Sort dates
+      keys.sort((a, b) => {
+        if (a === 'Tanpa Tanggal') return 1;
+        if (b === 'Tanpa Tanggal') return -1;
+        return a.localeCompare(b);
+      });
+
+      return keys.map(dKey => {
+        const cardsList = groupsMap[dKey];
+        const humanLabel = formatGroupDate(dKey);
+        return `
+          <div class="kanban-group-accordion">
+            <div class="kanban-group-acc-header" onclick="this.closest('.kanban-group-accordion').classList.toggle('collapsed')" role="button" tabindex="0" title="Klik untuk melipat / membuka grup" style="border-left: 3px solid ${themeColor};">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <svg class="acc-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 9l6 6 6-6"/>
+                </svg>
+                <span style="font-size: 0.68rem; font-weight: 700; color: #cbd5e1;">📅 ${humanLabel}</span>
+              </div>
+              <span class="badge font-mono" style="font-size: 0.58rem; padding: 1px 6px; background: rgba(255, 255, 255, 0.08); color: #94a3b8;">${cardsList.length}</span>
+            </div>
+            <div class="kanban-group-acc-body">
+              ${cardsList.join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    };
+
+    // Build Column HTMLs
+    const htmlScheduled = [
+      renderUrgencySection('Urgensi Kritis', '🚨', '#ef4444', scheduledGroups.kritis),
+      renderUrgencySection('Prioritas Tinggi', '🔥', '#f59e0b', scheduledGroups.tinggi),
+      renderUrgencySection('Normal', '🟢', '#10b981', scheduledGroups.normal)
+    ].join('');
+
+    const htmlProgress = renderDateGroupsSection(progressGroups, '#eab308');
+    const htmlOverdue = renderDateGroupsSection(overdueGroups, '#ef4444');
+    const htmlSubmitted = renderDateGroupsSection(submittedGroups, '#f59e0b');
+
+    // Empty States
     const emptyScheduled = `
       <div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">
         Belum ada tugas terjadwal.<br>
@@ -743,23 +909,256 @@ export class BeremUI {
       </div>
     `;
     const emptyProgress = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas sedang dikerjakan.</div>';
+    const emptyOverdue = '<div class="text-xs text-center py-6" style="border: 1px dashed rgba(16,185,129,0.25); border-radius: 6px; color: #34d399;">✓ Tidak ada tugas terlewat / overdue.</div>';
     const emptySubmitted = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas menunggu validasi.</div>';
-    const emptyApproved = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Belum ada tugas selesai & valid.</div>';
 
-    colScheduled.innerHTML = cards.scheduled.join('') || emptyScheduled;
-    colProgress.innerHTML = cards.progress.join('') || emptyProgress;
-    colSubmitted.innerHTML = cards.submitted.join('') || emptySubmitted;
-    colApproved.innerHTML = cards.approved.join('') || emptyApproved;
+    colScheduled.innerHTML = htmlScheduled || emptyScheduled;
+    colProgress.innerHTML = htmlProgress || emptyProgress;
+    if (colOverdue) colOverdue.innerHTML = htmlOverdue || emptyOverdue;
+    colSubmitted.innerHTML = htmlSubmitted || emptySubmitted;
 
     // Update Column Badges
-    this.setText('kanban-count-scheduled', cards.scheduled.length);
-    this.setText('kanban-count-pending', cards.scheduled.length);
-    this.setText('kanban-count-progress', cards.progress.length);
-    this.setText('kanban-count-submitted', cards.submitted.length);
-    this.setText('kanban-count-approved', cards.approved.length);
+    this.setText('kanban-count-scheduled', countScheduled);
+    this.setText('kanban-count-pending', countScheduled);
+    this.setText('kanban-count-progress', countProgress);
+    this.setText('kanban-count-overdue', countOverdue);
+    this.setText('kanban-count-submitted', countSubmitted);
 
     // Update Nav Tab Badge
-    this.setText('badge-kanban-count', taskList.length);
+    const totalActiveTasks = countScheduled + countProgress + countOverdue + countSubmitted;
+    this.setText('badge-kanban-count', totalActiveTasks);
+  }
+
+  // =========================================================================
+  // TASK DETAIL SIDE PANEL DRAWER (WIDTH 45%)
+  // =========================================================================
+
+  openTaskDetailSidePanel(task, activeTeams = [], activeSegments = []) {
+    if (!task) return;
+    this.currentSelectedDetailTask = task;
+
+    // Immediately open Drawer & Backdrop
+    const drawer = document.getElementById('side-panel-task-detail');
+    const backdrop = document.getElementById('side-panel-task-backdrop');
+    if (drawer) {
+      drawer.classList.add('active', 'open');
+    }
+    if (backdrop) {
+      backdrop.classList.add('active', 'open');
+    }
+
+    try {
+      const sourceTitles = {
+        'LEADERSHIP_URGENT': '🏛️ Arahan Pimpinan',
+        'CITIZEN_REPORT': '📢 Aduan Warga',
+        'EMERGENCY_BKO': '⚡ Tanggap Darurat',
+        'OTHER_SOURCE': '📌 Lainnya',
+        'INTER_AGENCY_REQUEST': '🏢 Lintas Instansi',
+        'CITY_EVENT': '🎪 Event Kota',
+        'ROUTINE_CORRIDOR': '🔄 Siklus Rutin'
+      };
+
+      // Priority
+      const p = (task.priority || 'Normal').trim();
+      let urgencyIcon = '🟢';
+      let urgencyColor = '#10b981';
+      let urgencyBg = 'rgba(16, 185, 129, 0.15)';
+      let urgencyBorder = 'rgba(16, 185, 129, 0.4)';
+      if (p.toLowerCase() === 'kritis' || p.toLowerCase() === 'critical' || p.toLowerCase() === 'darurat') {
+        urgencyIcon = '⚠️';
+        urgencyColor = '#ef4444';
+        urgencyBg = 'rgba(239, 68, 68, 0.18)';
+        urgencyBorder = 'rgba(239, 68, 68, 0.45)';
+      } else if (p.toLowerCase() === 'tinggi' || p.toLowerCase() === 'high' || p.toLowerCase() === 'urgent') {
+        urgencyIcon = '🔥';
+        urgencyColor = '#f59e0b';
+        urgencyBg = 'rgba(245, 158, 11, 0.18)';
+        urgencyBorder = 'rgba(245, 158, 11, 0.45)';
+      }
+
+      // Status
+      const st = (task.status || 'scheduled').toLowerCase();
+
+      // Populate Fields
+      this.setText('sp-task-id', task.id || 'SPK-XXXX');
+      
+      const iconBox = document.getElementById('sp-task-urgency-icon-box');
+      if (iconBox) {
+        iconBox.innerHTML = urgencyIcon;
+        iconBox.style.background = urgencyBg;
+        iconBox.style.borderColor = urgencyBorder;
+      }
+
+      const stBadgeEl = document.getElementById('sp-task-status-badge');
+      if (stBadgeEl) {
+        if (st === 'in_progress' || st === 'progress' || st === 'sedang_dikerjakan') {
+          stBadgeEl.className = 'badge badge-yellow';
+          stBadgeEl.textContent = 'Sedang Dikerjakan';
+        } else if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
+          stBadgeEl.className = 'badge badge-amber blink';
+          stBadgeEl.textContent = 'Menunggu Validasi';
+        } else if (st === 'approved' || st === 'completed' || st === 'selesai' || st === 'valid') {
+          stBadgeEl.className = 'badge badge-green';
+          stBadgeEl.textContent = 'Selesai & Valid';
+        } else if (st === 'overdue') {
+          stBadgeEl.className = 'badge badge-red';
+          stBadgeEl.textContent = '⚠️ Terlewat / Overdue';
+        } else {
+          stBadgeEl.className = 'badge badge-cyan';
+          stBadgeEl.textContent = 'Terjadwal';
+        }
+      }
+
+      const prioBadgeEl = document.getElementById('sp-task-priority-badge');
+      if (prioBadgeEl) {
+        prioBadgeEl.innerHTML = `${urgencyIcon} ${p}`;
+        prioBadgeEl.style.background = urgencyBg;
+        prioBadgeEl.style.color = urgencyColor;
+        prioBadgeEl.style.border = `1px solid ${urgencyBorder}`;
+      }
+
+      this.setText('sp-task-created-sub', `Diterbitkan pada ${task.assignedDate || task.createdAt || new Date().toISOString().split('T')[0]}`);
+      this.setText('sp-task-road-name', task.segmentName || (task.segmentId ? `Ruas ${task.segmentId}` : 'Ruas Jalan'));
+      this.setText('sp-task-segment-id', task.segmentId || '-');
+      this.setText('sp-task-sta-range', task.staRange || 'STA 00+000 - Selesai');
+      this.setText('sp-task-distance', `${(Number(task.targetLengthMeter || task.lengthMeter) || 0).toLocaleString('id-ID')} m`);
+      this.setText('sp-task-category', task.category || 'Potong Rumput & Perapihan Bahu Jalan');
+
+      // Custom Corridors if any
+      const corridorsWrap = document.getElementById('sp-task-custom-corridors-wrap');
+      const corridorsList = document.getElementById('sp-task-custom-corridors-list');
+      if (corridorsWrap && corridorsList) {
+        if (Array.isArray(task.spatialCorridors) && task.spatialCorridors.length > 0) {
+          corridorsWrap.style.display = 'block';
+          corridorsList.innerHTML = task.spatialCorridors.map((c, i) => `
+            <span style="font-size: 0.70rem; padding: 2px 8px; border-radius: 4px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe;">
+              🛣️ <strong>${c.name || 'Koridor ' + (i+1)}</strong> (${(c.lengthMeter || 0).toLocaleString('id-ID')} m)
+            </span>
+          `).join('');
+        } else {
+          corridorsWrap.style.display = 'none';
+          corridorsList.innerHTML = '';
+        }
+      }
+
+      // Source Info
+      let sourceLabel = sourceTitles[task.taskType] || '🎯 Sumber SPK';
+      if (task.taskType === 'OTHER_SOURCE' && task.directiveIssuedBy && task.directiveIssuedBy.trim()) {
+        sourceLabel = `📌 ${task.directiveIssuedBy.trim()}`;
+      } else if (task.taskType === 'CITIZEN_REPORT' && task.directiveIssuedBy && task.directiveIssuedBy.trim()) {
+        sourceLabel = `📢 ${task.directiveIssuedBy.trim()}`;
+      }
+      this.setText('sp-task-type-label', sourceLabel);
+      this.setText('sp-task-issuer', task.directiveIssuedBy || 'Admin Pusat Berem');
+      this.setText('sp-task-ref-no', task.referenceNumber || task.citizenReportId || task.refNo || '-');
+      this.setText('sp-task-instructions', task.instructions || task.notes || 'Pembersihan dan pemotongan rumput berkala di sepanjang koridor.');
+
+      // Team & Supervisor Info
+      const teamsArr = Array.isArray(activeTeams) ? activeTeams : [];
+      const teamObj = teamsArr.find(t => String(t.id) === String(task.teamId) || t.name === task.teamName);
+      this.setText('sp-task-team-name', task.teamName || (teamObj ? teamObj.name : 'Regu Belum Ditugaskan'));
+      this.setText('sp-task-supervisor', task.supervisor || (teamObj ? (teamObj.supervisor || teamObj.leader || teamObj.name) : 'Mandor Lapangan'));
+      this.setText('sp-task-personnel-count', `${teamObj ? (teamObj.personnelCount || (teamObj.personnel && teamObj.personnel.length) || 6) : 6} Personel`);
+      this.setText('sp-task-vehicle', teamObj ? (teamObj.vehicle || teamObj.fleetNo || 'Pick-Up Operasional') : 'Pick-Up Operasional');
+
+      // Timeline
+      this.setText('sp-task-assigned-date', task.assignedDate || '-');
+      this.setText('sp-task-due-date', task.dueDate || task.assignedDate || '-');
+      this.setText('sp-task-start-time', task.startTime ? task.startTime.replace('T', ' ') : '-');
+      this.setText('sp-task-end-time', task.endTime ? task.endTime.replace('T', ' ') : '-');
+    } catch (err) {
+      console.warn('Error populating side panel details:', err);
+    }
+
+    // Render / Update Leaflet Mini Map in Drawer
+    setTimeout(() => {
+      this.initOrUpdateTaskDetailMiniMap(task, activeSegments);
+    }, 150);
+  }
+
+  closeTaskDetailSidePanel() {
+    const drawer = document.getElementById('side-panel-task-detail');
+    const backdrop = document.getElementById('side-panel-task-backdrop');
+    if (drawer) drawer.classList.remove('active', 'open');
+    if (backdrop) backdrop.classList.remove('active', 'open');
+  }
+
+  initOrUpdateTaskDetailMiniMap(task, activeSegments = []) {
+    const container = document.getElementById('sp-task-mini-map');
+    if (!container || typeof L === 'undefined') return;
+
+    try {
+      if (container._leaflet_id && !this.taskDetailMiniMap) {
+        container._leaflet_id = null;
+        container.innerHTML = '';
+      }
+
+      if (!this.taskDetailMiniMap) {
+        this.taskDetailMiniMap = L.map('sp-task-mini-map', {
+          zoomControl: false,
+          attributionControl: false,
+          dragging: true,
+          scrollWheelZoom: true
+        }).setView([-3.695, 128.181], 14);
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          maxZoom: 19
+        }).addTo(this.taskDetailMiniMap);
+
+        this.taskDetailMiniMapLayer = L.layerGroup().addTo(this.taskDetailMiniMap);
+      } else {
+        this.taskDetailMiniMap.invalidateSize();
+        if (this.taskDetailMiniMapLayer) {
+          this.taskDetailMiniMapLayer.clearLayers();
+        }
+      }
+
+      // Draw segment or custom corridors polyline
+      const bounds = L.latLngBounds();
+      let hasCoords = false;
+
+      // Check custom corridors
+      if (Array.isArray(task.spatialCorridors) && task.spatialCorridors.length > 0) {
+        task.spatialCorridors.forEach(c => {
+          if (Array.isArray(c.coordinates) && c.coordinates.length >= 2) {
+            const latLngs = c.coordinates.map(pt => [pt.lat || pt[0], pt.lng || pt[1]]);
+            const polyline = L.polyline(latLngs, {
+              color: c.color || '#38bdf8',
+              weight: 5,
+              opacity: 0.95
+            }).addTo(this.taskDetailMiniMapLayer);
+            polyline.bindTooltip(c.name || 'Koridor', { permanent: false });
+            latLngs.forEach(ll => bounds.extend(ll));
+            hasCoords = true;
+          }
+        });
+      }
+
+      // If not custom, look up segment in activeSegments
+      const segArr = Array.isArray(activeSegments) ? activeSegments : [];
+      if (!hasCoords && task.segmentId) {
+        const seg = segArr.find(s => String(s.id) === String(task.segmentId));
+        if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2) {
+          const latLngs = seg.coordinates.map(pt => [pt.lat || pt[0], pt.lng || pt[1]]);
+          const polyline = L.polyline(latLngs, {
+            color: '#38bdf8',
+            weight: 5,
+            opacity: 0.95
+          }).addTo(this.taskDetailMiniMapLayer);
+          polyline.bindTooltip(seg.name || 'Ruas Jalan', { permanent: false });
+          latLngs.forEach(ll => bounds.extend(ll));
+          hasCoords = true;
+        }
+      }
+
+      if (hasCoords && bounds.isValid()) {
+        this.taskDetailMiniMap.fitBounds(bounds, { padding: [20, 20], maxZoom: 16 });
+      } else {
+        this.taskDetailMiniMap.setView([-3.695, 128.181], 13);
+      }
+    } catch (err) {
+      console.warn('Mini map init error in task side panel:', err);
+    }
   }
 
   // =========================================================================
@@ -2110,21 +2509,15 @@ export class BeremUI {
     this.assignAvailableSegments = segments || [];
     this.assignAvailableTeams = teams || [];
 
-    // State initialization
+    // State initialization: DO NOT select any segment or team by default
     if (preselectedSegmentId) {
       this.assignSelectedSegmentIds = new Set([preselectedSegmentId]);
-    } else if (this.assignAvailableSegments.length > 0) {
-      this.assignSelectedSegmentIds = new Set([this.assignAvailableSegments[0].id]);
     } else {
       this.assignSelectedSegmentIds = new Set();
     }
 
-    // Default select first team
-    if (this.assignAvailableTeams.length > 0) {
-      this.assignSelectedTeamIds = new Set([this.assignAvailableTeams[0].id]);
-    } else {
-      this.assignSelectedTeamIds = new Set();
-    }
+    // Default select NO team (let user explicitly select)
+    this.assignSelectedTeamIds = new Set();
 
     // Default select all 3 categories
     this.assignSelectedCategories = new Set(['Potong Rumput', 'Cabut Rumput', 'Bersihkan Lumut']);
@@ -2283,12 +2676,7 @@ export class BeremUI {
         e.preventDefault();
         const teamId = card.getAttribute('data-team-id');
         if (this.assignSelectedTeamIds.has(teamId)) {
-          if (this.assignSelectedTeamIds.size > 1) {
-            this.assignSelectedTeamIds.delete(teamId);
-          } else {
-            this.showToast('Minimal harus ada 1 regu pelaksana terpilih!', 'warning');
-            return;
-          }
+          this.assignSelectedTeamIds.delete(teamId);
         } else {
           this.assignSelectedTeamIds.add(teamId);
         }

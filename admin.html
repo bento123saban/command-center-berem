@@ -763,7 +763,7 @@
           <!-- Sub-Section 1: Papan Alur Kanban (Tugas Manual Admin) -->
           <div id="ops-section-kanban" class="ops-subview-section active">
             <div class="kanban-board-grid">
-              <!-- Col 1: Terjadwal (Biru / Cyan) -->
+              <!-- Col 1: Terjadwal (Biru / Cyan) - Dikelompokkan Menurut Urgensi -->
               <div class="kanban-column">
                 <div class="kanban-col-header">
                   <span class="kanban-col-title text-cyan">📅 Terjadwal</span>
@@ -772,7 +772,7 @@
                 <div class="kanban-cards-list" id="kanban-col-scheduled"></div>
               </div>
 
-              <!-- Col 2: Sedang Dikerjakan (Kuning) -->
+              <!-- Col 2: Sedang Dikerjakan (Kuning) - Dikelompokkan Menurut Tanggal -->
               <div class="kanban-column">
                 <div class="kanban-col-header">
                   <span class="kanban-col-title text-yellow">⚡ Sedang Dikerjakan</span>
@@ -781,22 +781,22 @@
                 <div class="kanban-cards-list" id="kanban-col-progress"></div>
               </div>
 
-              <!-- Col 3: Menunggu Validasi (Amber / Blink) -->
+              <!-- Col 3: Terlewat / Overdue (Merah) - Dikelompokkan Menurut Tanggal -->
+              <div class="kanban-column">
+                <div class="kanban-col-header" style="border-bottom: 1px solid rgba(239, 68, 68, 0.3);">
+                  <span class="kanban-col-title text-red">⚠️ Terlewat / Overdue</span>
+                  <span class="badge badge-red font-mono" id="kanban-count-overdue">0</span>
+                </div>
+                <div class="kanban-cards-list" id="kanban-col-overdue"></div>
+              </div>
+
+              <!-- Col 4: Menunggu Validasi (Amber / Blink) - Dikelompokkan Menurut Tanggal -->
               <div class="kanban-column">
                 <div class="kanban-col-header">
                   <span class="kanban-col-title text-amber">⏳ Menunggu Validasi</span>
                   <span class="badge badge-amber blink font-mono" id="kanban-count-submitted">0</span>
                 </div>
                 <div class="kanban-cards-list" id="kanban-col-submitted"></div>
-              </div>
-
-              <!-- Col 4: Selesai & Valid (Hijau) -->
-              <div class="kanban-column">
-                <div class="kanban-col-header">
-                  <span class="kanban-col-title text-green">✓ Selesai & Valid</span>
-                  <span class="badge badge-green font-mono" id="kanban-count-approved">0</span>
-                </div>
-                <div class="kanban-cards-list" id="kanban-col-approved"></div>
               </div>
             </div>
           </div>
@@ -2377,12 +2377,12 @@
                 <span class="source-check-badge">✓</span>
               </label>
 
-              <!-- 4. Mitigasi Cuaca Ekstrem -->
-              <label class="source-radio-card source-weather" id="card-source-weather" title="Mitigasi Pembersihan Saluran & Bahu Pasca Hujan Lebat">
-                <input type="radio" name="assign-task-type" value="WEATHER_MITIGATION" style="display: none;">
+              <!-- 4. Sumber Lainnya -->
+              <label class="source-radio-card source-other" id="card-source-other" title="Sumber Disposisi Khusus atau Lainnya">
+                <input type="radio" name="assign-task-type" value="OTHER_SOURCE" style="display: none;">
                 <div class="source-radio-card-body">
-                  <span class="source-radio-card-icon">🌦️</span>
-                  <span class="source-radio-card-title" style="color: #22d3ee;">Mitigasi Cuaca</span>
+                  <span class="source-radio-card-icon">📌</span>
+                  <span class="source-radio-card-title" style="color: #22d3ee;">Lainnya</span>
                 </div>
                 <span class="source-check-badge">✓</span>
               </label>
@@ -3313,7 +3313,214 @@
   </div>
 
   <!-- =========================================================================
-       MODAL: ENTERPRISE SYSTEM SETTINGS CENTER (SUPER ADVANCE & ROBUST)
+       MODAL: KONFIRMASI PENERBITAN SURAT PERINTAH KERJA (SPK)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-confirm-assign-spk" style="z-index: 100000;">
+    <div class="modal-content-card" style="max-width: 540px; border: 1.5px solid rgba(56, 189, 248, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 25px rgba(56, 189, 248, 0.25);">
+      <div class="modal-header" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(15, 23, 42, 0.98)); border-bottom: 1px solid rgba(56, 189, 248, 0.35); padding: 14px 20px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="font-size: 1.6rem;">📋</div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Konfirmasi Penerbitan SPK</h3>
+            <span class="badge badge-amber font-mono" style="font-size: 0.60rem; padding: 1px 6px;">Verifikasi Operasional Sebelum Terbit</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-confirm-assign-spk" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="font-size: 0.80rem; color: #cbd5e1; line-height: 1.4;">
+          Mohon periksa kembali rincian penugasan berikut sebelum SPK resmi diterbitkan dan didisposisikan ke regu lapangan:
+        </div>
+
+        <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 0.74rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
+            <span style="color: #94a3b8;">Tingkat Urgensi:</span>
+            <span id="confirm-spk-priority" class="font-bold">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
+            <span style="color: #94a3b8;">Sumber Penugasan:</span>
+            <span id="confirm-spk-source" class="font-bold text-cyan">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
+            <span style="color: #94a3b8;">Target Koridor / Ruas:</span>
+            <span id="confirm-spk-targets" class="font-bold text-white font-mono">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
+            <span style="color: #94a3b8;">Total Jarak Penanganan:</span>
+            <span id="confirm-spk-distance" class="font-bold text-green font-mono">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
+            <span style="color: #94a3b8;">Kategori Pekerjaan:</span>
+            <span id="confirm-spk-categories" class="font-bold text-emerald">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
+            <span style="color: #94a3b8;">Regu Pelaksana:</span>
+            <span id="confirm-spk-teams" class="font-bold text-cyan">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <span style="color: #94a3b8;">Target Penyelesaian:</span>
+            <span id="confirm-spk-eta" class="font-bold text-amber font-mono">-</span>
+          </div>
+        </div>
+
+        <div style="font-size: 0.72rem; color: #94a3b8; line-height: 1.35; padding: 8px 10px; background: rgba(245, 158, 11, 0.08); border: 1px dashed rgba(245, 158, 11, 0.35); border-radius: 6px;">
+          ⚡ <em>Setelah diterbitkan, SPK akan langsung berstatus <strong>In Progress</strong> dan tersinkronisasi ke portal petugas lapangan.</em>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.98); border-top: 1px solid rgba(255, 255, 255, 0.1);">
+        <button type="button" class="btn-clear-all-chips" data-close-modal="modal-confirm-assign-spk" style="padding: 8px 16px;">
+          ✕ Periksa Ulang
+        </button>
+        <button type="button" class="btn-action-primary" id="btn-confirm-execute-spk" style="padding: 8px 20px; font-weight: 700; font-size: 0.80rem; display: flex; align-items: center; gap: 6px;">
+          🚀 Ya, Terbitkan SPK Sekarang
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       SIDE PANEL DRAWER: DETAIL PENUGASAN (WIDTH 45%)
+       ========================================================================= -->
+  <div id="side-panel-task-backdrop" class="task-detail-backdrop" onclick="window.beremApp.closeTaskDetailSidePanel()"></div>
+  <aside id="side-panel-task-detail" class="task-detail-side-panel" aria-label="Detail Penugasan">
+    <!-- Drawer Header -->
+    <div class="side-panel-header">
+      <div class="side-panel-header-left">
+        <div class="side-panel-icon" id="sp-task-urgency-icon-box">📋</div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <h3 class="side-panel-title font-mono" id="sp-task-id">SPK-XXXX</h3>
+            <span class="badge" id="sp-task-status-badge">Terjadwal</span>
+            <span class="badge" id="sp-task-priority-badge">🔥 Tinggi</span>
+          </div>
+          <p class="side-panel-subtitle" id="sp-task-created-sub">Diterbitkan pada 30 Agustus 2026</p>
+        </div>
+      </div>
+      <button type="button" class="side-panel-close-btn" onclick="window.beremApp.closeTaskDetailSidePanel()" title="Tutup Panel (Esc)">
+        ✕
+      </button>
+    </div>
+
+    <!-- Drawer Content (Scrollable) -->
+    <div class="side-panel-content">
+      <!-- Section 1: Lokasi & Ruas Jalan -->
+      <div class="side-panel-card-section">
+        <div class="sp-section-title">📍 Ruas Jalan & Koridor Target</div>
+        <div class="sp-road-title" id="sp-task-road-name">Ruas Jalan</div>
+        <div class="sp-meta-grid">
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">ID Ruas:</span>
+            <span class="sp-meta-value font-mono text-cyan" id="sp-task-segment-id">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Rentang STA:</span>
+            <span class="sp-meta-value font-mono" id="sp-task-sta-range">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Target Jarak:</span>
+            <span class="sp-meta-value font-mono font-bold text-green" id="sp-task-distance">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Kategori:</span>
+            <span class="sp-meta-value" id="sp-task-category">-</span>
+          </div>
+        </div>
+
+        <!-- Custom Spatial Corridors Preview if any -->
+        <div id="sp-task-custom-corridors-wrap" style="display: none; margin-top: 10px;">
+          <div class="text-xs text-muted" style="margin-bottom: 4px; font-weight: 700;">Koridor Spasial Terintegrasi:</div>
+          <div id="sp-task-custom-corridors-list" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+        </div>
+
+        <!-- Mini GIS Map Preview Container -->
+        <div id="sp-task-mini-map" class="sp-mini-map-container" style="height: 180px; width: 100%; border-radius: 6px; margin-top: 12px; border: 1px solid rgba(56,189,248,0.25); position: relative; background: #0b1121;"></div>
+      </div>
+
+      <!-- Section 2: Sumber Penugasan & Legalitas -->
+      <div class="side-panel-card-section">
+        <div class="sp-section-title">🏛️ Sumber Penugasan & Legalitas</div>
+        <div class="sp-meta-grid">
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Tipe Sumber:</span>
+            <span class="sp-meta-value text-cyan font-bold" id="sp-task-type-label">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Diterbitkan Oleh / Asal:</span>
+            <span class="sp-meta-value" id="sp-task-issuer">-</span>
+          </div>
+          <div class="sp-meta-item" style="grid-column: span 2;">
+            <span class="sp-meta-label">Nomor Surat / Referensi:</span>
+            <span class="sp-meta-value font-mono" id="sp-task-ref-no">-</span>
+          </div>
+        </div>
+        <div style="margin-top: 10px;">
+          <span class="sp-meta-label">Instruksi Khusus:</span>
+          <p class="sp-instructions-box" id="sp-task-instructions">-</p>
+        </div>
+      </div>
+
+      <!-- Section 3: Regu Pelaksana & Armada -->
+      <div class="side-panel-card-section">
+        <div class="sp-section-title">👥 Regu Pelaksana & Armada</div>
+        <div class="sp-meta-grid">
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Regu Pelaksana:</span>
+            <span class="sp-meta-value font-bold text-yellow" id="sp-task-team-name">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Pengawas / Mandor:</span>
+            <span class="sp-meta-value" id="sp-task-supervisor">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Jumlah Personel:</span>
+            <span class="sp-meta-value font-mono" id="sp-task-personnel-count">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Kendaraan Operasional:</span>
+            <span class="sp-meta-value" id="sp-task-vehicle">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 4: Timeline & Jadwal Operasional -->
+      <div class="side-panel-card-section">
+        <div class="sp-section-title">⏱️ Jadwal & Batas Waktu (Timeline)</div>
+        <div class="sp-meta-grid">
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Tanggal Ditugaskan:</span>
+            <span class="sp-meta-value font-mono" id="sp-task-assigned-date">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Batas Waktu (Due Date):</span>
+            <span class="sp-meta-value font-mono text-red" id="sp-task-due-date">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Waktu Mulai:</span>
+            <span class="sp-meta-value font-mono" id="sp-task-start-time">-</span>
+          </div>
+          <div class="sp-meta-item">
+            <span class="sp-meta-label">Waktu Selesai:</span>
+            <span class="sp-meta-value font-mono" id="sp-task-end-time">-</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Drawer Footer Actions -->
+    <div class="side-panel-footer">
+      <button type="button" class="btn-action-primary" id="btn-sp-focus-map" onclick="window.beremApp.focusTaskOnMap()" style="flex: 1; padding: 8px 14px; font-size: 0.78rem; display: flex; align-items: center; justify-content: center; gap: 6px;">
+        📍 Lihat di Peta GIS
+      </button>
+      <button type="button" class="btn-input-accessory" onclick="window.beremApp.closeTaskDetailSidePanel()" style="padding: 8px 16px; font-size: 0.78rem;">
+        Tutup
+      </button>
+    </div>
+  </aside>
 
 
   <!-- Leaflet JS (with CDN fallback) -->
