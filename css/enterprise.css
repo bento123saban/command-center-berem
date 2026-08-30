@@ -3093,24 +3093,45 @@
 }
 
 .btn-input-accessory {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: rgba(56, 189, 248, 0.2);
-  border: 1px solid rgba(56, 189, 248, 0.4);
-  border-radius: 4px;
-  color: #38bdf8;
-  font-size: 0.64rem;
-  font-weight: 700;
-  padding: 2px 7px;
+  position: static;
+  transform: none;
+  background: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 4px 8px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   transition: all 0.15s ease;
+  box-sizing: border-box;
+  user-select: none;
 }
 
 .btn-input-accessory:hover {
-  background: rgba(56, 189, 248, 0.4);
-  color: #ffffff;
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+/* Floating accessory button positioned specifically inside input wrappers */
+.adv-input-wrap .btn-input-accessory,
+.form-input-addon-btn {
+  position: absolute !important;
+  right: 6px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  background: rgba(56, 189, 248, 0.2) !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  border-radius: 4px !important;
+  color: #38bdf8 !important;
+  font-size: 0.64rem !important;
+  font-weight: 700 !important;
+  padding: 2px 7px !important;
 }
 
 /* Map Toolbar & Search Autocomplete */
@@ -5824,57 +5845,321 @@
   margin-bottom: 8px !important;
 }
 
-/* 1. Task Type Radio Cards */
-.task-type-grid {
+/* 1. Big High-Contrast Priority Hero Cards (Top of Modal) */
+.priority-hero-grid {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
-  gap: 10px !important;
+  gap: 12px !important;
   width: 100% !important;
+  box-sizing: border-box !important;
 }
 
-.task-type-radio-card {
+.priority-hero-card {
   cursor: pointer !important;
-  background: rgba(30, 41, 59, 0.5) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 8px !important;
-  padding: 12px 8px !important;
+  background: rgba(15, 23, 42, 0.75) !important;
+  border: 2px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 10px !important;
+  padding: 14px 10px !important;
   text-align: center !important;
-  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
   user-select: none !important;
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
   justify-content: center !important;
+  position: relative !important;
+  box-sizing: border-box !important;
 }
 
-.task-type-radio-card:hover {
-  border-color: rgba(56, 189, 248, 0.45) !important;
-  background: rgba(30, 41, 59, 0.8) !important;
+.priority-hero-card:hover {
   transform: translateY(-2px) !important;
 }
 
-.task-type-radio-card.active,
-.task-type-radio-card:has(input:checked) {
-  background: rgba(14, 165, 233, 0.16) !important;
-  border-color: #38bdf8 !important;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.3) !important;
+/* 1a. Normal Priority (Emerald Theme) */
+.priority-hero-card.prio-hero-normal {
+  border-color: rgba(16, 185, 129, 0.3) !important;
+}
+.priority-hero-card.prio-hero-normal:hover {
+  border-color: rgba(16, 185, 129, 0.7) !important;
+  background: rgba(16, 185, 129, 0.1) !important;
+}
+.priority-hero-card.prio-hero-normal.active,
+.priority-hero-card.prio-hero-normal:has(input:checked) {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(5, 150, 105, 0.12) 100%) !important;
+  border-color: #10b981 !important;
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.45), inset 0 0 12px rgba(16, 185, 129, 0.2) !important;
 }
 
-.task-type-icon {
-  font-size: 1.35rem !important;
-  margin-bottom: 4px !important;
+/* 1b. Tinggi Priority (Amber-Orange Theme) */
+.priority-hero-card.prio-hero-tinggi {
+  border-color: rgba(245, 158, 11, 0.3) !important;
+}
+.priority-hero-card.prio-hero-tinggi:hover {
+  border-color: rgba(245, 158, 11, 0.7) !important;
+  background: rgba(245, 158, 11, 0.1) !important;
+}
+.priority-hero-card.prio-hero-tinggi.active,
+.priority-hero-card.prio-hero-tinggi:has(input:checked) {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.28) 0%, rgba(217, 119, 6, 0.12) 100%) !important;
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.45), inset 0 0 12px rgba(245, 158, 11, 0.2) !important;
+}
+
+/* 1c. Kritis Priority (Crimson Red Pulsing Theme) */
+.priority-hero-card.prio-hero-kritis {
+  border-color: rgba(239, 68, 68, 0.3) !important;
+}
+.priority-hero-card.prio-hero-kritis:hover {
+  border-color: rgba(239, 68, 68, 0.7) !important;
+  background: rgba(239, 68, 68, 0.12) !important;
+}
+.priority-hero-card.prio-hero-kritis.active,
+.priority-hero-card.prio-hero-kritis:has(input:checked) {
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.32) 0%, rgba(185, 28, 28, 0.16) 100%) !important;
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 26px rgba(239, 68, 68, 0.6), inset 0 0 14px rgba(239, 68, 68, 0.25) !important;
+}
+
+.priority-hero-icon {
+  font-size: 1.65rem !important;
+  margin-bottom: 6px !important;
   line-height: 1 !important;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5)) !important;
 }
 
-.task-type-name {
-  font-size: 0.76rem !important;
-  font-weight: 700 !important;
+.priority-hero-name {
+  font-size: 0.88rem !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  letter-spacing: 0.2px !important;
   margin-bottom: 2px !important;
 }
 
-.task-type-desc {
-  font-size: 0.64rem !important;
+.priority-hero-desc {
+  font-size: 0.65rem !important;
   color: #94a3b8 !important;
+  line-height: 1.2 !important;
+}
+
+.priority-hero-badge {
+  display: inline-block !important;
+  font-size: 0.58rem !important;
+  font-weight: 800 !important;
+  padding: 2px 8px !important;
+  border-radius: 4px !important;
+  margin-top: 6px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.5px !important;
+}
+
+.prio-hero-normal .priority-hero-badge {
+  background: rgba(16, 185, 129, 0.2) !important;
+  color: #34d399 !important;
+  border: 1px solid rgba(16, 185, 129, 0.45) !important;
+}
+.prio-hero-tinggi .priority-hero-badge {
+  background: rgba(245, 158, 11, 0.2) !important;
+  color: #fbbf24 !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+}
+.prio-hero-kritis .priority-hero-badge {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #f87171 !important;
+  border: 1px solid rgba(239, 68, 68, 0.5) !important;
+}
+
+/* 1d. Compact Sumber Penugasan Radio Cards (6 Domain Sources - No Sub-descriptions) */
+.source-select-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 680px) {
+  .source-select-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+.source-radio-card {
+  background: rgba(30, 41, 59, 0.5) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 6px !important;
+  padding: 8px 10px !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  transition: all 0.18s ease !important;
+  user-select: none !important;
+  box-sizing: border-box !important;
+}
+
+.source-radio-card:hover {
+  border-color: rgba(255, 255, 255, 0.25) !important;
+  background: rgba(30, 41, 59, 0.8) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* 1. Arahan Pimpinan (Red) */
+.source-radio-card.source-urgent:hover {
+  border-color: rgba(239, 68, 68, 0.5) !important;
+}
+.source-radio-card.source-urgent.active,
+.source-radio-card.source-urgent:has(input:checked) {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: #ef4444 !important;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.25) !important;
+}
+
+/* 2. Aduan Masyarakat (Sky Blue) */
+.source-radio-card.source-citizen:hover {
+  border-color: rgba(14, 165, 233, 0.5) !important;
+}
+.source-radio-card.source-citizen.active,
+.source-radio-card.source-citizen:has(input:checked) {
+  background: rgba(14, 165, 233, 0.16) !important;
+  border-color: #0ea5e9 !important;
+  box-shadow: 0 0 10px rgba(14, 165, 233, 0.25) !important;
+}
+
+/* 3. Tanggap Darurat & BKO (Purple) */
+.source-radio-card.source-bko:hover {
+  border-color: rgba(168, 85, 247, 0.5) !important;
+}
+.source-radio-card.source-bko.active,
+.source-radio-card.source-bko:has(input:checked) {
+  background: rgba(168, 85, 247, 0.16) !important;
+  border-color: #a855f7 !important;
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.25) !important;
+}
+
+/* 4. Mitigasi Cuaca Ekstrem (Teal) */
+.source-radio-card.source-weather:hover {
+  border-color: rgba(6, 182, 212, 0.5) !important;
+}
+.source-radio-card.source-weather.active,
+.source-radio-card.source-weather:has(input:checked) {
+  background: rgba(6, 182, 212, 0.16) !important;
+  border-color: #06b6d4 !important;
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.25) !important;
+}
+
+/* 5. Permohonan Lintas Instansi (Blue) */
+.source-radio-card.source-agency:hover {
+  border-color: rgba(59, 130, 246, 0.5) !important;
+}
+.source-radio-card.source-agency.active,
+.source-radio-card.source-agency:has(input:checked) {
+  background: rgba(59, 130, 246, 0.16) !important;
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.25) !important;
+}
+
+/* 6. Agenda & Event Kota (Indigo) */
+.source-radio-card.source-event:hover {
+  border-color: rgba(99, 102, 241, 0.5) !important;
+}
+.source-radio-card.source-event.active,
+.source-radio-card.source-event:has(input:checked) {
+  background: rgba(99, 102, 241, 0.16) !important;
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 10px rgba(99, 102, 241, 0.25) !important;
+}
+
+.source-radio-card-body {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
+}
+
+.source-radio-card-icon {
+  font-size: 1.05rem !important;
+  flex-shrink: 0 !important;
+}
+
+.source-radio-card-title {
+  font-size: 0.73rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.source-radio-card .source-check-badge {
+  width: 15px !important;
+  height: 15px !important;
+  border-radius: 50% !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 0.58rem !important;
+  font-weight: 800 !important;
+  color: transparent !important;
+  background: rgba(255, 255, 255, 0.05) !important;
+  flex-shrink: 0 !important;
+  transition: all 0.2s ease !important;
+}
+
+.source-radio-card:has(input:checked) .source-check-badge,
+.source-radio-card.active .source-check-badge {
+  color: #ffffff !important;
+}
+
+.source-radio-card.source-routine:has(input:checked) .source-check-badge,
+.source-radio-card.source-routine.active .source-check-badge {
+  background: #10b981 !important;
+  border-color: #10b981 !important;
+}
+
+.source-radio-card.source-urgent:has(input:checked) .source-check-badge,
+.source-radio-card.source-urgent.active .source-check-badge {
+  background: #ef4444 !important;
+  border-color: #ef4444 !important;
+}
+
+.source-radio-card.source-citizen:has(input:checked) .source-check-badge,
+.source-radio-card.source-citizen.active .source-check-badge {
+  background: #0ea5e9 !important;
+  border-color: #0ea5e9 !important;
+}
+
+.source-radio-card.source-bko:has(input:checked) .source-check-badge,
+.source-radio-card.source-bko.active .source-check-badge {
+  background: #a855f7 !important;
+  border-color: #a855f7 !important;
+}
+
+.source-radio-card.source-weather:has(input:checked) .source-check-badge,
+.source-radio-card.source-weather.active .source-check-badge {
+  background: #06b6d4 !important;
+  border-color: #06b6d4 !important;
+}
+
+.source-radio-card.source-agency:has(input:checked) .source-check-badge,
+.source-radio-card.source-agency.active .source-check-badge {
+  background: #3b82f6 !important;
+  border-color: #3b82f6 !important;
+}
+
+.source-radio-card.source-event:has(input:checked) .source-check-badge,
+.source-radio-card.source-event.active .source-check-badge {
+  background: #6366f1 !important;
+  border-color: #6366f1 !important;
+}
+
+.source-radio-card.source-support:has(input:checked) .source-check-badge,
+.source-radio-card.source-support.active .source-check-badge {
+  background: #f59e0b !important;
+  border-color: #f59e0b !important;
 }
 
 /* 2. Category Multi-Select Cards */
@@ -5971,13 +6256,14 @@
 
 /* 3. Road Segment Multi-Select Cards */
 .multi-select-scroll-grid {
-  max-height: 220px !important;
+  max-height: 400px !important;
   overflow-y: auto !important;
   padding-right: 6px !important;
   display: grid !important;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
+  grid-template-columns: repeat(2, 1fr) !important;
   gap: 8px !important;
   width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .road-select-card {
@@ -5994,6 +6280,7 @@
   user-select: none !important;
   position: relative !important;
   box-sizing: border-box !important;
+  min-width: 0 !important;
 }
 
 .road-select-card:hover {
@@ -6036,16 +6323,6 @@
   margin-top: 2px !important;
 }
 
-.road-select-card-bottom {
-  display: flex !important;
-  justify-content: space-between !important;
-  align-items: center !important;
-  width: 100% !important;
-  padding-top: 6px !important;
-  margin-top: 4px !important;
-  border-top: 1px dashed rgba(255, 255, 255, 0.1) !important;
-}
-
 .road-select-card .cat-check-badge {
   width: 18px !important;
   height: 18px !important;
@@ -6070,33 +6347,16 @@
   box-shadow: 0 0 8px rgba(56, 189, 248, 0.6) !important;
 }
 
-.btn-card-del-segment {
-  background: rgba(239, 68, 68, 0.12) !important;
-  border: 1px solid rgba(239, 68, 68, 0.35) !important;
-  color: #ef4444 !important;
-  padding: 3px 8px !important;
-  font-size: 0.65rem !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  border-radius: 4px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 4px !important;
-  transition: all 0.2s ease !important;
-}
-
-.btn-card-del-segment:hover {
-  background: rgba(239, 68, 68, 0.25) !important;
-  border-color: #ef4444 !important;
-  color: #ffffff !important;
-}
-
 /* 4. Team Multi-Select Cards */
 .multi-team-grid {
   display: grid !important;
   grid-template-columns: repeat(2, 1fr) !important;
   gap: 10px !important;
   width: 100% !important;
+  max-height: 400px !important;
+  overflow-y: auto !important;
+  padding-right: 6px !important;
+  box-sizing: border-box !important;
 }
 
 .assign-team-card {
@@ -6356,6 +6616,24 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
 }
 
+.corridor-card-actions-row {
+  display: flex !important;
+  gap: 4px !important;
+  align-items: center !important;
+  margin-top: 6px !important;
+  flex-wrap: wrap !important;
+  width: 100% !important;
+}
+
+.corridor-card-actions-row .btn-input-accessory,
+.adv-active-corridor-box .btn-input-accessory {
+  flex: 1 !important;
+  min-width: 0 !important;
+  padding: 4px 6px !important;
+  font-size: 0.65rem !important;
+  text-align: center !important;
+}
+
 /* Custom High-Contrast Dark Popups for Spatial GIS Map */
 #spatial-range-mini-map .leaflet-popup-content-wrapper {
   background: #0b1329 !important;
@@ -6374,6 +6652,48 @@
 #spatial-range-mini-map .leaflet-popup-content {
   margin: 10px 12px !important;
   line-height: 1.4 !important;
+}
+
+/* Spatial Corridor On-Line Name Badges */
+.spatial-polyline-name-tag {
+  background: rgba(11, 19, 41, 0.95) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.6) !important;
+  border-radius: 6px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.7), 0 0 10px rgba(56, 189, 248, 0.3) !important;
+  padding: 3px 8px !important;
+  font-family: inherit !important;
+  pointer-events: none !important;
+  transition: all 0.2s ease !important;
+}
+
+.spatial-polyline-name-tag::before {
+  display: none !important;
+}
+
+.spatial-polyline-tooltip-content {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  white-space: nowrap !important;
+  padding-left: 4px !important;
+}
+
+.spatial-polyline-tooltip-name {
+  color: #f8fafc !important;
+  letter-spacing: 0.3px !important;
+}
+
+.spatial-polyline-tooltip-dist {
+  font-family: 'JetBrains Mono', monospace, monospace !important;
+  font-size: 0.65rem !important;
+  color: #34d399 !important;
+  background: rgba(16, 185, 129, 0.15) !important;
+  border: 1px solid rgba(16, 185, 129, 0.35) !important;
+  padding: 1px 5px !important;
+  border-radius: 4px !important;
 }
 
 

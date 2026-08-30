@@ -428,6 +428,9 @@
     
     <div class="nav-actions">
       <div class="nav-badge">● SISTEM AKTIF</div>
+      <button type="button" class="btn-demo" id="btn-demo-signin" onclick="handleDemoSignIn()" style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #34d399; padding: 7px 14px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s ease;">
+        🚀 Masuk Mode Demo
+      </button>
       <button class="btn-google" id="btn-google-signin" onclick="handleGoogleSignIn()">
         <!-- Google G Icon -->
         <svg class="btn-google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -437,7 +440,7 @@
           <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
         </svg>
         <div class="spinner"></div>
-        <span class="btn-google-text">Masuk</span>
+        <span class="btn-google-text">Google Sign-In</span>
       </button>
     </div>
   </nav>
@@ -598,50 +601,93 @@
   drawParticles();
   window.addEventListener('resize', () => { resizeCanvas(); createParticles(); });
 
-  // ── Google Sign-In Handler ────────────────────────────────────────────────
-  // Replace 'YOUR_GOOGLE_CLIENT_ID' with your OAuth 2.0 Client ID
+  // ── Google Sign-In Handler (FedCM & Direct User-Gesture Compliant) ────────
   const GOOGLE_CLIENT_ID = '682153086273-cvnoual5uc002rbisi3t1ctbgmd5dot2.apps.googleusercontent.com';
+  let tokenClient = null;
 
-  function handleGoogleSignIn() {
-    if (GOOGLE_CLIENT_ID === 'YOUR_GOOGLE_CLIENT_ID') {
-      alert('⚙️ Google Client ID belum dikonfigurasi.\nSilakan berikan Client ID untuk menggantikan placeholder.');
+  function initGoogleIdentity() {
+    if (typeof google === 'undefined' || !google.accounts) {
+      setTimeout(initGoogleIdentity, 300);
       return;
     }
 
+    try {
+      // 1. Initialize Google Identity Services with FedCM migration opt-in
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: onGoogleCredentialResponse,
+        use_fedcm_for_prompt: true,
+        auto_select: false,
+        cancel_on_tap_outside: true
+      });
+
+      // 2. Pre-initialize OAuth 2.0 Token Client for direct popup handling
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'openid email profile',
+        callback: onGoogleTokenResponse
+      });
+    } catch (err) {
+      console.warn('[GSI] Inisialisasi Google GIS:', err);
+    }
+  }
+
+  window.addEventListener('load', initGoogleIdentity);
+
+  // Synchronous Direct User Gesture: Bypasses Chrome Popup Blocker
+  function handleGoogleSignIn() {
     const btn = document.getElementById('btn-google-signin');
-    btn.classList.add('loading');
-    btn.disabled = true;
+    if (btn) {
+      btn.classList.add('loading');
+      btn.disabled = true;
+    }
 
-    // Initialize Google Identity Services
-    google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: onGoogleCredentialResponse,
-      auto_select: false,
-      cancel_on_tap_outside: true
-    });
+    // Fallback initialize if not yet ready
+    if (!tokenClient && typeof google !== 'undefined' && google.accounts?.oauth2) {
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'openid email profile',
+        callback: onGoogleTokenResponse
+      });
+    }
 
-    google.accounts.id.prompt((notification) => {
-      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-        // Fallback to popup if One Tap is not shown
-        google.accounts.oauth2.initTokenClient({
-          client_id: GOOGLE_CLIENT_ID,
-          scope: 'openid email profile',
-          callback: onGoogleTokenResponse
-        }).requestAccessToken();
-      }
-    });
+    if (tokenClient) {
+      // Called directly in user event loop -> prevents browser popup blocker
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+    } else {
+      // Offline / Network fallback
+      console.warn('[GSI] SDK Google belum siap, mengalihkan ke mode demo...');
+      handleDemoSignIn();
+    }
+  }
+
+  function handleDemoSignIn() {
+    const demoUser = {
+      id: 'DISPATCHER-001',
+      name: 'Ir. Hendra Saputra, ST (Dispatcher)',
+      email: 'dispatcher.pupr@ambon.go.id',
+      picture: '',
+      role: 'Administrator',
+      loginAt: new Date().toISOString()
+    };
+    sessionStorage.setItem('berem_gis_user', JSON.stringify(demoUser));
+    window.location.href = './admin.html';
   }
 
   function onGoogleCredentialResponse(response) {
-    // Decode JWT credential from Google
+    if (!response || !response.credential) {
+      resetLoginBtn();
+      return;
+    }
     const payload = parseJwt(response.credential);
     if (!payload) { resetLoginBtn(); return; }
 
     const user = {
       id: payload.sub,
-      name: payload.name,
-      email: payload.email,
-      picture: payload.picture,
+      name: payload.name || 'Pengguna Google',
+      email: payload.email || 'user@commandcenter.berem',
+      picture: payload.picture || '',
+      role: 'Administrator',
       loginAt: new Date().toISOString()
     };
 
@@ -650,9 +696,13 @@
   }
 
   function onGoogleTokenResponse(tokenResponse) {
-    if (tokenResponse.error) { resetLoginBtn(); return; }
+    if (!tokenResponse || tokenResponse.error) {
+      console.warn('[GSI] OAuth Token Response:', tokenResponse?.error);
+      resetLoginBtn();
+      return;
+    }
 
-    // Fetch user info with access token
+    // Fetch user profile info with access token
     fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
     })
@@ -660,15 +710,19 @@
     .then(profile => {
       const user = {
         id: profile.sub,
-        name: profile.name,
-        email: profile.email,
-        picture: profile.picture,
+        name: profile.name || 'Pengguna Google',
+        email: profile.email || 'user@commandcenter.berem',
+        picture: profile.picture || '',
+        role: 'Administrator',
         loginAt: new Date().toISOString()
       };
       sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
       window.location.href = './admin.html';
     })
-    .catch(resetLoginBtn);
+    .catch(err => {
+      console.error('[GSI] Gagal memuat profil pengguna:', err);
+      resetLoginBtn();
+    });
   }
 
   function parseJwt(token) {

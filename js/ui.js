@@ -2180,31 +2180,32 @@ export class BeremUI {
       const isChecked = this.assignSelectedSegmentIds.has(s.id);
       const distFormatted = (s.lengthMeter || 0).toLocaleString('id-ID');
       const distKm = ((s.lengthMeter || 0) / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const statusBadge = s.status === 'urgent' 
-        ? '<span class="badge badge-red" style="font-size: 0.58rem; padding: 1px 4px;">Kritis</span>'
-        : (s.status === 'warning' ? '<span class="badge badge-yellow" style="font-size: 0.58rem; padding: 1px 4px;">Atensi</span>' : '<span class="badge badge-green" style="font-size: 0.58rem; padding: 1px 4px;">Terjadwal</span>');
+      
+      // 1. Nama Jalan Saja
+      const roadDisplayName = s.roadName || s.name || 'Ruas Jalan';
+      
+      // 2. Keterangan Kelurahan / Desa
+      let villageText = '';
+      if (s.subDistrict) {
+        villageText = s.subDistrict.startsWith('Kel.') || s.subDistrict.startsWith('Desa') ? s.subDistrict : `Kel./Desa ${s.subDistrict}`;
+      } else if (s.district) {
+        villageText = `Kec. ${s.district}`;
+      } else {
+        villageText = 'Kota Ambon';
+      }
 
       return `
-        <div class="road-select-card ${isChecked ? 'active' : ''}" data-seg-id="${s.id}">
-          <!-- Top Row: Road Name & Check Status Badge -->
+        <div class="road-select-card ${isChecked ? 'active' : ''}" data-seg-id="${s.id}" title="${roadDisplayName} (${villageText})">
+          <!-- Top Row: Nama Jalan Saja & Check Status Badge -->
           <div class="road-select-card-header">
-            <div class="road-select-card-name" title="${s.name}">${s.name}</div>
+            <div class="road-select-card-name" title="${roadDisplayName}">${roadDisplayName}</div>
             <div class="cat-check-badge">✓</div>
           </div>
           
-          <!-- Middle Row: Meta (Location, Distance, Status Badge) -->
+          <!-- Middle Row: Keterangan Kelurahan/Desa & Jarak -->
           <div class="road-select-card-meta">
-            <span>📍 ${s.district || 'Ambon'}</span>
-            <span class="font-mono text-green font-bold">📏 ${distFormatted} m (${distKm} km)</span>
-            ${statusBadge}
-          </div>
-
-          <!-- Bottom Action Row inside Card: Explicit Delete Button -->
-          <div class="road-select-card-bottom">
-            <span class="font-mono text-cyan" style="font-size: 0.62rem;">${s.id}</span>
-            <button type="button" class="btn-card-del-segment btn-delete-master-segment" data-seg-id="${s.id}" data-seg-name="${s.name}" title="Hapus ruas jalan ini dari sistem">
-              🗑️ Hapus Ruas
-            </button>
+            <span style="color: #94a3b8; font-size: 0.65rem;" title="${villageText}">🏡 ${villageText}</span>
+            <span class="font-mono text-green font-bold" style="font-size: 0.65rem;">📏 ${distFormatted} m (${distKm} km)</span>
           </div>
         </div>
       `;
@@ -2213,7 +2214,6 @@ export class BeremUI {
     // Attach click listeners to cards
     grid.querySelectorAll('.road-select-card').forEach(card => {
       card.onclick = (e) => {
-        if (e.target.closest('.btn-delete-master-segment')) return;
         e.preventDefault();
         const segId = card.getAttribute('data-seg-id');
         if (this.assignSelectedSegmentIds.has(segId)) {
@@ -2223,27 +2223,6 @@ export class BeremUI {
         }
         this.renderAssignSegmentsList(document.getElementById('assign-seg-search')?.value || '');
         this.updateAssignSummaryHUD();
-      };
-    });
-
-    // Attach delete listener on each road segment
-    grid.querySelectorAll('.btn-delete-master-segment').forEach(btn => {
-      btn.onclick = async (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        const segId = btn.getAttribute('data-seg-id');
-        const segName = btn.getAttribute('data-seg-name') || segId;
-        if (confirm(`Apakah Anda yakin ingin menghapus ruas jalan "${segName}" [${segId}] secara permanen dari sistem?`)) {
-          await api.deleteSegment(segId);
-          this.assignSelectedSegmentIds.delete(segId);
-          this.assignAvailableSegments = (this.assignAvailableSegments || []).filter(s => s.id !== segId);
-          if (window.beremApp) {
-            await window.beremApp.refreshData();
-          }
-          this.renderAssignSegmentsList(document.getElementById('assign-seg-search')?.value || '');
-          this.updateAssignSummaryHUD();
-          this.showToast(`✓ Ruas jalan "${segName}" berhasil dihapus dari sistem!`, 'success');
-        }
       };
     });
 
@@ -2654,28 +2633,33 @@ export class BeremUI {
     }
 
     // Active Corridor Box Action Listeners
-    const btnActiveSaveName = document.getElementById('btn-spatial-active-save-name');
     const inputActiveName = document.getElementById('spatial-active-corridor-input-name');
     const btnActiveFocus = document.getElementById('btn-spatial-active-focus');
     const btnActiveReset = document.getElementById('btn-spatial-active-reset');
     const btnActiveDel = document.getElementById('btn-spatial-active-del');
 
-    if (btnActiveSaveName && inputActiveName) {
-      btnActiveSaveName.onclick = () => {
-        const val = inputActiveName.value.trim();
+    if (inputActiveName) {
+      inputActiveName.oninput = () => {
+        const val = inputActiveName.value;
         const corr = (this.spatialCorridors || [])[this.activeSpatialCorridorIndex];
-        if (corr && val) {
+        if (corr) {
           corr.name = val;
           corr.userRenamed = true;
-          this.renderSpatialCorridorsList();
-          this.recalculateSpatialRangeRoutes();
-          this.showToast(`✓ Nama koridor berhasil diubah menjadi "${val}"`, 'success');
-        }
-      };
-      inputActiveName.onkeydown = (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          btnActiveSaveName.click();
+          // 1. Live update the corridor card name in the list without recreating DOM / losing focus
+          const activeCardName = document.querySelector(`.corridor-list-card[data-corridor-idx="${this.activeSpatialCorridorIndex}"] .corridor-card-name`);
+          if (activeCardName) {
+            activeCardName.textContent = corr.name || 'Koridor Tanpa Nama';
+          }
+          // 2. Live update on-line road name tag on the map
+          const lineTag = document.querySelector(`.tag-corr-${this.activeSpatialCorridorIndex} .spatial-polyline-tooltip-name`);
+          if (lineTag) {
+            lineTag.textContent = corr.name || 'Koridor Tanpa Nama';
+          }
+          // 3. Live update floating HUD label
+          const hudActiveLabel = document.getElementById('spatial-hud-active-label');
+          if (hudActiveLabel) {
+            hudActiveLabel.textContent = `${corr.name || 'Koridor'} (${corr.points.length} Titik)`;
+          }
         }
       };
     }
@@ -2859,46 +2843,36 @@ export class BeremUI {
             lineJoin: 'round'
           }).addTo(this.spatialPolylineLayer);
 
-          // Draw Primary Polyline with Click Popup for Line Editing & Deletion
+          // Draw Primary Polyline
           const polyline = L.polyline(result.coordinates, {
             color: color,
-            opacity: isActive ? 1.0 : 0.75,
+            opacity: isActive ? 1.0 : 0.8,
             weight: isActive ? 5 : 4,
             lineCap: 'round',
             lineJoin: 'round',
             dashArray: isActive ? null : '6, 6'
           }).addTo(this.spatialPolylineLayer);
 
+          // On-line Road Name Badge / Tooltip directly attached to the corridor line
+          polyline.bindTooltip(`
+            <div class="spatial-polyline-tooltip-content" style="border-left: 3px solid ${color};">
+              <span class="spatial-polyline-tooltip-name">${corr.name}</span>
+              <span class="spatial-polyline-tooltip-dist">${corr.distanceMeters ? corr.distanceMeters.toLocaleString('id-ID') + ' m' : ''}</span>
+            </div>
+          `, {
+            permanent: true,
+            direction: 'center',
+            className: `spatial-polyline-name-tag tag-corr-${cIdx}`,
+            opacity: 0.96,
+            interactive: false
+          });
+
           polyline.on('click', (ev) => {
             if (ev && ev.originalEvent) {
               L.DomEvent.stopPropagation(ev.originalEvent);
             }
+            this.selectSpatialCorridor(cIdx);
           });
-
-          polyline.bindPopup(`
-            <div style="font-family: inherit; min-width: 200px; padding: 2px;">
-              <div style="font-size: 0.82rem; font-weight: 700; color: ${color}; margin-bottom: 3px;">
-                ${corr.name}
-              </div>
-              <div style="font-size: 0.70rem; color: #94a3b8; margin-bottom: 8px;">
-                📍 ${corr.points.length} Titik Waypoint • 📏 <strong class="text-green">${dAnalysis.uniqueMeters.toLocaleString('id-ID')} m</strong>
-              </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px;">
-                <button type="button" class="btn-input-accessory" onclick="window.beremUI.selectSpatialCorridor(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem; color: #38bdf8; font-weight: 600;">
-                  ✏️ Edit Garis
-                </button>
-                <button type="button" class="btn-input-accessory" onclick="window.beremUI.editSpatialCorridorName(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem;">
-                  🏷️ Ganti Nama
-                </button>
-                <button type="button" class="btn-input-accessory" onclick="window.beremUI.resetSpatialCorridorPoints(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem; color: #f59e0b;">
-                  ↩️ Re-Digitasi
-                </button>
-                <button type="button" class="btn-input-accessory" onclick="window.beremUI.removeSpatialCorridor(${cIdx})" style="padding: 4px 6px; font-size: 0.65rem; color: #ef4444;">
-                  🗑️ Hapus
-                </button>
-              </div>
-            </div>
-          `);
 
           totalAccumulatedDistance += dAnalysis.uniqueMeters;
         }
@@ -2950,81 +2924,31 @@ export class BeremUI {
     list.innerHTML = (this.spatialCorridors || []).map((corr, idx) => {
       const isActive = idx === this.activeSpatialCorridorIndex;
       const color = corr.color || '#38bdf8';
-      const ptsCount = corr.points.length;
+      const ptsCount = corr.points ? corr.points.length : 0;
       const distStr = corr.distanceMeters ? `${corr.distanceMeters.toLocaleString('id-ID')} m` : (ptsCount < 2 ? 'Klik peta...' : '0 m');
 
       return `
-        <div class="corridor-list-card ${isActive ? 'active' : ''}" data-corridor-idx="${idx}" style="${isActive ? `border-left: 4px solid ${color} !important;` : ''}">
-          <div class="corridor-card-header">
-            <div class="corridor-card-title-wrap">
-              <span class="corridor-color-dot" style="background:${color}; color:${color};"></span>
+        <div class="corridor-list-card ${isActive ? 'active' : ''}" data-corridor-idx="${idx}" style="${isActive ? `border-left: 4px solid ${color} !important; background: rgba(14, 165, 233, 0.18) !important;` : ''} cursor: pointer; padding: 8px 10px; border-radius: 6px; transition: all 0.18s ease;">
+          <div class="corridor-card-header" style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="corridor-card-title-wrap" style="display: flex; align-items: center; gap: 6px;">
+              <span class="corridor-color-dot" style="background:${color}; color:${color}; width: 9px; height: 9px; border-radius: 50%; display: inline-block;"></span>
               <strong class="corridor-card-name" style="color: ${isActive ? '#ffffff' : '#e2e8f0'}; font-size: 0.78rem;">${corr.name}</strong>
-              ${isActive ? '<span class="badge badge-cyan font-mono" style="font-size: 0.58rem; padding: 1px 4px;">Sedang Aktif</span>' : ''}
             </div>
-            <div style="display: flex; gap: 4px; align-items: center;">
-              <button type="button" class="btn-input-accessory btn-focus-corridor" data-corridor-idx="${idx}" style="padding: 2px 6px; font-size: 0.62rem;" title="Pusatkan peta ke koridor">🎯</button>
-            </div>
+            ${isActive ? '<span class="badge badge-cyan font-mono" style="font-size: 0.56rem; padding: 1px 5px;">Aktif</span>' : ''}
           </div>
-          <div class="corridor-card-meta">
-            <span>📍 ${ptsCount} Titik Waypoint (Drag pin di peta)</span>
+          <div class="corridor-card-meta" style="margin-top: 4px; display: flex; justify-content: space-between; font-size: 0.68rem; color: #94a3b8;">
+            <span>📍 ${ptsCount} Titik</span>
             <span class="font-mono text-green font-bold">📏 ${distStr}</span>
-          </div>
-          <div style="display: flex; gap: 4px; align-items: center; margin-top: 6px; flex-wrap: wrap;">
-            <button type="button" class="btn-input-accessory btn-select-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem; color: #38bdf8; font-weight: 600;">✏️ Edit Garis</button>
-            <button type="button" class="btn-input-accessory btn-rename-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem;">🏷️ Ganti Nama</button>
-            <button type="button" class="btn-input-accessory btn-reset-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem; color: #f59e0b;">↩️ Re-Digitasi</button>
-            <button type="button" class="btn-input-accessory btn-del-corridor" data-corridor-idx="${idx}" style="padding: 3px 8px; font-size: 0.65rem; color: #ef4444;">🗑️ Hapus</button>
           </div>
         </div>
       `;
     }).join('');
 
-    // Attach click events on corridor cards
+    // Attach click events on corridor cards: clicking anywhere activates it
     list.querySelectorAll('.corridor-list-card').forEach(card => {
-      card.onclick = (e) => {
-        if (e.target.closest('.btn-focus-corridor') || e.target.closest('.btn-select-corridor') || e.target.closest('.btn-rename-corridor') || e.target.closest('.btn-reset-corridor') || e.target.closest('.btn-del-corridor')) return;
+      card.onclick = () => {
         const idx = parseInt(card.getAttribute('data-corridor-idx'), 10);
         this.selectSpatialCorridor(idx);
-      };
-    });
-
-    list.querySelectorAll('.btn-select-corridor').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
-        this.selectSpatialCorridor(idx);
-      };
-    });
-
-    list.querySelectorAll('.btn-focus-corridor').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
-        this.focusSpatialCorridor(idx);
-      };
-    });
-
-    list.querySelectorAll('.btn-rename-corridor').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
-        this.editSpatialCorridorName(idx);
-      };
-    });
-
-    list.querySelectorAll('.btn-reset-corridor').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
-        this.resetSpatialCorridorPoints(idx);
-      };
-    });
-
-    list.querySelectorAll('.btn-del-corridor').forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        const idx = parseInt(btn.getAttribute('data-corridor-idx'), 10);
-        this.removeSpatialCorridor(idx);
       };
     });
   }
@@ -3084,22 +3008,37 @@ export class BeremUI {
   }
 
   addNewSpatialCorridor() {
-    // 1. Validasi: Cek apakah ada koridor yang masih kosong (0 titik)
-    const emptyCorridor = (this.spatialCorridors || []).find(c => !c.points || c.points.length === 0);
-    if (emptyCorridor) {
-      this.showToast(`⚠️ "${emptyCorridor.name}" masih kosong! Harap klik titik di peta terlebih dahulu sebelum menambah koridor baru.`, 'warning');
-      const emptyIdx = this.spatialCorridors.indexOf(emptyCorridor);
+    // 1. Validasi: Cek apakah ada koridor yang namanya kosong / spasi saja
+    const emptyNameCorridor = (this.spatialCorridors || []).find(c => !c.name || !c.name.trim());
+    if (emptyNameCorridor) {
+      const emptyNameIdx = this.spatialCorridors.indexOf(emptyNameCorridor);
+      this.showToast(`⚠️ Nama koridor #${emptyNameIdx + 1} masih kosong! Harap ketik nama koridor terlebih dahulu.`, 'warning');
+      this.selectSpatialCorridor(emptyNameIdx);
+      const textarea = document.getElementById('spatial-active-corridor-input-name');
+      if (textarea) {
+        textarea.focus();
+        textarea.style.borderColor = '#ef4444';
+        setTimeout(() => { if (textarea) textarea.style.borderColor = ''; }, 2000);
+      }
+      return;
+    }
+
+    // 2. Validasi: Cek apakah ada koridor yang masih kosong (0 titik)
+    const emptyPointsCorridor = (this.spatialCorridors || []).find(c => !c.points || c.points.length === 0);
+    if (emptyPointsCorridor) {
+      const emptyIdx = this.spatialCorridors.indexOf(emptyPointsCorridor);
+      this.showToast(`⚠️ "${emptyPointsCorridor.name}" belum memiliki titik di peta! Harap klik minimal 2 titik untuk membentuk rute garis jalan.`, 'warning');
       if (emptyIdx !== -1) {
         this.selectSpatialCorridor(emptyIdx);
       }
       return;
     }
 
-    // 2. Validasi: Cek apakah ada koridor yang baru memiliki 1 titik (belum membentuk rute)
+    // 3. Validasi: Cek apakah ada koridor yang baru memiliki 1 titik (belum membentuk rute)
     const incompleteCorridor = (this.spatialCorridors || []).find(c => c.points && c.points.length === 1);
     if (incompleteCorridor) {
-      this.showToast(`⚠️ "${incompleteCorridor.name}" baru memiliki 1 titik! Tentukan minimal 2 titik untuk membentuk rute jalan sebelum menambah koridor baru.`, 'warning');
       const incIdx = this.spatialCorridors.indexOf(incompleteCorridor);
+      this.showToast(`⚠️ "${incompleteCorridor.name}" baru memiliki 1 titik! Tentukan minimal 2 titik untuk membentuk rute garis jalan sebelum menambah koridor baru.`, 'warning');
       if (incIdx !== -1) {
         this.selectSpatialCorridor(incIdx);
       }
@@ -3172,10 +3111,21 @@ export class BeremUI {
   }
 
   applySpatialCorridorsToTaskAssign() {
-    const validCorridors = (this.spatialCorridors || []).filter(c => c.points && c.points.length >= 2);
+    // Validasi: Cek nama kosong pada koridor yang memiliki rute
+    const activeWithEmptyName = (this.spatialCorridors || []).find(c => c.points && c.points.length >= 2 && (!c.name || !c.name.trim()));
+    if (activeWithEmptyName) {
+      const idx = this.spatialCorridors.indexOf(activeWithEmptyName);
+      this.showToast(`⚠️ Nama koridor #${idx + 1} masih kosong! Harap isi nama koridor terlebih dahulu.`, 'warning');
+      this.selectSpatialCorridor(idx);
+      const textarea = document.getElementById('spatial-active-corridor-input-name');
+      if (textarea) textarea.focus();
+      return;
+    }
+
+    const validCorridors = (this.spatialCorridors || []).filter(c => c.points && c.points.length >= 2 && c.name && c.name.trim());
 
     if (validCorridors.length === 0) {
-      this.showToast('⚠️ Belum ada koridor yang valid! Harap tentukan minimal 2 titik rute jalan di peta.', 'warning');
+      this.showToast('⚠️ Belum ada koridor yang valid! Harap tentukan nama dan minimal 2 titik rute jalan di peta.', 'warning');
       return;
     }
 
@@ -3189,7 +3139,7 @@ export class BeremUI {
     this.updateAssignSummaryHUD();
 
     if (ignoredCount > 0) {
-      this.showToast(`✓ ${validCorridors.length} Koridor diterapkan (${ignoredCount} koridor kosong diabaikan).`, 'info');
+      this.showToast(`✓ ${validCorridors.length} Koridor diterapkan (${ignoredCount} koridor kosong/tidak lengkap diabaikan).`, 'info');
     } else {
       this.showToast(`✓ ${validCorridors.length} Koridor Spasial berhasil diterapkan ke SPK!`, 'success');
     }

@@ -660,22 +660,146 @@ class BeremEnterpriseApp {
       });
     }
 
-    // 2. Task Type Radios & Directive Section Toggle
-    const taskTypeCards = document.querySelectorAll('.task-type-radio-card');
-    const directiveSection = document.getElementById('assign-directive-section');
-    if (taskTypeCards) {
-      taskTypeCards.forEach(card => {
+    // 1. Priority Hero Cards (Big High-Contrast Urgensi at Top)
+    const prioHeroCards = document.querySelectorAll('.priority-hero-card, .priority-radio-card');
+    if (prioHeroCards) {
+      prioHeroCards.forEach(card => {
         card.addEventListener('click', () => {
-          taskTypeCards.forEach(c => {
-            c.classList.remove('active');
-            c.style.borderWidth = '1px';
-          });
+          prioHeroCards.forEach(c => c.classList.remove('active'));
           card.classList.add('active');
           const radio = card.querySelector('input[type="radio"]');
           if (radio) {
             radio.checked = true;
+          }
+        });
+      });
+    }
+
+    // 2. Sumber Penugasan (Compact Source Radio Cards) & Dynamic Directive Section Toggle
+    const sourceCards = document.querySelectorAll('.source-radio-card, .task-type-radio-card');
+    const directiveSection = document.getElementById('assign-directive-section');
+    const directiveTitle = document.getElementById('assign-directive-title');
+    const directiveBadge = document.getElementById('assign-directive-badge');
+    const directiveLabelBy = document.getElementById('assign-directive-label-by');
+    const directiveLabelHotspot = document.getElementById('assign-directive-label-hotspot');
+    const directiveLabelNotes = document.getElementById('assign-directive-label-notes');
+    const directiveInputBy = document.getElementById('assign-directive-by');
+    const directiveInputHotspot = document.getElementById('assign-directive-hotspot');
+    const directiveInputNotes = document.getElementById('assign-directive-notes');
+
+    const sourceConfig = {
+      'LEADERSHIP_URGENT': {
+        show: true,
+        title: '🏛️ Arahan & Urgensi Pimpinan',
+        badge: 'Prioritas Pimpinan',
+        badgeClass: 'badge-red',
+        themeBorder: 'rgba(239, 68, 68, 0.45)',
+        themeBg: 'rgba(239, 68, 68, 0.08)',
+        labelBy: 'Pemberi Instruksi',
+        defaultBy: 'Kepala Dinas PUPR Kota Ambon',
+        labelHotspot: 'Lokasi / Target Hotspot Pimpinan',
+        placeholderHotspot: 'mis: Tikungan KM 2 / Jembatan Merah Putih',
+        labelNotes: 'Catatan Instruksi Urgensi',
+        placeholderNotes: 'Pemangkasan semak menghalangi rambu lalu lintas sebelum agenda peninjauan pimpinan...'
+      },
+      'CITIZEN_REPORT': {
+        show: true,
+        title: '📢 Disposisi Pengaduan Masyarakat (SP4N LAPOR!)',
+        badge: 'Aduan Publik',
+        badgeClass: 'badge-cyan',
+        themeBorder: 'rgba(14, 165, 233, 0.45)',
+        themeBg: 'rgba(14, 165, 233, 0.08)',
+        labelBy: 'Kanal Aduan / Nama Pelapor',
+        defaultBy: 'Kanal SP4N LAPOR! Kota Ambon',
+        labelHotspot: 'Titik Lokasi Keluhan Warga',
+        placeholderHotspot: 'mis: Depan Gereja Poka / Depan Sekolah',
+        labelNotes: 'Uraian Keluhan Warga',
+        placeholderNotes: 'Rumput liar menutupi saluran drainase dan menghalangi jarak pandang penyeberangan...'
+      },
+      'EMERGENCY_BKO': {
+        show: true,
+        title: '⚡ Tanggap Darurat & BKO Lintas Wilayah',
+        badge: 'Tanggap Darurat',
+        badgeClass: 'badge-purple',
+        themeBorder: 'rgba(168, 85, 247, 0.45)',
+        themeBg: 'rgba(168, 85, 247, 0.08)',
+        labelBy: 'Dasar Perintah / Posko BKO',
+        defaultBy: 'Posko Siaga Darurat BKO Dinas PUPR',
+        labelHotspot: 'Sektor Operasi Tanggap Darurat',
+        placeholderHotspot: 'mis: Ruas JMP - Hative Besar',
+        labelNotes: 'Instruksi Tanggap Cepat',
+        placeholderNotes: 'Pembersihan material ranting pohon dan rumput pasca longsor/bencana...'
+      },
+      'WEATHER_MITIGATION': {
+        show: true,
+        title: '🌦️ Mitigasi Pasca Cuaca Ekstrem (Hujan Lebat)',
+        badge: 'Mitigasi Cuaca',
+        badgeClass: 'badge-teal',
+        themeBorder: 'rgba(6, 182, 212, 0.45)',
+        themeBg: 'rgba(6, 182, 212, 0.08)',
+        labelBy: 'Pusat Informasi / Posko Cuaca',
+        defaultBy: 'Peringatan Dini Cuaca BMKG / Tim Reaksi Cepat',
+        labelHotspot: 'Area Rawan Limpasan Air & Sedimen',
+        placeholderHotspot: 'mis: Saluran tepi & lereng bahu jalan curam',
+        labelNotes: 'Rencana Aksi Mitigasi',
+        placeholderNotes: 'Pembersihan saluran dari gulma agar air hujan mengalir lancar dan tidak meluap ke badan jalan...'
+      },
+      'INTER_AGENCY_REQUEST': {
+        show: true,
+        title: '🏢 Permohonan Dukungan Lintas Instansi / Mitra',
+        badge: 'Lintas Instansi',
+        badgeClass: 'badge-cyan',
+        themeBorder: 'rgba(59, 130, 246, 0.45)',
+        themeBg: 'rgba(59, 130, 246, 0.08)',
+        labelBy: 'Instansi / Mitra Pemohon',
+        defaultBy: 'Kantor Kecamatan / Kodim / Polresta Ambon',
+        labelHotspot: 'Lokasi Fasilitas / Koridor Permohonan',
+        placeholderHotspot: 'mis: Depan Mako / Area Kantor Camat / Kompleks Asrama',
+        labelNotes: 'Nomor Surat & Uraian Permohonan',
+        placeholderNotes: 'Tindak lanjut Surat Permohonan Bantuan perihal pembersihan bahu jalan & saluran lingkungan...'
+      },
+      'CITY_EVENT': {
+        show: true,
+        title: '🎪 Sterilisasi Koridor Event & Hari Besar Kota',
+        badge: 'Agenda Kota',
+        badgeClass: 'badge-indigo',
+        themeBorder: 'rgba(99, 102, 241, 0.45)',
+        themeBg: 'rgba(99, 102, 241, 0.08)',
+        labelBy: 'Panitia Penyelenggara / Protokol',
+        defaultBy: 'Protokol Setda Kota Ambon',
+        labelHotspot: 'Rute Lintasan / Panggung Acara',
+        placeholderHotspot: 'mis: Koridor Rute Kirab Pawai / Lintasan Marathon',
+        labelNotes: 'Petunjuk Khusus Sterilisasi',
+        placeholderNotes: 'Pembersihan menyeluruh berem dan saluran tepi sebelum gladi bersih & pembukaan acara...'
+      }
+    };
+
+    if (sourceCards) {
+      sourceCards.forEach(card => {
+        card.addEventListener('click', () => {
+          sourceCards.forEach(c => c.classList.remove('active'));
+          card.classList.add('active');
+          const radio = card.querySelector('input[type="radio"]');
+          if (radio) {
+            radio.checked = true;
+            const cfg = sourceConfig[radio.value] || { show: false };
             if (directiveSection) {
-              directiveSection.style.display = (radio.value === 'LEADERSHIP_URGENT' || radio.value === 'EMERGENCY_BKO') ? 'block' : 'none';
+              directiveSection.style.display = cfg.show ? 'block' : 'none';
+              if (cfg.show) {
+                if (cfg.themeBorder) directiveSection.style.borderColor = cfg.themeBorder;
+                if (cfg.themeBg) directiveSection.style.background = cfg.themeBg;
+                if (directiveTitle) directiveTitle.textContent = cfg.title;
+                if (directiveBadge) {
+                  directiveBadge.textContent = cfg.badge;
+                  directiveBadge.className = `badge ${cfg.badgeClass || 'badge-red'}`;
+                }
+                if (directiveLabelBy) directiveLabelBy.textContent = cfg.labelBy;
+                if (directiveLabelHotspot) directiveLabelHotspot.textContent = cfg.labelHotspot;
+                if (directiveLabelNotes) directiveLabelNotes.textContent = cfg.labelNotes;
+                if (directiveInputBy) directiveInputBy.value = cfg.defaultBy;
+                if (directiveInputHotspot) directiveInputHotspot.placeholder = cfg.placeholderHotspot;
+                if (directiveInputNotes) directiveInputNotes.placeholder = cfg.placeholderNotes;
+              }
             }
           }
         });
@@ -716,7 +840,7 @@ class BeremEnterpriseApp {
         const taskType = checkedRadio ? checkedRadio.value : 'ROUTINE_CORRIDOR';
 
         const startTimeInput = document.getElementById('assign-start-time')?.value;
-        const priority = document.getElementById('assign-priority')?.value || 'Tinggi';
+        const priority = document.querySelector('input[name="assign-priority"]:checked')?.value || document.getElementById('assign-priority')?.value || 'Tinggi';
         const notes = document.getElementById('assign-notes')?.value || '';
 
         const dueDate = this.ui.assignCalculatedDueDate || (new Date().toISOString().split('T')[0]);
