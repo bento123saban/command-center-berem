@@ -36,6 +36,22 @@ class BeremEnterpriseApp {
       dateEnd: '',
       preset: 'all'
     };
+    this.kanbanFilter = {
+      keyword: '',
+      urgency: 'all',
+      team: 'all',
+      taskType: 'all',
+      dateStart: '',
+      dateEnd: '',
+      preset: 'all'
+    };
+    this.fleetFilter = {
+      keyword: '',
+      status: 'all',
+      minMembers: 'all',
+      minEfficiency: 'all',
+      preset: 'all'
+    };
     this.pagination = {
       cycles: { page: 1, pageSize: 10 },
       worklogs: { page: 1, pageSize: 10 },
@@ -196,8 +212,8 @@ class BeremEnterpriseApp {
       }
     );
 
-    // Update Kanban View (Tugas Manual Admin Saja)
-    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id));
+    // Update Kanban View (Tugas Manual Admin Saja) with Filter State
+    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
 
     // Update Daily Work Logs Master View with Smart Filter State, Column Filter/Sort & Pagination
     this.ui.renderMasterWorkLogsView(
@@ -212,8 +228,8 @@ class BeremEnterpriseApp {
     // Update Approval Desk View with Pagination
     this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval);
 
-    // Update Fleet Hub View
-    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs);
+    // Update Fleet Hub View with Filter State
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
 
     // Update Master Database Grid View with Column Filter/Sort & Pagination
     this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
@@ -606,6 +622,66 @@ class BeremEnterpriseApp {
     if (worklogsGeofence) worklogsGeofence.addEventListener('change', (e) => this.setWorklogsFilter('geofence', e.target.value));
     if (worklogsDateStart) worklogsDateStart.addEventListener('change', (e) => this.setWorklogsFilter('dateStart', e.target.value));
     if (worklogsDateEnd) worklogsDateEnd.addEventListener('change', (e) => this.setWorklogsFilter('dateEnd', e.target.value));
+
+    // =========================================================================
+    // KANBAN ADVANCE FILTER LISTENERS
+    // =========================================================================
+    const kanbanSearch = document.getElementById('kanban-filter-search');
+    const btnClearKanban = document.getElementById('btn-clear-kanban-search');
+    if (kanbanSearch) {
+      kanbanSearch.addEventListener('input', (e) => {
+        const val = e.target.value;
+        if (btnClearKanban) btnClearKanban.style.display = val ? 'inline-flex' : 'none';
+        this.setKanbanFilter('keyword', val);
+      });
+    }
+    if (btnClearKanban) {
+      btnClearKanban.addEventListener('click', () => {
+        if (kanbanSearch) kanbanSearch.value = '';
+        btnClearKanban.style.display = 'none';
+        this.setKanbanFilter('keyword', '');
+      });
+    }
+
+    // Kanban Click Outside to close flyout
+    document.addEventListener('click', (e) => {
+      const flyout = document.getElementById('kanban-filter-flyout');
+      if (flyout && flyout.style.display === 'flex') {
+        if (!e.target.closest('#kanban-filter-flyout') && !e.target.closest('#btn-toggle-kanban-filter')) {
+          this.toggleKanbanFilterFlyout(false);
+        }
+      }
+    });
+
+    // =========================================================================
+    // FLEET ADVANCE FILTER LISTENERS
+    // =========================================================================
+    const fleetSearch = document.getElementById('fleet-filter-search');
+    const btnClearFleet = document.getElementById('btn-clear-fleet-search');
+    if (fleetSearch) {
+      fleetSearch.addEventListener('input', (e) => {
+        const val = e.target.value;
+        if (btnClearFleet) btnClearFleet.style.display = val ? 'inline-flex' : 'none';
+        this.setFleetFilter('keyword', val);
+      });
+    }
+    if (btnClearFleet) {
+      btnClearFleet.addEventListener('click', () => {
+        if (fleetSearch) fleetSearch.value = '';
+        btnClearFleet.style.display = 'none';
+        this.setFleetFilter('keyword', '');
+      });
+    }
+
+    // Fleet Click Outside to close flyout
+    document.addEventListener('click', (e) => {
+      const flyout = document.getElementById('fleet-filter-flyout');
+      if (flyout && flyout.style.display === 'flex') {
+        if (!e.target.closest('#fleet-filter-flyout') && !e.target.closest('#btn-toggle-fleet-filter')) {
+          this.toggleFleetFilterFlyout(false);
+        }
+      }
+    });
 
     // Corridor Cycles View Search, Clear, and Sort Listeners
     const cyclesSearch = document.getElementById('cycles-search-input');
@@ -1680,6 +1756,170 @@ class BeremEnterpriseApp {
     this.ui.showToast('Semua filter log kerja direset', 'info');
   }
 
+  // =========================================================================
+  // KANBAN ADVANCE FILTER HANDLERS
+  // =========================================================================
+  toggleKanbanFilterFlyout(forceState = null) {
+    const flyout = document.getElementById('kanban-filter-flyout');
+    const triggerBtn = document.getElementById('btn-toggle-kanban-filter');
+    if (!flyout) return;
+    const shouldOpen = forceState !== null ? forceState : (flyout.style.display !== 'flex');
+    flyout.style.display = shouldOpen ? 'flex' : 'none';
+    if (triggerBtn) triggerBtn.classList.toggle('active', shouldOpen);
+  }
+
+  setKanbanFilter(key, val) {
+    this.kanbanFilter[key] = val;
+    if (key !== 'preset' && key !== 'keyword' && this.kanbanFilter.preset !== 'all') {
+      this.kanbanFilter.preset = 'all';
+    }
+    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
+  }
+
+  setKanbanPreset(preset) {
+    this.kanbanFilter.preset = preset;
+    this.kanbanFilter.urgency = (preset === 'all') ? 'all' : preset;
+    const sel = document.getElementById('kanban-filter-urgency');
+    if (sel) sel.value = this.kanbanFilter.urgency;
+    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
+  }
+
+  removeKanbanFilterChip(key) {
+    if (key === 'keyword') {
+      this.kanbanFilter.keyword = '';
+      const inp = document.getElementById('kanban-filter-search');
+      if (inp) inp.value = '';
+      const clearBtn = document.getElementById('btn-clear-kanban-search');
+      if (clearBtn) clearBtn.style.display = 'none';
+    } else if (key === 'dateStart' || key === 'dateEnd') {
+      this.kanbanFilter[key] = '';
+      const el = document.getElementById(`kanban-filter-${key === 'dateStart' ? 'date-start' : 'date-end'}`);
+      if (el) el.value = '';
+    } else if (key === 'urgency') {
+      this.kanbanFilter.urgency = 'all';
+      this.kanbanFilter.preset = 'all';
+      const el = document.getElementById('kanban-filter-urgency');
+      if (el) el.value = 'all';
+    } else if (key === 'taskType') {
+      this.kanbanFilter.taskType = 'all';
+      const el = document.getElementById('kanban-filter-source');
+      if (el) el.value = 'all';
+    } else {
+      this.kanbanFilter[key] = 'all';
+      const el = document.getElementById(`kanban-filter-${key}`);
+      if (el) el.value = 'all';
+    }
+    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
+  }
+
+  resetKanbanFilters() {
+    this.kanbanFilter = {
+      keyword: '',
+      urgency: 'all',
+      team: 'all',
+      taskType: 'all',
+      dateStart: '',
+      dateEnd: '',
+      preset: 'all'
+    };
+
+    const ids = ['kanban-filter-search', 'kanban-filter-urgency', 'kanban-filter-team', 'kanban-filter-source', 'kanban-filter-date-start', 'kanban-filter-date-end'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        if (el.tagName === 'SELECT') el.value = 'all';
+        else el.value = '';
+      }
+    });
+    const clearBtn = document.getElementById('btn-clear-kanban-search');
+    if (clearBtn) clearBtn.style.display = 'none';
+
+    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
+    this.ui.showToast('Semua filter papan Kanban direset', 'info');
+  }
+
+  // =========================================================================
+  // FLEET & CREW ADVANCE FILTER HANDLERS
+  // =========================================================================
+  toggleFleetFilterFlyout(forceState = null) {
+    const flyout = document.getElementById('fleet-filter-flyout');
+    const triggerBtn = document.getElementById('btn-toggle-fleet-filter');
+    if (!flyout) return;
+    const shouldOpen = forceState !== null ? forceState : (flyout.style.display !== 'flex');
+    flyout.style.display = shouldOpen ? 'flex' : 'none';
+    if (triggerBtn) triggerBtn.classList.toggle('active', shouldOpen);
+  }
+
+  setFleetFilter(key, val) {
+    this.fleetFilter[key] = val;
+    if (key !== 'preset' && key !== 'keyword' && this.fleetFilter.preset !== 'all') {
+      this.fleetFilter.preset = 'all';
+    }
+    const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+  }
+
+  setFleetPreset(preset) {
+    this.fleetFilter.preset = preset;
+    this.fleetFilter.status = (preset === 'all') ? 'all' : preset;
+    const sel = document.getElementById('fleet-filter-status');
+    if (sel) sel.value = this.fleetFilter.status;
+    const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+  }
+
+  removeFleetFilterChip(key) {
+    if (key === 'keyword') {
+      this.fleetFilter.keyword = '';
+      const inp = document.getElementById('fleet-filter-search');
+      if (inp) inp.value = '';
+      const clearBtn = document.getElementById('btn-clear-fleet-search');
+      if (clearBtn) clearBtn.style.display = 'none';
+    } else if (key === 'status') {
+      this.fleetFilter.status = 'all';
+      this.fleetFilter.preset = 'all';
+      const el = document.getElementById('fleet-filter-status');
+      if (el) el.value = 'all';
+    } else if (key === 'minMembers') {
+      this.fleetFilter.minMembers = 'all';
+      const el = document.getElementById('fleet-filter-members');
+      if (el) el.value = 'all';
+    } else if (key === 'minEfficiency') {
+      this.fleetFilter.minEfficiency = 'all';
+      const el = document.getElementById('fleet-filter-efficiency');
+      if (el) el.value = 'all';
+    } else {
+      this.fleetFilter[key] = 'all';
+    }
+    const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+  }
+
+  resetFleetFilters() {
+    this.fleetFilter = {
+      keyword: '',
+      status: 'all',
+      minMembers: 'all',
+      minEfficiency: 'all',
+      preset: 'all'
+    };
+
+    const ids = ['fleet-filter-search', 'fleet-filter-status', 'fleet-filter-members', 'fleet-filter-efficiency'];
+    ids.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        if (el.tagName === 'SELECT') el.value = 'all';
+        else el.value = '';
+      }
+    });
+    const clearBtn = document.getElementById('btn-clear-fleet-search');
+    if (clearBtn) clearBtn.style.display = 'none';
+
+    const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+    this.ui.showToast('Semua filter manajemen regu direset', 'info');
+  }
+
   setCyclesStatusFilter(status) {
     this.cyclesStatusFilter = status;
     this.pagination.cycles.page = 1;
@@ -2124,6 +2364,150 @@ class BeremEnterpriseApp {
 
     this.applyFiltersAndRefresh();
     this.ui.showToast(`Seluruh filter dan urutan tabel telah dikembalikan ke kondisi awal!`, 'info');
+  }
+
+  // =========================================================================
+  // CRUD: MANAJEMEN REGU & ARMADA OPERASIONAL (ENTERPRISE TEAM CONTROLLER)
+  // =========================================================================
+
+  openCreateTeamModal() {
+    this.ui.openTeamModal(null, this.activeSegments);
+  }
+
+  openEditTeamModal(teamId) {
+    const team = (this.activeTeams || []).find(t => t.id === teamId);
+    if (!team) {
+      this.ui.showToast(`Regu dengan ID [${teamId}] tidak ditemukan!`, 'error');
+      return;
+    }
+    this.ui.openTeamModal(team, this.activeSegments);
+  }
+
+  closeTeamModal() {
+    this.ui.closeTeamModal();
+  }
+
+  async saveTeamForm() {
+    const assignedSegments = this.ui.getSelectedTeamFormSegments();
+    if (assignedSegments.length === 0) {
+      // Prompt warning before saving with 0 segments (Floating Pool)
+      this.ui.openFloatingWarningModal();
+      return;
+    }
+    await this.proceedSaveTeamForm(false);
+  }
+
+  closeFloatingWarningModal() {
+    this.ui.closeFloatingWarningModal();
+  }
+
+  async proceedSaveTeamForm(bypassWarning = false) {
+    if (bypassWarning) {
+      this.ui.closeFloatingWarningModal();
+    }
+
+    const id = document.getElementById('team-form-id')?.value.trim();
+    const name = document.getElementById('team-form-name')?.value.trim();
+    const specialization = document.getElementById('team-form-specialization')?.value || 'Potong Rumput';
+    const baseLocation = document.getElementById('team-form-base')?.value.trim();
+    const supervisor = document.getElementById('team-form-supervisor')?.value.trim();
+    const contact = document.getElementById('team-form-contact')?.value.trim();
+    const vehicle = document.getElementById('team-form-vehicle')?.value.trim();
+    const status = document.getElementById('team-form-status')?.value || 'active';
+    const equipment = document.getElementById('team-form-equipment')?.value.trim();
+    const assignedSegments = this.ui.getSelectedTeamFormSegments();
+
+    // STRICT VALIDATION ON MANDATORY FIELDS (MIN 3 CHARACTERS)
+    if (!name || name.length < 3) {
+      this.ui.highlightFormError('team-form-name');
+      this.ui.showToast('Peringatan: Nama Regu Operasional minimal harus 3 karakter atau lebih!', 'warning');
+      return;
+    }
+
+    if (!supervisor || supervisor.length < 3) {
+      this.ui.highlightFormError('team-form-supervisor');
+      this.ui.showToast('Peringatan: Nama Mandor / Pengawas minimal harus 3 karakter atau lebih!', 'warning');
+      return;
+    }
+
+    if (!contact || contact.length < 6) {
+      this.ui.highlightFormError('team-form-contact');
+      this.ui.showToast('Peringatan: Nomor Kontak / WhatsApp Lapangan wajib diisi dengan benar (min 6 digit)!', 'warning');
+      return;
+    }
+
+    const memberValidation = this.ui.validateTeamFormMembers();
+    if (!memberValidation.valid) {
+      if (memberValidation.inputEl) {
+        this.ui.highlightInputElement(memberValidation.inputEl);
+      }
+      this.ui.showToast(`Peringatan: ${memberValidation.error}`, 'warning');
+      return;
+    }
+
+    const members = memberValidation.members;
+    // Format roster string from member list
+    const memberRoster = members.map((mName, idx) => `${idx + 1}. ${mName}`).join(', ');
+    const membersCount = members.length;
+
+    const teamData = {
+      name,
+      specialization,
+      baseLocation: baseLocation || 'Posko Sektor Sirimau / JL. Pattimura',
+      supervisor,
+      contact,
+      members,
+      membersCount,
+      memberRoster,
+      vehicle: vehicle || 'Truk Operasional',
+      status,
+      equipment: equipment || '3x Mesin Potong Rumput, 1x Water Jet, APD & Rambu K3',
+      assignedSegments,
+      assignedSegment: assignedSegments.length > 0 ? assignedSegments.join(', ') : '-'
+    };
+
+    try {
+      if (id) {
+        // Update existing team
+        await api.updateTeam(id, teamData);
+        this.ui.showToast(`Profil [${id}] ${name} (${membersCount} Buruh) berhasil diperbarui!`, 'success');
+      } else {
+        // Create new team
+        const newTeam = await api.createTeam(teamData);
+        this.ui.showToast(`Regu baru [${newTeam.id}] ${newTeam.name} (${membersCount} Buruh) berhasil didaftarkan!`, 'success');
+      }
+
+      this.ui.closeTeamModal();
+      await this.refreshData();
+    } catch (err) {
+      console.error("Gagal menyimpan data regu:", err);
+      this.ui.showToast(`Gagal menyimpan regu: ${err.message}`, 'error');
+    }
+  }
+
+  confirmDeleteTeam(teamId) {
+    const team = (this.activeTeams || []).find(t => t.id === teamId);
+    if (!team) {
+      this.ui.showToast(`Regu [${teamId}] tidak ditemukan!`, 'error');
+      return;
+    }
+    this.ui.openDeleteTeamModal(team);
+  }
+
+  closeDeleteTeamModal() {
+    this.ui.closeDeleteTeamModal();
+  }
+
+  async executeDeleteTeam(teamId) {
+    try {
+      await api.deleteTeam(teamId);
+      this.ui.closeDeleteTeamModal();
+      this.ui.showToast(`Regu [${teamId}] berhasil dihapus dari sistem!`, 'success');
+      await this.refreshData();
+    } catch (err) {
+      console.error("Gagal menghapus regu:", err);
+      this.ui.showToast(`Gagal menghapus regu: ${err.message}`, 'error');
+    }
   }
 }
 

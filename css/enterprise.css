@@ -555,14 +555,14 @@
 /* View Containers (Tabbed Switching) */
 .workspace-view-container {
   flex: 1;
-  display: none;
+  display: none !important;
   overflow: hidden;
   height: calc(100vh - 64px);
   position: relative;
 }
 
 .workspace-view-container.active {
-  display: flex;
+  display: flex !important;
   animation: fadeInView 0.25s ease;
 }
 
@@ -1740,119 +1740,214 @@
 }
 
 /* ==========================================================================
-   VIEW 2: SPATIAL DISPATCHER KANBAN BOARD
+   VIEW 3: SPATIAL DISPATCHER KANBAN BOARD (100% CONTAINER FIT & ZERO WINDOW SCROLL)
    ========================================================================== */
+#view-kanban.active {
+  height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px);
+  overflow: hidden;
+  display: flex !important;
+  flex-direction: column;
+}
+
 .kanban-workspace {
   flex: 1;
   display: flex;
   flex-direction: column;
-  padding: 16px 20px;
-  overflow-y: auto;
-  gap: 16px;
+  padding: 12px 18px 10px 18px;
+  overflow: hidden;
+  height: 100%;
+  max-height: 100%;
+  gap: 10px;
+  box-sizing: border-box;
+  position: relative;
 }
 
-.kanban-header-bar {
+/* Compact Glassmorphic Header Card in Kanban */
+.kanban-workspace .cycles-header-glass-card {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  margin-bottom: 0 !important;
+  border-radius: 10px;
+  gap: 8px;
+}
+
+.kanban-workspace .cycles-icon-badge {
+  width: 34px;
+  height: 34px;
+  font-size: 1.1rem;
+  border-radius: 8px;
+}
+
+.kanban-workspace .cycles-main-title {
+  font-size: 0.95rem;
+}
+
+.kanban-workspace .cycles-sub-desc {
+  font-size: 0.72rem;
+  margin-top: 1px;
+}
+
+/* High-Density Row 2 (Search Bar + Pills + Actions) */
+.kanban-workspace .worklogs-deck-bottom-row {
+  margin-top: 6px !important;
+  padding-top: 6px !important;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
+  gap: 10px;
+  flex-wrap: nowrap;
 }
 
-.dispatch-view-switcher {
-  display: flex;
-  background: rgba(15, 23, 42, 0.95);
-  padding: 4px;
-  border-radius: 8px;
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  gap: 4px;
-}
-
-.btn-dispatch-tab {
-  background: transparent;
-  border: none;
-  color: #94a3b8;
-  padding: 7px 16px;
-  font-size: 0.78rem;
-  font-weight: 700;
+.kanban-workspace .unified-search-input-wrap {
+  width: 210px;
+  min-width: 170px;
+  height: 32px;
+  padding: 0 8px 0 30px;
   border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+}
+
+.kanban-workspace .unified-search-input-wrap:focus-within {
+  width: 250px;
+}
+
+.kanban-workspace .unified-search-input-wrap .search-icon {
+  left: 8px;
+  font-size: 0.78rem;
+}
+
+.kanban-workspace .unified-search-input-wrap .search-input-field {
+  font-size: 0.72rem !important;
+}
+
+.kanban-workspace .worklogs-metric-hud-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.kanban-workspace .worklogs-metric-hud-pill {
+  padding: 4px 8px;
+  gap: 5px;
+  border-radius: 5px;
+}
+
+.kanban-workspace .worklogs-metric-hud-pill .pill-tag {
+  font-size: 0.65rem;
+}
+
+.kanban-workspace .worklogs-metric-hud-pill .pill-val {
+  font-size: 0.70rem;
+}
+
+/* Active Filter Chips in Kanban */
+.kanban-workspace .worklogs-active-chips-row {
+  flex-shrink: 0;
+  padding: 2px 4px;
+  margin-bottom: 0 !important;
+}
+
+/* Floating Overlay for Advance Filter Flyout in Kanban */
+.kanban-workspace .worklogs-filter-flyout {
+  position: absolute;
+  top: 105px;
+  left: 18px;
+  right: 18px;
+  z-index: 1200;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 24px rgba(56, 189, 248, 0.25);
+  border-color: rgba(56, 189, 248, 0.45);
+  animation: flyoutSlideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes flyoutSlideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 4-Column Grid 100% Fit */
+.kanban-board-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+@media (max-width: 1050px) {
+  .kanban-board-grid {
+    grid-template-columns: repeat(4, minmax(240px, 1fr));
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+}
+
+.kanban-column {
+  background: rgba(11, 17, 33, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.2s ease;
+}
+
+.kanban-column:hover {
+  border-color: rgba(56, 189, 248, 0.28);
+}
+
+.kanban-col-header {
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(15, 23, 42, 0.95);
+  flex-shrink: 0;
+}
+
+.kanban-col-title {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 
-.btn-dispatch-tab:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.btn-dispatch-tab.active {
-  background: linear-gradient(135deg, #0284c7, #0369a1);
-  color: #fff;
-  box-shadow: 0 2px 10px rgba(2, 132, 199, 0.4);
-}
-
-.dispatch-tab-pane {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-
-.kanban-board-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(260px, 1fr));
-  gap: 16px;
-  flex: 1;
-  min-height: 500px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-}
-
-@media (max-width: 1200px) {
-  .kanban-board-grid {
-    grid-template-columns: repeat(4, 280px);
-  }
-}
-
-.kanban-column {
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  backdrop-filter: blur(12px);
-}
-
-.kanban-col-header {
-  padding: 12px 16px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--border-color);
-  background: rgba(11, 17, 33, 0.95);
-}
-
-.kanban-col-title {
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .kanban-cards-list {
   flex: 1;
-  padding: 12px;
+  min-height: 0;
+  padding: 8px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.25) transparent;
+}
+
+.kanban-cards-list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.kanban-cards-list::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.25);
+  border-radius: 3px;
+}
+
+.kanban-cards-list::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.45);
 }
 
 /* Kanban Accordion Group Styling */
@@ -2154,31 +2249,185 @@
 }
 
 /* ==========================================================================
-   VIEW 4: CREW & FLEET MANAGEMENT HUB (ENTERPRISE GRADE)
+   VIEW 4: CREW & FLEET MANAGEMENT HUB (#fleet-cards-container IS SCROLLABLE)
    ========================================================================== */
-.fleet-workspace {
-  flex: 1;
-  padding: 20px 24px;
-  overflow-y: auto;
-  display: flex;
+#view-fleet.active {
+  height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px);
+  overflow: hidden;
+  display: flex !important;
   flex-direction: column;
-  gap: 20px;
 }
 
+.fleet-workspace {
+  flex: 1;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 12px 18px 10px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Header Card in Fleet View (Fixed Top) */
+.fleet-workspace .cycles-header-glass-card {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  margin-bottom: 0 !important;
+  border-radius: 10px;
+  gap: 8px;
+}
+
+.fleet-workspace .cycles-icon-badge {
+  width: 34px;
+  height: 34px;
+  font-size: 1.1rem;
+  border-radius: 8px;
+}
+
+.fleet-workspace .cycles-main-title {
+  font-size: 0.95rem;
+}
+
+.fleet-workspace .cycles-sub-desc {
+  font-size: 0.72rem;
+  margin-top: 1px;
+}
+
+.fleet-workspace .worklogs-deck-bottom-row {
+  margin-top: 6px !important;
+  padding-top: 6px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.fleet-workspace .unified-search-input-wrap {
+  width: 210px;
+  min-width: 170px;
+  height: 32px;
+  padding: 0 8px 0 30px;
+  border-radius: 6px;
+}
+
+.fleet-workspace .unified-search-input-wrap:focus-within {
+  width: 250px;
+}
+
+.fleet-workspace .unified-search-input-wrap .search-icon {
+  left: 8px;
+  font-size: 0.78rem;
+}
+
+.fleet-workspace .unified-search-input-wrap .search-input-field {
+  font-size: 0.72rem !important;
+}
+
+.fleet-workspace .worklogs-metric-hud-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.fleet-workspace .worklogs-metric-hud-pill {
+  padding: 4px 8px;
+  gap: 5px;
+  border-radius: 5px;
+}
+
+.fleet-workspace .worklogs-metric-hud-pill .pill-tag {
+  font-size: 0.65rem;
+}
+
+.fleet-workspace .worklogs-metric-hud-pill .pill-val {
+  font-size: 0.70rem;
+}
+
+.fleet-workspace .worklogs-active-chips-row {
+  flex-shrink: 0;
+  padding: 2px 4px;
+  margin-bottom: 0 !important;
+}
+
+/* Floating Overlay for Fleet Filter Flyout */
+.fleet-workspace .worklogs-filter-flyout {
+  position: absolute;
+  top: 105px;
+  left: 18px;
+  right: 18px;
+  z-index: 1200;
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 24px rgba(234, 179, 8, 0.25);
+  border-color: rgba(234, 179, 8, 0.45);
+  animation: flyoutSlideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Scrollable Cards Grid Container: #fleet-cards-container (Grid Column 3) */
+#fleet-cards-container,
 .fleet-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 20px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-auto-rows: max-content !important;
+  gap: 16px;
+  padding: 2px 4px 24px 2px;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
+}
+
+@media (max-width: 1200px) {
+  #fleet-cards-container,
+  .fleet-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  #fleet-cards-container,
+  .fleet-cards-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+#fleet-cards-container::-webkit-scrollbar,
+.fleet-cards-grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+#fleet-cards-container::-webkit-scrollbar-thumb,
+.fleet-cards-grid::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+  border-radius: 3px;
+}
+
+#fleet-cards-container::-webkit-scrollbar-thumb:hover,
+.fleet-cards-grid::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.6);
 }
 
 .fleet-card {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
   background: linear-gradient(145deg, rgba(15, 23, 42, 0.92) 0%, rgba(10, 15, 30, 0.96) 100%);
   border: 1px solid rgba(56, 189, 248, 0.14);
   border-radius: 12px;
   padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
   backdrop-filter: blur(16px);
   position: relative;
   overflow: hidden;
@@ -2204,8 +2453,11 @@
   left: 0;
   right: 0;
   height: 3px;
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
   background: linear-gradient(90deg, #f59e0b, #fbbf24, #f59e0b);
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+  pointer-events: none;
 }
 
 /* Card Header Section */
@@ -2219,29 +2471,30 @@
 
 .fleet-header-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .fleet-identity-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
+  flex: 1;
 }
 
 .fleet-avatar-box {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
-  border-radius: 10px;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 9px;
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(37, 99, 235, 0.2));
   border: 1px solid rgba(56, 189, 248, 0.25);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
   flex-shrink: 0;
 }
@@ -2257,29 +2510,81 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  flex: 1;
+}
+
+.fleet-id-status-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
 }
 
 .fleet-id-tag {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   font-weight: 700;
   color: var(--accent-cyan);
   letter-spacing: 0.05em;
 }
 
+.fleet-id-status-row .badge {
+  font-size: 0.60rem !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+}
+
 .fleet-name {
-  font-size: 1rem;
+  font-size: 0.95rem;
   font-weight: 700;
   color: #f8fafc;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
 }
 
-.fleet-status-badge-wrap {
+.fleet-header-actions-tool {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   flex-shrink: 0;
+}
+
+.btn-card-icon-action {
+  background: rgba(56, 189, 248, 0.08);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  color: var(--accent-cyan);
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.72rem;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-card-icon-action:hover {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.45);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(56, 189, 248, 0.25);
+}
+
+.btn-card-icon-action.btn-del-action {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.22);
+  color: #f87171;
+}
+
+.btn-card-icon-action.btn-del-action:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.5);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.25);
 }
 
 /* Supervisor Banner (Dedicated, symmetric, high-contrast) */
@@ -2392,14 +2697,49 @@
 
 .fleet-card-actions button {
   flex: 1;
-  padding: 9px 12px;
-  font-size: 0.78rem;
+  padding: 8px 10px;
+  font-size: 0.76rem;
   font-weight: 700;
   border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+}
+
+.btn-card-icon-action:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
+}
+
+.btn-card-icon-action[title*="Hapus"]:hover {
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.5) !important;
+  background: rgba(239, 68, 68, 0.25) !important;
+}
+
+/* Team Form Dynamic Roster List (Default No Overflow) */
+.team-form-roster-list,
+#team-form-roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: none !important;
+  overflow: visible !important;
+  overflow-y: visible !important;
+}
+
+/* Toast Container & Notification Overlays (Highest Z-Index in Entire Application) */
+.toast-container,
+#toast-container {
+  position: fixed !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 2147483647 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  pointer-events: none !important;
+  max-width: calc(100vw - 48px) !important;
 }
 
 /* ==========================================================================
@@ -7004,6 +7344,263 @@
   align-items: center !important;
   gap: 12px !important;
   flex-shrink: 0 !important;
+}
+
+/* =========================================================================
+   ULTRA-COOL CYBER-GLASS SEARCH INPUT COMPONENT
+   ========================================================================= */
+.unified-search-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 260px;
+  min-width: 210px;
+  height: 36px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(30, 41, 59, 0.72) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 8px;
+  padding: 0 10px 0 34px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  overflow: hidden;
+}
+
+/* Futuristic Neon Accent Top Rim */
+.unified-search-input-wrap::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20%;
+  right: 20%;
+  height: 1.5px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.8), transparent);
+  opacity: 0.6;
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+
+/* Hover State */
+.unified-search-input-wrap:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(30, 41, 59, 0.85) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(56, 189, 248, 0.2);
+}
+
+.unified-search-input-wrap:hover::before {
+  left: 8%;
+  right: 8%;
+  opacity: 1;
+  background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+}
+
+/* Focus Within State (Active Laser Radar Ring) */
+.unified-search-input-wrap:focus-within {
+  width: 300px;
+  border-color: #38bdf8 !important;
+  background: linear-gradient(135deg, rgba(10, 18, 36, 0.98) 0%, rgba(20, 38, 68, 0.94) 100%) !important;
+  box-shadow: 
+    0 0 0 2.5px rgba(56, 189, 248, 0.25),
+    0 0 22px rgba(56, 189, 248, 0.4),
+    inset 0 0 14px rgba(56, 189, 248, 0.15),
+    0 8px 24px rgba(0, 0, 0, 0.65) !important;
+}
+
+.unified-search-input-wrap:focus-within::before {
+  left: 0;
+  right: 0;
+  opacity: 1;
+  background: linear-gradient(90deg, transparent 2%, #38bdf8 50%, transparent 98%);
+  box-shadow: 0 0 12px #38bdf8;
+}
+
+/* Search Icon with Cyber Glow */
+.unified-search-input-wrap .search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.88rem;
+  color: #38bdf8;
+  filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.55));
+  pointer-events: none;
+  transition: all 0.25s ease;
+  user-select: none;
+  line-height: 1;
+}
+
+.unified-search-input-wrap:focus-within .search-icon {
+  color: #7dd3fc;
+  filter: drop-shadow(0 0 10px rgba(56, 189, 248, 0.95));
+  transform: translateY(-50%) scale(1.15);
+}
+
+/* Input Field Styling */
+.unified-search-input-wrap .search-input-field {
+  width: 100%;
+  height: 100%;
+  background: transparent !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 22px 0 0;
+  margin: 0;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Roboto Mono', 'SF Pro Mono', monospace, sans-serif !important;
+  font-size: 0.76rem !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.35px;
+  color: #f8fafc !important;
+}
+
+.unified-search-input-wrap .search-input-field::placeholder {
+  color: rgba(148, 163, 184, 0.65) !important;
+  font-size: 0.74rem !important;
+  font-weight: 400 !important;
+  font-family: inherit;
+  letter-spacing: 0.2px;
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.unified-search-input-wrap .search-input-field:focus::placeholder {
+  color: rgba(148, 163, 184, 0.35) !important;
+}
+
+/* Clear Button */
+.unified-search-input-wrap .btn-clear-search {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #94a3b8;
+  font-size: 0.65rem;
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  user-select: none;
+}
+
+.unified-search-input-wrap .btn-clear-search:hover {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: rgba(239, 68, 68, 0.65);
+  color: #fca5a5;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+  transform: translateY(-50%) scale(1.15);
+}
+
+.unified-search-input-wrap .btn-clear-search:active {
+  transform: translateY(-50%) scale(0.92);
+}
+
+/* =========================================================================
+   SIDE PANEL TASK DETAIL MINIMAP BASEMAP SWITCHER & OFFLINE HUD
+   ========================================================================= */
+.sp-minimap-wrapper {
+  position: relative;
+  width: 100%;
+  margin-top: 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.sp-minimap-container {
+  height: 200px;
+  width: 100%;
+  background: #080e1a;
+}
+
+.sp-minimap-basemap-ctrl {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(11, 17, 33, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 6px;
+  padding: 3px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.btn-sp-basemap {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  user-select: none;
+}
+
+.btn-sp-basemap:hover {
+  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-sp-basemap.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.3), rgba(14, 165, 233, 0.15));
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #38bdf8;
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
+}
+
+.sp-minimap-cache-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 0.62rem;
+  font-family: monospace;
+  font-weight: 700;
+  color: #34d399;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.sp-minimap-cache-badge .pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+  animation: pulse-green 2s infinite;
+}
+
+@keyframes pulse-green {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
 }
 
 

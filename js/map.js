@@ -5,6 +5,7 @@
  */
 
 import { osrmService } from './osrm-service.js';
+import { createBasemapPair } from './tile-cache.js';
 
 export class BeremMap {
   constructor(mapContainerId, onSegmentClick, onSpatialFilterChange, onSegmentHover2s, onSegmentHoverEnd) {
@@ -33,7 +34,7 @@ export class BeremMap {
   }
 
   async init() {
-    console.log("🗺️ Menginisialisasi Super Robust Enterprise Web GIS Map with OSRM Routing...");
+    console.log("🗺️ Menginisialisasi Super Robust Enterprise Web GIS Map with OSRM Routing & Offline Tile Caching...");
 
     // 1. Ensure Leaflet is loaded
     if (typeof L === 'undefined') {
@@ -57,23 +58,8 @@ export class BeremMap {
         preferCanvas: true
       });
 
-      // 3. Multi-Basemap Suite (Zero-DOM-Destroy Opacity Switching & Persistent Tile Cache)
-      this.baseLayers = {
-        'satellite': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 19,
-          keepBuffer: 12,
-          updateWhenIdle: false,
-          updateWhenZooming: true,
-          attribution: '&copy; Esri World Imagery'
-        }),
-        'osm': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          keepBuffer: 12,
-          updateWhenIdle: false,
-          updateWhenZooming: true,
-          attribution: '&copy; OpenStreetMap contributors'
-        })
-      };
+      // 3. Multi-Basemap Suite with Offline-First Tile Caching (ESRI Satelit & OSM)
+      this.baseLayers = createBasemapPair();
 
       // Add both basemap layers permanently to map so tiles are never destroyed from DOM/RAM
       this.baseLayers.satellite.addTo(this.map).setOpacity(1);

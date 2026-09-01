@@ -2018,24 +2018,130 @@ class BeremEnterpriseAPI {
   async createTeam(teamData) {
     const db = await this.getDB();
     const teams = await this.getAllFromStore(db, 'teams');
-    const newId = `TEAM-${String(teams.length + 1).padStart(3, '0')}`;
     
+    // Generate next available ID or use provided custom ID
+    let newId = teamData.id ? teamData.id.trim().toUpperCase() : '';
+    if (!newId || teams.some(t => t.id === newId)) {
+      const maxNum = teams.reduce((max, t) => {
+        const num = parseInt((t.id || '').replace(/\D/g, ''), 10);
+        return !isNaN(num) && num > max ? num : max;
+      }, 0);
+      newId = `TEAM-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+    
+    const assignedSegments = Array.isArray(teamData.assignedSegments)
+      ? teamData.assignedSegments
+      : (teamData.assignedSegment && teamData.assignedSegment !== '-' ? [teamData.assignedSegment] : []);
+
     const newTeam = {
       id: newId,
-      name: teamData.name || `Regu ${newId}`,
-      supervisor: teamData.supervisor || 'Pengawas Lapangan',
-      contact: teamData.contact || '-',
+      name: teamData.name ? teamData.name.trim() : `Regu ${newId}`,
+      supervisor: teamData.supervisor ? teamData.supervisor.trim() : 'Pengawas Lapangan',
+      contact: teamData.contact ? teamData.contact.trim() : '-',
       membersCount: Number(teamData.membersCount) || 6,
-      equipment: teamData.equipment || 'Mesin Potong Rumput, APD',
-      specialization: teamData.specialization || 'Pemeliharaan Rutin Berem',
+      memberRoster: teamData.memberRoster || '',
+      vehicle: teamData.vehicle || 'Truk Operasional',
+      equipment: teamData.equipment ? teamData.equipment.trim() : 'Mesin Potong Rumput, APD',
+      specialization: teamData.specialization || 'Potong Rumput',
+      baseLocation: teamData.baseLocation || 'Posko Pusat Ambon',
       status: teamData.status || 'active',
-      assignedSegment: teamData.assignedSegment || '-',
-      completedKm: 0.0
+      assignedSegments: assignedSegments,
+      assignedSegment: assignedSegments.length > 0 ? assignedSegments.join(', ') : '-',
+      completedKm: Number(teamData.completedKm) || 0.0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
     };
 
     await this.putToStore(db, 'teams', newTeam);
-    await this.addAuditLog("Tambah Tim Lapangan", `Menambahkan regu [${newId}] ${newTeam.name}`, "Admin Operasional");
+
+    // Sync assigned segments
+    if (assignedSegments.length > 0) {
+      const segments = await this.getAllFromStore(db, 'segments');
+      for (const seg of segments) {
+        if (assignedSegments.includes(seg.id)) {
+          seg.teamId = newTeam.id;
+          seg.assignedTo = newTeam.name;
+          seg.supervisor = newTeam.supervisor;
+          await this.putToStore(db, 'segments', seg);
+        }
+      }
+    }
+
+    await this.addAuditLog("Tambah Tim Lapangan", `Menambahkan regu baru [${newId}] ${newTeam.name} (${newTeam.supervisor})`, "Admin Operasional");
     return newTeam;
+  }
+
+  async updateTeam(id, updateData) {
+    const db = await this.getDB();
+    const existing = await this.getFromStore(db, 'teams', id);
+    if (!existing) {
+      throw new Error(`Regu dengan ID [${id}] tidak ditemukan di database!`);
+    }
+
+    const assignedSegments = updateData.assignedSegments !== undefined
+      ? (Array.isArray(updateData.assignedSegments) ? updateData.assignedSegments : [])
+      : (existing.assignedSegments || (existing.assignedSegment && existing.assignedSegment !== '-' ? [existing.assignedSegment] : []));
+
+    const updatedTeam = {
+      ...existing,
+      ...updateData,
+      id: existing.id, // Preserve ID
+      membersCount: updateData.membersCount !== undefined ? Number(updateData.membersCount) : existing.membersCount,
+      completedKm: updateData.completedKm !== undefined ? Number(updateData.completedKm) : existing.completedKm,
+      assignedSegments: assignedSegments,
+      assignedSegment: assignedSegments.length > 0 ? assignedSegments.join(', ') : '-',
+      updatedAt: new Date().toISOString()
+    };
+
+    await this.putToStore(db, 'teams', updatedTeam);
+
+    // Sync team name, supervisor & assigned segments
+    const segments = await this.getAllFromStore(db, 'segments');
+    for (const seg of segments) {
+      if (assignedSegments.includes(seg.id)) {
+        seg.teamId = id;
+        seg.assignedTo = updatedTeam.name;
+        seg.supervisor = updatedTeam.supervisor;
+        await this.putToStore(db, 'segments', seg);
+      } else if (seg.teamId === id && !assignedSegments.includes(seg.id)) {
+        // Unassign segment if removed from this team
+        seg.teamId = '';
+        seg.assignedTo = 'Belum Ditugaskan';
+        await this.putToStore(db, 'segments', seg);
+      }
+    }
+
+    await this.addAuditLog("Update Tim Lapangan", `Memperbarui data regu [${id}] ${updatedTeam.name}`, "Admin Operasional");
+    return updatedTeam;
+  }
+
+  async deleteTeam(id) {
+    const db = await this.getDB();
+    const existing = await this.getFromStore(db, 'teams', id);
+    if (!existing) {
+      throw new Error(`Regu dengan ID [${id}] tidak ditemukan!`);
+    }
+
+    // Check if team currently has active tasks
+    const tasks = await this.getAllFromStore(db, 'tasks');
+    const activeTasks = tasks.filter(t => t.teamId === id && (t.status === 'in_progress' || t.status === 'ready' || t.status === 'scheduled'));
+    if (activeTasks.length > 0) {
+      console.warn(`[API] Menghapus regu [${id}] yang memiliki ${activeTasks.length} tugas aktif.`);
+    }
+
+    // Reset references in segments
+    const segments = await this.getAllFromStore(db, 'segments');
+    for (const seg of segments) {
+      if (seg.teamId === id) {
+        seg.teamId = '';
+        seg.assignedTo = 'Belum Ditugaskan';
+        await this.putToStore(db, 'segments', seg);
+      }
+    }
+
+    await this.deleteFromStore(db, 'teams', id);
+    await this.addAuditLog("Hapus Tim Lapangan", `Menghapus regu [${id}] ${existing.name}`, "Admin Operasional");
+    return true;
   }
 
   // =========================================================================

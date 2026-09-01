@@ -110,9 +110,14 @@
 
         <div class="nav-section-title">Operasional & Lapangan</div>
         <a href="#" class="nav-tab-item" data-view-tab="kanban">
-          <span class="nav-tab-icon">⚡</span>
-          <span class="nav-tab-label">Operasional & Armada Regu</span>
+          <span class="nav-tab-icon">📋</span>
+          <span class="nav-tab-label">Papan Alur Kanban</span>
           <span class="nav-tab-badge badge-cyan font-mono" id="badge-kanban-count">0</span>
+        </a>
+        <a href="#" class="nav-tab-item" data-view-tab="fleet">
+          <span class="nav-tab-icon">👥</span>
+          <span class="nav-tab-label">Manajemen Regu</span>
+          <span class="nav-tab-badge badge-amber font-mono" id="badge-fleet-count">4 Regu</span>
         </a>
         <a href="#" class="nav-tab-item" data-view-tab="worklogs">
           <span class="nav-tab-icon">📝</span>
@@ -716,95 +721,357 @@
       </div>
 
       <!-- =====================================================================
-           VIEW 3: OPERASIONAL & ARMADA REGU (KANBAN & FLEET WORKSPACE)
+           VIEW 3: PAPAN ALUR KANBAN & DISPOSISI SPK
            ===================================================================== -->
       <div class="workspace-view-container" id="view-kanban">
         <div class="kanban-workspace">
-          <!-- Glassmorphism Command Header with Sub-tab Switcher -->
-          <div class="cycles-header-glass-card" style="margin-bottom: 14px;">
+          <!-- Glassmorphism Command Header -->
+          <div class="cycles-header-glass-card">
             <div class="cycles-command-top-row">
               <div class="cycles-header-identity">
                 <div class="cycles-icon-badge"
-                  style="background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(202, 138, 4, 0.05)); border-color: rgba(234, 179, 8, 0.35); box-shadow: 0 0 16px rgba(234, 179, 8, 0.2);">
-                  ⚡</div>
+                  style="background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.05)); border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);">
+                  📋</div>
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">Operasional Lapangan & Manajemen Armada Regu</h2>
-                    <span class="badge badge-amber"
-                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Dispatch
-                      Engine</span>
+                    <h2 class="cycles-main-title">Papan Alur Kanban & Disposisi SPK Lapangan</h2>
+                    <span class="badge badge-cyan"
+                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Live Dispatch Engine</span>
                   </div>
-                  <p class="cycles-sub-desc">Alur tiket penugasan mandor, disposisi urgensi pimpinan, efisiensi
-                    peralatan, dan kapasitas 4 regu lapangan</p>
+                  <p class="cycles-sub-desc">Pemantauan status alur kerja pemeliharaan jalan, penugasan mandor, dan audit SPK secara real-time</p>
                 </div>
               </div>
 
-              <!-- Right: Mode Switcher & Create Task -->
+              <!-- Right: Create Task Action -->
               <div class="cycles-header-actions-group">
-                <div class="workspace-subtab-group">
-                  <button type="button" class="btn-workspace-subtab active" id="btn-subtab-kanban"
-                    onclick="window.beremApp.setOpsViewMode('kanban')">
-                    📋 Papan Alur Kanban
-                  </button>
-                  <button type="button" class="btn-workspace-subtab" id="btn-subtab-fleet"
-                    onclick="window.beremApp.setOpsViewMode('fleet')">
-                    👥 Profil Armada & Regu
-                  </button>
-                </div>
-
-                <button type="button" class="btn-action-primary" style="padding: 7px 14px; font-size: 0.78rem;"
+                <button type="button" class="btn-action-primary" style="padding: 6px 14px; font-size: 0.78rem;"
                   onclick="window.beremApp.openAssignModal()" title="Terbitkan Surat Perintah Kerja (SPK) Baru">
                   ➕ Buat Penugasan
                 </button>
               </div>
             </div>
-          </div>
 
-          <!-- Sub-Section 1: Papan Alur Kanban (Tugas Manual Admin) -->
-          <div id="ops-section-kanban" class="ops-subview-section active">
-            <div class="kanban-board-grid">
-              <!-- Col 1: Terjadwal (Biru / Cyan) - Dikelompokkan Menurut Urgensi -->
-              <div class="kanban-column">
-                <div class="kanban-col-header">
-                  <span class="kanban-col-title text-cyan">📅 Terjadwal</span>
-                  <span class="badge badge-cyan font-mono" id="kanban-count-scheduled">0</span>
+            <!-- Row 2: Search Bar & Preset Urgensi Filter HUD -->
+            <div class="worklogs-deck-bottom-row">
+              <!-- Search Input & Presets -->
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
+                <div class="unified-search-input-wrap">
+                  <span class="search-icon">🔍</span>
+                  <input type="text" id="kanban-filter-search" class="search-input-field font-mono"
+                    placeholder="Cari SPK, ruas, mandor..." autocomplete="off">
+                  <button type="button" class="btn-clear-search" id="btn-clear-kanban-search" style="display: none;">✕</button>
                 </div>
-                <div class="kanban-cards-list" id="kanban-col-scheduled"></div>
+
+                <div class="worklogs-metric-hud-pills">
+                  <div class="worklogs-metric-hud-pill active" id="preset-kanban-all" role="button" tabindex="0" onclick="window.beremApp.setKanbanPreset('all')">
+                    <span class="pill-tag">Semua:</span>
+                    <span class="pill-val" id="kanban-stat-all">0 SPK</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-pending" id="preset-kanban-kritis" role="button" tabindex="0" onclick="window.beremApp.setKanbanPreset('kritis')">
+                    <span class="pill-tag" style="color: #ef4444;">🚨 Kritis:</span>
+                    <span class="pill-val" id="kanban-stat-kritis">0 SPK</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-progress" id="preset-kanban-tinggi" role="button" tabindex="0" onclick="window.beremApp.setKanbanPreset('tinggi')">
+                    <span class="pill-tag" style="color: #f59e0b;">🔥 Tinggi:</span>
+                    <span class="pill-val" id="kanban-stat-tinggi">0 SPK</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-approved" id="preset-kanban-normal" role="button" tabindex="0" onclick="window.beremApp.setKanbanPreset('normal')">
+                    <span class="pill-tag" style="color: #10b981;">🟢 Normal:</span>
+                    <span class="pill-val" id="kanban-stat-normal">0 SPK</span>
+                  </div>
+                </div>
               </div>
 
-              <!-- Col 2: Sedang Dikerjakan (Kuning) - Dikelompokkan Menurut Tanggal -->
-              <div class="kanban-column">
-                <div class="kanban-col-header">
-                  <span class="kanban-col-title text-yellow">⚡ Sedang Dikerjakan</span>
-                  <span class="badge badge-yellow font-mono" id="kanban-count-progress">0</span>
-                </div>
-                <div class="kanban-cards-list" id="kanban-col-progress"></div>
-              </div>
-
-              <!-- Col 3: Terlewat / Overdue (Merah) - Dikelompokkan Menurut Tanggal -->
-              <div class="kanban-column">
-                <div class="kanban-col-header" style="border-bottom: 1px solid rgba(239, 68, 68, 0.3);">
-                  <span class="kanban-col-title text-red">⚠️ Terlewat / Overdue</span>
-                  <span class="badge badge-red font-mono" id="kanban-count-overdue">0</span>
-                </div>
-                <div class="kanban-cards-list" id="kanban-col-overdue"></div>
-              </div>
-
-              <!-- Col 4: Menunggu Validasi (Amber / Blink) - Dikelompokkan Menurut Tanggal -->
-              <div class="kanban-column">
-                <div class="kanban-col-header">
-                  <span class="kanban-col-title text-amber">⏳ Menunggu Validasi</span>
-                  <span class="badge badge-amber blink font-mono" id="kanban-count-submitted">0</span>
-                </div>
-                <div class="kanban-cards-list" id="kanban-col-submitted"></div>
+              <!-- Filter Tool Buttons -->
+              <div class="worklogs-deck-tools-group">
+                <button type="button" class="btn-cycles-header-tool" id="btn-toggle-kanban-filter"
+                  style="padding: 5px 10px; font-size: 0.74rem; font-weight: 700;"
+                  onclick="window.beremApp.toggleKanbanFilterFlyout()"
+                  title="Buka Filter Lanjutan Multi-Parameter">
+                  <span>🎛️</span>
+                  <span>Filter</span>
+                  <span class="badge badge-cyan" id="kanban-active-filter-badge"
+                    style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
+                </button>
+                <button type="button" class="btn-action-neutral" id="btn-reset-kanban-all-filters"
+                  style="padding: 5px 9px; font-size: 0.74rem;" onclick="window.beremApp.resetKanbanFilters()" title="Reset seluruh filter pencarian">
+                  ↺
+                </button>
               </div>
             </div>
           </div>
 
-          <!-- Sub-Section 2: Profil Armada & Regu Kerja -->
-          <div id="ops-section-fleet" class="ops-subview-section" style="display: none;">
-            <div class="fleet-cards-grid" id="fleet-cards-container"></div>
+          <!-- Active Filter Chips Bar -->
+          <div class="worklogs-active-chips-row" id="kanban-active-chips-row" style="display:none;">
+            <span class="chips-title">Filter Aktif:</span>
+            <div class="chips-list" id="kanban-active-chips-list"></div>
           </div>
+
+          <!-- Advance Filter Flyout Card -->
+          <div class="worklogs-filter-flyout" id="kanban-filter-flyout" style="display:none;">
+            <div class="flyout-header">
+              <div class="flyout-title-wrap">
+                <span class="flyout-icon">🎛️</span>
+                <div>
+                  <h4 class="flyout-title">Filter Lanjutan Papan Alur Kanban</h4>
+                  <p class="flyout-subtitle">Sesuaikan kriteria pencarian tiket penugasan, regu, dan sumber legalitas</p>
+                </div>
+              </div>
+              <button type="button" class="btn-close-flyout" onclick="window.beremApp.toggleKanbanFilterFlyout()" title="Tutup Filter">
+                ✕
+              </button>
+            </div>
+
+            <div class="flyout-body">
+              <div class="flyout-grid">
+                <!-- Col 1: Urgensi -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">⚡ Tingkat Urgensi SPK</label>
+                  <select id="kanban-filter-urgency" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('urgency', this.value)">
+                    <option value="all">Semua Tingkat Urgensi</option>
+                    <option value="kritis">🚨 Urgensi Kritis</option>
+                    <option value="tinggi">🔥 Prioritas Tinggi</option>
+                    <option value="normal">🟢 Prioritas Normal</option>
+                  </select>
+                </div>
+
+                <!-- Col 2: Regu Lapangan -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">👥 Regu Pelaksana</label>
+                  <select id="kanban-filter-team" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('team', this.value)">
+                    <option value="all">Semua Regu Pelaksana</option>
+                  </select>
+                </div>
+
+                <!-- Col 3: Sumber Penugasan -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">🎯 Sumber Penugasan / Legalitas</label>
+                  <select id="kanban-filter-source" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('taskType', this.value)">
+                    <option value="all">Semua Sumber Penugasan</option>
+                    <option value="LEADERSHIP_URGENT">🏛️ Arahan Pimpinan</option>
+                    <option value="CITIZEN_REPORT">📢 Aduan Warga</option>
+                    <option value="EMERGENCY_BKO">⚡ Tanggap Darurat</option>
+                    <option value="INTER_AGENCY_REQUEST">🏢 Lintas Instansi</option>
+                    <option value="CITY_EVENT">🎪 Event Kota</option>
+                    <option value="ROUTINE_CORRIDOR">🔄 Siklus Rutin</option>
+                    <option value="OTHER_SOURCE">📌 Lainnya</option>
+                  </select>
+                </div>
+
+                <!-- Col 4: Tanggal Mulai -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">📅 Dari Tanggal</label>
+                  <input type="date" id="kanban-filter-date-start" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('dateStart', this.value)">
+                </div>
+
+                <!-- Col 5: Tanggal Selesai -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">📅 Sampai Tanggal</label>
+                  <input type="date" id="kanban-filter-date-end" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('dateEnd', this.value)">
+                </div>
+              </div>
+            </div>
+
+            <div class="flyout-footer">
+              <div class="flyout-match-counter">
+                <span class="text-cyan font-bold font-mono" id="kanban-filter-match-count">0</span> SPK Ditemukan
+              </div>
+              <div class="flyout-footer-actions">
+                <button type="button" class="btn-action-neutral" onclick="window.beremApp.resetKanbanFilters()">↻ Reset Filter</button>
+                <button type="button" class="btn-action-primary" onclick="window.beremApp.toggleKanbanFilterFlyout()">✓ Selesai</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Papan Alur Kanban (4 Kolom Monitoring) -->
+          <div class="kanban-board-grid">
+            <!-- Col 1: Terjadwal (Biru / Cyan) - Dikelompokkan Menurut Urgensi -->
+            <div class="kanban-column">
+              <div class="kanban-col-header">
+                <span class="kanban-col-title text-cyan">📅 Terjadwal</span>
+                <span class="badge badge-cyan font-mono" id="kanban-count-scheduled">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-scheduled"></div>
+            </div>
+
+            <!-- Col 2: Sedang Dikerjakan (Kuning) - Dikelompokkan Menurut Tanggal -->
+            <div class="kanban-column">
+              <div class="kanban-col-header">
+                <span class="kanban-col-title text-yellow">⚡ Sedang Dikerjakan</span>
+                <span class="badge badge-yellow font-mono" id="kanban-count-progress">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-progress"></div>
+            </div>
+
+            <!-- Col 3: Terlewat / Overdue (Merah) - Dikelompokkan Menurut Tanggal -->
+            <div class="kanban-column">
+              <div class="kanban-col-header" style="border-bottom: 1px solid rgba(239, 68, 68, 0.3);">
+                <span class="kanban-col-title text-red">⚠️ Terlewat / Overdue</span>
+                <span class="badge badge-red font-mono" id="kanban-count-overdue">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-overdue"></div>
+            </div>
+
+            <!-- Col 4: Menunggu Validasi (Amber / Blink) - Dikelompokkan Menurut Tanggal -->
+            <div class="kanban-column">
+              <div class="kanban-col-header">
+                <span class="kanban-col-title text-amber">⏳ Menunggu Validasi</span>
+                <span class="badge badge-amber blink font-mono" id="kanban-count-submitted">0</span>
+              </div>
+              <div class="kanban-cards-list" id="kanban-col-submitted"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- =====================================================================
+           VIEW 4: MANAJEMEN REGU & ARMADA OPERASIONAL
+           ===================================================================== -->
+      <div class="workspace-view-container" id="view-fleet">
+        <div class="fleet-workspace">
+          <!-- Glassmorphism Command Header -->
+          <div class="cycles-header-glass-card">
+            <div class="cycles-command-top-row">
+              <div class="cycles-header-identity">
+                <div class="cycles-icon-badge"
+                  style="background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(202, 138, 4, 0.05)); border-color: rgba(234, 179, 8, 0.35); box-shadow: 0 0 16px rgba(234, 179, 8, 0.2);">
+                  👥</div>
+                <div>
+                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <h2 class="cycles-main-title">Manajemen Regu & Profil Armada Operasional</h2>
+                    <span class="badge badge-amber"
+                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Crew & Fleet Hub</span>
+                  </div>
+                  <p class="cycles-sub-desc">Profil regu kerja lapangan, kapasitas personel, armada operasional, kontak mandor, dan utilisasi kerja</p>
+                </div>
+              </div>
+
+              <!-- Right: Quick Stat Pill & Create Team Action -->
+              <div class="cycles-header-actions-group" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span class="badge badge-green font-mono" id="fleet-siaga-pill" style="font-size: 0.76rem; padding: 6px 14px; border-radius: 6px; font-weight: 700;">
+                  🟢 4 Regu Operasional • Siaga 100%
+                </span>
+                <button type="button" class="btn-action-primary" style="padding: 6px 14px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;"
+                  onclick="window.beremApp.openCreateTeamModal()" title="Daftarkan Profil Regu & Armada Baru">
+                  ➕ Tambah Regu Baru
+                </button>
+              </div>
+            </div>
+
+            <!-- Row 2: Search Bar & Preset Status Filter HUD -->
+            <div class="worklogs-deck-bottom-row">
+              <!-- Search Input & Presets -->
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
+                <div class="unified-search-input-wrap">
+                  <span class="search-icon">🔍</span>
+                  <input type="text" id="fleet-filter-search" class="search-input-field font-mono"
+                    placeholder="Cari regu, mandor, armada..." autocomplete="off">
+                  <button type="button" class="btn-clear-search" id="btn-clear-fleet-search" style="display: none;">✕</button>
+                </div>
+
+                <div class="worklogs-metric-hud-pills">
+                  <div class="worklogs-metric-hud-pill active" id="preset-fleet-all" role="button" tabindex="0" onclick="window.beremApp.setFleetPreset('all')">
+                    <span class="pill-tag">Semua:</span>
+                    <span class="pill-val" id="fleet-stat-all">0 Regu</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-approved" id="preset-fleet-standby" role="button" tabindex="0" onclick="window.beremApp.setFleetPreset('standby')">
+                    <span class="pill-tag" style="color: #10b981;">🟢 Siaga:</span>
+                    <span class="pill-val" id="fleet-stat-standby">0 Regu</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-progress" id="preset-fleet-duty" role="button" tabindex="0" onclick="window.beremApp.setFleetPreset('active_duty')">
+                    <span class="pill-tag" style="color: #f59e0b;">⚡ Bertugas:</span>
+                    <span class="pill-val" id="fleet-stat-duty">0 Regu</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Filter Tool Buttons -->
+              <div class="worklogs-deck-tools-group">
+                <button type="button" class="btn-cycles-header-tool" id="btn-toggle-fleet-filter"
+                  style="padding: 5px 10px; font-size: 0.74rem; font-weight: 700;"
+                  onclick="window.beremApp.toggleFleetFilterFlyout()"
+                  title="Buka Filter Lanjutan Multi-Parameter">
+                  <span>🎛️</span>
+                  <span>Filter</span>
+                  <span class="badge badge-cyan" id="fleet-active-filter-badge"
+                    style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
+                </button>
+                <button type="button" class="btn-action-neutral" id="btn-reset-fleet-all-filters"
+                  style="padding: 5px 9px; font-size: 0.74rem;" onclick="window.beremApp.resetFleetFilters()" title="Reset seluruh filter pencarian">
+                  ↺
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Filter Chips Bar -->
+          <div class="worklogs-active-chips-row" id="fleet-active-chips-row" style="display:none;">
+            <span class="chips-title">Filter Aktif:</span>
+            <div class="chips-list" id="fleet-active-chips-list"></div>
+          </div>
+
+          <!-- Advance Filter Flyout Card -->
+          <div class="worklogs-filter-flyout" id="fleet-filter-flyout" style="display:none;">
+            <div class="flyout-header">
+              <div class="flyout-title-wrap">
+                <span class="flyout-icon">🎛️</span>
+                <div>
+                  <h4 class="flyout-title">Filter Lanjutan Profil Regu & Armada</h4>
+                  <p class="flyout-subtitle">Sesuaikan kriteria filter kesiapan tugas, kapasitas personel, dan efisiensi regu</p>
+                </div>
+              </div>
+              <button type="button" class="btn-close-flyout" onclick="window.beremApp.toggleFleetFilterFlyout()" title="Tutup Filter">
+                ✕
+              </button>
+            </div>
+
+            <div class="flyout-body">
+              <div class="flyout-grid">
+                <!-- Col 1: Status Kesiapan -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">⚡ Status Kesiapan Regu</label>
+                  <select id="fleet-filter-status" class="form-control-custom" onchange="window.beremApp.setFleetFilter('status', this.value)">
+                    <option value="all">Semua Status Kesiapan</option>
+                    <option value="standby">🟢 Siaga di Posko</option>
+                    <option value="active_duty">⚡ Sedang Bertugas di Lapangan</option>
+                  </select>
+                </div>
+
+                <!-- Col 2: Kapasitas Personel -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">👥 Kapasitas Personel</label>
+                  <select id="fleet-filter-members" class="form-control-custom" onchange="window.beremApp.setFleetFilter('minMembers', this.value)">
+                    <option value="all">Semua Kapasitas Personel</option>
+                    <option value=">=5">👤 Penuh (≥ 5 Orang)</option>
+                    <option value="<5">👤 Terbatas (&lt; 5 Orang)</option>
+                  </select>
+                </div>
+
+                <!-- Col 3: Indeks Efisiensi -->
+                <div class="flyout-field-group">
+                  <label class="flyout-label">📈 Indeks Efisiensi Kinerja</label>
+                  <select id="fleet-filter-efficiency" class="form-control-custom" onchange="window.beremApp.setFleetFilter('minEfficiency', this.value)">
+                    <option value="all">Semua Indeks Efisiensi</option>
+                    <option value=">=90">🌟 Performa Tinggi (≥ 90%)</option>
+                    <option value="<90">📊 Performa Standar (&lt; 90%)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="flyout-footer">
+              <div class="flyout-match-counter">
+                <span class="text-cyan font-bold font-mono" id="fleet-filter-match-count">0</span> Regu Ditemukan
+              </div>
+              <div class="flyout-footer-actions">
+                <button type="button" class="btn-action-neutral" onclick="window.beremApp.resetFleetFilters()">↻ Reset Filter</button>
+                <button type="button" class="btn-action-primary" onclick="window.beremApp.toggleFleetFilterFlyout()">✓ Selesai</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Profil Armada & Regu Kerja Grid -->
+          <div class="fleet-cards-grid" id="fleet-cards-container"></div>
         </div>
       </div>
 
@@ -3384,6 +3651,269 @@
   </div>
 
   <!-- =========================================================================
+       MODAL: EDITOR PROFIL REGU & ARMADA OPERASIONAL (ENTERPRISE CRUD)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-team-editor" style="z-index: 100000;">
+    <div class="modal-content-card" style="max-width: 680px; width: 92%; height: 86vh; max-height: 86vh; display: flex; flex-direction: column; border: 1.5px solid rgba(56, 189, 248, 0.4); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9), 0 0 30px rgba(56, 189, 248, 0.2); overflow: hidden; border-radius: 12px;">
+      <!-- Modal Header (Fixed Top) -->
+      <div class="modal-header" style="flex-shrink: 0; background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(15, 23, 42, 0.98)); border-bottom: 1px solid rgba(56, 189, 248, 0.35); padding: 14px 20px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="cycles-icon-badge" style="width: 38px; height: 38px; font-size: 1.2rem; background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(202, 138, 4, 0.05)); border-color: rgba(234, 179, 8, 0.35);">👥</div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;" id="modal-team-editor-title">Tambah Profil Regu Baru</h3>
+            <span class="badge badge-cyan font-mono" id="team-form-mode-badge" style="font-size: 0.62rem; padding: 2px 8px; margin-top: 2px;">MODE PENDAFTARAN REGU</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" onclick="window.beremApp.closeTeamModal()" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body Form (Scrollable with isolated viewport) -->
+      <div class="modal-body" style="flex: 1 1 0; min-height: 0; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px;">
+        <form id="form-team-editor" onsubmit="event.preventDefault(); window.beremApp.saveTeamForm();">
+          <input type="hidden" id="team-form-id" value="">
+
+          <!-- Section 1: Identitas Regu & Spesialisasi -->
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;">
+              <span style="font-size: 0.80rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.5px;">🏷️ Identitas & Spesialisasi</span>
+              <span class="badge badge-blue font-mono" id="team-form-id-display" style="font-size: 0.68rem;">AUTO-GEN ID</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div>
+                <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Nama Regu Operasional <span class="text-rose-400">*</span></label>
+                <input type="text" id="team-form-name" class="search-input-field" placeholder="Contoh: Regu Merah Putih" required
+                  onblur="window.beremUI.handleInputBlurValidation(this, 'name')"
+                  style="width: 100%; height: 36px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 12px; color: #fff; font-size: 0.80rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Kategori Spesialisasi</label>
+                <select id="team-form-specialization" class="search-input-field"
+                  style="width: 100%; height: 36px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 0.80rem;">
+                  <option value="Potong Rumput">🌿 Potong Rumput</option>
+                  <option value="Cabut Rumput">🌱 Cabut Rumput</option>
+                  <option value="Bersihkan Lumut">🧼 Bersihkan Lumut</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Lokasi Posko / Pangkalan Siaga</label>
+              <input type="text" id="team-form-base" class="search-input-field" placeholder="Contoh: Posko Sektor Sirimau / JL. Pattimura"
+                style="width: 100%; height: 36px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 12px; color: #fff; font-size: 0.80rem;">
+            </div>
+          </div>
+
+          <!-- Section 2: Pengawas & Personel -->
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
+              <span style="font-size: 0.80rem; font-weight: 700; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.5px;">👷 Pengawas & Roster Buruh Lapangan</span>
+              <span class="badge badge-amber font-mono" id="team-form-roster-count-badge" style="font-size: 0.62rem;">0 Buruh Terdaftar</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px;">
+              <div>
+                <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Nama Mandor / Pengawas <span class="text-rose-400">*</span></label>
+                <input type="text" id="team-form-supervisor" class="search-input-field" placeholder="Nama Mandor Lapangan" required
+                  onblur="window.beremUI.handleInputBlurValidation(this, 'supervisor')"
+                  style="width: 100%; height: 36px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 12px; color: #fff; font-size: 0.80rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Nomor Kontak / WA Lapangan <span class="text-rose-400">*</span></label>
+                <input type="text" id="team-form-contact" class="search-input-field font-mono" placeholder="0812-4411-xxxx" required
+                  onblur="window.beremUI.handleInputBlurValidation(this, 'contact')"
+                  style="width: 100%; height: 36px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 12px; color: #fff; font-size: 0.80rem;">
+              </div>
+            </div>
+
+            <!-- Dynamic Member / Laborer List Section -->
+            <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; margin-bottom: 0;">
+                  👥 Daftar Nama Buruh / Pekerja (Isi 1 per 1) <span class="text-rose-400">*</span>
+                </label>
+                <button type="button" class="btn-action-primary" onclick="window.beremUI.addTeamFormMemberRow('', null, true)"
+                  style="padding: 4px 10px; font-size: 0.70rem; display: inline-flex; align-items: center; gap: 4px;">
+                  ➕ Tambah Buruh
+                </button>
+              </div>
+
+              <!-- Roster Rows Container (Default No Overflow) -->
+              <div id="team-form-roster-list" class="team-form-roster-list"
+                style="display: flex; flex-direction: column; gap: 6px; padding: 6px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;">
+                <!-- Populated dynamically via ui.js -->
+              </div>
+              <div style="font-size: 0.68rem; color: #94a3b8; line-height: 1.3;">
+                💡 <em>Tekan <strong>[Enter]</strong> saat mengetik nama untuk langsung menambah dan beralih fokus ke baris berikutnya.</em>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 3: Armada, Peralatan & Status -->
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;">
+              <span style="font-size: 0.80rem; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.5px;">🚜 Armada & Status Kesiapan</span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div>
+                <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Kendaraan & Plat Nomor</label>
+                <input type="text" id="team-form-vehicle" class="search-input-field" placeholder="Contoh: Truk Engkel DE 8123 AB"
+                  style="width: 100%; height: 36px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 12px; color: #fff; font-size: 0.80rem;">
+              </div>
+              <div>
+                <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Status Kesiapan Awal</label>
+                <select id="team-form-status" class="search-input-field"
+                  style="width: 100%; height: 36px; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 10px; color: #fff; font-size: 0.80rem;">
+                  <option value="active">🟢 Siaga di Posko (Standby)</option>
+                  <option value="active_duty">⚡ Sedang Bertugas (Active Duty)</option>
+                  <option value="maintenance">🛠️ Perawatan Armada / Off</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Daftar Mesin / Peralatan Kerja Lapangan</label>
+              <input type="text" id="team-form-equipment" class="search-input-field" placeholder="Contoh: 3x Mesin Potong Rumput, 1x Water Jet, APD & Rambu K3"
+                style="width: 100%; height: 36px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; padding: 0 12px; color: #fff; font-size: 0.80rem;">
+            </div>
+          </div>
+
+          <!-- Section 4: Ruas / Koridor Penugasan Default (Multi-Select, Maksimal 4 Ruas, Default 0) -->
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-top: 14px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;">
+              <span style="font-size: 0.80rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.5px;">🛣️ Ruas Penugasan Default</span>
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="badge badge-amber font-mono" id="team-form-segment-count" style="font-size: 0.62rem;">0 Ruas (Floating Pool)</span>
+                <button type="button" class="btn-input-accessory" id="btn-team-form-clear-segments" onclick="window.beremUI.clearTeamFormSegments()"
+                  style="font-size: 0.65rem; padding: 2px 6px; display: none; color: #f87171;" title="Reset Pilihan Ruas">✕ Reset</button>
+              </div>
+            </div>
+
+            <!-- Quick Search inside Segment Multi-Select -->
+            <div style="position: relative;">
+              <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.75rem; color: #94a3b8;">🔍</span>
+              <input type="text" id="team-form-segment-search" class="search-input-field" placeholder="Cari nama ruas atau STA..." oninput="window.beremUI.filterTeamFormSegments(this.value)"
+                style="width: 100%; height: 32px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.12); border-radius: 6px; padding: 0 8px 0 30px; color: #fff; font-size: 0.74rem;">
+            </div>
+
+            <!-- Multi-Select Segments Checkbox List (Scrollable) -->
+            <div id="team-form-segments-grid" class="multi-select-scroll-grid"
+              style="max-height: 150px; overflow-y: auto; padding: 8px; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+              <!-- Populated dynamically via ui.js -->
+            </div>
+            <div style="font-size: 0.68rem; color: #94a3b8; line-height: 1.3;">
+              💡 <em>Pilih maksimal <strong>4 ruas</strong> per regu. Default 0 ruas = Regu berstatus <strong>Floating Pool</strong> (siaga bebas).</em>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <!-- Modal Footer Actions (Floating Sticky Bottom) -->
+      <div class="modal-footer" style="flex-shrink: 0; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(10, 15, 30, 0.98); border-top: 1px solid rgba(56, 189, 248, 0.25); box-shadow: 0 -8px 24px rgba(0,0,0,0.6); z-index: 20;">
+        <button type="button" class="btn-clear-all-chips" onclick="window.beremApp.closeTeamModal()"
+          style="padding: 8px 18px; font-size: 0.82rem; border: 1px solid rgba(255,255,255,0.15); border-radius: 6px; background: rgba(255,255,255,0.05); color: #cbd5e1; cursor: pointer;">
+          ✕ Batal
+        </button>
+        <button type="button" class="btn-action-primary" id="btn-save-team" onclick="window.beremApp.saveTeamForm()"
+          style="padding: 9px 24px; font-weight: 700; font-size: 0.84rem; display: inline-flex; align-items: center; gap: 8px; background: linear-gradient(135deg, #0284c7, #0369a1); border: 1px solid var(--accent-cyan); box-shadow: 0 0 16px rgba(56, 189, 248, 0.4); border-radius: 6px; cursor: pointer; color: #fff;">
+          💾 Simpan Profil Regu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: PERINGATAN 0 RUAS PENUGASAN (FLOATING POOL CONFIRMATION)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-team-floating-warning" style="z-index: 100005;">
+    <div class="modal-content-card" style="max-width: 480px; border: 1.5px solid rgba(234, 179, 8, 0.5); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 25px rgba(234, 179, 8, 0.25);">
+      <div class="modal-header" style="background: linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(15, 23, 42, 0.98)); border-bottom: 1px solid rgba(234, 179, 8, 0.35); padding: 14px 20px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="font-size: 1.5rem;">⚠️</div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Peringatan Ruas Penugasan</h3>
+            <span class="badge badge-amber font-mono" style="font-size: 0.60rem; padding: 1px 6px;">0 Ruas Terpilih (Floating Pool)</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" onclick="window.beremApp.closeFloatingWarningModal()" title="Tutup">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="font-size: 0.82rem; color: #fef08a; font-weight: 600; line-height: 1.4;">
+          Anda belum memilih Ruas / Koridor Penugasan Default untuk regu ini (0 Ruas Terpilih).
+        </div>
+        <div style="font-size: 0.76rem; color: #cbd5e1; line-height: 1.4;">
+          Regu ini akan berstatus <strong>Floating Pool (Siaga Bebas)</strong> tanpa koridor default khusus, dan dapat ditugaskan secara manual ke ruas mana saja melalui penerbitan SPK.
+        </div>
+        <div style="font-size: 0.72rem; color: #94a3b8; line-height: 1.35; padding: 8px 10px; background: rgba(234, 179, 8, 0.08); border: 1px dashed rgba(234, 179, 8, 0.35); border-radius: 6px;">
+          📌 <em>Apakah Anda ingin melanjutkan simpan sebagai Floating Pool atau kembali untuk memilih ruas?</em>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.98); border-top: 1px solid rgba(255, 255, 255, 0.1);">
+        <button type="button" class="btn-clear-all-chips" onclick="window.beremApp.closeFloatingWarningModal()" style="padding: 8px 16px;">
+          ↩️ Kembali & Pilih Ruas
+        </button>
+        <button type="button" class="btn-action-primary" onclick="window.beremApp.proceedSaveTeamForm(true)"
+          style="background: linear-gradient(135deg, #eab308, #ca8a04); border-color: #fde047; color: #000; font-weight: 800; padding: 8px 20px; font-size: 0.80rem; display: flex; align-items: center; gap: 6px;">
+          ✓ Ya, Simpan Bebas (Floating Pool)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: KONFIRMASI HAPUS REGU OPERASIONAL (ENTERPRISE SAFETY DELETE)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-confirm-delete-team" style="z-index: 100001;">
+    <div class="modal-content-card" style="max-width: 480px; border: 1.5px solid rgba(239, 68, 68, 0.5); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 25px rgba(239, 68, 68, 0.25);">
+      <div class="modal-header" style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.25), rgba(15, 23, 42, 0.98)); border-bottom: 1px solid rgba(239, 68, 68, 0.35); padding: 14px 20px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="font-size: 1.5rem;">⚠️</div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Konfirmasi Hapus Regu</h3>
+            <span class="badge badge-rose font-mono" style="font-size: 0.60rem; padding: 1px 6px;">Tindakan Permanen Database</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" onclick="window.beremApp.closeDeleteTeamModal()" title="Tutup">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
+        <div style="font-size: 0.82rem; color: #cbd5e1; line-height: 1.4;">
+          Apakah Anda yakin ingin menghapus profil regu kerja berikut dari sistem?
+        </div>
+        <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 0.76rem;">
+          <div><strong style="color: #94a3b8;">Kode Regu:</strong> <span id="del-team-id" class="text-cyan font-mono font-bold">-</span></div>
+          <div><strong style="color: #94a3b8;">Nama Regu:</strong> <span id="del-team-name" class="text-white font-bold">-</span></div>
+          <div><strong style="color: #94a3b8;">Pengawas/Mandor:</strong> <span id="del-team-supervisor" class="text-slate-300">-</span></div>
+        </div>
+        <div style="font-size: 0.72rem; color: #f87171; line-height: 1.35; padding: 8px 10px; background: rgba(239, 68, 68, 0.08); border: 1px dashed rgba(239, 68, 68, 0.35); border-radius: 6px;">
+          ⚠️ <em>Perhatian: Seluruh riwayat audit dan log yang sudah terbit tetap tersimpan di ledger, namun regu ini tidak dapat ditugaskan lagi pada SPK mendatang.</em>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.98); border-top: 1px solid rgba(255, 255, 255, 0.1);">
+        <button type="button" class="btn-clear-all-chips" onclick="window.beremApp.closeDeleteTeamModal()" style="padding: 8px 16px;">
+          ✕ Batal
+        </button>
+        <button type="button" class="btn-action-primary" id="btn-confirm-delete-team-btn"
+          style="background: linear-gradient(135deg, #ef4444, #dc2626); border-color: #f87171; padding: 8px 20px; font-weight: 700; font-size: 0.80rem; display: flex; align-items: center; gap: 6px;">
+          🗑️ Ya, Hapus Regu Ini
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
        SIDE PANEL DRAWER: DETAIL PENUGASAN (WIDTH 45%)
        ========================================================================= -->
   <div id="side-panel-task-backdrop" class="task-detail-backdrop" onclick="window.beremApp.closeTaskDetailSidePanel()"></div>
@@ -3437,8 +3967,23 @@
           <div id="sp-task-custom-corridors-list" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
         </div>
 
-        <!-- Mini GIS Map Preview Container -->
-        <div id="sp-task-mini-map" class="sp-mini-map-container" style="height: 180px; width: 100%; border-radius: 6px; margin-top: 12px; border: 1px solid rgba(56,189,248,0.25); position: relative; background: #0b1121;"></div>
+        <!-- Mini GIS Map Preview Container with Dual Basemap & Offline Cache -->
+        <div class="sp-minimap-wrapper">
+          <div id="sp-task-mini-map" class="sp-mini-map-container"></div>
+          <!-- Floating Minimap Basemap Switcher Controls -->
+          <div class="sp-minimap-basemap-ctrl">
+            <button type="button" class="btn-sp-basemap active" id="btn-sp-basemap-sat" onclick="window.beremUI.setTaskDetailBasemap('satellite')" title="Peta Citra Satelit ESRI (Offline Cached)">
+              🛰️ Satelit
+            </button>
+            <button type="button" class="btn-sp-basemap" id="btn-sp-basemap-osm" onclick="window.beremUI.setTaskDetailBasemap('osm')" title="Peta Vektor OpenStreetMap (Offline Cached)">
+              🗺️ OSM
+            </button>
+          </div>
+          <!-- Offline Cache Badge -->
+          <div class="sp-minimap-cache-badge" id="sp-minimap-cache-badge" title="Penyimpanan Tile Offline Aktif">
+            <span class="pulse-dot"></span> Offline Cache
+          </div>
+        </div>
       </div>
 
       <!-- Section 2: Sumber Penugasan & Legalitas -->

@@ -6,6 +6,7 @@
 
 import { api } from './api.js';
 import { osrmService } from './osrm-service.js';
+import { createBasemapPair, BeremTileCache } from './tile-cache.js';
 
 export class BeremUI {
   constructor() {
@@ -15,6 +16,13 @@ export class BeremUI {
     this.roadDetailLocked = false;
     this.systemSettings = null;
     window.beremUI = this;
+
+    // Task Detail Side Panel Minimap State
+    this.taskDetailMiniMap = null;
+    this.taskDetailBaseSatellite = null;
+    this.taskDetailBaseOsm = null;
+    this.taskDetailCurrentBasemap = 'satellite';
+    this.taskDetailMiniMapLayer = null;
 
     // Advanced Linear Segment Creator Mini-GIS State
     this.advMiniMap = null;
@@ -235,11 +243,8 @@ export class BeremUI {
   }
 
   switchView(viewId) {
-    // Seamless alias routing for merged views
-    if (viewId === 'fleet') {
-      viewId = 'kanban';
-      this.setOpsViewMode('fleet');
-    } else if (viewId === 'approval') {
+    // Seamless alias routing for merged sub-views
+    if (viewId === 'approval') {
       viewId = 'worklogs';
       this.setWorklogsViewMode('cards');
     } else if (viewId === 'audit') {
@@ -273,7 +278,8 @@ export class BeremUI {
     const viewNames = {
       gis: { name: 'LIVE WEB GIS MAP', icon: '🌐' },
       cycles: { name: 'SIKLUS RUTIN & SLD KORIDOR', icon: '🔄' },
-      kanban: { name: 'OPERASIONAL & ARMADA REGU', icon: '⚡' },
+      kanban: { name: 'PAPAN ALUR KANBAN', icon: '📋' },
+      fleet: { name: 'MANAJEMEN REGU & ARMADA', icon: '👥' },
       worklogs: { name: 'JURNAL LOG & MEJA QA/QC', icon: '📝' },
       analytics: { name: 'EXECUTIVE BI ANALYTICS', icon: '📊' },
       database: { name: 'MASTER GEODATABASE RUAS', icon: '🗄️' },
@@ -646,8 +652,8 @@ export class BeremUI {
     }).join('');
   }
 
-  // Render View 3: Spatial Dispatcher Kanban Board (Manual Admin Tasks Only)
-  renderKanbanBoard(tasks, onCardClick) {
+  // Render View 3: Spatial Dispatcher Kanban Board (Manual Admin Tasks Only with Advance Filters)
+  renderKanbanBoard(tasks, onCardClick, filterState = {}) {
     const colScheduled = document.getElementById('kanban-col-scheduled') || document.getElementById('kanban-col-pending');
     const colProgress = document.getElementById('kanban-col-progress');
     const colOverdue = document.getElementById('kanban-col-overdue');
@@ -655,10 +661,167 @@ export class BeremUI {
 
     if (!colScheduled || !colProgress || !colSubmitted) return;
 
+    const {
+      keyword = '',
+      urgency = 'all',
+      team = 'all',
+      taskType = 'all',
+      dateStart = '',
+      dateEnd = '',
+      preset = 'all'
+    } = filterState;
+
+    // Filter out completed/approved tasks
+    const rawList = Array.isArray(tasks) ? tasks : [];
+    const activeTasks = rawList.filter(task => {
+      const st = (task.status || 'scheduled').toLowerCase();
+      return !(st === 'approved' || st === 'completed' || st === 'selesai' || st === 'valid');
+    });
+
+    // Populate team select dropdown in filter flyout
+    const teamSelect = document.getElementById('kanban-filter-team');
+    if (teamSelect && window.beremApp?.activeTeams) {
+      if (teamSelect.options.length <= 1 && window.beremApp.activeTeams.length > 0) {
+        teamSelect.innerHTML = '<option value="all">Semua Regu Pelaksana</option>' +
+          window.beremApp.activeTeams.map(tm => `<option value="${tm.id}">${tm.name}</option>`).join('');
+        teamSelect.value = team || 'all';
+      }
+    }
+
+    // Calculate Barometer KPI for preset pills
+    let totalKritis = 0, totalTinggi = 0, totalNormal = 0;
+    activeTasks.forEach(t => {
+      const p = (t.priority || 'Normal').toLowerCase();
+      if (p === 'kritis' || p === 'critical' || p === 'darurat') totalKritis++;
+      else if (p === 'tinggi' || p === 'high' || p === 'urgent') totalTinggi++;
+      else totalNormal++;
+    });
+
+    this.setText('kanban-stat-all', `${activeTasks.length} SPK`);
+    this.setText('kanban-stat-kritis', `${totalKritis} SPK`);
+    this.setText('kanban-stat-tinggi', `${totalTinggi} SPK`);
+    this.setText('kanban-stat-normal', `${totalNormal} SPK`);
+
+    // Update preset pills active class
+    const effectivePreset = (urgency !== 'all' && preset === 'all') ? urgency : preset;
+    ['all', 'kritis', 'tinggi', 'normal'].forEach(pr => {
+      const el = document.getElementById(`preset-kanban-${pr}`);
+      if (el) el.classList.toggle('active', effectivePreset === pr);
+    });
+
+    // Apply Filter Criteria
+    const kwLower = keyword.trim().toLowerCase();
+    const filteredTasks = activeTasks.filter(task => {
+      // 1. Keyword search
+      if (kwLower) {
+        const idMatch = (task.id || '').toLowerCase().includes(kwLower);
+        const nameMatch = (task.segmentName || '').toLowerCase().includes(kwLower);
+        const segIdMatch = (task.segmentId || '').toLowerCase().includes(kwLower);
+        const teamMatch = (task.teamName || '').toLowerCase().includes(kwLower);
+        const supMatch = (task.supervisor || '').toLowerCase().includes(kwLower);
+        const refMatch = (task.referenceNumber || task.directiveIssuedBy || '').toLowerCase().includes(kwLower);
+        const instMatch = (task.instructions || task.notes || '').toLowerCase().includes(kwLower);
+        if (!idMatch && !nameMatch && !segIdMatch && !teamMatch && !supMatch && !refMatch && !instMatch) {
+          return false;
+        }
+      }
+
+      // 2. Urgency filter
+      const p = (task.priority || 'Normal').toLowerCase();
+      let uLevel = 'normal';
+      if (p === 'kritis' || p === 'critical' || p === 'darurat') uLevel = 'kritis';
+      else if (p === 'tinggi' || p === 'high' || p === 'urgent') uLevel = 'tinggi';
+
+      if (effectivePreset !== 'all' && uLevel !== effectivePreset) {
+        return false;
+      }
+      if (urgency !== 'all' && uLevel !== urgency) {
+        return false;
+      }
+
+      // 3. Team filter
+      if (team !== 'all') {
+        if (task.teamId !== team && task.teamName !== team) return false;
+      }
+
+      // 4. Source / TaskType filter
+      if (taskType !== 'all') {
+        if (task.taskType !== taskType) return false;
+      }
+
+      // 5. Date filter
+      const taskDate = task.assignedDate || task.dueDate || (task.startTime ? task.startTime.split('T')[0] : '');
+      if (dateStart && taskDate && taskDate < dateStart) return false;
+      if (dateEnd && taskDate && taskDate > dateEnd) return false;
+
+      return true;
+    });
+
+    // Update match count & filter badge
+    this.setText('kanban-filter-match-count', filteredTasks.length);
+
+    let activeFilterCount = 0;
+    const activeChips = [];
+    if (kwLower) {
+      activeFilterCount++;
+      activeChips.push({ label: `Kata Kunci: "${keyword}"`, key: 'keyword' });
+    }
+    if (urgency !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ label: `Urgensi: ${urgency.toUpperCase()}`, key: 'urgency' });
+    }
+    if (team !== 'all') {
+      activeFilterCount++;
+      const teamObj = window.beremApp?.activeTeams?.find(t => t.id === team);
+      activeChips.push({ label: `Regu: ${teamObj ? teamObj.name : team}`, key: 'team' });
+    }
+    if (taskType !== 'all') {
+      activeFilterCount++;
+      const sourceLabels = {
+        'LEADERSHIP_URGENT': 'Arahan Pimpinan',
+        'CITIZEN_REPORT': 'Aduan Warga',
+        'EMERGENCY_BKO': 'Tanggap Darurat',
+        'INTER_AGENCY_REQUEST': 'Lintas Instansi',
+        'CITY_EVENT': 'Event Kota',
+        'ROUTINE_CORRIDOR': 'Siklus Rutin',
+        'OTHER_SOURCE': 'Lainnya'
+      };
+      activeChips.push({ label: `Sumber: ${sourceLabels[taskType] || taskType}`, key: 'taskType' });
+    }
+    if (dateStart) {
+      activeFilterCount++;
+      activeChips.push({ label: `Dari: ${dateStart}`, key: 'dateStart' });
+    }
+    if (dateEnd) {
+      activeFilterCount++;
+      activeChips.push({ label: `Sampai: ${dateEnd}`, key: 'dateEnd' });
+    }
+
+    const badgeEl = document.getElementById('kanban-active-filter-badge');
+    if (badgeEl) {
+      badgeEl.textContent = activeFilterCount;
+      badgeEl.style.display = activeFilterCount > 0 ? 'inline-flex' : 'none';
+    }
+
+    const chipsRow = document.getElementById('kanban-active-chips-row');
+    const chipsList = document.getElementById('kanban-active-chips-list');
+    if (chipsRow && chipsList) {
+      if (activeChips.length > 0) {
+        chipsRow.style.display = 'flex';
+        chipsList.innerHTML = activeChips.map(c => `
+          <span class="filter-chip">
+            ${c.label}
+            <button type="button" class="btn-remove-chip" onclick="window.beremApp.removeKanbanFilterChip('${c.key}')">✕</button>
+          </span>
+        `).join('') + '<button type="button" class="btn-clear-all-chips" onclick="window.beremApp.resetKanbanFilters()">Hapus Semua</button>';
+      } else {
+        chipsRow.style.display = 'none';
+        chipsList.innerHTML = '';
+      }
+    }
+
     // Groups storage
-    // Scheduled is grouped by Urgency: { kritis: [], tinggi: [], normal: [] }
     const scheduledGroups = { kritis: [], tinggi: [], normal: [] };
-    // Other columns are grouped by Date: { [dateStr]: [] }
     const progressGroups = {};
     const overdueGroups = {};
     const submittedGroups = {};
@@ -667,8 +830,6 @@ export class BeremUI {
     let countProgress = 0;
     let countOverdue = 0;
     let countSubmitted = 0;
-
-    const taskList = Array.isArray(tasks) ? tasks : [];
 
     const sourceTitles = {
       'LEADERSHIP_URGENT': '🏛️ Arahan Pimpinan',
@@ -711,12 +872,8 @@ export class BeremUI {
       return formatted;
     };
 
-    taskList.forEach(task => {
-      // Ignore completed/approved tasks from active operational Kanban board
+    filteredTasks.forEach(task => {
       const st = (task.status || 'scheduled').toLowerCase();
-      if (st === 'approved' || st === 'completed' || st === 'selesai' || st === 'valid') {
-        return;
-      }
 
       // 1. Urgency Info (Icon & Color for Header)
       const p = (task.priority || 'Normal').trim();
@@ -838,14 +995,14 @@ export class BeremUI {
       if (!list || list.length === 0) return '';
       return `
         <div class="kanban-group-accordion">
-          <div class="kanban-group-acc-header" onclick="this.closest('.kanban-group-accordion').classList.toggle('collapsed')" role="button" tabindex="0" title="Klik untuk melipat / membuka grup" style="border-left: 3px solid ${color};">
+          <div class="kanban-group-acc-header" onclick="this.closest('.kanban-group-accordion').classList.toggle('collapsed')" role="button" tabindex="0" title="Klik untuk membuka/menutup kelompok ${title}" style="border-left: 3px solid ${color};">
             <div style="display: flex; align-items: center; gap: 6px;">
               <svg class="acc-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M6 9l6 6 6-6"/>
               </svg>
-              <span style="font-size: 0.68rem; font-weight: 800; color: ${color}; letter-spacing: 0.4px;">${icon} ${title}</span>
+              <span style="font-size: 0.68rem; font-weight: 800; color: ${color}; text-transform: uppercase; letter-spacing: 0.5px;">${icon} ${title}</span>
             </div>
-            <span class="badge font-mono" style="font-size: 0.58rem; padding: 1px 6px; background: ${color}20; color: ${color}; border: 1px solid ${color}40;">${list.length}</span>
+            <span class="badge font-mono" style="font-size: 0.58rem; padding: 1px 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #cbd5e1;">${list.length}</span>
           </div>
           <div class="kanban-group-acc-body">
             ${list.join('')}
@@ -854,61 +1011,50 @@ export class BeremUI {
       `;
     };
 
-    // Helper: Render Date Groups (for Overdue, Progress, Submitted columns) as Accordions
+    // Helper: Render Date Groups (for Progress, Overdue, Submitted) as Accordions
     const renderDateGroupsSection = (groupsMap, themeColor = '#38bdf8') => {
-      const keys = Object.keys(groupsMap);
-      if (keys.length === 0) return '';
+      const dates = Object.keys(groupsMap);
+      if (dates.length === 0) return '';
 
       // Sort dates
-      keys.sort((a, b) => {
-        if (a === 'Tanpa Tanggal') return 1;
-        if (b === 'Tanpa Tanggal') return -1;
-        return a.localeCompare(b);
-      });
+      dates.sort();
 
-      return keys.map(dKey => {
-        const cardsList = groupsMap[dKey];
-        const humanLabel = formatGroupDate(dKey);
+      return dates.map(dateKey => {
+        const cards = groupsMap[dateKey];
+        const displayLabel = formatGroupDate(dateKey);
         return `
           <div class="kanban-group-accordion">
-            <div class="kanban-group-acc-header" onclick="this.closest('.kanban-group-accordion').classList.toggle('collapsed')" role="button" tabindex="0" title="Klik untuk melipat / membuka grup" style="border-left: 3px solid ${themeColor};">
+            <div class="kanban-group-acc-header" onclick="this.closest('.kanban-group-accordion').classList.toggle('collapsed')" role="button" tabindex="0" title="Klik untuk membuka/menutup tanggal ${displayLabel}">
               <div style="display: flex; align-items: center; gap: 6px;">
                 <svg class="acc-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M6 9l6 6 6-6"/>
                 </svg>
-                <span style="font-size: 0.68rem; font-weight: 700; color: #cbd5e1;">📅 ${humanLabel}</span>
+                <span style="font-size: 0.68rem; font-weight: 700; color: #cbd5e1;">📅 ${displayLabel}</span>
               </div>
-              <span class="badge font-mono" style="font-size: 0.58rem; padding: 1px 6px; background: rgba(255, 255, 255, 0.08); color: #94a3b8;">${cardsList.length}</span>
+              <span class="badge font-mono" style="font-size: 0.58rem; padding: 1px 6px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); color: #94a3b8;">${cards.length}</span>
             </div>
             <div class="kanban-group-acc-body">
-              ${cardsList.join('')}
+              ${cards.join('')}
             </div>
           </div>
         `;
       }).join('');
     };
 
-    // Build Column HTMLs
+    // Construct Columns HTML
     const htmlScheduled = [
       renderUrgencySection('Urgensi Kritis', '🚨', '#ef4444', scheduledGroups.kritis),
       renderUrgencySection('Prioritas Tinggi', '🔥', '#f59e0b', scheduledGroups.tinggi),
-      renderUrgencySection('Normal', '🟢', '#10b981', scheduledGroups.normal)
-    ].join('');
+      renderUrgencySection('Prioritas Normal', '🟢', '#10b981', scheduledGroups.normal)
+    ].filter(Boolean).join('');
 
     const htmlProgress = renderDateGroupsSection(progressGroups, '#eab308');
     const htmlOverdue = renderDateGroupsSection(overdueGroups, '#ef4444');
     const htmlSubmitted = renderDateGroupsSection(submittedGroups, '#f59e0b');
 
-    // Empty States
-    const emptyScheduled = `
-      <div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">
-        Belum ada tugas terjadwal.<br>
-        <button type="button" class="btn-action-primary" style="margin-top: 8px; padding: 4px 10px; font-size: 0.70rem;" onclick="window.beremApp.openAssignModal()">
-          ➕ Buat Penugasan Baru
-        </button>
-      </div>
-    `;
-    const emptyProgress = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas sedang dikerjakan.</div>';
+    // Render into Columns or Empty Fallbacks
+    const emptyScheduled = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas terjadwal.</div>';
+    const emptyProgress = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas sedang berjalan.</div>';
     const emptyOverdue = '<div class="text-xs text-center py-6" style="border: 1px dashed rgba(16,185,129,0.25); border-radius: 6px; color: #34d399;">✓ Tidak ada tugas terlewat / overdue.</div>';
     const emptySubmitted = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas menunggu validasi.</div>';
 
@@ -1101,9 +1247,14 @@ export class BeremUI {
           scrollWheelZoom: true
         }).setView([-3.695, 128.181], 14);
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          maxZoom: 19
-        }).addTo(this.taskDetailMiniMap);
+        // Offline-First Basemap Suite (ESRI Satelit & OSM)
+        const basemaps = createBasemapPair();
+        this.taskDetailBaseSatellite = basemaps.satellite;
+        this.taskDetailBaseOsm = basemaps.osm;
+
+        this.taskDetailBaseSatellite.addTo(this.taskDetailMiniMap).setOpacity(1);
+        this.taskDetailBaseOsm.addTo(this.taskDetailMiniMap).setOpacity(0);
+        this.taskDetailCurrentBasemap = 'satellite';
 
         this.taskDetailMiniMapLayer = L.layerGroup().addTo(this.taskDetailMiniMap);
       } else {
@@ -1112,6 +1263,9 @@ export class BeremUI {
           this.taskDetailMiniMapLayer.clearLayers();
         }
       }
+
+      // Sync Basemap Buttons Active State
+      this.syncTaskDetailBasemapButtons();
 
       // Draw segment or custom corridors polyline
       const bounds = L.latLngBounds();
@@ -1159,6 +1313,28 @@ export class BeremUI {
     } catch (err) {
       console.warn('Mini map init error in task side panel:', err);
     }
+  }
+
+  setTaskDetailBasemap(mode) {
+    if (!this.taskDetailMiniMap || !this.taskDetailBaseSatellite || !this.taskDetailBaseOsm) return;
+    this.taskDetailCurrentBasemap = mode;
+
+    if (mode === 'osm') {
+      this.taskDetailBaseSatellite.setOpacity(0);
+      this.taskDetailBaseOsm.setOpacity(1);
+    } else {
+      this.taskDetailBaseSatellite.setOpacity(1);
+      this.taskDetailBaseOsm.setOpacity(0);
+    }
+    this.syncTaskDetailBasemapButtons();
+  }
+
+  syncTaskDetailBasemapButtons() {
+    const isSat = this.taskDetailCurrentBasemap === 'satellite';
+    const btnSat = document.getElementById('btn-sp-basemap-sat');
+    const btnOsm = document.getElementById('btn-sp-basemap-osm');
+    if (btnSat) btnSat.classList.toggle('active', isSat);
+    if (btnOsm) btnOsm.classList.toggle('active', !isSat);
   }
 
   // =========================================================================
@@ -1587,20 +1763,29 @@ export class BeremUI {
     `).join('');
   }
 
-  // Render View 4: Crew & Fleet Management Hub
-  renderFleetHub(teams, segments, workLogs) {
+  // Render View 4: Crew & Fleet Management Hub with Advance Filters
+  renderFleetHub(teams, segments, workLogs, filterState = {}) {
     const container = document.getElementById('fleet-cards-container');
     if (!container) return;
 
-    container.innerHTML = teams.map(team => {
-      // Calculate real team stats from unified work logs
+    const {
+      keyword = '',
+      status = 'all',
+      minMembers = 'all',
+      minEfficiency = 'all',
+      preset = 'all'
+    } = filterState;
+
+    const rawTeams = Array.isArray(teams) ? teams : [];
+    this.setText('badge-fleet-count', `${rawTeams.length} Regu`);
+
+    // Precalculate stats for each team
+    const enrichedTeams = rawTeams.map(team => {
       let completedKm = 0;
       let activeTasksCount = 0;
       let hasActiveTask = false;
 
-      // Filter work logs strictly for this team
       const teamLogs = (workLogs || []).filter(log => log.teamId === team.id);
-
       teamLogs.forEach(log => {
         if (log.status === 'approved') {
           completedKm += (log.distanceMeters || 0) / 1000;
@@ -1610,16 +1795,133 @@ export class BeremUI {
         }
       });
 
-      // Calculate efficiency base + bonus per completed KM
       const efficiency = Math.min(100, Math.round(85 + (completedKm * 4)));
+      return { team, completedKm, activeTasksCount, hasActiveTask, efficiency };
+    });
 
+    // Calculate Barometer KPI for preset pills
+    let totalDuty = 0, totalStandby = 0;
+    enrichedTeams.forEach(t => {
+      if (t.hasActiveTask) totalDuty++;
+      else totalStandby++;
+    });
+
+    this.setText('fleet-stat-all', `${enrichedTeams.length} Regu`);
+    this.setText('fleet-stat-standby', `${totalStandby} Regu`);
+    this.setText('fleet-stat-duty', `${totalDuty} Regu`);
+
+    const siagaPill = document.getElementById('fleet-siaga-pill');
+    if (siagaPill) {
+      siagaPill.innerHTML = totalDuty > 0
+        ? `⚡ ${totalDuty} Regu Bertugas • ${totalStandby} Siaga`
+        : `🟢 4 Regu Operasional • Siaga 100%`;
+    }
+
+    // Update preset pills active class
+    const effectivePreset = (status !== 'all' && preset === 'all') ? status : preset;
+    ['all', 'standby', 'duty'].forEach(pr => {
+      const el = document.getElementById(`preset-fleet-${pr}`);
+      if (el) el.classList.toggle('active', (pr === 'duty' ? 'active_duty' : pr) === effectivePreset);
+    });
+
+    // Apply Filter Criteria
+    const kwLower = keyword.trim().toLowerCase();
+    const filteredTeams = enrichedTeams.filter(({ team, hasActiveTask, efficiency }) => {
+      // 1. Keyword search
+      if (kwLower) {
+        const nameMatch = (team.name || '').toLowerCase().includes(kwLower);
+        const idMatch = (team.id || '').toLowerCase().includes(kwLower);
+        const supMatch = (team.supervisor || '').toLowerCase().includes(kwLower);
+        const eqMatch = (team.equipment || '').toLowerCase().includes(kwLower);
+        const specMatch = (team.specialization || '').toLowerCase().includes(kwLower);
+        if (!nameMatch && !idMatch && !supMatch && !eqMatch && !specMatch) {
+          return false;
+        }
+      }
+
+      // 2. Status filter
+      if (effectivePreset === 'standby' && hasActiveTask) return false;
+      if (effectivePreset === 'active_duty' && !hasActiveTask) return false;
+      if (status === 'standby' && hasActiveTask) return false;
+      if (status === 'active_duty' && !hasActiveTask) return false;
+
+      // 3. Members filter
+      const members = team.membersCount || 6;
+      if (minMembers === '>=5' && members < 5) return false;
+      if (minMembers === '<5' && members >= 5) return false;
+
+      // 4. Efficiency filter
+      if (minEfficiency === '>=90' && efficiency < 90) return false;
+      if (minEfficiency === '<90' && efficiency >= 90) return false;
+
+      return true;
+    });
+
+    // Update match count & filter badge
+    this.setText('fleet-filter-match-count', filteredTeams.length);
+
+    let activeFilterCount = 0;
+    const activeChips = [];
+    if (kwLower) {
+      activeFilterCount++;
+      activeChips.push({ label: `Kata Kunci: "${keyword}"`, key: 'keyword' });
+    }
+    if (status !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ label: `Status: ${status === 'standby' ? 'Siaga' : 'Bertugas'}`, key: 'status' });
+    }
+    if (minMembers !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ label: `Personel: ${minMembers}`, key: 'minMembers' });
+    }
+    if (minEfficiency !== 'all') {
+      activeFilterCount++;
+      activeChips.push({ label: `Efisiensi: ${minEfficiency}%`, key: 'minEfficiency' });
+    }
+
+    const badgeEl = document.getElementById('fleet-active-filter-badge');
+    if (badgeEl) {
+      badgeEl.textContent = activeFilterCount;
+      badgeEl.style.display = activeFilterCount > 0 ? 'inline-flex' : 'none';
+    }
+
+    const chipsRow = document.getElementById('fleet-active-chips-row');
+    const chipsList = document.getElementById('fleet-active-chips-list');
+    if (chipsRow && chipsList) {
+      if (activeChips.length > 0) {
+        chipsRow.style.display = 'flex';
+        chipsList.innerHTML = activeChips.map(c => `
+          <span class="filter-chip">
+            ${c.label}
+            <button type="button" class="btn-remove-chip" onclick="window.beremApp.removeFleetFilterChip('${c.key}')">✕</button>
+          </span>
+        `).join('') + '<button type="button" class="btn-clear-all-chips" onclick="window.beremApp.resetFleetFilters()">Hapus Semua</button>';
+      } else {
+        chipsRow.style.display = 'none';
+        chipsList.innerHTML = '';
+      }
+    }
+
+    if (filteredTeams.length === 0) {
+      container.innerHTML = `
+        <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(255,255,255,0.12); border-radius: 12px;">
+          <div style="font-size: 2rem; margin-bottom: 8px;">🔍</div>
+          <div style="font-weight: 700; color: #f1f5f9; font-size: 0.95rem; margin-bottom: 4px;">Tidak Ada Regu yang Sesuai</div>
+          <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px;">Silakan sesuaikan kata kunci atau kriteria filter lanjutan Anda.</div>
+          <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.78rem;" onclick="window.beremApp.resetFleetFilters()">↺ Reset Filter</button>
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = filteredTeams.map(({ team, completedKm, activeTasksCount, hasActiveTask, efficiency }) => {
       // Dynamic Badge State
       const statusBadge = hasActiveTask
         ? `<span class="badge badge-amber blink">⚡ Sedang Bertugas</span>`
         : `<span class="badge badge-green">🟢 Siaga</span>`;
 
       return `
-        <div class="fleet-card ${hasActiveTask ? 'is-active-duty' : ''}">
+        <div class="fleet-card ${hasActiveTask ? 'is-active-duty' : ''}" id="fleet-card-${team.id}">
           <!-- Enterprise Card Header -->
           <div class="fleet-card-header">
             <div class="fleet-header-top">
@@ -1628,12 +1930,20 @@ export class BeremUI {
                   ${hasActiveTask ? '⚡' : '👷'}
                 </div>
                 <div class="fleet-title-meta">
-                  <span class="fleet-id-tag">${team.id || 'REGU'}</span>
+                  <div class="fleet-id-status-row">
+                    <span class="fleet-id-tag">${team.id || 'REGU'}</span>
+                    ${statusBadge}
+                  </div>
                   <h3 class="fleet-name" title="${team.name}">${team.name}</h3>
                 </div>
               </div>
-              <div class="fleet-status-badge-wrap">
-                ${statusBadge}
+              <div class="fleet-header-actions-tool">
+                <button type="button" class="btn-card-icon-action" onclick="window.beremApp.openEditTeamModal('${team.id}')" title="Edit Profil Regu">
+                  ✏️
+                </button>
+                <button type="button" class="btn-card-icon-action btn-del-action" onclick="window.beremApp.confirmDeleteTeam('${team.id}')" title="Hapus Profil Regu">
+                  🗑️
+                </button>
               </div>
             </div>
 
@@ -1671,6 +1981,12 @@ export class BeremUI {
               <span class="fleet-stat-label">Armada & Alat</span>
               <span class="fleet-stat-val text-slate-300" style="font-size: 0.73rem;">🚜 ${team.equipment || '-'}</span>
             </div>
+            ${team.baseLocation ? `
+            <div class="fleet-stat-item fleet-stat-full">
+              <span class="fleet-stat-label">Posko Siaga</span>
+              <span class="fleet-stat-val text-slate-300" style="font-size: 0.72rem;">📍 ${team.baseLocation}</span>
+            </div>
+            ` : ''}
           </div>
 
           <!-- Performance & Progress Indicator -->
@@ -1680,12 +1996,12 @@ export class BeremUI {
           </div>
 
           <!-- Action Buttons -->
-          <div class="fleet-card-actions">
-            <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
+          <div class="fleet-card-actions" style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px;">
+            <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal('${team.id}')" style="font-size: 0.76rem; padding: 7px 10px;">
               📋 Alokasi Tugas
             </button>
-            <button type="button" class="btn-action-emerald" onclick="window.beremUI.openTeamDetailSidePanel('${team.id}')">
-              📝 Log
+            <button type="button" class="btn-action-emerald" onclick="window.beremUI.openTeamDetailSidePanel('${team.id}')" style="font-size: 0.76rem; padding: 7px 10px;">
+              📝 Detail & Log
             </button>
           </div>
         </div>
@@ -2146,12 +2462,17 @@ export class BeremUI {
       document.body.appendChild(container);
     }
 
+    // Automatically strip any leading emojis, symbols, checkmarks from message text to avoid double icons
+    const cleanMessage = String(message || '')
+      .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE00}-\u{FE0F}\u2713\u2714\u2716\u274C\u26A0\uFE0F\u2705\u2757\u2753\u2139\uFE0F\s]+/u, '')
+      .trim();
+
     const toast = document.createElement('div');
     toast.className = `toast toast-${type} animate-slide-in`;
     const icon = type === 'success' ? '✅' : (type === 'error' ? '❌' : (type === 'warning' ? '⚠️' : 'ℹ️'));
     toast.innerHTML = `
       <span class="toast-icon">${icon}</span>
-      <span class="toast-text">${message}</span>
+      <span class="toast-text">${cleanMessage}</span>
       <button class="toast-close">&times;</button>
     `;
 
@@ -2912,21 +3233,10 @@ export class BeremUI {
         attributionControl: false
       });
 
-      this.spatialBaseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        keepBuffer: 12,
-        updateWhenIdle: false,
-        updateWhenZooming: true,
-        attribution: '&copy; Esri World Imagery'
-      });
-
-      this.spatialBaseOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        keepBuffer: 12,
-        updateWhenIdle: false,
-        updateWhenZooming: true,
-        attribution: '&copy; OpenStreetMap contributors'
-      });
+      // 1. Offline-First Basemap Suite (ESRI Satelit & OSM)
+      const basemaps = createBasemapPair();
+      this.spatialBaseSatellite = basemaps.satellite;
+      this.spatialBaseOsm = basemaps.osm;
 
       this.spatialBaseSatellite.addTo(this.spatialRangeMiniMap).setOpacity(1);
       this.spatialBaseOsm.addTo(this.spatialRangeMiniMap).setOpacity(0);
@@ -4195,22 +4505,10 @@ export class BeremUI {
         attributionControl: false
       });
 
-      // 1. Basemap Tile Layers (Zero-DOM-Destroy Opacity Switching & Persistent Cache)
-      this.advBaseSatellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-        maxZoom: 19,
-        keepBuffer: 12,
-        updateWhenIdle: false,
-        updateWhenZooming: true,
-        attribution: '&copy; Esri World Imagery'
-      });
-
-      this.advBaseOsm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        keepBuffer: 12,
-        updateWhenIdle: false,
-        updateWhenZooming: true,
-        attribution: '&copy; OpenStreetMap contributors'
-      });
+      // 1. Offline-First Basemap Suite (ESRI Satelit & OSM)
+      const basemaps = createBasemapPair();
+      this.advBaseSatellite = basemaps.satellite;
+      this.advBaseOsm = basemaps.osm;
 
       // Mount both layers permanently to map so tile DOM elements are NEVER destroyed when switching
       this.advBaseSatellite.addTo(this.advMiniMap).setOpacity(1);
@@ -4881,5 +5179,548 @@ export class BeremUI {
         if (targetPane) targetPane.classList.add('active');
       };
     });
+  }
+
+  // =========================================================================
+  // MODAL: ENTERPRISE TEAM & FLEET EDITOR CRUD HELPERS
+  // =========================================================================
+
+  openTeamModal(team = null, segments = []) {
+    const modal = document.getElementById('modal-team-editor');
+    if (!modal) return;
+
+    this.allSegmentsForTeamForm = Array.isArray(segments) ? segments : [];
+
+    const titleEl = document.getElementById('modal-team-editor-title');
+    const badgeEl = document.getElementById('team-form-mode-badge');
+    const idHidden = document.getElementById('team-form-id');
+    const idDisplay = document.getElementById('team-form-id-display');
+    const nameInput = document.getElementById('team-form-name');
+    const specSelect = document.getElementById('team-form-specialization');
+    const baseInput = document.getElementById('team-form-base');
+    const supInput = document.getElementById('team-form-supervisor');
+    const contactInput = document.getElementById('team-form-contact');
+    const membersInput = document.getElementById('team-form-members-count');
+    const rosterInput = document.getElementById('team-form-roster');
+    const vehicleInput = document.getElementById('team-form-vehicle');
+    const statusSelect = document.getElementById('team-form-status');
+    const equipInput = document.getElementById('team-form-equipment');
+    const searchSegInput = document.getElementById('team-form-segment-search');
+
+    if (searchSegInput) searchSegInput.value = '';
+    this.clearFormValidationStyles();
+
+    let preselectedSegments = [];
+    let initialMembers = [];
+
+    if (team) {
+      // EDIT MODE
+      if (titleEl) titleEl.textContent = `Edit Profil: ${team.name}`;
+      if (badgeEl) {
+        badgeEl.textContent = `MODE EDIT [${team.id}]`;
+        badgeEl.className = 'badge badge-amber font-mono';
+      }
+      if (idHidden) idHidden.value = team.id;
+      if (idDisplay) idDisplay.textContent = team.id;
+      if (nameInput) nameInput.value = team.name || '';
+      if (specSelect) specSelect.value = team.specialization || 'Potong Rumput';
+      if (baseInput) baseInput.value = team.baseLocation || '';
+      if (supInput) supInput.value = team.supervisor || '';
+      if (contactInput) contactInput.value = team.contact || '';
+      if (vehicleInput) vehicleInput.value = team.vehicle || '';
+      if (statusSelect) statusSelect.value = team.status || 'active';
+      if (equipInput) equipInput.value = team.equipment || '';
+
+      if (Array.isArray(team.members) && team.members.length > 0) {
+        initialMembers = team.members.map(m => typeof m === 'object' ? (m.name || '') : String(m)).filter(Boolean);
+      } else if (team.memberRoster) {
+        initialMembers = this.parseMemberRosterString(team.memberRoster);
+      }
+
+      if (!initialMembers || initialMembers.length === 0) {
+        initialMembers = [''];
+      }
+
+      if (Array.isArray(team.assignedSegments)) {
+        preselectedSegments = team.assignedSegments;
+      } else if (team.assignedSegment && team.assignedSegment !== '-') {
+        preselectedSegments = team.assignedSegment.split(',').map(s => s.trim()).filter(Boolean);
+      }
+    } else {
+      // CREATE MODE (DEFAULT 0 RUAS / FLOATING POOL & DEFAULT 1 EMPTY MEMBER ROW)
+      if (titleEl) titleEl.textContent = 'Tambah Profil Regu Baru';
+      if (badgeEl) {
+        badgeEl.textContent = 'MODE PENDAFTARAN REGU';
+        badgeEl.className = 'badge badge-cyan font-mono';
+      }
+      if (idHidden) idHidden.value = '';
+      if (idDisplay) idDisplay.textContent = 'AUTO-GEN ID';
+      if (nameInput) nameInput.value = '';
+      if (specSelect) specSelect.value = 'Potong Rumput';
+      if (baseInput) baseInput.value = 'Posko Sektor Sirimau / JL. Pattimura';
+      if (supInput) supInput.value = '';
+      if (contactInput) contactInput.value = '';
+      if (vehicleInput) vehicleInput.value = 'Truk Engkel Operasional';
+      if (statusSelect) statusSelect.value = 'active';
+      if (equipInput) equipInput.value = '3x Mesin Potong Rumput, 1x Water Jet, Rambu K3';
+      preselectedSegments = []; // Default 0
+      
+      // Default 1 row only
+      initialMembers = [''];
+    }
+
+    this.populateTeamFormRoster(initialMembers);
+    this.renderTeamFormSegments(this.allSegmentsForTeamForm, preselectedSegments);
+    this.updateTeamFormSegmentsBadge();
+
+    modal.classList.add('active');
+  }
+
+  parseMemberRosterString(rosterStr) {
+    if (!rosterStr) return [''];
+    if (Array.isArray(rosterStr)) {
+      return rosterStr.map(m => typeof m === 'object' ? (m.name || '') : String(m)).filter(Boolean);
+    }
+    if (typeof rosterStr !== 'string') return [''];
+    const parts = rosterStr.split(/,|\n/).map(p => p.trim()).filter(Boolean);
+    const names = parts.map(p => {
+      // Strip "1. ", "2) ", etc. and strip trailing "(Operator ...)"
+      const cleaned = p.replace(/^\d+[\.\)]\s*/, '').replace(/\s*\([^)]*\)$/, '').trim();
+      return cleaned;
+    }).filter(Boolean);
+    return names.length > 0 ? names : [''];
+  }
+
+  populateTeamFormRoster(names = ['']) {
+    const list = document.getElementById('team-form-roster-list');
+    if (!list) return;
+    list.innerHTML = '';
+
+    if (!names || names.length === 0) {
+      names = [''];
+    }
+
+    names.forEach(name => {
+      this.addTeamFormMemberRow(name, null, false);
+    });
+  }
+
+  addTeamFormMemberRow(name = '', afterElement = null, autoFocus = false) {
+    const list = document.getElementById('team-form-roster-list');
+    if (!list) return;
+
+    const row = document.createElement('div');
+    row.className = 'team-roster-row';
+    row.style.cssText = 'display: grid; grid-template-columns: 28px 1fr 28px; gap: 8px; align-items: center; background: rgba(15, 23, 42, 0.4); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);';
+
+    const safeName = (name || '').replace(/"/g, '&quot;');
+
+    row.innerHTML = `
+      <span class="roster-index-num" style="font-family: 'JetBrains Mono', monospace; font-size: 0.70rem; font-weight: 700; color: var(--accent-cyan); text-align: center;">1.</span>
+      <input type="text" class="search-input-field roster-name-input" placeholder="Ketik nama buruh / pekerja (Tekan Enter untuk baris baru)..." value="${safeName}"
+        style="height: 32px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 5px; padding: 0 10px; font-size: 0.76rem; color: #fff; width: 100%; box-sizing: border-box;"
+        onkeydown="window.beremUI.handleRosterInputKeydown(event, this)"
+        onblur="window.beremUI.handleRosterInputBlur(this)"
+        oninput="window.beremUI.updateTeamFormRosterCount()">
+      <button type="button" class="btn-card-icon-action btn-del-action" onclick="window.beremUI.removeTeamFormMemberRow(this)" title="Hapus Baris"
+        style="width: 28px; height: 28px; font-size: 0.72rem; flex-shrink: 0;">
+        🗑️
+      </button>
+    `;
+
+    if (afterElement && afterElement.parentNode === list) {
+      afterElement.after(row);
+    } else {
+      list.appendChild(row);
+    }
+
+    this.reindexTeamFormMemberRows();
+
+    if (autoFocus) {
+      const input = row.querySelector('.roster-name-input');
+      if (input) {
+        input.focus();
+        input.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  }
+
+  handleRosterInputBlur(inputEl) {
+    const val = (inputEl.value || '').trim();
+    const row = inputEl.closest('.team-roster-row');
+    const indexSpan = row ? row.querySelector('.roster-index-num') : null;
+    const rowNum = indexSpan ? indexSpan.textContent.replace('.', '').trim() : '1';
+
+    if (val.length > 0 && val.length < 3) {
+      this.highlightInputElement(inputEl);
+      this.showToast(`Peringatan: Nama buruh baris ke-${rowNum} ("${val}") minimal harus 3 karakter atau lebih!`, 'warning');
+    } else if (val.length >= 3) {
+      inputEl.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+      inputEl.style.boxShadow = 'none';
+    }
+  }
+
+  handleInputBlurValidation(inputEl, fieldType) {
+    const val = (inputEl.value || '').trim();
+    if (fieldType === 'name') {
+      if (val.length > 0 && val.length < 3) {
+        this.highlightInputElement(inputEl);
+        this.showToast('Peringatan: Nama Regu Operasional minimal harus 3 karakter atau lebih!', 'warning');
+      } else if (val.length >= 3) {
+        inputEl.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+        inputEl.style.boxShadow = 'none';
+      }
+    } else if (fieldType === 'supervisor') {
+      if (val.length > 0 && val.length < 3) {
+        this.highlightInputElement(inputEl);
+        this.showToast('Peringatan: Nama Mandor / Pengawas minimal harus 3 karakter atau lebih!', 'warning');
+      } else if (val.length >= 3) {
+        inputEl.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+        inputEl.style.boxShadow = 'none';
+      }
+    } else if (fieldType === 'contact') {
+      if (val.length > 0 && val.length < 6) {
+        this.highlightInputElement(inputEl);
+        this.showToast('Peringatan: Nomor Kontak / WhatsApp minimal 6 digit angka!', 'warning');
+      } else if (val.length >= 6) {
+        inputEl.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+        inputEl.style.boxShadow = 'none';
+      }
+    }
+  }
+
+  handleRosterInputKeydown(event, inputEl) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const val = (inputEl.value || '').trim();
+      const currentRow = inputEl.closest('.team-roster-row');
+      const indexSpan = currentRow ? currentRow.querySelector('.roster-index-num') : null;
+      const rowNum = indexSpan ? indexSpan.textContent.replace('.', '').trim() : '1';
+
+      if (val.length < 3) {
+        this.highlightInputElement(inputEl);
+        this.showToast(`Peringatan: Nama buruh baris ke-${rowNum} minimal harus 3 karakter atau lebih sebelum menambah baris baru!`, 'warning');
+        return; // Segera return jika belum 3 karakter
+      }
+
+      this.addTeamFormMemberRow('', currentRow, true);
+      return;
+    }
+
+    if (event.key === 'Backspace' && inputEl.value === '') {
+      const currentRow = inputEl.closest('.team-roster-row');
+      const list = document.getElementById('team-form-roster-list');
+      if (list && list.querySelectorAll('.team-roster-row').length > 1) {
+        event.preventDefault();
+        const prevRow = currentRow.previousElementSibling;
+        currentRow.remove();
+        this.reindexTeamFormMemberRows();
+        if (prevRow) {
+          const prevInput = prevRow.querySelector('.roster-name-input');
+          if (prevInput) {
+            prevInput.focus();
+            prevInput.setSelectionRange(prevInput.value.length, prevInput.value.length);
+          }
+        }
+        return;
+      }
+    }
+
+    if (event.key === 'ArrowDown') {
+      const nextRow = inputEl.closest('.team-roster-row')?.nextElementSibling;
+      if (nextRow) {
+        nextRow.querySelector('.roster-name-input')?.focus();
+      }
+    } else if (event.key === 'ArrowUp') {
+      const prevRow = inputEl.closest('.team-roster-row')?.previousElementSibling;
+      if (prevRow) {
+        prevRow.querySelector('.roster-name-input')?.focus();
+      }
+    }
+  }
+
+  removeTeamFormMemberRow(btn) {
+    const row = btn.closest('.team-roster-row');
+    if (!row) return;
+    const list = document.getElementById('team-form-roster-list');
+    if (list && list.querySelectorAll('.team-roster-row').length <= 1) {
+      // If only 1 row left, just clear input value instead of removing row completely
+      const input = row.querySelector('.roster-name-input');
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      this.updateTeamFormRosterCount();
+      return;
+    }
+    const prevRow = row.previousElementSibling || row.nextElementSibling;
+    row.remove();
+    this.reindexTeamFormMemberRows();
+    if (prevRow) {
+      prevRow.querySelector('.roster-name-input')?.focus();
+    }
+  }
+
+  reindexTeamFormMemberRows() {
+    const list = document.getElementById('team-form-roster-list');
+    if (!list) return;
+    const rows = list.querySelectorAll('.team-roster-row');
+    rows.forEach((r, idx) => {
+      const idxSpan = r.querySelector('.roster-index-num');
+      if (idxSpan) idxSpan.textContent = `${idx + 1}.`;
+    });
+    this.updateTeamFormRosterCount();
+  }
+
+  updateTeamFormRosterCount() {
+    const list = document.getElementById('team-form-roster-list');
+    const badge = document.getElementById('team-form-roster-count-badge');
+    if (!list || !badge) return;
+
+    const rows = list.querySelectorAll('.team-roster-row');
+    let filledCount = 0;
+    rows.forEach(r => {
+      const val = r.querySelector('.roster-name-input')?.value.trim();
+      if (val) filledCount++;
+    });
+
+    badge.textContent = `${filledCount} Buruh Terdaftar (${rows.length} Baris)`;
+    badge.className = filledCount > 0 ? 'badge badge-emerald font-mono' : 'badge badge-amber font-mono';
+  }
+
+  getTeamFormMembersData() {
+    const list = document.getElementById('team-form-roster-list');
+    if (!list) return [];
+
+    const rows = list.querySelectorAll('.team-roster-row');
+    const members = [];
+    rows.forEach(r => {
+      const name = r.querySelector('.roster-name-input')?.value.trim();
+      if (name) {
+        members.push(name);
+      }
+    });
+    return members;
+  }
+
+  validateTeamFormMembers() {
+    const list = document.getElementById('team-form-roster-list');
+    if (!list) return { valid: false, error: 'Kontainer daftar buruh tidak ditemukan!' };
+
+    const rows = list.querySelectorAll('.team-roster-row');
+    if (rows.length === 0) {
+      return { valid: false, error: 'Daftar nama buruh / pekerja wajib diisi minimal 1 orang!', inputEl: null };
+    }
+
+    const members = [];
+    let hasAtLeastOne = false;
+
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const inputEl = row.querySelector('.roster-name-input');
+      const val = inputEl ? inputEl.value.trim() : '';
+
+      if (val.length > 0) {
+        if (val.length < 3) {
+          return {
+            valid: false,
+            error: `Nama buruh pada baris ke-${i + 1} ("${val}") minimal harus 3 karakter atau lebih!`,
+            inputEl: inputEl
+          };
+        }
+        members.push(val);
+        hasAtLeastOne = true;
+      }
+    }
+
+    if (!hasAtLeastOne || members.length === 0) {
+      const firstInput = rows[0]?.querySelector('.roster-name-input');
+      return {
+        valid: false,
+        error: 'Daftar nama buruh wajib diisi minimal 1 orang (minimal 3 karakter)!',
+        inputEl: firstInput
+      };
+    }
+
+    return { valid: true, members: members };
+  }
+
+  highlightInputElement(inputEl, errorMsg) {
+    if (!inputEl) return;
+    inputEl.style.borderColor = '#ef4444';
+    inputEl.style.boxShadow = '0 0 12px rgba(239, 68, 68, 0.5)';
+    inputEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    inputEl.focus();
+
+    const onInputHandler = () => {
+      inputEl.style.borderColor = 'rgba(255, 255, 255, 0.15)';
+      inputEl.style.boxShadow = 'none';
+      inputEl.removeEventListener('input', onInputHandler);
+    };
+    inputEl.addEventListener('input', onInputHandler);
+  }
+
+  highlightFormError(elementId, errorMsg) {
+    const el = document.getElementById(elementId);
+    if (!el) return;
+    this.highlightInputElement(el, errorMsg);
+  }
+
+  clearFormValidationStyles() {
+    const inputs = document.querySelectorAll('#modal-team-editor input, #modal-team-editor select');
+    inputs.forEach(el => {
+      el.style.borderColor = '';
+      el.style.boxShadow = '';
+    });
+  }
+
+  renderTeamFormSegments(segments, preselectedIds = []) {
+    const container = document.getElementById('team-form-segments-grid');
+    if (!container) return;
+
+    if (!segments || segments.length === 0) {
+      container.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #94a3b8; font-size: 0.72rem; padding: 10px;">Belum ada data ruas koridor terdaftar.</div>`;
+      return;
+    }
+
+    container.innerHTML = segments.map(seg => {
+      const isChecked = preselectedIds.includes(seg.id);
+      return `
+        <label class="category-select-card ${isChecked ? 'active' : ''}" style="margin: 0; padding: 6px 10px; font-size: 0.70rem; cursor: pointer; display: flex; align-items: center; justify-content: space-between; border-radius: 6px; border: 1px solid ${isChecked ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255, 255, 255, 0.08)'}; background: ${isChecked ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 23, 42, 0.6)'};">
+          <input type="checkbox" name="team-form-seg-cb" value="${seg.id}" ${isChecked ? 'checked' : ''} onchange="window.beremUI.handleTeamFormSegmentChange(this)" style="display: none;">
+          <div style="display: flex; flex-direction: column; min-width: 0; flex: 1; padding-right: 6px;">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 700; color: var(--accent-cyan);">${seg.id}</span>
+            <span style="color: #f8fafc; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${seg.name || seg.roadName}">${seg.name || seg.roadName}</span>
+            <span style="font-size: 0.58rem; color: #94a3b8;">${seg.staStart || 'STA 0'} s/d ${seg.staEnd || ''} (${((seg.lengthMeter || 0)/1000).toFixed(2)} Km)</span>
+          </div>
+          <span class="seg-check-box" style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid ${isChecked ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.2)'}; background: ${isChecked ? 'var(--accent-cyan)' : 'transparent'}; color: #000; display: inline-flex; align-items: center; justify-content: center; font-size: 0.70rem; font-weight: 800;">
+            ${isChecked ? '✓' : ''}
+          </span>
+        </label>
+      `;
+    }).join('');
+  }
+
+  handleTeamFormSegmentChange(checkbox) {
+    const isChecked = checkbox.checked;
+
+    if (isChecked) {
+      const selected = this.getSelectedTeamFormSegments();
+      if (selected.length > 4) {
+        checkbox.checked = false;
+        this.showToast('Peringatan: Maksimal 4 ruas penugasan default yang dapat dipilih per regu!', 'warning');
+        return;
+      }
+    }
+
+    const card = checkbox.closest('.category-select-card');
+    if (card) {
+      card.classList.toggle('active', checkbox.checked);
+      card.style.borderColor = checkbox.checked ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255, 255, 255, 0.08)';
+      card.style.background = checkbox.checked ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 23, 42, 0.6)';
+      const box = card.querySelector('.seg-check-box');
+      if (box) {
+        box.style.borderColor = checkbox.checked ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.2)';
+        box.style.background = checkbox.checked ? 'var(--accent-cyan)' : 'transparent';
+        box.textContent = checkbox.checked ? '✓' : '';
+      }
+    }
+    this.updateTeamFormSegmentsBadge();
+  }
+
+  filterTeamFormSegments(keyword) {
+    const kwLower = (keyword || '').trim().toLowerCase();
+    const checkboxes = document.querySelectorAll('input[name="team-form-seg-cb"]');
+    checkboxes.forEach(cb => {
+      const card = cb.closest('.category-select-card');
+      if (!card) return;
+      const text = card.textContent.toLowerCase();
+      card.style.display = !kwLower || text.includes(kwLower) ? 'flex' : 'none';
+    });
+  }
+
+  clearTeamFormSegments() {
+    const checkboxes = document.querySelectorAll('input[name="team-form-seg-cb"]');
+    checkboxes.forEach(cb => {
+      cb.checked = false;
+      const card = cb.closest('.category-select-card');
+      if (card) {
+        card.classList.remove('active');
+        card.style.borderColor = 'rgba(255, 255, 255, 0.08)';
+        card.style.background = 'rgba(15, 23, 42, 0.6)';
+        const box = card.querySelector('.seg-check-box');
+        if (box) {
+          box.style.borderColor = 'rgba(255,255,255,0.2)';
+          box.style.background = 'transparent';
+          box.textContent = '';
+        }
+      }
+    });
+    this.updateTeamFormSegmentsBadge();
+  }
+
+  getSelectedTeamFormSegments() {
+    const checkboxes = document.querySelectorAll('input[name="team-form-seg-cb"]:checked');
+    return Array.from(checkboxes).map(cb => cb.value);
+  }
+
+  updateTeamFormSegmentsBadge() {
+    const selected = this.getSelectedTeamFormSegments();
+    const countBadge = document.getElementById('team-form-segment-count');
+    const clearBtn = document.getElementById('btn-team-form-clear-segments');
+
+    if (countBadge) {
+      if (selected.length === 0) {
+        countBadge.textContent = '0 Ruas (Floating Pool)';
+        countBadge.className = 'badge badge-amber font-mono';
+      } else {
+        countBadge.textContent = `${selected.length}/4 Ruas Terpilih`;
+        countBadge.className = selected.length === 4 ? 'badge badge-emerald font-mono' : 'badge badge-cyan font-mono';
+      }
+    }
+
+    if (clearBtn) {
+      clearBtn.style.display = selected.length > 0 ? 'inline-block' : 'none';
+    }
+  }
+
+  closeTeamModal() {
+    const modal = document.getElementById('modal-team-editor');
+    if (modal) modal.classList.remove('active');
+  }
+
+  openFloatingWarningModal() {
+    const modal = document.getElementById('modal-team-floating-warning');
+    if (modal) modal.classList.add('active');
+  }
+
+  closeFloatingWarningModal() {
+    const modal = document.getElementById('modal-team-floating-warning');
+    if (modal) modal.classList.remove('active');
+  }
+
+  openDeleteTeamModal(team) {
+    const modal = document.getElementById('modal-confirm-delete-team');
+    if (!modal) return;
+
+    const idEl = document.getElementById('del-team-id');
+    const nameEl = document.getElementById('del-team-name');
+    const supEl = document.getElementById('del-team-supervisor');
+    const confirmBtn = document.getElementById('btn-confirm-delete-team-btn');
+
+    if (idEl) idEl.textContent = team?.id || '-';
+    if (nameEl) nameEl.textContent = team?.name || '-';
+    if (supEl) supEl.textContent = team?.supervisor || '-';
+
+    if (confirmBtn && team?.id) {
+      confirmBtn.onclick = () => window.beremApp.executeDeleteTeam(team.id);
+    }
+
+    modal.classList.add('active');
+  }
+
+  closeDeleteTeamModal() {
+    const modal = document.getElementById('modal-confirm-delete-team');
+    if (modal) modal.classList.remove('active');
   }
 }
