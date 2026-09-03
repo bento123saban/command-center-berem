@@ -81,7 +81,8 @@
         }
       ],
       "beforePhoto": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16' font-weight='bold'>[BEFORE] Rumput Liar 40cm</text><text x='30' y='80' fill='%2394a3b8' font-size='12'>STA 00+000 s/d 00+097</text></svg>",
-      "afterPhoto": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16' font-weight='bold'>[AFTER] Bersih Tuntas & Rapi</text><text x='30' y='80' fill='%2394a3b8' font-size='12'>Verifikasi Selesai QA/QC</text></svg>"
+      "afterPhoto": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16' font-weight='bold'>[AFTER] Bersih Tuntas & Rapi</text><text x='30' y='80' fill='%2394a3b8' font-size='12'>Verifikasi Selesai QA/QC</text></svg>",
+      "roadType": "routine"
     }
   ],
   "waypoints": [],
@@ -194,6 +195,64 @@
       "remarks": "Pengangkatan endapan sedimentasi dan sampah plastik pada tali air inlet jembatan agar air mengalir lancar.",
       "beforePhoto": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23f59e0b' font-size='16'>[BEFORE] Sedimen Saluran</text></svg>",
       "afterPhoto": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2338bdf8' font-size='16'>[AFTER] Saluran Bersih</text></svg>"
+    }
+  ],
+  "users": [
+    {
+      "id": "USR-001",
+      "username": "superadmin",
+      "name": "Super Administrator (Pusat Kendali)",
+      "role": "super_admin",
+      "roleLabel": "Super Admin",
+      "email": "superadmin@berem.ambon.go.id",
+      "phone": "0811-4400-0001",
+      "status": "active",
+      "avatar": "👑",
+      "department": "Pusat Kendali PUPR",
+      "createdAt": "2026-08-01 08:00:00",
+      "lastLogin": "2026-09-02 15:45:00"
+    },
+    {
+      "id": "USR-002",
+      "username": "dispatcher",
+      "name": "Ir. Hendra Saputra, ST",
+      "role": "admin",
+      "roleLabel": "Admin Operasional",
+      "email": "dispatcher.pupr@ambon.go.id",
+      "phone": "0812-4411-0001",
+      "status": "active",
+      "avatar": "🛡️",
+      "department": "Bidang Bina Marga & Preservasi Jalan",
+      "createdAt": "2026-08-01 08:30:00",
+      "lastLogin": "2026-09-02 14:15:00"
+    },
+    {
+      "id": "USR-003",
+      "username": "pengawas1",
+      "name": "Bpk. Dominggus Tahitu",
+      "role": "pengawas",
+      "roleLabel": "Pengawas Lapangan",
+      "email": "dominggus.pengawas@berem.ambon.go.id",
+      "phone": "0813-4422-0002",
+      "status": "active",
+      "avatar": "👷",
+      "department": "Seksi Pengawasan Lapangan Koridor Sirimau",
+      "createdAt": "2026-08-05 09:00:00",
+      "lastLogin": "2026-09-02 11:30:00"
+    },
+    {
+      "id": "USR-004",
+      "username": "pimpinan",
+      "name": "Dr. Ir. Pieter Siahaya, M.Si",
+      "role": "pimpinan",
+      "roleLabel": "Kepala Dinas (Pimpinan)",
+      "email": "kadis.pupr@ambon.go.id",
+      "phone": "0811-4433-0003",
+      "status": "active",
+      "avatar": "🏛️",
+      "department": "Pimpinan Dinas PUPR Kota Ambon",
+      "createdAt": "2026-08-01 07:00:00",
+      "lastLogin": "2026-09-02 15:00:00"
     }
   ]
 }

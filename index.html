@@ -428,9 +428,20 @@
     
     <div class="nav-actions">
       <div class="nav-badge">● SISTEM AKTIF</div>
-      <button type="button" class="btn-demo" id="btn-demo-signin" onclick="handleDemoSignIn()" style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; color: #34d399; padding: 7px 14px; border-radius: 8px; font-size: 0.76rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s ease;">
-        🚀 Masuk Mode Demo
-      </button>
+      <div class="demo-role-buttons" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+        <button type="button" class="btn-demo" onclick="handleDemoSignIn('super_admin')" title="Masuk sebagai Super Administrator" style="background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(244, 63, 94, 0.5); color: #f43f5e; padding: 7px 11px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
+          👑 Super Admin
+        </button>
+        <button type="button" class="btn-demo" onclick="handleDemoSignIn('admin')" title="Masuk sebagai Admin Operasional" style="background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.5); color: #38bdf8; padding: 7px 11px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
+          🛡️ Admin
+        </button>
+        <button type="button" class="btn-demo" onclick="handleDemoSignIn('pengawas')" title="Masuk sebagai Pengawas Lapangan" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.5); color: #34d399; padding: 7px 11px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
+          👷 Pengawas
+        </button>
+        <button type="button" class="btn-demo" onclick="handleDemoSignIn('pimpinan')" title="Masuk sebagai Kepala Dinas (Pimpinan)" style="background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.5); color: #c084fc; padding: 7px 11px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
+          🏛️ Pimpinan
+        </button>
+      </div>
       <button class="btn-google" id="btn-google-signin" onclick="handleGoogleSignIn()">
         <!-- Google G Icon -->
         <svg class="btn-google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -661,16 +672,45 @@
     }
   }
 
-  function handleDemoSignIn() {
-    const demoUser = {
-      id: 'DISPATCHER-001',
-      name: 'Ir. Hendra Saputra, ST (Dispatcher)',
-      email: 'dispatcher.pupr@ambon.go.id',
-      picture: '',
-      role: 'Administrator',
-      loginAt: new Date().toISOString()
+  function handleDemoSignIn(role = 'super_admin') {
+    const roleProfiles = {
+      super_admin: {
+        id: 'USR-001',
+        name: 'Super Administrator (Pusat Kendali)',
+        email: 'superadmin@berem.ambon.go.id',
+        role: 'super_admin',
+        roleLabel: 'Super Admin',
+        avatar: '👑'
+      },
+      admin: {
+        id: 'USR-002',
+        name: 'Ir. Hendra Saputra, ST (Dispatcher)',
+        email: 'dispatcher.pupr@ambon.go.id',
+        role: 'admin',
+        roleLabel: 'Admin Operasional',
+        avatar: '🛡️'
+      },
+      pengawas: {
+        id: 'USR-003',
+        name: 'Bpk. Dominggus Tahitu (Pengawas)',
+        email: 'dominggus.pengawas@berem.ambon.go.id',
+        role: 'pengawas',
+        roleLabel: 'Pengawas Lapangan',
+        avatar: '👷'
+      },
+      pimpinan: {
+        id: 'USR-004',
+        name: 'Dr. Ir. Pieter Siahaya, M.Si (Kadis PUPR)',
+        email: 'kadis.pupr@ambon.go.id',
+        role: 'pimpinan',
+        roleLabel: 'Kepala Dinas (Pimpinan)',
+        avatar: '🏛️'
+      }
     };
-    sessionStorage.setItem('berem_gis_user', JSON.stringify(demoUser));
+
+    const user = roleProfiles[role] || roleProfiles.super_admin;
+    user.loginAt = new Date().toISOString();
+    sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
     window.location.href = './admin.html';
   }
 

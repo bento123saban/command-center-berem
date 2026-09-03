@@ -23,9 +23,13 @@ class BeremEnterpriseApp {
     this.activeTeams = [];
     this.activeTasks = [];
     this.auditLogs = [];
+    this.activeUsers = [];
+    this.currentUser = null;
+    this.usersFilter = { keyword: '', role: 'all' };
     this.cyclesFilterKeyword = '';
     this.cyclesSortMode = 'oldest';
     this.cyclesStatusFilter = 'all';
+    this.cyclesRoadTypeFilter = 'all';
     this.worklogsFilter = {
       keyword: '',
       team: 'all',
@@ -52,12 +56,17 @@ class BeremEnterpriseApp {
       minEfficiency: 'all',
       preset: 'all'
     };
+    this.approvalFilter = {
+      keyword: '',
+      preset: 'pending'
+    };
     this.pagination = {
       cycles: { page: 1, pageSize: 10 },
       worklogs: { page: 1, pageSize: 10 },
-      approval: { page: 1, pageSize: 5 },
+      approval: { page: 1, pageSize: 6 },
       database: { page: 1, pageSize: 10 },
-      audit: { page: 1, pageSize: 10 }
+      audit: { page: 1, pageSize: 10 },
+      users: { page: 1, limit: 10 }
     };
     this.tableState = {
       database: {
@@ -163,6 +172,33 @@ class BeremEnterpriseApp {
       this.activeTeams = await api.getTeams();
       this.activeTasks = await api.getTasks();
       this.auditLogs = await api.getAuditLogs();
+      this.activeUsers = await api.getUsers();
+
+      // Ensure active session is Super Admin
+      let curr = api.getCurrentUser();
+      if (!curr || !curr.role || curr.role === 'Administrator' || !['super_admin', 'admin', 'pengawas', 'pimpinan'].includes(curr.role)) {
+        curr = this.activeUsers.find(u => u.role === 'super_admin') || {
+          id: "USR-001",
+          username: "superadmin",
+          name: "Super Administrator (Pusat Kendali)",
+          role: "super_admin",
+          roleLabel: "Super Admin",
+          email: "superadmin@berem.ambon.go.id",
+          phone: "0811-4400-0001",
+          status: "active",
+          avatar: "👑",
+          department: "Pusat Kendali PUPR",
+          createdAt: "2026-08-01 08:00:00",
+          lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 19)
+        };
+        api.setCurrentUser(curr);
+      }
+      this.currentUser = curr;
+
+      if (this.ui) {
+        this.ui.updateUserProfileHeader(this.currentUser);
+        this.ui.applyRBACUI(this.currentUser);
+      }
 
       if (this.map && this.map.setSettings) {
         this.map.setSettings(this.activeSettings);
@@ -197,7 +233,7 @@ class BeremEnterpriseApp {
     const chipsContainer = document.getElementById('active-filter-chips');
     this.filterEngine.renderActiveChips(chipsContainer);
 
-    // Update Corridor Cycles Straight-Line Ribbon Deck View with Presets & Pagination
+    // Update Corridor Cycles Straight-Line Ribbon Deck View with Presets, Pagination & Road Type Filter
     this.ui.renderCorridorCyclesDeck(
       filteredSegments,
       this.activeTasks,
@@ -205,11 +241,8 @@ class BeremEnterpriseApp {
       this.cyclesFilterKeyword,
       this.cyclesSortMode,
       this.cyclesStatusFilter,
-      this.cyclesCurrentPage,
-      (page) => {
-        this.cyclesCurrentPage = page;
-        this.applyFiltersAndRefresh();
-      }
+      this.pagination.cycles,
+      this.cyclesRoadTypeFilter || 'all'
     );
 
     // Update Kanban View (Tugas Manual Admin Saja) with Filter State
@@ -225,8 +258,8 @@ class BeremEnterpriseApp {
       this.tableState.worklogs
     );
 
-    // Update Approval Desk View with Pagination
-    this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval);
+    // Update Approval Desk View with Pagination & Filter State
+    this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
 
     // Update Fleet Hub View with Filter State
     this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
@@ -236,6 +269,9 @@ class BeremEnterpriseApp {
 
     // Update Audit Trail Ledger View with Pagination
     this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit);
+
+    // Update Users RBAC Management View
+    this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
   }
 
   handleViewChanged(viewId) {
@@ -247,6 +283,13 @@ class BeremEnterpriseApp {
           }
         }, delay);
       });
+    } else if (viewId === 'sld') {
+      this.applyFiltersAndRefresh();
+    } else if (viewId === 'kanban') {
+      this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
+    } else if (viewId === 'fleet') {
+      const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+      this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
     } else if (viewId === 'analytics') {
       [50, 150, 300].forEach(delay => {
         setTimeout(() => {
@@ -258,7 +301,25 @@ class BeremEnterpriseApp {
       });
     } else if (viewId === 'settings') {
       this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
+    } else if (viewId === 'audit') {
       this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit);
+    } else if (viewId === 'users') {
+      if (this.currentUser && this.currentUser.role !== 'super_admin') {
+        this.ui.showToast('Akses Ditolak: Menu Pengaturan Pengguna hanya untuk Super Admin!', 'error');
+        this.switchView('gis');
+        return;
+      }
+      this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+    } else {
+      this.switchView('gis');
+    }
+  }
+
+  setOpsWorkspaceMode(mode) {
+    if (mode === 'fleet') {
+      this.switchView('fleet');
+    } else {
+      this.switchView('kanban');
     }
   }
 
@@ -282,8 +343,43 @@ class BeremEnterpriseApp {
     this.ui.setBasemap(mode);
   }
 
-  setApprovalMode(mode) {
-    this.ui.setApprovalMode(mode);
+  setApprovalPreset(preset) {
+    this.approvalFilter.preset = preset;
+    this.pagination.approval.page = 1;
+    this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
+  }
+
+  handleApprovalSearch(keyword) {
+    this.approvalFilter.keyword = keyword;
+    this.pagination.approval.page = 1;
+    this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
+  }
+
+  clearApprovalSearch() {
+    const input = document.getElementById('approval-search-input');
+    if (input) input.value = '';
+    this.handleApprovalSearch('');
+  }
+
+  async approveAllPendingLogs() {
+    const pendingLogs = (this.activeLogs || []).filter(l => l.status === 'pending_approval');
+    if (pendingLogs.length === 0) {
+      this.ui.showToast('Tidak ada laporan berstatus pending yang perlu disetujui.', 'info');
+      return;
+    }
+    const confirmed = confirm(`Apakah Anda yakin ingin menyetujui sekaligus ${pendingLogs.length} berkas laporan pending?`);
+    if (!confirmed) return;
+
+    try {
+      for (const log of pendingLogs) {
+        await api.approveWorkLog(log.id, 'Admin Pusat (Bambang)', 'Batch approval via Meja Verifikasi QA/QC.');
+      }
+      this.ui.showToast(`Sukses menyetujui ${pendingLogs.length} berkas laporan kerja!`, 'success');
+      await this.refreshData();
+    } catch (err) {
+      console.error("Gagal batch approve:", err);
+      this.ui.showToast('Gagal memproses persetujuan berkas massal', 'error');
+    }
   }
 
   setProductivityQuick(val) {
@@ -393,6 +489,33 @@ class BeremEnterpriseApp {
   }
 
   setupEventListeners() {
+    // Search listener for User Management Table
+    const userSearchInput = document.getElementById('users-filter-search');
+    if (userSearchInput) {
+      userSearchInput.addEventListener('input', (e) => {
+        this.usersFilter.keyword = e.target.value;
+        this.pagination.users.page = 1;
+        this.applyFiltersAndRefresh();
+      });
+    }
+    const btnClearUserSearch = document.getElementById('btn-clear-users-search');
+    if (btnClearUserSearch) {
+      btnClearUserSearch.addEventListener('click', () => {
+        if (userSearchInput) userSearchInput.value = '';
+        this.usersFilter.keyword = '';
+        this.pagination.users.page = 1;
+        this.applyFiltersAndRefresh();
+      });
+    }
+
+    // Close user dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+      const dropdownWrap = document.querySelector('.user-profile-header-wrap');
+      if (dropdownWrap && !dropdownWrap.contains(e.target)) {
+        this.ui.toggleUserDropdown(false);
+      }
+    });
+
     window.beremApp = this;
     window.beremUI = this.ui;
 
@@ -1169,6 +1292,7 @@ class BeremEnterpriseApp {
       advSegmentForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const name = document.getElementById('adv-seg-name').value.trim();
+        const roadType = document.getElementById('adv-seg-road-type')?.value || 'routine';
         const district = document.getElementById('adv-seg-district')?.value || 'Sirimau';
         const subDistrict = document.getElementById('adv-seg-subdistrict')?.value || 'Honipopu';
         const location = `Kec. ${district} (${subDistrict})`;
@@ -1196,6 +1320,7 @@ class BeremEnterpriseApp {
           type: "Feature",
           properties: {
             name,
+            roadType,
             lengthMeter: Math.round(distanceMeter),
             category: primaryCat,
             activities: checkedActs,
@@ -1233,6 +1358,7 @@ class BeremEnterpriseApp {
 
         await api.createSegment({
           name,
+          roadType,
           lengthMeter: Math.round(distanceMeter),
           category: primaryCat,
           activities: checkedActs,

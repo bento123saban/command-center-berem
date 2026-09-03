@@ -518,7 +518,12 @@ export class BeremMap {
       const coords = seg.coordinates;
       if (!coords || coords.length === 0) return;
 
-      coords.forEach(c => bounds.extend(c));
+      const isRoutine = !seg.roadType || seg.roadType === 'routine';
+      const activeTask = (this.currentTasks || []).find(t => {
+        if (t.segmentId !== seg.id) return false;
+        const st = (t.status || '').toLowerCase();
+        return st !== 'approved' && st !== 'completed' && st !== 'selesai' && st !== 'valid';
+      });
 
       // 1. Partition segment into intervals based on supervisor logs & temporal degradation
       const intervals = this.partitionRoadIntoIntervals(seg, this.currentTasks, this.timeTravelOffsetDays);
@@ -528,20 +533,30 @@ export class BeremMap {
         const subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, seg.lengthMeter || 100);
         if (!subCoords || subCoords.length < 2) return;
 
-        // Clean, crisp solid degradation polyline (no border / halo)
+        // Clean, crisp degradation polyline
         const subLine = L.polyline(subCoords, {
           color: inv.color,
           weight: lineWeight,
           opacity: 1.0,
+          dashArray: (!isRoutine && !activeTask) ? '6, 6' : undefined,
           lineCap: 'round',
           lineJoin: 'round',
-          className: `berem-polyline degradation-${inv.statusKey}`
+          className: `berem-polyline degradation-${inv.statusKey} ${!isRoutine ? 'road-non-routine' : 'road-routine'}`
         });
+
+        const typeBadge = isRoutine 
+          ? `<span class="badge badge-cyan" style="font-size:0.60rem; padding: 1px 5px;">🔄 Rutin</span>`
+          : (activeTask 
+              ? `<span class="badge badge-purple" style="font-size:0.60rem; padding: 1px 5px; background: rgba(168,85,247,0.2); border: 1px solid #a855f7; color: #d8b4fe;">⚡ Non-Rutin (SPK: ${activeTask.id})</span>`
+              : `<span class="badge badge-purple" style="font-size:0.60rem; padding: 1px 5px; background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.4); color: #c084fc;">⚡ Non-Rutin</span>`);
 
         // Hover Tooltip Telemetry
         const tooltipContent = `
           <div class="degradation-telemetry-tooltip">
-            <div class="tooltip-title font-bold text-white">${seg.name}</div>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px;">
+              <div class="tooltip-title font-bold text-white">${seg.name}</div>
+              ${typeBadge}
+            </div>
             <div class="tooltip-sta font-mono text-cyan">Panjang Segmen: ${inv.lengthM} m (${Math.round(inv.startM)}m - ${Math.round(inv.endM)}m)</div>
             <div class="tooltip-status" style="color: ${inv.color}; font-weight: 700; margin-top: 2px;">
               ⏱️ ${inv.daysElapsed} Hari Lalu • ${inv.label}

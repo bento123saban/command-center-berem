@@ -1,12 +1,12 @@
 /**
  * api.js - Enterprise IndexedDB Data Layer & State Store for Command Center Berem
  * Handles Ruas Jalan (segments), Tim Lapangan (teams), Penugasan (tasks),
- * Riwayat Log Pengerjaan (workLogs), Audit Ledger, and Map Tiles (with 300MB LRU limit)
+ * Riwayat Log Pengerjaan (workLogs), Audit Ledger, Users & RBAC, and Map Tiles (with 300MB LRU limit)
  * all backed by native browser IndexedDB.
  */
 
 const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
 
 const DEFAULT_INITIAL_DATA = {
@@ -52,6 +52,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.097,
       "status": "approved",
       "category": "Potong Rumput",
+      "roadType": "routine",
       "teamId": "TEAM-001",
       "assignedTo": "Regu Merah Putih",
       "supervisor": "Ir. Hendra Saputra, ST",
@@ -142,6 +143,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.199,
       "status": "pending",
       "category": "Bersihkan Lumut",
+      "roadType": "routine",
       "teamId": "TEAM-003",
       "assignedTo": "Regu TEAM-003",
       "supervisor": "Ahmad Hehanussa",
@@ -217,6 +219,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.625,
       "status": "approved",
       "category": "Cabut Rumput",
+      "roadType": "routine",
       "teamId": "TEAM-004",
       "assignedTo": "Regu TEAM-004",
       "supervisor": "Willem Titaley",
@@ -292,6 +295,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.156,
       "status": "in_progress",
       "category": "Cabut Rumput",
+      "roadType": "non_routine",
       "teamId": "TEAM-001",
       "assignedTo": "Regu TEAM-001",
       "supervisor": "Ir. Hendra",
@@ -367,6 +371,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.288,
       "status": "pending",
       "category": "Bersihkan Lumut",
+      "roadType": "routine",
       "teamId": "TEAM-002",
       "assignedTo": "Regu TEAM-002",
       "supervisor": "Jacob Latuconsina",
@@ -442,6 +447,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.156,
       "status": "approved",
       "category": "Bersihkan Lumut",
+      "roadType": "non_routine",
       "teamId": "TEAM-003",
       "assignedTo": "Regu TEAM-003",
       "supervisor": "Ahmad Hehanussa",
@@ -517,6 +523,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.248,
       "status": "in_progress",
       "category": "Cabut Rumput",
+      "roadType": "routine",
       "teamId": "TEAM-004",
       "assignedTo": "Regu TEAM-004",
       "supervisor": "Willem Titaley",
@@ -592,6 +599,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.534,
       "status": "pending",
       "category": "Bersihkan Lumut",
+      "roadType": "routine",
       "teamId": "TEAM-001",
       "assignedTo": "Regu TEAM-001",
       "supervisor": "Ir. Hendra",
@@ -667,6 +675,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.609,
       "status": "approved",
       "category": "Bersihkan Lumut",
+      "roadType": "non_routine",
       "teamId": "TEAM-002",
       "assignedTo": "Regu TEAM-002",
       "supervisor": "Jacob Latuconsina",
@@ -742,6 +751,7 @@ const DEFAULT_INITIAL_DATA = {
       "lengthKm": 0.191,
       "status": "in_progress",
       "category": "Cabut Rumput",
+      "roadType": "routine",
       "teamId": "TEAM-003",
       "assignedTo": "Regu Siwalima",
       "supervisor": "Ahmad Hehanussa",
@@ -1534,6 +1544,65 @@ const DEFAULT_INITIAL_DATA = {
       "timestamp": "2026-08-25 08:00:00"
     }
   ]
+,
+  "users": [
+    {
+      "id": "USR-001",
+      "username": "superadmin",
+      "name": "Super Administrator (Pusat Kendali)",
+      "role": "super_admin",
+      "roleLabel": "Super Admin",
+      "email": "superadmin@berem.ambon.go.id",
+      "phone": "0811-4400-0001",
+      "status": "active",
+      "avatar": "👑",
+      "department": "Pusat Kendali PUPR",
+      "createdAt": "2026-08-01 08:00:00",
+      "lastLogin": "2026-09-02 15:45:00"
+    },
+    {
+      "id": "USR-002",
+      "username": "dispatcher",
+      "name": "Ir. Hendra Saputra, ST",
+      "role": "admin",
+      "roleLabel": "Admin Operasional",
+      "email": "dispatcher.pupr@ambon.go.id",
+      "phone": "0812-4411-0001",
+      "status": "active",
+      "avatar": "🛡️",
+      "department": "Bidang Bina Marga & Preservasi Jalan",
+      "createdAt": "2026-08-01 08:30:00",
+      "lastLogin": "2026-09-02 14:15:00"
+    },
+    {
+      "id": "USR-003",
+      "username": "pengawas1",
+      "name": "Bpk. Dominggus Tahitu",
+      "role": "pengawas",
+      "roleLabel": "Pengawas Lapangan",
+      "email": "dominggus.pengawas@berem.ambon.go.id",
+      "phone": "0813-4422-0002",
+      "status": "active",
+      "avatar": "👷",
+      "department": "Seksi Pengawasan Lapangan Koridor Sirimau",
+      "createdAt": "2026-08-05 09:00:00",
+      "lastLogin": "2026-09-02 11:30:00"
+    },
+    {
+      "id": "USR-004",
+      "username": "pimpinan",
+      "name": "Dr. Ir. Pieter Siahaya, M.Si",
+      "role": "pimpinan",
+      "roleLabel": "Kepala Dinas (Pimpinan)",
+      "email": "kadis.pupr@ambon.go.id",
+      "phone": "0811-4433-0003",
+      "status": "active",
+      "avatar": "🏛️",
+      "department": "Pimpinan Dinas PUPR Kota Ambon",
+      "createdAt": "2026-08-01 07:00:00",
+      "lastLogin": "2026-09-02 15:00:00"
+    }
+  ]
 };
 
 
@@ -1598,9 +1667,16 @@ class BeremEnterpriseAPI {
           db.createObjectStore('auditLogs', { keyPath: 'id' });
         }
 
-        // 6. Settings Store (Konfigurasi Global Enterprise)
+                // 6. Settings Store (Konfigurasi Global Enterprise)
         if (!db.objectStoreNames.contains('settings')) {
           db.createObjectStore('settings', { keyPath: 'id' });
+        }
+
+        // 7. Users Store (Manajemen Akun & Hak Akses RBAC)
+        if (!db.objectStoreNames.contains('users')) {
+          const userStore = db.createObjectStore('users', { keyPath: 'id' });
+          userStore.createIndex('username', 'username', { unique: true });
+          userStore.createIndex('role', 'role', { unique: false });
         }
       };
 
@@ -1628,7 +1704,7 @@ class BeremEnterpriseAPI {
     const segments = await this.getAllFromStore(db, 'segments');
     if (segments.length < 10) {
       console.log('🌱 Melakukan inisialisasi dataset 10 Dummy ke IndexedDB...');
-      const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'], 'readwrite');
+      const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings', 'users'], 'readwrite');
       
       tx.objectStore('segments').clear();
       tx.objectStore('teams').clear();
@@ -1643,6 +1719,7 @@ class BeremEnterpriseAPI {
       DEFAULT_INITIAL_DATA.workLogs.forEach(item => tx.objectStore('workLogs').put(item));
       DEFAULT_INITIAL_DATA.auditLogs.forEach(item => tx.objectStore('auditLogs').put(item));
       tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
+    DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
 
       return new Promise((resolve) => {
         tx.oncomplete = () => {
@@ -1863,6 +1940,7 @@ class BeremEnterpriseAPI {
     await this.clearStore(db, 'workLogs');
     await this.clearStore(db, 'auditLogs');
     await this.clearStore(db, 'settings');
+    await this.clearStore(db, 'users');
 
     const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'], 'readwrite');
     DEFAULT_INITIAL_DATA.segments.forEach(item => tx.objectStore('segments').put(item));
@@ -1934,6 +2012,7 @@ class BeremEnterpriseAPI {
       id: newId,
       name: segmentData.name || `Ruas Koridor ${newId}`,
       roadName: segmentData.roadName || segmentData.name || 'Koridor Baru',
+      roadType: segmentData.roadType || 'routine',
       staStart: segmentData.staStart || 'STA 00+000',
       staEnd: segmentData.staEnd || 'STA 00+100',
       lengthMeter: Number(segmentData.lengthMeter) || 100,
@@ -2518,6 +2597,160 @@ class BeremEnterpriseAPI {
       maxMB: 300
     };
   }
+
+  // =========================================================================
+  // ENTITY 6: MANAJEMEN AKUN & USER RBAC (USERS CRUD)
+  // =========================================================================
+
+  async getUsers() {
+    const db = await this.getDB();
+    const users = await this.getAllFromStore(db, 'users');
+    if (users.length === 0 && DEFAULT_INITIAL_DATA.users) {
+      for (const u of DEFAULT_INITIAL_DATA.users) {
+        await this.putToStore(db, 'users', u);
+      }
+      return DEFAULT_INITIAL_DATA.users;
+    }
+    return users.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }
+
+  async getUserById(id) {
+    const db = await this.getDB();
+    return await this.getFromStore(db, 'users', id);
+  }
+
+  async getUserByUsername(username) {
+    const users = await this.getUsers();
+    return users.find(u => u.username.toLowerCase() === (username || '').toLowerCase().trim()) || null;
+  }
+
+  async createUser(userData) {
+    const db = await this.getDB();
+    const users = await this.getUsers();
+
+    // Check existing username
+    const existing = users.find(u => u.username.toLowerCase() === (userData.username || '').toLowerCase().trim());
+    if (existing) {
+      throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
+    }
+
+    const nextId = `USR-${String(users.length + 1).padStart(3, '0')}`;
+    const roleLabels = {
+      super_admin: 'Super Admin',
+      admin: 'Admin Operasional',
+      pengawas: 'Pengawas Lapangan',
+      pimpinan: 'Kepala Dinas (Pimpinan)'
+    };
+    const roleAvatars = {
+      super_admin: '👑',
+      admin: '🛡️',
+      pengawas: '👷',
+      pimpinan: '🏛️'
+    };
+
+    const newUser = {
+      id: nextId,
+      username: userData.username.trim().toLowerCase(),
+      name: userData.name.trim(),
+      role: userData.role || 'pengawas',
+      roleLabel: roleLabels[userData.role] || 'Pengawas Lapangan',
+      email: userData.email ? userData.email.trim() : `${userData.username}@berem.ambon.go.id`,
+      phone: userData.phone ? userData.phone.trim() : '-',
+      status: userData.status !== undefined ? userData.status : 'active',
+      avatar: roleAvatars[userData.role] || '👤',
+      department: userData.department ? userData.department.trim() : 'Dinas PUPR Kota Ambon',
+      password: userData.password || 'berem123',
+      createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+      lastLogin: '-'
+    };
+
+    await this.putToStore(db, 'users', newUser);
+    await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat`, this.getCurrentUser()?.name || "Super Admin");
+    this.notifyChange();
+    return newUser;
+  }
+
+  async updateUser(id, userData) {
+    const db = await this.getDB();
+    const existing = await this.getUserById(id);
+    if (!existing) throw new Error(`Pengguna dengan ID ${id} tidak ditemukan!`);
+
+    const roleLabels = {
+      super_admin: 'Super Admin',
+      admin: 'Admin Operasional',
+      pengawas: 'Pengawas Lapangan',
+      pimpinan: 'Kepala Dinas (Pimpinan)'
+    };
+    const roleAvatars = {
+      super_admin: '👑',
+      admin: '🛡️',
+      pengawas: '👷',
+      pimpinan: '🏛️'
+    };
+
+    const updated = {
+      ...existing,
+      ...userData,
+      id,
+      roleLabel: roleLabels[userData.role || existing.role] || existing.roleLabel,
+      avatar: roleAvatars[userData.role || existing.role] || existing.avatar,
+      updatedAt: new Date().toISOString().replace('T', ' ').substring(0, 19)
+    };
+
+    await this.putToStore(db, 'users', updated);
+    await this.addAuditLog("Pembaruan Data Akun", `Data profil/peran akun ${updated.username} (${updated.roleLabel}) telah diperbarui`, this.getCurrentUser()?.name || "Super Admin");
+    this.notifyChange();
+
+    // If current logged in user is the one updated, sync session
+    const current = this.getCurrentUser();
+    if (current && (current.id === id || current.username === updated.username)) {
+      this.setCurrentUser(updated);
+    }
+
+    return updated;
+  }
+
+  async deleteUser(id) {
+    const db = await this.getDB();
+    const existing = await this.getUserById(id);
+    if (!existing) return false;
+
+    // Prevent deleting the primary superadmin account
+    if (existing.username === 'superadmin' || existing.id === 'USR-001') {
+      throw new Error("Akun Super Administrator Utama (USR-001) tidak dapat dihapus!");
+    }
+
+    await this.deleteFromStore(db, 'users', id);
+    await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username}) telah dihapus dari sistem`, this.getCurrentUser()?.name || "Super Admin");
+    this.notifyChange();
+    return true;
+  }
+
+  async resetUserPassword(id, newPassword = 'password123') {
+    return await this.updateUser(id, { password: newPassword });
+  }
+
+  getCurrentUser() {
+    try {
+      if (typeof window !== 'undefined') {
+        const stored = sessionStorage.getItem('berem_gis_user');
+        if (stored) return JSON.parse(stored);
+      }
+    } catch (e) { /* ignore */ }
+
+    // Fallback default: Super Administrator
+    return DEFAULT_INITIAL_DATA.users[0];
+  }
+
+  setCurrentUser(user) {
+    try {
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+        window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: user }));
+      }
+    } catch (e) { /* ignore */ }
+  }
+
 }
 
 export const api = new BeremEnterpriseAPI();
