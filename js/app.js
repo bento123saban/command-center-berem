@@ -154,6 +154,13 @@ class BeremEnterpriseApp {
     // 6. Setup Form Listeners & Shortcuts
     this.setupEventListeners();
 
+    // 6b. Tampilkan Placeholder Skeleton Shimmer awal sebelum data termuat
+    if (this.ui) {
+      this.ui.renderTableSkeleton('master-database-tbody', 10, 8);
+      this.ui.renderKanbanSkeleton();
+      this.ui.renderApprovalSkeleton('approval-workspace-list', 4);
+    }
+
     // 7. Initial Data Load & Render
     await this.refreshData();
 

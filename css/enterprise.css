@@ -9626,3 +9626,64 @@ body.role-admin .rbac-disable-admin {
   flex-direction: column;
   gap: 2px;
 }
+
+/* ==========================================================================
+   BEREM CYBER-ENTERPRISE SKELETON SHIMMER LOADING SYSTEM
+   ========================================================================== */
+
+@keyframes beremShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.03) 25%,
+    rgba(255, 255, 255, 0.08) 37%,
+    rgba(6, 182, 212, 0.08) 50%,
+    rgba(255, 255, 255, 0.08) 63%,
+    rgba(255, 255, 255, 0.03) 75%
+  );
+  background-size: 400% 100%;
+  animation: beremShimmer 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  border-radius: 6px;
+  display: inline-block;
+  will-change: background-position;
+}
+
+.skeleton-table-row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.skeleton-table-row td {
+  padding: 14px 12px;
+  vertical-align: middle;
+}
+
+.skeleton-kanban-card {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.skeleton-approval-card {
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+

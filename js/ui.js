@@ -49,6 +49,78 @@ export class BeremUI {
     this.setupDispatchTableSearch();
   }
 
+  // ─── SKELETON SHIMMER LOADING SYSTEM ─────────────────────────────────────────
+  renderTableSkeleton(tbodyElementOrId, columnCount = 10, rowCount = 6) {
+    const tbody = typeof tbodyElementOrId === 'string' ? document.getElementById(tbodyElementOrId) : tbodyElementOrId;
+    if (!tbody) return;
+
+    const widths = ['70px', '180px', '90px', '120px', '80px', '95px', '85px', '130px', '95px', '75px'];
+    let html = '';
+    for (let r = 0; r < rowCount; r++) {
+      html += '<tr class="skeleton-table-row">';
+      for (let c = 0; c < columnCount; c++) {
+        const w = widths[c % widths.length];
+        html += `<td><div class="skeleton-shimmer" style="height: 16px; width: ${w};"></div></td>`;
+      }
+      html += '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  renderKanbanSkeleton() {
+    const cols = [
+      document.getElementById('kanban-col-scheduled') || document.getElementById('kanban-col-pending'),
+      document.getElementById('kanban-col-progress'),
+      document.getElementById('kanban-col-overdue'),
+      document.getElementById('kanban-col-submitted')
+    ].filter(Boolean);
+
+    cols.forEach(col => {
+      let cardsHtml = '';
+      for (let i = 0; i < 3; i++) {
+        cardsHtml += `
+          <div class="skeleton-kanban-card">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div class="skeleton-shimmer" style="height: 14px; width: 70px;"></div>
+              <div class="skeleton-shimmer" style="height: 14px; width: 50px;"></div>
+            </div>
+            <div class="skeleton-shimmer" style="height: 18px; width: 85%;"></div>
+            <div class="skeleton-shimmer" style="height: 12px; width: 60%;"></div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 4px;">
+              <div class="skeleton-shimmer" style="height: 14px; width: 90px;"></div>
+              <div class="skeleton-shimmer" style="height: 20px; width: 20px; border-radius: 50%;"></div>
+            </div>
+          </div>
+        `;
+      }
+      col.innerHTML = cardsHtml;
+    });
+  }
+
+  renderApprovalSkeleton(containerOrId = 'approval-workspace-list', count = 4) {
+    const container = typeof containerOrId === 'string' ? document.getElementById(containerOrId) : containerOrId;
+    if (!container) return;
+
+    let html = '';
+    for (let i = 0; i < count; i++) {
+      html += `
+        <div class="skeleton-approval-card">
+          <div style="display: flex; justify-content: space-between;">
+            <div class="skeleton-shimmer" style="height: 16px; width: 100px;"></div>
+            <div class="skeleton-shimmer" style="height: 16px; width: 60px;"></div>
+          </div>
+          <div class="skeleton-shimmer" style="height: 140px; width: 100%; border-radius: 8px;"></div>
+          <div class="skeleton-shimmer" style="height: 16px; width: 75%;"></div>
+          <div style="display: flex; gap: 8px; margin-top: 8px;">
+            <div class="skeleton-shimmer" style="height: 32px; flex: 1; border-radius: 6px;"></div>
+            <div class="skeleton-shimmer" style="height: 32px; flex: 1; border-radius: 6px;"></div>
+          </div>
+        </div>
+      `;
+    }
+    container.innerHTML = html;
+  }
+
   // Set and propagate System Settings across UI Barometers, Legends, and Decks
   setSettings(settings) {
     this.systemSettings = settings;
@@ -807,6 +879,10 @@ export class BeremUI {
 
     // Filter out completed/approved tasks
     const rawList = Array.isArray(tasks) ? tasks : [];
+    if (window.beremApp?.isSyncing && rawList.length === 0) {
+      this.renderKanbanSkeleton();
+      return;
+    }
     const activeTasks = rawList.filter(task => {
       const st = (task.status || 'scheduled').toLowerCase();
       return !(st === 'approved' || st === 'completed' || st === 'selesai' || st === 'valid');
@@ -2004,6 +2080,10 @@ export class BeremUI {
     if (clearBtn) clearBtn.style.display = keyword ? 'block' : 'none';
 
     if (filtered.length === 0) {
+      if (window.beremApp?.isSyncing) {
+        this.renderApprovalSkeleton(container, 4);
+        return;
+      }
       this.renderPaginationControls('approval-pagination', {
         currentPage: 1,
         totalItems: 0,
@@ -2530,8 +2610,12 @@ export class BeremUI {
       });
     }
 
-    // 4. Handle Empty State
+    // 4. Handle Empty State & Skeleton Loading
     if (segmentList.length === 0) {
+      if (window.beremApp?.isSyncing) {
+        this.renderTableSkeleton(tbody, 10, 8);
+        return;
+      }
       this.renderPaginationControls('database-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'ruas' });
       tbody.innerHTML = `
         <tr>
