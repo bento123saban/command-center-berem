@@ -403,6 +403,64 @@ class BeremEnterpriseApp {
     this.handleApprovalSearch('');
   }
 
+  logout() {
+    api.logout();
+    this.ui.showToast('Sesi Anda telah berakhir. Mengalihkan ke halaman login...', 'info');
+    setTimeout(() => {
+      window.location.href = './index.html';
+    }, 300);
+  }
+
+  setCyclesRoadTypeFilter(type) {
+    this.cyclesRoadTypeFilter = type || 'all';
+    this.pagination.cycles.page = 1;
+    const select = document.getElementById('cycles-roadtype-select');
+    if (select) select.value = this.cyclesRoadTypeFilter;
+    const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    this.ui.renderCorridorCyclesDeck(
+      filteredSegments,
+      this.activeTasks,
+      this.map,
+      this.cyclesFilterKeyword,
+      this.cyclesSortMode,
+      this.cyclesStatusFilter,
+      this.pagination.cycles,
+      this.cyclesRoadTypeFilter
+    );
+  }
+
+  openPetugasSimulatorModal() {
+    this.ui.openModal('modal-petugas-mobile');
+    // Pre-populate task select if empty or needs refresh
+    const taskSelect = document.getElementById('petugas-task-select');
+    if (taskSelect && (!taskSelect.options || taskSelect.options.length <= 1)) {
+      const activeTasks = (this.activeTasks || []).filter(t => t.status !== 'approved');
+      taskSelect.innerHTML = '<option value="">-- Pilih Penugasan Lapangan --</option>' +
+        activeTasks.map(t => `<option value="${t.id}" data-seg-id="${t.segmentId || ''}">${t.id} - ${t.segmentName || t.segmentId}</option>`).join('');
+    }
+  }
+
+  openExportWizardModal() {
+    this.ui.openModal('modal-export-wizard');
+  }
+
+  setApprovalMode(mode) {
+    const select = document.getElementById('setting-approval-mode');
+    if (select) select.value = mode;
+
+    const cardManual = document.getElementById('card-approval-manual');
+    const cardFast = document.getElementById('card-approval-fast_track');
+    if (cardManual) cardManual.classList.toggle('active', mode === 'manual');
+    if (cardFast) cardFast.classList.toggle('active', mode === 'fast_track');
+
+    if (!this.activeSettings) this.activeSettings = {};
+    if (!this.activeSettings.operations) this.activeSettings.operations = {};
+    this.activeSettings.operations.approvalMode = mode;
+    this.activeSettings.approvalMode = mode;
+
+    this.ui.showToast(`Mode Persetujuan QA/QC diatur ke: ${mode === 'fast_track' ? '⚡ Fast-Track Auto Approval' : '⚖️ Strict Manual Approval'}`, 'info');
+  }
+
   async approveAllPendingLogs() {
     const pendingLogs = (this.activeLogs || []).filter(l => l.status === 'pending_approval');
     if (pendingLogs.length === 0) {

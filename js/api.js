@@ -1750,6 +1750,16 @@ class BeremEnterpriseAPI {
     } catch (e) { /* ignore */ }
   }
 
+  logout() {
+    try {
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_user');
+        window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: null }));
+      }
+    } catch (e) { /* ignore */ }
+  }
+
 }
 
 export const api = new BeremEnterpriseAPI();
