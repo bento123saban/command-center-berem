@@ -152,6 +152,9 @@
     box-sizing: border-box !important;
   }
   .modal-dialog-custom {
+    height: 90% !important;
+    display: flex !important;
+    flex-direction: column !important;
     width: 100% !important;
     margin: 0 auto !important;
     position: relative !important;
@@ -4670,7 +4673,7 @@
 
       <form id="form-user-entry" onsubmit="window.beremApp.saveUserForm(event)">
         <input type="hidden" id="user-form-id" value="">
-        <div class="modal-body-custom" style="padding: 32px; max-height: 75vh; overflow-y: auto;">
+        <div class="modal-body-custom" style="padding: 32px; flex: 1; overflow-y: auto;">
           <!-- Grid Identitas Akun -->
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
             <div class="form-group-custom">
