@@ -2824,29 +2824,54 @@
   gap: 14px;
 }
 
-.bi-charts-grid-top {
-  display: grid;
-  grid-template-columns: 1.8fr 1.2fr;
-  gap: 16px;
+.bi-barometer-6grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
 }
 
+@media (max-width: 1400px) {
+  .bi-barometer-6grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .bi-barometer-6grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .bi-barometer-6grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.bi-charts-grid-row,
+.bi-charts-grid-top,
 .bi-charts-grid-bottom {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  margin-bottom: 16px;
 }
 
 .bi-chart-card {
-  background: linear-gradient(145deg, rgba(15, 23, 42, 0.85) 0%, rgba(20, 29, 54, 0.7) 100%);
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.88) 0%, rgba(20, 29, 54, 0.72) 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 12px;
   padding: 16px 18px;
-  min-height: 310px;
+  min-height: 330px;
   display: flex;
   flex-direction: column;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
   backdrop-filter: blur(12px);
   position: relative;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.bi-chart-card:hover {
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 15px rgba(56, 189, 248, 0.08);
 }
 
 .bi-chart-card .panel-card-header {
@@ -2854,8 +2879,8 @@
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  padding-bottom: 10px;
 }
 
 .bi-chart-card .panel-card-header h2 {
@@ -2863,19 +2888,81 @@
   font-weight: 700;
   color: #f1f5f9;
   margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .bi-chart-canvas-wrap {
   flex: 1;
   position: relative;
   width: 100%;
-  min-height: 220px;
+  min-height: 230px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-@media (max-width: 1100px) {
+/* Mini Telemetry Footer Inside Chart Cards */
+.bi-chart-footer-telemetry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  font-size: 0.72rem;
+  color: #94a3b8;
+}
+
+.bi-chart-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.bi-chart-meta-pill strong {
+  font-weight: 700;
+}
+
+/* Real-time Indicator Pill in Header */
+.live-sync-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #34d399;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.live-pulse-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+  animation: biLivePulse 2s infinite ease-in-out;
+}
+
+@keyframes biLivePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(1.3); }
+}
+
+@media (max-width: 1024px) {
+  .bi-charts-grid-row,
   .bi-charts-grid-top,
   .bi-charts-grid-bottom {
     grid-template-columns: 1fr;

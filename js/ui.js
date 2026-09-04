@@ -351,7 +351,7 @@ export class BeremUI {
         [50, 150, 300].forEach(delay => {
           setTimeout(() => {
             if (window.beremApp.charts) {
-              window.beremApp.charts.update(filteredSegments, filteredLogs, window.beremApp.activeTeams, true, window.beremApp.tableState?.leaderboard);
+              window.beremApp.charts.update(filteredSegments, filteredLogs, window.beremApp.activeTeams, true, window.beremApp.tableState?.leaderboard, window.beremApp.activeTasks);
             }
           }, delay);
         });
@@ -2898,11 +2898,41 @@ export class BeremUI {
     this.setText('kpi-completion-rate', `${completionRate}%`);
     this.setText('kpi-completion-rate-pill', `${completionRate}%`);
 
-    // BI View KPIs
+    // BI View KPIs (Real-Time Live Operational Telemetry)
+    const totalSegmentsCount = segments.length;
+    const inProgressSegmentsCount = segments.filter(s => s.status === 'in_progress' || s.status === 'waiting_approval').length;
+    const allTasks = window.beremApp?.activeTasks || [];
+    const teamList = (teams && teams.length > 0) ? teams : (window.beremApp?.activeTeams || []);
+
+    let activeTeamsCount = 0;
+    teamList.forEach(t => {
+      const tId = String(t.id || '').trim().toLowerCase();
+      const tName = String(t.name || '').trim().toLowerCase();
+      const hasTask = allTasks.some(task => 
+        ((task.teamId && String(task.teamId).trim().toLowerCase() === tId) ||
+         (task.teamName && String(task.teamName).trim().toLowerCase() === tName)) &&
+        ['in_progress', 'scheduled', 'ready', 'waiting_approval'].includes(task.status)
+      );
+      if (hasTask) activeTeamsCount++;
+    });
+
+    let slaScore = 100;
+    if (allTasks.length > 0) {
+      const overdueTasks = allTasks.filter(t => t.deadline && new Date(t.deadline) < new Date() && t.status !== 'approved' && t.status !== 'completed').length;
+      slaScore = Math.max(0, Math.round(((allTasks.length - overdueTasks) / allTasks.length) * 100));
+    } else if (totalKm > 0) {
+      slaScore = Math.min(100, Math.round(Number(completionRate)));
+    }
+
     this.setText('bi-kpi-total', `${totalKm.toFixed(1)} Km`);
+    this.setText('bi-kpi-total-segments', `${totalSegmentsCount} Segmen Ruas`);
     this.setText('bi-kpi-done', `${approvedKm.toFixed(1)} Km`);
-    this.setText('bi-kpi-rate', `${completionRate}%`);
+    this.setText('bi-kpi-rate', `${completionRate}% Selesai`);
+    this.setText('bi-kpi-progress', `${inProgressKm.toFixed(1)} Km`);
+    this.setText('bi-kpi-progress-segments', `${inProgressSegmentsCount} Segmen Aktif`);
     this.setText('bi-kpi-pending-tasks', `${pendingApprovalLogs.length} Laporan`);
+    this.setText('bi-kpi-teams-active', `${activeTeamsCount} / ${teamList.length || 5} Regu`);
+    this.setText('bi-kpi-sla-compliance', `${slaScore}%`);
 
     const barEl = document.getElementById('kpi-progress-bar');
     if (barEl) barEl.style.width = `${completionRate}%`;

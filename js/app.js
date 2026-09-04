@@ -144,7 +144,7 @@ class BeremEnterpriseApp {
     await this.map.init();
 
     // 4. Initialize Charts
-    this.charts.init('chart-status', 'chart-category', 'chart-team', 'bi-chart-trend', 'bi-chart-radar');
+    this.charts.init('chart-status', 'chart-category', 'chart-team', 'bi-chart-trend');
 
     // 5. Initialize Command Palette (Ctrl+K)
     this.commandPalette.init();
@@ -234,7 +234,7 @@ class BeremEnterpriseApp {
     this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
 
     // Update Charts & Leaderboard with Table Sort/Filter State
-    this.charts.update(filteredSegments, filteredLogs, this.activeTeams, false, this.tableState.leaderboard);
+    this.charts.update(filteredSegments, filteredLogs, this.activeTeams, false, this.tableState.leaderboard, this.activeTasks);
 
     // Update Active Filter Chips
     const chipsContainer = document.getElementById('active-filter-chips');
@@ -307,7 +307,7 @@ class BeremEnterpriseApp {
         setTimeout(() => {
           if (this.charts) {
             const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-            this.charts.update(filteredSegments, filteredLogs, this.activeTeams, true, this.tableState.leaderboard);
+            this.charts.update(filteredSegments, filteredLogs, this.activeTeams, true, this.tableState.leaderboard, this.activeTasks);
           }
         }, delay);
       });

@@ -2349,7 +2349,7 @@
       <!-- =====================================================================
            VIEW 5: EXECUTIVE BI & SPATIAL DEEP ANALYTICS
            ===================================================================== -->
-      <div class="workspace-view-container" id="view-analytics">
+            <div class="workspace-view-container" id="view-analytics">
         <div class="analytics-workspace">
           <!-- Premium Unified Enterprise Analytics Command Header -->
           <div class="cycles-header-glass-card" style="margin-bottom: 16px;">
@@ -2363,16 +2363,21 @@
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <h2 class="cycles-main-title">Dashboard Analitik Eksekutif (Business Intelligence & Telemetri)</h2>
                     <span class="badge badge-purple"
-                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Executive
-                      BI</span>
+                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Executive BI</span>
+                    <span class="live-sync-indicator" title="Data operasional tersinkronisasi otomatis secara real-time">
+                      <span class="live-pulse-dot"></span> Real-Time Telemetry
+                    </span>
                   </div>
-                  <p class="cycles-sub-desc">Telemetri kinerja pemeliharaan bahu jalan, kepatuhan SLA, analisis spasial
-                    terintegrasi, dan efisiensi regu</p>
+                  <p class="cycles-sub-desc">Telemetri kinerja pemeliharaan bahu jalan, evaluasi kepatuhan SLA, analisis spasial terintegrasi, dan produktivitas regu lapangan</p>
                 </div>
               </div>
 
               <!-- Right: Executive Export & Actions -->
               <div class="cycles-header-actions-group">
+                <button type="button" class="btn-action-secondary" style="padding: 7px 12px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;"
+                  onclick="window.beremApp.applyFiltersAndRefresh()" title="Segarkan Data & Visualisasi Real-Time">
+                  🔄 Segarkan Data
+                </button>
                 <button type="button" class="btn-action-primary" style="padding: 7px 12px; font-size: 0.78rem;"
                   onclick="window.beremApp.exportToPrintPDF()" title="Cetak Ringkasan Eksekutif PDF">
                   🖨️ Cetak PDF
@@ -2389,115 +2394,155 @@
               </div>
             </div>
 
-            <!-- Bottom 4 Executive KPI Metric Cards Grid -->
-            <div class="cycles-filter-barometer-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
-              <!-- KPI 1: Volume -->
+            <!-- Bottom 6 Executive KPI Metric Barometer Grid (Real-Time Live Telemetry) -->
+            <div class="cycles-filter-barometer-grid bi-barometer-6grid">
+              <!-- KPI 1: Volume Jaringan -->
               <div class="cycles-filter-card">
                 <div class="cycles-card-glow-indicator" style="background: #38bdf8; box-shadow: 0 0 8px #38bdf8;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
                     <span class="cycles-card-title">Total Jaringan Jalan</span>
-                    <span class="badge-cyan-subtle font-mono">Cakupan</span>
+                    <span class="badge-cyan-subtle font-mono" id="bi-kpi-total-segments">0 Segmen</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" style="color: #38bdf8; font-size: 0.92rem;"
                     id="bi-kpi-total">0.0 Km</div>
                 </div>
               </div>
 
-              <!-- KPI 2: Done -->
+              <!-- KPI 2: Selesai Terverifikasi -->
               <div class="cycles-filter-card">
                 <div class="cycles-card-glow-indicator" style="background: #10b981; box-shadow: 0 0 8px #10b981;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
                     <span class="cycles-card-title" style="color: #34d399;">Selesai Terverifikasi</span>
-                    <span class="badge-emerald-subtle font-mono">Standar QA</span>
+                    <span class="badge-emerald-subtle font-mono" id="bi-kpi-rate">0% Selesai</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" style="color: #34d399; font-size: 0.92rem;"
                     id="bi-kpi-done">0.0 Km</div>
                 </div>
               </div>
 
-              <!-- KPI 3: SLA Rate -->
+              <!-- KPI 3: Sedang Dikerjakan -->
               <div class="cycles-filter-card">
                 <div class="cycles-card-glow-indicator" style="background: #eab308; box-shadow: 0 0 8px #eab308;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" style="color: #fde047;">Tingkat Capaian SLA</span>
-                    <span class="badge-amber-subtle font-mono">Target Siklus</span>
+                    <span class="cycles-card-title" style="color: #fde047;">Dalam Pengerjaan</span>
+                    <span class="badge-amber-subtle font-mono" id="bi-kpi-progress-segments">0 Segmen Aktif</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" style="color: #fde047; font-size: 0.92rem;"
-                    id="bi-kpi-rate">0%</div>
+                    id="bi-kpi-progress">0.0 Km</div>
                 </div>
               </div>
 
-              <!-- KPI 4: Pending Tasks -->
+              <!-- KPI 4: Antrean Review QA -->
               <div class="cycles-filter-card">
                 <div class="cycles-card-glow-indicator pulse-red"
                   style="background: #a855f7; box-shadow: 0 0 8px #a855f7;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
                     <span class="cycles-card-title" style="color: #c084fc;">Antrean Review QA</span>
-                    <span class="badge-purple font-mono" style="font-size: 0.65rem; padding: 1px 6px;">Meja Kerja</span>
+                    <span class="badge-purple font-mono" style="font-size: 0.65rem; padding: 1px 6px;">Meja Pengawas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" style="color: #c084fc; font-size: 0.92rem;"
                     id="bi-kpi-pending-tasks">0 Laporan</div>
                 </div>
               </div>
+
+              <!-- KPI 5: Utilisasi Regu -->
+              <div class="cycles-filter-card">
+                <div class="cycles-card-glow-indicator" style="background: #06b6d4; box-shadow: 0 0 8px #06b6d4;"></div>
+                <div class="cycles-card-content">
+                  <div class="cycles-card-top-info">
+                    <span class="cycles-card-title" style="color: #67e8f9;">Utilisasi Regu</span>
+                    <span class="badge-cyan-subtle font-mono">Armada Lapangan</span>
+                  </div>
+                  <div class="cycles-card-main-val font-mono" style="color: #67e8f9; font-size: 0.92rem;"
+                    id="bi-kpi-teams-active">0 Regu</div>
+                </div>
+              </div>
+
+              <!-- KPI 6: Kepatuhan SLA Preservasi -->
+              <div class="cycles-filter-card">
+                <div class="cycles-card-glow-indicator" style="background: #22c55e; box-shadow: 0 0 8px #22c55e;"></div>
+                <div class="cycles-card-content">
+                  <div class="cycles-card-top-info">
+                    <span class="cycles-card-title" style="color: #4ade80;">Kepatuhan SLA</span>
+                    <span class="badge-emerald-subtle font-mono">Standar Mutu</span>
+                  </div>
+                  <div class="cycles-card-main-val font-mono" style="color: #4ade80; font-size: 0.92rem;"
+                    id="bi-kpi-sla-compliance">100%</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Top Charts Grid (Row 1: Line Trend + Radar 6-Dimensi) -->
-          <div class="bi-charts-grid-top">
-            <div class="bi-chart-card bi-chart-card-large">
+          <!-- Symmetrical 2x2 Balanced Executive Charts Grid -->
+          <!-- Row 1: Telemetri Produktivitas & Tren Realisasi Lapangan -->
+          <div class="bi-charts-grid-row">
+            <!-- Chart 1: Daily Completion Velocity Trend -->
+            <div class="bi-chart-card">
               <div class="panel-card-header">
-                <h2>📈 Tren Kecepatan Realisasi 7-Hari vs Target SLA</h2>
-                <span class="badge badge-cyan font-mono" style="font-size: 0.68rem;">Kecepatan Km/Hari</span>
+                <h2>📈 Tren Realisasi Harian (Log Kerja Lapangan vs SLA)</h2>
+                <span class="badge badge-cyan font-mono" style="font-size: 0.68rem;">Velocity Km / Tanggal</span>
               </div>
               <div class="bi-chart-canvas-wrap">
                 <canvas id="bi-chart-trend"></canvas>
               </div>
-            </div>
-
-            <div class="bi-chart-card">
-              <div class="panel-card-header">
-                <h2>🎯 Radar Kinerja Kualitas & SOP</h2>
-                <span class="badge badge-green font-mono" style="font-size: 0.68rem;">Indeks Mutu</span>
-              </div>
-              <div class="bi-chart-canvas-wrap">
-                <canvas id="bi-chart-radar"></canvas>
+              <div class="bi-chart-footer-telemetry">
+                <div class="bi-chart-meta-pill"><span>📅 Rentang:</span> <strong>7 Hari Terakhir</strong></div>
+                <div class="bi-chart-meta-pill"><span>⚡ Total 7-Hari:</span> <strong id="bi-trend-total-km" class="text-cyan font-mono">0.0 Km</strong></div>
+                <div class="bi-chart-meta-pill"><span>🎯 Target Harian:</span> <strong class="text-amber font-mono">3.0 Km/hari</strong></div>
               </div>
             </div>
-          </div>
 
-          <!-- Bottom Charts Grid (Row 2: 3-Col Bar, Status Donut, Category Donut) -->
-          <div class="bi-charts-grid-bottom">
+            <!-- Chart 2: Crew Productivity & Workload -->
             <div class="bi-chart-card">
               <div class="panel-card-header">
-                <h2>👥 Realisasi per Regu Lapangan</h2>
-                <span class="badge badge-blue font-mono" style="font-size: 0.65rem;">Km Selesai</span>
+                <h2>👥 Realisasi & Beban Kerja per Regu Lapangan</h2>
+                <span class="badge badge-blue font-mono" style="font-size: 0.68rem;">Capaian vs Dalam Proses</span>
               </div>
               <div class="bi-chart-canvas-wrap">
                 <canvas id="bi-chart-team-prod"></canvas>
               </div>
+              <div class="bi-chart-footer-telemetry">
+                <div class="bi-chart-meta-pill"><span style="color: #10b981;">●</span> <span>Selesai (Hijau)</span></div>
+                <div class="bi-chart-meta-pill"><span style="color: #f59e0b;">●</span> <span>Dalam Proses (Kuning)</span></div>
+                <div class="bi-chart-meta-pill"><span>🏆 Regu Terdepan:</span> <strong id="bi-team-top-performer" class="text-green font-mono">-</strong></div>
+              </div>
             </div>
+          </div>
 
+          <!-- Row 2: Analisis Spasial & Komposisi Penanganan -->
+          <div class="bi-charts-grid-row">
+            <!-- Chart 3: Spatial Status Distribution -->
             <div class="bi-chart-card">
               <div class="panel-card-header">
-                <h2>📊 Proporsi Status Spasial</h2>
-                <span class="badge badge-yellow font-mono" style="font-size: 0.65rem;">Distribusi Km</span>
+                <h2>🗺️ Proporsi Status Spasial Jaringan Jalan</h2>
+                <span class="badge badge-yellow font-mono" style="font-size: 0.68rem;">Distribusi Panjang Km</span>
               </div>
               <div class="bi-chart-canvas-wrap">
                 <canvas id="bi-chart-status-dist"></canvas>
               </div>
+              <div class="bi-chart-footer-telemetry">
+                <div class="bi-chart-meta-pill"><span style="color: #10b981;">●</span> Selesai: <strong id="bi-status-approved-km" class="text-green font-mono">0.0 Km</strong></div>
+                <div class="bi-chart-meta-pill"><span style="color: #f59e0b;">●</span> Proses: <strong id="bi-status-progress-km" class="text-yellow font-mono">0.0 Km</strong></div>
+                <div class="bi-chart-meta-pill"><span style="color: #ef4444;">●</span> Belum: <strong id="bi-status-pending-km" class="text-rose font-mono">0.0 Km</strong></div>
+              </div>
             </div>
 
+            <!-- Chart 4: Category Distribution -->
             <div class="bi-chart-card">
               <div class="panel-card-header">
-                <h2>🏷️ Komposisi Kategori Kegiatan</h2>
-                <span class="badge badge-purple font-mono" style="font-size: 0.65rem;">Jenis Perawatan</span>
+                <h2>🏷️ Komposisi Kategori Kegiatan Preservasi</h2>
+                <span class="badge badge-purple font-mono" style="font-size: 0.68rem;">Klasifikasi Pekerjaan</span>
               </div>
               <div class="bi-chart-canvas-wrap">
                 <canvas id="bi-chart-category-dist"></canvas>
+              </div>
+              <div class="bi-chart-footer-telemetry">
+                <div class="bi-chart-meta-pill"><span>Total Ragam:</span> <strong id="bi-category-total-types" class="text-purple font-mono">0 Kategori</strong></div>
+                <div class="bi-chart-meta-pill"><span>Dominan:</span> <strong id="bi-category-dominant" class="text-cyan font-mono">-</strong></div>
               </div>
             </div>
           </div>
