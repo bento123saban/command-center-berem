@@ -75,6 +75,12 @@ export class BeremUI {
     if (lineHotspot) {
       lineHotspot.style.background = colors.hotspot || '#ec4899';
       lineHotspot.style.boxShadow = `0 0 8px ${colors.hotspot || '#ec4899'}`;
+    // Custom Spatial line legend
+    const lineCustom = document.getElementById('legend-custom-spatial');
+    if (lineCustom) {
+      lineCustom.style.background = colors.customSpatial || '#a855f7';
+      lineCustom.style.boxShadow = `0 0 8px ${colors.customSpatial || '#a855f7'}`;
+    }
     }
 
     // 2. Update Barometer KPI Card Titles & Glow Indicators in #view-cycles
@@ -270,7 +276,7 @@ export class BeremUI {
     // Update Breadcrumb Text & Icon
     const breadcrumb = document.getElementById('breadcrumb-current-view');
     const breadcrumbIcon = document.getElementById('breadcrumb-icon');
-        const viewNames = {
+    const viewNames = {
       gis: { name: 'PETA SPASIAL GIS', icon: '🗺️' },
       sld: { name: 'DIAGRAM SIKLUS SLD KORIDOR', icon: '🔄' },
       kanban: { name: 'PAPAN ALUR KANBAN & DISPOSISI SPK', icon: '📋' },
@@ -318,6 +324,46 @@ export class BeremUI {
           window.beremApp.fleetFilter
         );
       }
+    } else if (viewId === 'worklogs') {
+      if (window.beremApp) {
+        const { filteredSegments } = window.beremApp.filterEngine?.apply(window.beremApp.activeSegments, window.beremApp.activeLogs) || { filteredSegments: window.beremApp.activeSegments };
+        this.renderMasterWorkLogsView(
+          window.beremApp.activeLogs,
+          filteredSegments,
+          window.beremApp.activeTeams,
+          window.beremApp.worklogsFilter,
+          window.beremApp.pagination?.worklogs,
+          window.beremApp.tableState?.worklogs
+        );
+      }
+    } else if (viewId === 'approval') {
+      if (window.beremApp) {
+        this.renderApprovalDesk(
+          window.beremApp.activeLogs,
+          window.beremApp.pagination?.approval,
+          window.beremApp.approvalFilter
+        );
+      }
+    } else if (viewId === 'analytics') {
+      if (window.beremApp) {
+        const { filteredSegments, filteredLogs } = window.beremApp.filterEngine?.apply(window.beremApp.activeSegments, window.beremApp.activeLogs) || { filteredSegments: window.beremApp.activeSegments, filteredLogs: window.beremApp.activeLogs };
+        [50, 150, 300].forEach(delay => {
+          setTimeout(() => {
+            if (window.beremApp.charts) {
+              window.beremApp.charts.update(filteredSegments, filteredLogs, window.beremApp.activeTeams, true, window.beremApp.tableState?.leaderboard);
+            }
+          }, delay);
+        });
+      }
+    } else if (viewId === 'database') {
+      if (window.beremApp) {
+        const { filteredSegments } = window.beremApp.filterEngine?.apply(window.beremApp.activeSegments, window.beremApp.activeLogs) || { filteredSegments: window.beremApp.activeSegments };
+        this.renderMasterDatabaseTable(
+          filteredSegments,
+          window.beremApp.pagination?.database,
+          window.beremApp.tableState?.database
+        );
+      }
     } else if (viewId === 'settings') {
       this.populateSettingsView(
         window.beremApp?.activeSettings,
@@ -342,10 +388,6 @@ export class BeremUI {
           window.beremApp.usersFilter
         );
       }
-    }
-
-    if (window.beremApp?.handleViewChanged) {
-      window.beremApp.handleViewChanged(viewId);
     }
 
     if (this.onViewChange) {
@@ -5371,7 +5413,7 @@ export class BeremUI {
   populateSettingsView(settings, segments = [], teams = [], workLogs = []) {
     const s = settings || this.systemSettings || window.beremApp?.activeSettings || {
       degradationCycles: { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 },
-      colors: { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899' },
+      colors: { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899', customSpatial: '#a855f7' },
       gis: { lineWeight: 6, defaultBasemap: 'satellite', defaultZoom: 13 },
       operational: { dailyProductivityMeter: 100, approvalMode: 'manual' }
     };
@@ -5398,6 +5440,7 @@ export class BeremUI {
     setVal('setting-color-warning', colors.warning || '#f97316');
     setVal('setting-color-overdue', colors.overdue || '#ef4444');
     setVal('setting-color-hotspot', colors.hotspot || '#ec4899');
+    setVal('setting-color-custom-spatial', colors.customSpatial || '#a855f7');
 
     // Tab 2: GIS & Map
     setVal('setting-line-weight', gis.lineWeight || 6);
@@ -5424,7 +5467,7 @@ export class BeremUI {
     // Attach real-time input listeners to update preview bar & road simulator live
     ['setting-fresh-days', 'setting-growth-days', 'setting-warning-days', 'setting-cycle-days',
      'setting-color-fresh', 'setting-color-growth', 'setting-color-warning', 'setting-color-overdue',
-     'setting-color-hotspot', 'setting-line-weight', 'setting-productivity-target'].forEach(id => {
+     'setting-color-hotspot', 'setting-color-custom-spatial', 'setting-line-weight', 'setting-productivity-target'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.oninput = () => this.updateSettingsPreview();

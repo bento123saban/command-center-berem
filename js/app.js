@@ -290,6 +290,11 @@ class BeremEnterpriseApp {
     } else if (viewId === 'fleet') {
       const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
       this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+    } else if (viewId === 'worklogs') {
+      const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+      this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs, this.tableState.worklogs);
+    } else if (viewId === 'approval') {
+      this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
     } else if (viewId === 'analytics') {
       [50, 150, 300].forEach(delay => {
         setTimeout(() => {
@@ -299,6 +304,9 @@ class BeremEnterpriseApp {
           }
         }, delay);
       });
+    } else if (viewId === 'database') {
+      const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+      this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
     } else if (viewId === 'settings') {
       this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
     } else if (viewId === 'audit') {
@@ -310,13 +318,6 @@ class BeremEnterpriseApp {
         return;
       }
       this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
-    } else {
-      this.switchView('gis');
-    }
-  }
-
-  setOpsWorkspaceMode(mode) {
-    if (mode === 'fleet') {
       this.switchView('fleet');
     } else {
       this.switchView('kanban');
@@ -1423,7 +1424,8 @@ class BeremEnterpriseApp {
             growth: document.getElementById('setting-color-growth').value,
             warning: document.getElementById('setting-color-warning').value,
             overdue: document.getElementById('setting-color-overdue').value,
-            hotspot: document.getElementById('setting-color-hotspot').value
+            hotspot: document.getElementById('setting-color-hotspot').value,
+            customSpatial: (document.getElementById('setting-color-custom-spatial') || {}).value || '#a855f7'
           },
           gis: {
             lineWeight: parseInt(document.getElementById('setting-line-weight').value) || 6,
@@ -2109,6 +2111,7 @@ class BeremEnterpriseApp {
       setVal('setting-color-warning', '#f97316');
       setVal('setting-color-overdue', '#ef4444');
       setVal('setting-color-hotspot', '#ec4899');
+      setVal('setting-color-custom-spatial', '#a855f7');
       name = 'Emerald & Amber (Resmi Bina Marga)';
     } else if (theme === 'neon') {
       setVal('setting-color-fresh', '#00f5d4');
@@ -2116,6 +2119,7 @@ class BeremEnterpriseApp {
       setVal('setting-color-warning', '#ff006e');
       setVal('setting-color-overdue', '#f72585');
       setVal('setting-color-hotspot', '#7209b7');
+      setVal('setting-color-custom-spatial', '#818cf8');
       name = 'Cyberpunk Neon GIS';
     } else if (theme === 'contrast') {
       setVal('setting-color-fresh', '#22c55e');
@@ -2123,6 +2127,7 @@ class BeremEnterpriseApp {
       setVal('setting-color-warning', '#fb923c');
       setVal('setting-color-overdue', '#dc2626');
       setVal('setting-color-hotspot', '#e11d48');
+      setVal('setting-color-custom-spatial', '#7c3aed');
       name = 'High Contrast Accessible';
     }
 

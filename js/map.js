@@ -668,6 +668,100 @@ export class BeremMap {
       this.segmentLayersMap.set(seg.id, { subPolylines, labelMarker, seg });
     });
 
+    // 4. Render Manual / Custom Spatial Line Tasks on GIS Map
+    const customTasks = (this.currentTasks || []).filter(t => t.isCustomSpatial && t.coordinates && t.coordinates.length > 0);
+    customTasks.forEach(task => {
+      const coords = task.coordinates;
+      if (!coords || coords.length < 2) return;
+
+      coords.forEach(c => bounds.extend(c));
+
+      // ─── Custom Spatial Line Color from System Settings ──────────────────────
+      // Color is ALWAYS taken from systemSettings.colors.customSpatial (user-configurable
+      // in Pengaturan Sistem) to prevent collision with the 5 grass-degradation colors
+      // (fresh/growth/warning/overdue/hotspot). Task status is shown in the tooltip,
+      // NOT encoded as a separate line color — keeping the map visually unambiguous.
+      const taskColor = (this.systemSettings && this.systemSettings.colors && this.systemSettings.colors.customSpatial)
+        ? this.systemSettings.colors.customSpatial
+        : '#a855f7'; // default violet — safe fallback if settings not yet loaded
+
+      // Glow Underlay
+      const glowLine = L.polyline(coords, {
+        color: taskColor,
+        weight: lineWeight + 4,
+        opacity: 0.35,
+        lineCap: 'round',
+        lineJoin: 'round'
+      });
+      this.glowLayer.addLayer(glowLine);
+
+      // Primary Custom Polyline (Dashed to signify custom/ad-hoc corridor)
+      const customPolyline = L.polyline(coords, {
+        color: taskColor,
+        weight: lineWeight,
+        opacity: 1.0,
+        dashArray: '8, 6',
+        lineCap: 'round',
+        lineJoin: 'round',
+        className: 'berem-custom-spatial-polyline'
+      });
+
+      const tooltipContent = `
+        <div class="degradation-telemetry-tooltip">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px;">
+            <div class="tooltip-title font-bold text-white">${task.segmentName || task.hotspotLocation || 'Koridor Kustom Manual'}</div>
+            <span class="badge badge-amber" style="font-size:0.60rem; padding: 1px 5px;">⚡ Custom SPK</span>
+          </div>
+          <div class="tooltip-sta font-mono text-cyan">Target: ${task.targetLengthMeter || 0} m • SPK: ${task.id || '-'}</div>
+          <div class="tooltip-status" style="color: ${taskColor}; font-weight: 700; margin-top: 2px;">
+            📋 Status: ${(task.status || 'TODO').toUpperCase()} • ${task.category || 'Pembersihan'}
+          </div>
+          <div class="tooltip-team text-xs text-muted">👥 ${task.teamName || 'Belum Ditugaskan'}</div>
+        </div>
+      `;
+      customPolyline.bindTooltip(tooltipContent, {
+        sticky: true,
+        direction: 'top',
+        className: 'berem-custom-map-tooltip',
+        offset: [0, -10]
+      });
+
+      customPolyline.on('click', () => {
+        if (window.beremApp?.openTaskDetailModal) {
+          window.beremApp.openTaskDetailModal(task.id);
+        }
+      });
+
+      this.segmentsLayer.addLayer(customPolyline);
+
+      // Custom Pin / Label Marker
+      const midIdx = Math.floor(coords.length / 2);
+      const centerCoord = coords[midIdx];
+      const customLabelIcon = L.divIcon({
+        className: 'road-floating-label-wrapper',
+        html: `
+          <div class="road-name-floating-label" style="--road-color: ${taskColor}; border-color: ${taskColor};">
+            <span class="road-floating-title">${task.segmentName || '📍 Koridor Kustom'}</span>
+            <span class="road-floating-meta">${(task.targetLengthMeter || 0).toLocaleString('id-ID')} m • ${task.teamName || 'Regu'}</span>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+      const customMarker = L.marker(centerCoord, { icon: customLabelIcon, zIndexOffset: 850 });
+      customMarker.on('click', () => {
+        if (window.beremApp?.openTaskDetailModal) {
+          window.beremApp.openTaskDetailModal(task.id);
+        }
+      });
+
+      if (this.markerClusterLayer) {
+        this.markerClusterLayer.addLayer(customMarker);
+      } else {
+        this.segmentsLayer.addLayer(customMarker);
+      }
+    });
+
     if (bounds.isValid() && !this.hasFittedBounds) {
       this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 18 });
       this.hasFittedBounds = true;

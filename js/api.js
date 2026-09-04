@@ -23,7 +23,8 @@ const DEFAULT_INITIAL_DATA = {
       "growth": "#eab308",
       "warning": "#f97316",
       "overdue": "#ef4444",
-      "hotspot": "#ec4899"
+      "hotspot": "#ec4899",
+      "customSpatial": "#a855f7"
     },
     "gis": {
       "lineWeight": 6,
@@ -1682,6 +1683,7 @@ class BeremEnterpriseAPI {
 
       request.onsuccess = async (event) => {
         const db = event.target.result;
+        await this.syncFromCloudflare(db);
         await this.seedInitialDataIfEmpty(db);
         resolve(db);
       };
@@ -1696,6 +1698,116 @@ class BeremEnterpriseAPI {
   async getDB() {
     return this.dbPromise;
   }
+
+  // ==========================================
+  // CLOUDFLARE KV & R2 INTEGRATION
+  // ==========================================
+
+  async syncFromCloudflare(db) {
+    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
+    
+    console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV...');
+    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users'];
+    
+    try {
+      let dataFound = false;
+      for (const storeName of stores) {
+        const res = await fetch(`/api/data/${storeName}`);
+        if (res.ok) {
+          const cloudData = await res.json();
+          if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
+            dataFound = true;
+            // Timpa/Update data lokal dengan data cloud
+            const tx = db.transaction(storeName, 'readwrite');
+            const store = tx.objectStore(storeName);
+            await store.clear();
+            for (const item of cloudData) {
+              store.put(item);
+            }
+            console.log(`☁️ [CloudSync] Sinkronisasi ${storeName} berhasil (PULL: ${cloudData.length} items)`);
+          } else if (cloudData && typeof cloudData === 'object' && storeName === 'settings') {
+            dataFound = true;
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(cloudData);
+            console.log(`☁️ [CloudSync] Sinkronisasi settings berhasil`);
+          }
+        }
+      }
+      if (dataFound) {
+        this.notifyChange();
+      }
+    } catch (err) {
+      console.warn('⚠️ [CloudSync] Gagal menarik data dari Cloudflare (Mode Offline Aktif):', err);
+    }
+  }
+
+  async pushToCloudflare(storeName) {
+    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
+    
+    try {
+      const db = await this.getDB();
+      let data = await this.getAllFromStore(db, storeName);
+      if (storeName === 'settings') {
+        data = await this.getSettings();
+      }
+      
+      const res = await fetch(`/api/data/${storeName}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      
+      if (res.ok) {
+        console.log(`☁️ [CloudSync] Push ${storeName} ke Cloudflare berhasil.`);
+      }
+    } catch (err) {
+      console.warn(`⚠️ [CloudSync] Gagal push ${storeName} ke Cloudflare:`, err);
+    }
+  }
+
+  /**
+   * Upload gambar ke Cloudflare R2 via Worker Presigned URL
+   * @param {File|Blob|String} image - File obyek atau DataURL Base64
+   * @param {String} filename - Nama file
+   * @returns {Promise<String>} URL publik gambar di R2
+   */
+  async uploadToR2(image, filename = 'photo.jpg') {
+    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') {
+       return typeof image === 'string' ? image : URL.createObjectURL(image);
+    }
+
+    try {
+      // 1. Dapatkan presigned/upload URL dari Cloudflare Worker
+      const urlRes = await fetch('/api/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename, contentType: 'image/jpeg' })
+      });
+      const urlData = await urlRes.json();
+      
+      if (urlData.uploadUrl) {
+         // 2. Upload biner ke URL tersebut (Placeholder logic)
+         // Jika image berupa base64, ubah ke blob dulu
+         let blob = image;
+         if (typeof image === 'string' && image.startsWith('data:')) {
+           const res = await fetch(image);
+           blob = await res.blob();
+         }
+         
+         await fetch(urlData.uploadUrl, {
+           method: 'PUT',
+           body: blob
+         });
+         
+         return urlData.publicUrl || urlData.mockUrl;
+      }
+      return urlData.mockUrl || image;
+    } catch (err) {
+      console.warn('⚠️ [R2] Gagal upload ke R2, menggunakan fallback Base64.', err);
+      return typeof image === 'string' ? image : URL.createObjectURL(image);
+    }
+  }
+
 
   /**
    * Seed default 3-tier data if stores are empty or incomplete
@@ -1856,6 +1968,7 @@ class BeremEnterpriseAPI {
       const req = store.put(item);
       req.onsuccess = () => {
         this.notifyChange();
+        this.pushToCloudflare(storeName);
         resolve(item);
       };
       req.onerror = () => reject(req.error);
@@ -1869,6 +1982,7 @@ class BeremEnterpriseAPI {
       const req = store.delete(key);
       req.onsuccess = () => {
         this.notifyChange();
+        this.pushToCloudflare(storeName);
         resolve(true);
       };
       req.onerror = () => reject(req.error);
@@ -1882,6 +1996,7 @@ class BeremEnterpriseAPI {
       const req = store.clear();
       req.onsuccess = () => {
         this.notifyChange();
+        this.pushToCloudflare(storeName);
         resolve(true);
       };
       req.onerror = () => reject(req.error);
@@ -1996,7 +2111,7 @@ class BeremEnterpriseAPI {
     const db = await this.getDB();
     const segments = await this.getAllFromStore(db, 'segments');
     const newId = `SEG-${String(segments.length + 1).padStart(3, '0')}`;
-    
+
     let teamName = segmentData.assignedTo || 'Belum Ditugaskan';
     let supervisorName = segmentData.supervisor || 'Pengawas Lapangan';
 
@@ -2019,10 +2134,15 @@ class BeremEnterpriseAPI {
       lengthKm: Number(segmentData.lengthKm) || ((Number(segmentData.lengthMeter) || 100) / 1000),
       status: segmentData.status || 'in_progress',
       category: segmentData.category || 'Potong Rumput',
-      teamId: segmentData.teamId || 'TEAM-001',
+      activities: Array.isArray(segmentData.activities) ? segmentData.activities : [],
+      teamId: segmentData.teamId || null,
       assignedTo: teamName,
       supervisor: supervisorName,
       lastUpdate: this.getTimestamp(),
+      // Geographic / location metadata
+      location: segmentData.location || '-',
+      district: segmentData.district || '-',
+      subDistrict: segmentData.subDistrict || '-',
       cycleConfig: segmentData.cycleConfig || {
         isCustom: false,
         freshDays: 5,
@@ -2033,8 +2153,12 @@ class BeremEnterpriseAPI {
       coordinates: segmentData.coordinates || [],
       waypoints: segmentData.waypoints || [],
       waypointNodes: segmentData.waypointNodes || [],
-      beforePhoto: segmentData.beforePhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16'>[BEFORE] Kondisi Awal</text></svg>",
-      afterPhoto: segmentData.afterPhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16'>[AFTER] Penanganan Selesai</text></svg>",
+      clickedPointsCount: segmentData.clickedPointsCount || 0,
+      geojson: segmentData.geojson || null,
+      geometryType: segmentData.geometryType || 'LineString',
+      isOfflineGeometrySaved: segmentData.isOfflineGeometrySaved || false,
+      beforePhoto: segmentData.beforePhoto ? await this.uploadToR2(segmentData.beforePhoto, 'before-seg.jpg') : null,
+      afterPhoto: segmentData.afterPhoto ? await this.uploadToR2(segmentData.afterPhoto, 'after-seg.jpg') : null,
       remarks: segmentData.remarks || 'Ruas baru terdaftar melalui Enterprise GIS Route Generator.'
     };
 
@@ -2271,12 +2395,19 @@ class BeremEnterpriseAPI {
       targetLengthMeter: Number(taskData.targetLengthMeter) || 100,
       progressLengthMeter: 0,
       category: taskData.category || 'Potong Rumput',
+      categories: Array.isArray(taskData.categories) ? taskData.categories : (taskData.category ? [taskData.category] : []),
       status: taskData.status || 'scheduled',
       priority: taskData.priority || 'Normal',
       assignedDate: taskData.assignedDate || this.getTimestamp().split(' ')[0],
+      startTime: taskData.startTime || new Date().toISOString(),
       dueDate: taskData.dueDate || this.getTimestamp().split(' ')[0],
       completedDate: null,
       duration: taskData.duration || 'Est. 2 Hari',
+      // Custom Spatial / Manual Corridor fields
+      isCustomSpatial: taskData.isCustomSpatial === true,
+      coordinates: taskData.isCustomSpatial === true ? (Array.isArray(taskData.coordinates) ? taskData.coordinates : []) : [],
+      hotspotLocation: taskData.hotspotLocation || null,
+      notes: taskData.notes || null,
       executiveDirectives: taskData.executiveDirectives || {
         hasDirective: taskData.taskType === 'LEADERSHIP_URGENT' || taskData.taskType === 'EMERGENCY_BKO',
         issuedBy: taskData.directiveIssuedBy || 'Pimpinan Bidang Bina Marga',
@@ -2416,8 +2547,8 @@ class BeremEnterpriseAPI {
       verifiedBy: logData.verifiedBy || '-',
       verifiedAt: logData.verifiedAt || null,
       remarks: logData.remarks || 'Laporan hasil pengerjaan pemeliharaan rutin di lapangan.',
-      beforePhoto: logData.beforePhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16'>[BEFORE] Kondisi Rumput</text></svg>",
-      afterPhoto: logData.afterPhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16'>[AFTER] Selesai Dipotong</text></svg>"
+      beforePhoto: await this.uploadToR2(logData.beforePhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16'>[BEFORE] Kondisi Rumput</text></svg>", 'before.jpg'),
+      afterPhoto: await this.uploadToR2(logData.afterPhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16'>[AFTER] Selesai Dipotong</text></svg>", 'after.jpg')
     };
 
     await this.putToStore(db, 'workLogs', newLog);

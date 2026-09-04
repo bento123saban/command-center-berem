@@ -443,6 +443,11 @@
                     <span id="legend-label-hotspot" style="color: #f472b6; font-weight: 700;">🔥 Urgensi Pimpinan
                       (Hotspot)</span>
                   </div>
+                  <div class="map-legend-row" id="legend-custom-spatial-row" style="display: flex; align-items: center; gap: 8px;">
+                    <span class="legend-line" id="legend-custom-spatial"
+                      style="background: #a855f7; box-shadow: 0 0 8px rgba(168, 85, 247, 0.8); border-style: dashed;"></span>
+                    <span style="color: #c084fc; font-weight: 700;">&#x1F5FA;&#xFE0F; Koridor Kustom Manual</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2381,6 +2386,22 @@
                         <span style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600;">Pilih Warna:</span>
                         <input type="color" id="setting-color-hotspot" value="#ec4899" class="form-color-picker"
                           style="width: 70px; height: 32px;">
+                      </div>
+                    </div>
+
+                    <!-- Custom Spatial / Manual SPK Color Swatch -->
+                    <div class="deluxe-stepper-card">
+                      <div class="deluxe-stepper-header">
+                        <span class="deluxe-stepper-title">&#x1F5FA;&#xFE0F; Koridor Kustom Manual</span>
+                        <span class="badge font-mono" id="lbl-color-custom-spatial"
+                          style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; font-size: 0.6rem;">#A855F7</span>
+                      </div>
+                      <div class="deluxe-stepper-sub">Warna garis SPK jalur manual (non-ruas master) di peta GIS</div>
+                      <div class="deluxe-color-swatch-box" style="margin-top: 2px;">
+                        <span style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600;">Pilih Warna:</span>
+                        <input type="color" id="setting-color-custom-spatial" value="#a855f7" class="form-color-picker"
+                          style="width: 70px; height: 32px;"
+                          oninput="document.getElementById('lbl-color-custom-spatial').textContent = this.value.toUpperCase();">
                       </div>
                     </div>
                   </div>
