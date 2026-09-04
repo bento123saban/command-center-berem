@@ -135,6 +135,7 @@ export default {
 
         // Generate Secure Session Token
         const sessionToken = crypto.randomUUID();
+        await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(matchedUser), { expirationTtl: 86400 });
 
         return new Response(JSON.stringify({
           success: true,
