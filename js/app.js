@@ -2764,7 +2764,7 @@ class BeremEnterpriseApp {
   setUsersRolePreset(role) {
     this.usersFilter.role = role;
     this.usersFilter.keyword = '';
-    const searchInput = document.getElementById('search-users-input');
+    const searchInput = document.getElementById('users-filter-search') || document.getElementById('search-users-input');
     if (searchInput) searchInput.value = '';
     
     // Update pills UI
@@ -2777,8 +2777,15 @@ class BeremEnterpriseApp {
     this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
   }
 
-  resetUsersFilters() {
+  async resetUsersFilters() {
     this.setUsersRolePreset('all');
+    const searchInput = document.getElementById('users-filter-search') || document.getElementById('search-users-input');
+    if (searchInput) searchInput.value = '';
+    const btnClear = document.getElementById('btn-clear-users-search');
+    if (btnClear) btnClear.style.display = 'none';
+    this.usersFilter.keyword = '';
+    this.ui.showToast('Memuat ulang data pengguna...', 'info');
+    await this.refreshData();
   }
 
 }

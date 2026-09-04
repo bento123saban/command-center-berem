@@ -3454,45 +3454,46 @@
             </div>
 
             <!-- Row 2: Search Bar & Preset Role Filter HUD -->
-            <div class="worklogs-deck-bottom-row">
-              <!-- Search Input & Presets -->
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
-                <div class="unified-search-input-wrap">
+            <div class="worklogs-deck-bottom-row" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px;">
+              <!-- Left: Search Input & Presets Cluster -->
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 0;">
+                <div class="unified-search-input-wrap" style="width: 270px; min-width: 220px; height: 34px;">
                   <span class="search-icon">🔍</span>
                   <input type="text" id="users-filter-search" class="search-input-field font-mono"
-                    placeholder="Cari username, nama lengkap, email, peran..." autocomplete="off">
+                    placeholder="Cari username, nama, email..." autocomplete="off">
                   <button type="button" class="btn-clear-search" id="btn-clear-users-search" style="display: none;">✕</button>
                 </div>
 
-                <div class="worklogs-metric-hud-pills">
-                  <div class="worklogs-metric-hud-pill active" id="preset-user-all" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('all')">
+                <div class="worklogs-metric-hud-pills" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <div class="worklogs-metric-hud-pill active" id="preset-user-all" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('all')" title="Tampilkan Semua Pengguna">
                     <span class="pill-tag">Semua:</span>
                     <span class="pill-val" id="users-stat-all">0 User</span>
                   </div>
-                  <div class="worklogs-metric-hud-pill theme-pending" id="preset-user-super_admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('super_admin')">
+                  <div class="worklogs-metric-hud-pill theme-pending" id="preset-user-super_admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('super_admin')" title="Filter Super Admin">
                     <span class="pill-tag" style="color: #f43f5e;">👑 Super Admin:</span>
                     <span class="pill-val" id="users-stat-super_admin">0</span>
                   </div>
-                  <div class="worklogs-metric-hud-pill theme-progress" id="preset-user-admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('admin')">
+                  <div class="worklogs-metric-hud-pill theme-progress" id="preset-user-admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('admin')" title="Filter Admin Operasional">
                     <span class="pill-tag" style="color: #38bdf8;">🛡️ Admin:</span>
                     <span class="pill-val" id="users-stat-admin">0</span>
                   </div>
-                  <div class="worklogs-metric-hud-pill theme-approved" id="preset-user-pengawas" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pengawas')">
+                  <div class="worklogs-metric-hud-pill theme-approved" id="preset-user-pengawas" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pengawas')" title="Filter Pengawas Lapangan">
                     <span class="pill-tag" style="color: #10b981;">👷 Pengawas:</span>
                     <span class="pill-val" id="users-stat-pengawas">0</span>
                   </div>
-                  <div class="worklogs-metric-hud-pill" id="preset-user-pimpinan" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pimpinan')" style="border-color: rgba(168, 85, 247, 0.4);">
+                  <div class="worklogs-metric-hud-pill" id="preset-user-pimpinan" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pimpinan')" style="border-color: rgba(168, 85, 247, 0.4);" title="Filter Kepala Dinas (Pimpinan)">
                     <span class="pill-tag" style="color: #c084fc;">🏛️ Pimpinan:</span>
                     <span class="pill-val" id="users-stat-pimpinan">0</span>
                   </div>
                 </div>
               </div>
 
-              <!-- Filter Tool Buttons -->
-              <div class="worklogs-deck-tools-group">
-                <button type="button" class="btn-action-neutral" id="btn-reset-users-filters"
-                  style="padding: 5px 9px; font-size: 0.74rem;" onclick="window.beremApp.resetUsersFilters()" title="Reset seluruh filter pencarian">
-                  ↺
+              <!-- Right: Deck Tools Group (Unified with other Decks) -->
+              <div class="worklogs-deck-tools-group" style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" class="btn-cycles-header-tool" id="btn-reset-users-filters"
+                  onclick="window.beremApp.resetUsersFilters()" title="Muat Ulang Data Akun & Reset Filter">
+                  <span>🔄</span>
+                  <span>Refresh</span>
                 </button>
               </div>
             </div>
