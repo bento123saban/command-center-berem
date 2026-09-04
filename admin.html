@@ -182,6 +182,70 @@
     font-size: 0.95rem; /* slightly larger label */
     margin-bottom: 10px;
   }
+
+  /* ========================================================
+     PREMIUM MODAL CLASSES (USER FORM)
+     ======================================================== */
+  .modal-dialog-premium {
+    max-width: 720px !important;
+    background: rgba(15, 23, 42, 0.65) !important;
+    backdrop-filter: blur(24px) !important;
+    -webkit-backdrop-filter: blur(24px) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    border-radius: 20px !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7) !important;
+    overflow: hidden !important;
+  }
+  
+  .modal-header-premium {
+    background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9)) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding: 24px 32px !important;
+  }
+  
+  .modal-body-premium {
+    padding: 32px !important;
+    flex: 1 !important;
+    overflow-y: auto !important;
+  }
+  
+  .modal-footer-premium {
+    background: rgba(15, 23, 42, 0.8) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    padding: 20px 32px !important;
+  }
+
+  .premium-form-row {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 20px !important;
+  }
+
+  /* Make sure internal elements don't collapse */
+  #modal-user-form form {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  #modal-user-form .modal-body-premium {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    justify-content: flex-start;
+  }
+
+  #modal-user-form .modal-body-premium > div {
+    margin-bottom: 0 !important;
+  }
+
+  #modal-user-form .rbac-role-selector-grid {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 16px !important;
+    margin-top: 12px !important;
+  }
+
 </style>
 
 </head>
@@ -4682,8 +4746,8 @@
        MODAL: FORM TAMBAH / EDIT PENGGUNA (RBAC USER MANAGEMENT)
        ========================================================================= -->
   <div class="modal-backdrop-custom" id="modal-user-form" style="display: none;">
-    <div class="modal-dialog-custom modal-dialog-lg" style="max-width: 720px; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7); overflow: hidden;">
-      <div class="modal-header-custom" style="background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9)); border-bottom: 1px solid rgba(255,255,255,0.08); padding: 24px 32px;">
+    <div class="modal-dialog-custom modal-dialog-premium">
+      <div class="modal-header-custom modal-header-premium">
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 1.3rem;">👤</span>
           <div>
@@ -4696,9 +4760,9 @@
 
       <form id="form-user-entry" onsubmit="window.beremApp.saveUserForm(event)">
         <input type="hidden" id="user-form-id" value="">
-        <div class="modal-body-custom" style="padding: 32px; flex: 1; overflow-y: auto;">
+        <div class="modal-body-custom modal-body-premium">
           <!-- Grid Identitas Akun -->
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+          <div class="premium-form-row">
             <div class="form-group-custom">
               <label class="form-label-custom">Nama Lengkap & Gelar <span class="text-red">*</span></label>
               <input type="text" id="user-form-name" class="form-control-custom" placeholder="Contoh: Ir. Budi Santoso, MT" required>
@@ -4709,7 +4773,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+          <div class="premium-form-row">
             <div class="form-group-custom">
               <label class="form-label-custom">Email Kedinasan</label>
               <input type="email" id="user-form-email" class="form-control-custom" placeholder="budi@berem.ambon.go.id">
@@ -4720,7 +4784,7 @@
             </div>
           </div>
 
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px;">
+          <div class="premium-form-row">
             <div class="form-group-custom">
               <label class="form-label-custom">Password Akun <span class="text-xs text-muted" id="user-form-pwd-hint">(Minimal 6 karakter)</span></label>
               <input type="password" id="user-form-password" class="form-control-custom font-mono" placeholder="••••••••">
@@ -4732,9 +4796,9 @@
           </div>
 
           <!-- Pilihan Role (Hak Akses) -->
-          <div class="form-group-custom" style="margin-bottom: 16px;">
+          <div class="form-group-custom premium-role-group">
             <label class="form-label-custom">Hak Akses & Peran Pengguna (Role) <span class="text-red">*</span></label>
-            <div class="rbac-role-selector-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px;">
+            <div class="rbac-role-selector-grid">
               <label class="rbac-role-radio-label" id="role-label-super_admin">
                 <input type="radio" name="user-role-select" value="super_admin" class="rbac-radio-input" onchange="window.beremApp.updateRoleCardSelection('super_admin')">
                 <div class="rbac-role-radio-card">
