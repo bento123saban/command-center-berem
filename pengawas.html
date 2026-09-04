@@ -609,6 +609,144 @@
       object-fit: cover;
       display: none;
     }
+    /* ── Super Advance Worklog Form & Trajectory Builder Styles ── */
+    .modal-card-advance {
+      max-width: 680px !important;
+      width: 95% !important;
+      background: linear-gradient(160deg, #0b1124 0%, #030712 100%) !important;
+      border: 1px solid rgba(56, 189, 248, 0.28) !important;
+      border-radius: 16px !important;
+      padding: 20px !important;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(16, 185, 129, 0.12) !important;
+      max-height: 92vh !important;
+      overflow-y: auto !important;
+    }
+
+    .worklog-segmented-tabs {
+      display: flex;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 4px;
+      margin-bottom: 14px;
+    }
+
+    .btn-segmented-source {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-segmented-source.active {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(6, 182, 212, 0.2));
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.2);
+    }
+
+    .worklog-source-summary-box {
+      background: rgba(2, 6, 23, 0.6);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      font-size: 0.75rem;
+    }
+
+    @media (max-width: 520px) {
+      .worklog-source-summary-box {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .trajectory-waypoint-item {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+    }
+
+    .trajectory-waypoint-item.point-start {
+      border-left: 3.5px solid #10b981;
+    }
+
+    .trajectory-waypoint-item.point-interim {
+      border-left: 3.5px solid #38bdf8;
+    }
+
+    .trajectory-waypoint-item.point-finish {
+      border-left: 3.5px solid #f59e0b;
+    }
+
+    .waypoint-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .waypoint-inputs-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    @media (max-width: 480px) {
+      .waypoint-inputs-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .waypoint-btn-geo {
+        grid-column: span 2;
+      }
+    }
+
+    .mini-map-picker-container {
+      width: 100%;
+      height: 220px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      margin-bottom: 14px;
+      position: relative;
+    }
+
+    #modal-worklog-map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .realtime-metric-hud {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(56, 189, 248, 0.15));
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
   </style>
 </head>
 <body>
@@ -807,81 +945,133 @@
   </nav>
 
   <!-- ========================================================================= -->
-  <!-- MODAL: LAPOR PENGERJAAN KERJA LAPANGAN (DENGAN GPS GEOFENCING) -->
+  <!-- MODAL: LAPOR PENGERJAAN KERJA LAPANGAN (SUPER ADVANCE & GEODESIC TRACKING) -->
   <!-- ========================================================================= -->
   <div id="modal-submit-worklog" class="modal-backdrop" style="display: none; z-index: 100050;">
-    <div class="modal-card" style="max-width: 520px; width: 92%; background: #0b1121; border: 1px solid rgba(255,255,255,0.15); border-radius: 14px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); max-height: 90vh; overflow-y: auto;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
-        <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
-          <span>📸</span> Lapor Pengerjaan Lapangan
-        </h3>
-        <button type="button" onclick="window.pengawasApp.closeWorkLogModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 1.4rem; cursor: pointer;">✕</button>
+    <div class="modal-card modal-card-advance">
+      <!-- Modal Header -->
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 12px;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.25)); border: 1px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+            📐
+          </div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #fff;">
+              Lapor Pengerjaan Fisik Lapangan
+            </h3>
+            <span style="font-size: 0.70rem; color: #94a3b8;">Sistem Pelacakan Multi-Titik Koordinat &amp; Geodesik Presisi</span>
+          </div>
+        </div>
+        <button type="button" onclick="window.pengawasApp.closeWorkLogModal()" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); width: 32px; height: 32px; border-radius: 8px; color: #94a3b8; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center;">✕</button>
       </div>
 
       <form id="form-submit-worklog" onsubmit="window.pengawasApp.handleSubmitWorkLog(event)">
-        <!-- Ruas & SPK Selection -->
+        <!-- 1. Pilihan Sumber Tugas / Ruas Jalan (Segmented Tabs) -->
+        <div style="margin-bottom: 6px;">
+          <label style="display: block; font-size: 0.74rem; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">1. Pilih Basis Pekerjaan Lapangan</label>
+          <div class="worklog-segmented-tabs">
+            <button type="button" class="btn-segmented-source active" id="btn-source-spk" onclick="window.pengawasApp.setWorklogSourceType('spk')">
+              <span>📋</span> Penugasan SPK Khusus
+            </button>
+            <button type="button" class="btn-segmented-source" id="btn-source-routine" onclick="window.pengawasApp.setWorklogSourceType('routine')">
+              <span>🔄</span> Ruas Jalan Rutin Binaan
+            </button>
+          </div>
+        </div>
+
+        <!-- Dropdown Selection based on Source -->
         <div style="margin-bottom: 12px;">
-          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">Pilih Penugasan SPK / Ruas Jalan</label>
-          <select id="log-task-select" class="pengawas-search-input" style="padding-left: 12px;" required onchange="window.pengawasApp.onLogTaskChanged()">
-            <!-- Populated dynamically -->
+          <select id="log-task-select" class="pengawas-search-input" style="padding-left: 12px; font-weight: 600;" required onchange="window.pengawasApp.onLogTaskChanged()">
+            <!-- Populated dynamically by JS -->
           </select>
         </div>
 
-        <!-- Volume Realisasi -->
-        <div style="margin-bottom: 12px;">
-          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">Panjang yang Telah Dibersihkan (Meter)</label>
-          <input type="number" id="log-distance-meters" class="pengawas-search-input" style="padding-left: 12px;" placeholder="Contoh: 450" min="1" required>
+        <!-- Summary Info Box (Auto-Populated from Selected Source) -->
+        <div class="worklog-source-summary-box" id="worklog-source-summary">
+          <div><span style="color: #94a3b8;">🛣️ Ruas Target:</span> <strong class="text-white" id="summary-seg-name">-</strong></div>
+          <div><span style="color: #94a3b8;">👥 Regu Lapangan:</span> <strong class="text-cyan font-mono" id="summary-team-name">-</strong></div>
+          <div><span style="color: #94a3b8;">🏷️ Jenis Pekerjaan:</span> <strong style="color: #34d399;" id="summary-category">Potong Rumput</strong></div>
+          <div><span style="color: #94a3b8;">🎯 Target Total:</span> <strong class="font-mono text-white" id="summary-target-length">0 m</strong></div>
         </div>
 
-        <!-- Before & After Photos -->
+        <!-- 2. Trajectory Multi-Koordinat (Start, Interim Waypoints, Finish) -->
         <div style="margin-bottom: 14px;">
-          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Dokumentasi Foto Lapangan (Before &amp; After)</label>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <label style="font-size: 0.76rem; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; gap: 6px;">
+              <span>📍</span> 2. Lintasan Koordinat Fisik Pengerjaan
+            </label>
+            <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="padding: 4px 10px; font-size: 0.70rem; flex: none;" onclick="window.pengawasApp.addInterimWaypoint()">
+              <span>➕</span> Tambah Titik Antara
+            </button>
+          </div>
+
+          <!-- Dynamic Waypoints Container -->
+          <div id="trajectory-waypoints-container">
+            <!-- Rendered by JS: Start point, waypoints, and finish point -->
+          </div>
+        </div>
+
+        <!-- Real-Time Computed Geodesic Distance HUD -->
+        <div class="realtime-metric-hud">
+          <div>
+            <div style="font-size: 0.70rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Total Realisasi Lintasan (Terhitung)</div>
+            <div style="font-size: 1.35rem; font-weight: 800; color: #34d399; font-family: 'JetBrains Mono', monospace;" id="calculated-distance-label">
+              0.00 Meter
+            </div>
+            <div style="font-size: 0.68rem; color: #64748b;" id="calculated-distance-sub">Formula WGS-84 Geodesic Multi-Segment</div>
+          </div>
+          <div style="text-align: right;">
+            <span class="badge badge-cyan font-mono" id="hud-waypoint-count">2 Titik Terkunci</span>
+            <div style="font-size: 0.68rem; color: #38bdf8; margin-top: 4px;" id="hud-geofence-status">Geofence Siap</div>
+          </div>
+        </div>
+
+        <!-- Interactive Modal Mini Map (Snap & Coordinate Picker) -->
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span style="font-size: 0.72rem; font-weight: 700; color: #94a3b8;">🗺️ Peta Interaktif (Visualisasi Lintasan &amp; Plot Titik)</span>
+            <span style="font-size: 0.65rem; color: var(--accent-cyan);">Tap peta untuk geser titik aktif ↔</span>
+          </div>
+          <div class="mini-map-picker-container">
+            <div id="modal-worklog-map"></div>
+          </div>
+        </div>
+
+        <!-- 3. Dokumentasi Foto Lapangan (Before & After) -->
+        <div style="margin-bottom: 14px;">
+          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">3. Dokumentasi Foto Lapangan (Before &amp; After)</label>
           <div class="photo-dropzone-grid">
             <div class="photo-dropzone-box" id="dropzone-before" onclick="document.getElementById('file-photo-before').click()">
               <input type="file" id="file-photo-before" accept="image/*" capture="environment" style="display: none;" onchange="window.pengawasApp.handlePhotoSelect(event, 'before')">
               <img id="preview-photo-before" class="photo-dropzone-preview" alt="Foto Sebelum">
               <span style="font-size: 1.6rem;">📷</span>
-              <span style="font-size: 0.74rem; font-weight: 700; color: #f8fafc;">Foto Sebelum</span>
-              <span style="font-size: 0.65rem; color: #94a3b8;">Kondisi Berem Liar</span>
+              <span style="font-size: 0.74rem; font-weight: 700; color: #f8fafc;">Foto Sebelum (Before)</span>
+              <span style="font-size: 0.65rem; color: #94a3b8;">Kondisi Rumput/Bahu Liar</span>
             </div>
 
             <div class="photo-dropzone-box" id="dropzone-after" onclick="document.getElementById('file-photo-after').click()">
               <input type="file" id="file-photo-after" accept="image/*" capture="environment" style="display: none;" onchange="window.pengawasApp.handlePhotoSelect(event, 'after')">
               <img id="preview-photo-after" class="photo-dropzone-preview" alt="Foto Sesudah">
               <span style="font-size: 1.6rem;">✨</span>
-              <span style="font-size: 0.74rem; font-weight: 700; color: #f8fafc;">Foto Sesudah</span>
+              <span style="font-size: 0.74rem; font-weight: 700; color: #f8fafc;">Foto Sesudah (After)</span>
               <span style="font-size: 0.65rem; color: #94a3b8;">Kondisi Bersih Selesai</span>
             </div>
           </div>
         </div>
 
-        <!-- GPS Geofence Verification Radar -->
-        <div class="geofence-radar-box" style="margin-bottom: 14px;">
-          <div class="geofence-radar-status">
-            <span id="geofence-icon">🛰️</span>
-            <span id="geofence-status-text" style="color: #cbd5e1;">Menunggu Verifikasi Geofence Lapangan</span>
-          </div>
-          <div style="font-size: 0.70rem; color: #94a3b8;" id="geofence-distance-info">
-            Tekan tombol di bawah untuk mencocokkan koordinat GPS posisi Anda dengan ruas jalan.
-          </div>
-          <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="margin-top: 4px;" onclick="window.pengawasApp.verifyGPSForCurrentLog()">
-            <span>📍</span> Verifikasi Koordinat Lokasi Saya
-          </button>
-        </div>
-
-        <!-- Catatan Lapangan -->
+        <!-- 4. Catatan Lapangan Mandor/Pengawas -->
         <div style="margin-bottom: 16px;">
-          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">Catatan Tambahan Lapangan (Opsional)</label>
-          <textarea id="log-remarks" rows="2" class="pengawas-search-input" style="padding: 10px; resize: none;" placeholder="Contoh: Pembersihan bahu kiri jalan selesai lancar, sisa rumput diangkut dump truck."></textarea>
+          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">4. Catatan Tambahan Pengerjaan (Opsional)</label>
+          <textarea id="log-remarks" rows="2" class="pengawas-search-input" style="padding: 10px; resize: none;" placeholder="Contoh: Pembersihan bahu kiri jalan sepanjang 450 meter tuntas, sisa potongan rumput telah diangkut ke TPA."></textarea>
         </div>
 
         <!-- Submit Actions -->
-        <div style="display: flex; gap: 10px; justify-content: flex-end;">
-          <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="flex: none; width: 90px;" onclick="window.pengawasApp.closeWorkLogModal()">
+        <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center;">
+          <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="flex: none; width: 100px;" onclick="window.pengawasApp.closeWorkLogModal()">
             Batal
           </button>
           <button type="submit" id="btn-submit-log" class="btn-pengawas-action btn-pengawas-primary">
-            <span>🚀</span> Kirim Laporan ke Pusat
+            <span>🚀</span> Kirim Laporan ke Meja QA/QC
           </button>
         </div>
       </form>
@@ -918,11 +1108,19 @@
         this.baseOsmLayer = null;
         this.baseSatelliteLayer = null;
 
-        // Worklog Form State
+        // Worklog & Geodesic Trajectory Builder State
         this.logPhotoBefore = null;
         this.logPhotoAfter = null;
         this.logGpsVerified = false;
         this.logUserCoords = null;
+        this.worklogSourceType = 'spk'; // 'spk' | 'routine'
+        this.worklogWaypoints = [];
+        this.modalMap = null;
+        this.modalMapMarkers = [];
+        this.modalTrajectoryPolyline = null;
+        this.modalSegmentGuideline = null;
+        this.calculatedDistanceMeters = 0;
+        this.activeSelectedTarget = null;
       }
 
       async init() {
@@ -1430,54 +1628,46 @@
         );
       }
 
-      // ─── WORKLOG MODAL & SUBMIT ───
+      // ─── WORKLOG MODAL & SUPER ADVANCE GEODESIC TRAJECTORY BUILDER ───
       openWorkLogModal(defaultSegmentId = null, defaultTaskId = null) {
         const modal = document.getElementById('modal-submit-worklog');
         if (!modal) return;
 
-        // Populate dropdown tugas SPK atau jalur rutin binaan
-        const select = document.getElementById('log-task-select');
-        if (select) {
-          const myTasks = this.getAssignedTasks();
-          const mySegments = this.getAssignedSegments();
-
-          let optHtml = '<option value="">-- Pilih Penugasan SPK / Jalur Rutin --</option>';
-
-          if (myTasks.length > 0) {
-            optHtml += '<optgroup label="📋 Tugas SPK Khusus">';
-            optHtml += myTasks.map(t => `<option value="${t.id}" data-type="spk" data-segment="${t.segmentId}">[SPK] ${t.id} - ${t.segmentName || 'Ruas'} (${t.teamName || 'Regu'})</option>`).join('');
-            optHtml += '</optgroup>';
-          }
-
-          if (mySegments.length > 0) {
-            optHtml += '<optgroup label="🔄 Jalur Rutin Binaan">';
-            optHtml += mySegments.map(s => `<option value="RUTIN-${s.id}" data-type="routine" data-segment="${s.id}">[RUTIN] ${s.id} - ${s.name || s.roadName} (${((s.lengthMeter || 0)/1000).toFixed(2)} km)</option>`).join('');
-            optHtml += '</optgroup>';
-          }
-
-          select.innerHTML = optHtml;
-
-          if (defaultTaskId) {
-            select.value = defaultTaskId;
-          } else if (defaultSegmentId) {
-            const matchTask = this.activeTasks.find(t => t.segmentId === defaultSegmentId);
-            if (matchTask) select.value = matchTask.id;
-          }
-        }
-
-        // Reset form inputs
+        // Reset photo state
         this.logPhotoBefore = null;
         this.logPhotoAfter = null;
-        this.logGpsVerified = false;
-        document.getElementById('dropzone-before').classList.remove('has-image');
-        document.getElementById('dropzone-after').classList.remove('has-image');
-        document.getElementById('preview-photo-before').style.display = 'none';
-        document.getElementById('preview-photo-after').style.display = 'none';
-        document.getElementById('geofence-status-text').textContent = 'Menunggu Verifikasi Geofence Lapangan';
-        document.getElementById('geofence-status-text').style.color = '#cbd5e1';
-        document.getElementById('geofence-icon').textContent = '🛰️';
+        const dropBefore = document.getElementById('dropzone-before');
+        const dropAfter = document.getElementById('dropzone-after');
+        const prevBefore = document.getElementById('preview-photo-before');
+        const prevAfter = document.getElementById('preview-photo-after');
+        if (dropBefore) dropBefore.classList.remove('has-image');
+        if (dropAfter) dropAfter.classList.remove('has-image');
+        if (prevBefore) { prevBefore.src = ''; prevBefore.style.display = 'none'; }
+        if (prevAfter) { prevAfter.src = ''; prevAfter.style.display = 'none'; }
+        const remarksEl = document.getElementById('log-remarks');
+        if (remarksEl) remarksEl.value = '';
 
         modal.style.display = 'flex';
+        this.initModalMiniMap();
+
+        // Tentukan mode awal (SPK atau Rutin)
+        if (defaultTaskId) {
+          this.setWorklogSourceType('spk', defaultTaskId);
+        } else if (defaultSegmentId) {
+          const matchTask = this.activeTasks.find(t => t.segmentId === defaultSegmentId);
+          if (matchTask) {
+            this.setWorklogSourceType('spk', matchTask.id);
+          } else {
+            this.setWorklogSourceType('routine', defaultSegmentId);
+          }
+        } else {
+          const myTasks = this.getAssignedTasks();
+          if (myTasks.length > 0) {
+            this.setWorklogSourceType('spk');
+          } else {
+            this.setWorklogSourceType('routine');
+          }
+        }
       }
 
       closeWorkLogModal() {
@@ -1485,14 +1675,540 @@
         if (modal) modal.style.display = 'none';
       }
 
+      setWorklogSourceType(sourceType, targetId = null) {
+        this.worklogSourceType = sourceType;
+
+        const btnSpk = document.getElementById('btn-source-spk');
+        const btnRoutine = document.getElementById('btn-source-routine');
+        if (sourceType === 'spk') {
+          btnSpk?.classList.add('active');
+          btnRoutine?.classList.remove('active');
+        } else {
+          btnRoutine?.classList.add('active');
+          btnSpk?.classList.remove('active');
+        }
+
+        const select = document.getElementById('log-task-select');
+        if (!select) return;
+
+        if (sourceType === 'spk') {
+          const tasks = this.getAssignedTasks();
+          if (tasks.length === 0) {
+            select.innerHTML = '<option value="">-- Tidak ada SPK Khusus yang aktif untuk Regu Anda --</option>';
+          } else {
+            select.innerHTML = '<option value="">-- Pilih Penugasan SPK Khusus Lapangan --</option>' +
+              tasks.map(t => `<option value="${t.id}" data-type="spk" data-segment="${t.segmentId}">[SPK] ${t.id} - ${t.segmentName || 'Ruas'} (${t.priority || 'Normal'})</option>`).join('');
+          }
+        } else {
+          const segments = this.getAssignedSegments();
+          if (segments.length === 0) {
+            select.innerHTML = '<option value="">-- Tidak ada ruas jalan rutin binaan --</option>';
+          } else {
+            select.innerHTML = '<option value="">-- Pilih Ruas Jalan Rutin Binaan Lapangan --</option>' +
+              segments.map(s => `<option value="${s.id}" data-type="routine" data-segment="${s.id}">[RUTIN] ${s.id} - ${s.name || s.roadName} (${((s.lengthMeter || 0)/1000).toFixed(2)} km)</option>`).join('');
+          }
+        }
+
+        if (targetId) {
+          select.value = targetId;
+        } else if (select.options.length > 1) {
+          select.selectedIndex = 1;
+        }
+
+        this.onLogTaskChanged();
+      }
+
       onLogTaskChanged() {
         const select = document.getElementById('log-task-select');
+        if (!select) return;
+
+        const selectedVal = select.value;
         const selectedOpt = select.options[select.selectedIndex];
-        const segId = selectedOpt?.getAttribute('data-segment');
-        if (segId) {
-          const seg = this.activeSegments.find(s => s.id === segId);
-          if (seg) {
-            document.getElementById('log-distance-meters').value = seg.lengthMeter || 500;
+        const segId = selectedOpt?.getAttribute('data-segment') || selectedVal;
+
+        if (!selectedVal) {
+          const segEl = document.getElementById('summary-seg-name');
+          const teamEl = document.getElementById('summary-team-name');
+          const catEl = document.getElementById('summary-category');
+          const targetEl = document.getElementById('summary-target-length');
+          if (segEl) segEl.textContent = '-';
+          if (teamEl) teamEl.textContent = '-';
+          if (catEl) catEl.textContent = 'Potong Rumput';
+          if (targetEl) targetEl.textContent = '0 m';
+          this.activeSelectedTarget = null;
+          return;
+        }
+
+        let seg = null;
+        let task = null;
+        let teamName = 'Regu Lapangan';
+        let category = 'Potong Rumput';
+        let targetLength = 500;
+        let segName = '-';
+
+        const myTeams = this.getMyTeams();
+        const defaultTeam = myTeams.length > 0 ? myTeams[0] : null;
+
+        if (this.worklogSourceType === 'spk') {
+          task = this.activeTasks.find(t => t.id === selectedVal);
+          seg = this.activeSegments.find(s => s.id === (task?.segmentId || segId));
+          teamName = task?.teamName || defaultTeam?.name || 'Regu Alpha';
+          category = task?.category || 'Potong Rumput';
+          targetLength = task?.targetLengthMeter || seg?.lengthMeter || 500;
+          segName = task?.segmentName || seg?.name || 'Ruas Penugasan SPK';
+        } else {
+          seg = this.activeSegments.find(s => s.id === selectedVal || s.id === segId);
+          teamName = defaultTeam?.name || seg?.teamName || 'Regu Rutin';
+          category = seg?.category || 'Potong Rumput';
+          targetLength = seg?.lengthMeter || 500;
+          segName = seg?.name || seg?.roadName || 'Ruas Jalan Rutin Binaan';
+        }
+
+        this.activeSelectedTarget = { seg, task, teamName, category, targetLength, segName };
+
+        // Update Summary DOM
+        const segNameEl = document.getElementById('summary-seg-name');
+        const teamNameEl = document.getElementById('summary-team-name');
+        const catEl = document.getElementById('summary-category');
+        const targetLenEl = document.getElementById('summary-target-length');
+
+        if (segNameEl) segNameEl.textContent = segName;
+        if (teamNameEl) teamNameEl.textContent = teamName;
+        if (catEl) catEl.textContent = category;
+        if (targetLenEl) targetLenEl.textContent = `${Number(targetLength).toLocaleString('id-ID')} m`;
+
+        // Auto-populate default coordinates from segment coordinates if available
+        if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2) {
+          const firstCoord = seg.coordinates[0];
+          const lastCoord = seg.coordinates[seg.coordinates.length - 1];
+          this.initDefaultWaypoints(firstCoord, lastCoord);
+        } else {
+          this.initDefaultWaypoints(null, null);
+        }
+
+        this.renderTrajectoryWaypoints();
+        this.updateModalMapTrajectory();
+        this.recalculateTrajectoryDistance();
+        if (seg) {
+          this.drawSegmentGuidelineOnModalMap(seg);
+        }
+      }
+
+      initDefaultWaypoints(startCoords = null, finishCoords = null) {
+        let sLat = null, sLng = null, fLat = null, fLng = null;
+        if (startCoords) {
+          sLat = Array.isArray(startCoords) ? Number(startCoords[0]) : Number(startCoords.lat);
+          sLng = Array.isArray(startCoords) ? Number(startCoords[1]) : Number(startCoords.lng);
+        }
+        if (finishCoords) {
+          fLat = Array.isArray(finishCoords) ? Number(finishCoords[0]) : Number(finishCoords.lat);
+          fLng = Array.isArray(finishCoords) ? Number(finishCoords[1]) : Number(finishCoords.lng);
+        }
+
+        this.worklogWaypoints = [
+          {
+            type: 'start',
+            label: 'Titik Awal (Start)',
+            lat: sLat !== null && !isNaN(sLat) ? Number(sLat.toFixed(6)) : null,
+            lng: sLng !== null && !isNaN(sLng) ? Number(sLng.toFixed(6)) : null,
+            accuracy: null
+          },
+          {
+            type: 'finish',
+            label: 'Titik Akhir (Finish)',
+            lat: fLat !== null && !isNaN(fLat) ? Number(fLat.toFixed(6)) : null,
+            lng: fLng !== null && !isNaN(fLng) ? Number(fLng.toFixed(6)) : null,
+            accuracy: null
+          }
+        ];
+      }
+
+      renderTrajectoryWaypoints() {
+        const container = document.getElementById('trajectory-waypoints-container');
+        if (!container) return;
+
+        const total = this.worklogWaypoints.length;
+        container.innerHTML = this.worklogWaypoints.map((wp, idx) => {
+          const isStart = idx === 0;
+          const isFinish = idx === total - 1;
+          const isInterim = !isStart && !isFinish;
+
+          let badgeClass = 'point-interim';
+          let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.68rem;">🔵 Titik Antara #${idx}</span>`;
+          if (isStart) {
+            badgeClass = 'point-start';
+            badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.68rem;">🟢 Titik Awal (Mulai)</span>`;
+          } else if (isFinish) {
+            badgeClass = 'point-finish';
+            badgeHtml = `<span class="badge badge-amber font-mono" style="font-size: 0.68rem;">🏁 Titik Akhir (Finish)</span>`;
+          }
+
+          const deleteBtnHtml = isInterim ? `
+            <button type="button" onclick="window.pengawasApp.removeWaypoint(${idx})" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 6px; color: #f87171; font-size: 0.68rem; padding: 2px 8px; cursor: pointer; font-weight: 700;">
+              🗑️ Hapus
+            </button>
+          ` : '';
+
+          const latVal = wp.lat !== null && wp.lat !== undefined ? wp.lat : '';
+          const lngVal = wp.lng !== null && wp.lng !== undefined ? wp.lng : '';
+          const accLabel = wp.accuracy ? `<span style="font-size: 0.65rem; color: #34d399;">(±${wp.accuracy}m)</span>` : '';
+
+          return `
+            <div class="trajectory-waypoint-item ${badgeClass}">
+              <div class="waypoint-top-row">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  ${badgeHtml}
+                  ${accLabel}
+                </div>
+                <div>${deleteBtnHtml}</div>
+              </div>
+
+              <div class="waypoint-inputs-row">
+                <div>
+                  <input type="number" step="0.000001" id="wp-lat-${idx}" class="pengawas-search-input font-mono" style="padding: 6px 10px; font-size: 0.76rem;" placeholder="Latitude (Lat)" value="${latVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lat', this.value)" required>
+                </div>
+                <div>
+                  <input type="number" step="0.000001" id="wp-lng-${idx}" class="pengawas-search-input font-mono" style="padding: 6px 10px; font-size: 0.76rem;" placeholder="Longitude (Lng)" value="${lngVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lng', this.value)" required>
+                </div>
+                <div class="waypoint-btn-geo">
+                  <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action btn-pengawas-secondary" style="padding: 6px 10px; font-size: 0.72rem; flex: none; width: 100%;" onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="Tangkap GPS Satelit perangkat saat ini">
+                    <span>📡</span> GPS Saya
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      onWaypointCoordInput(index, field, value) {
+        if (!this.worklogWaypoints[index]) return;
+        const num = parseFloat(value);
+        this.worklogWaypoints[index][field] = isNaN(num) ? null : Number(num.toFixed(6));
+        this.redrawTrajectoryPolylineOnly();
+        this.recalculateTrajectoryDistance();
+      }
+
+      addInterimWaypoint() {
+        const total = this.worklogWaypoints.length;
+        const insertIdx = total - 1; // Insert right before finish point
+
+        let interpLat = null;
+        let interpLng = null;
+        const prevWp = this.worklogWaypoints[insertIdx - 1];
+        const finishWp = this.worklogWaypoints[insertIdx];
+
+        if (prevWp?.lat && finishWp?.lat) {
+          interpLat = Number(((prevWp.lat + finishWp.lat) / 2).toFixed(6));
+          interpLng = Number(((prevWp.lng + finishWp.lng) / 2).toFixed(6));
+        }
+
+        this.worklogWaypoints.splice(insertIdx, 0, {
+          type: 'interim',
+          label: `Titik Antara #${insertIdx}`,
+          lat: interpLat,
+          lng: interpLng,
+          accuracy: null
+        });
+
+        this.renderTrajectoryWaypoints();
+        this.updateModalMapTrajectory();
+        this.recalculateTrajectoryDistance();
+        this.showToast(`Titik antara #${insertIdx} ditambahkan ke lintasan`, 'info');
+      }
+
+      removeWaypoint(index) {
+        if (index <= 0 || index >= this.worklogWaypoints.length - 1) return;
+        this.worklogWaypoints.splice(index, 1);
+        this.renderTrajectoryWaypoints();
+        this.updateModalMapTrajectory();
+        this.recalculateTrajectoryDistance();
+        this.showToast('Titik antara dihapus dari lintasan', 'info');
+      }
+
+      captureGPSForWaypoint(index) {
+        if (!navigator.geolocation) {
+          this.showToast('Perangkat tidak mendukung Geolocation GPS', 'warning');
+          return;
+        }
+
+        const btn = document.getElementById(`btn-gps-wp-${index}`);
+        if (btn) btn.innerHTML = '<span>⏳</span> Mencari...';
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = Number(pos.coords.latitude.toFixed(6));
+            const lng = Number(pos.coords.longitude.toFixed(6));
+            const acc = Math.round(pos.coords.accuracy);
+
+            if (this.worklogWaypoints[index]) {
+              this.worklogWaypoints[index].lat = lat;
+              this.worklogWaypoints[index].lng = lng;
+              this.worklogWaypoints[index].accuracy = acc;
+            }
+
+            this.renderTrajectoryWaypoints();
+            this.updateModalMapTrajectory();
+            this.recalculateTrajectoryDistance();
+            this.showToast(`📍 GPS terkunci untuk ${this.worklogWaypoints[index].label} (±${acc}m)`, 'success');
+          },
+          (err) => {
+            if (btn) btn.innerHTML = '<span>📡</span> GPS Saya';
+            this.showToast('Gagal membaca GPS: ' + err.message, 'warning');
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      }
+
+      recalculateTrajectoryDistance() {
+        const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
+        let totalMeters = 0;
+        for (let i = 0; i < validPoints.length - 1; i++) {
+          totalMeters += this.calculateDistanceMeters(validPoints[i].lat, validPoints[i].lng, validPoints[i+1].lat, validPoints[i+1].lng);
+        }
+        this.calculatedDistanceMeters = totalMeters;
+
+        const distLabel = document.getElementById('calculated-distance-label');
+        const distSub = document.getElementById('calculated-distance-sub');
+        const wpCount = document.getElementById('hud-waypoint-count');
+        const geofenceStatus = document.getElementById('hud-geofence-status');
+
+        if (distLabel) {
+          if (totalMeters >= 1000) {
+            distLabel.textContent = `${(totalMeters / 1000).toFixed(3)} km (${Math.round(totalMeters)} m)`;
+          } else {
+            distLabel.textContent = `${totalMeters.toFixed(2)} Meter`;
+          }
+        }
+
+        if (distSub) {
+          distSub.textContent = `Formula WGS-84 Geodesik (${validPoints.length} Titik Terhubung)`;
+        }
+
+        if (wpCount) {
+          wpCount.textContent = `${validPoints.length} Titik Terkunci`;
+        }
+
+        if (geofenceStatus) {
+          const seg = this.activeSelectedTarget?.seg;
+          if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length > 0 && validPoints.length > 0) {
+            let minDistanceToRoad = Infinity;
+            const startPt = validPoints[0];
+            for (const coord of seg.coordinates) {
+              const cLat = Array.isArray(coord) ? coord[0] : coord.lat;
+              const cLng = Array.isArray(coord) ? coord[1] : coord.lng;
+              const d = this.calculateDistanceMeters(startPt.lat, startPt.lng, cLat, cLng);
+              if (d < minDistanceToRoad) minDistanceToRoad = d;
+            }
+
+            if (minDistanceToRoad <= 250) {
+              geofenceStatus.innerHTML = `<span style="color: #34d399; font-weight: 700;">✓ Geofence Valid (±${Math.round(minDistanceToRoad)}m)</span>`;
+            } else {
+              geofenceStatus.innerHTML = `<span style="color: #f59e0b; font-weight: 700;">⚠️ Toleransi Luar (±${Math.round(minDistanceToRoad)}m)</span>`;
+            }
+          } else {
+            geofenceStatus.textContent = validPoints.length >= 2 ? 'Lintasan Terkalibrasi' : 'Minimal 2 Titik';
+          }
+        }
+      }
+
+      calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+        if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+      }
+
+      initModalMiniMap() {
+        const mapContainer = document.getElementById('modal-worklog-map');
+        if (!mapContainer) return;
+
+        if (!this.modalMap) {
+          this.modalMap = L.map('modal-worklog-map', {
+            zoomControl: true,
+            attributionControl: false
+          }).setView([-3.695, 128.181], 14);
+
+          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            maxZoom: 19
+          }).addTo(this.modalMap);
+
+          this.modalMap.on('click', (e) => this.handleModalMapClick(e));
+        }
+
+        setTimeout(() => {
+          if (this.modalMap) {
+            this.modalMap.invalidateSize();
+          }
+        }, 250);
+      }
+
+      handleModalMapClick(e) {
+        const { lat, lng } = e.latlng;
+        // Cari titik yang belum ada koordinatnya
+        const emptyWp = this.worklogWaypoints.find(w => w.lat === null || w.lng === null);
+        if (emptyWp) {
+          emptyWp.lat = Number(lat.toFixed(6));
+          emptyWp.lng = Number(lng.toFixed(6));
+          this.showToast(`Koordinat diplot ke ${emptyWp.label}`, 'info');
+        } else {
+          // Geser titik finish ke posisi klik
+          const finishWp = this.worklogWaypoints[this.worklogWaypoints.length - 1];
+          finishWp.lat = Number(lat.toFixed(6));
+          finishWp.lng = Number(lng.toFixed(6));
+          this.showToast('Titik Akhir (Finish) digeser ke posisi tap peta', 'info');
+        }
+        this.renderTrajectoryWaypoints();
+        this.updateModalMapTrajectory();
+        this.recalculateTrajectoryDistance();
+      }
+
+      createWaypointMarkerIcon(label, color, bg) {
+        return L.divIcon({
+          className: 'custom-wp-pin',
+          html: `
+            <div style="background: ${bg}; color: ${color}; border: 1.5px solid ${color}; border-radius: 14px; padding: 2px 7px; font-family: monospace; font-size: 10px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.7); display: flex; align-items: center; gap: 4px; transform: translate(-50%, -100%);">
+              <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:${color};"></span>
+              ${label}
+            </div>
+          `,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+      }
+
+      updateModalMapTrajectory() {
+        if (!this.modalMap) return;
+
+        if (this.modalMapMarkers) {
+          this.modalMapMarkers.forEach(m => this.modalMap.removeLayer(m));
+        }
+        this.modalMapMarkers = [];
+
+        if (this.modalTrajectoryPolyline) {
+          this.modalMap.removeLayer(this.modalTrajectoryPolyline);
+          this.modalTrajectoryPolyline = null;
+        }
+
+        const validPoints = [];
+        const latlngs = [];
+
+        this.worklogWaypoints.forEach((wp, idx) => {
+          if (wp.lat !== null && wp.lng !== null && !isNaN(wp.lat) && !isNaN(wp.lng)) {
+            validPoints.push({ wp, idx });
+            latlngs.push([wp.lat, wp.lng]);
+          }
+        });
+
+        validPoints.forEach(({ wp, idx }) => {
+          let pinColor = '#38bdf8';
+          let pinBg = 'rgba(15, 23, 42, 0.9)';
+          let pinLabel = `Titik #${idx}`;
+
+          if (idx === 0) {
+            pinColor = '#10b981';
+            pinLabel = 'START';
+          } else if (idx === this.worklogWaypoints.length - 1) {
+            pinColor = '#f59e0b';
+            pinLabel = 'FINISH';
+          }
+
+          const icon = this.createWaypointMarkerIcon(pinLabel, pinColor, pinBg);
+          const marker = L.marker([wp.lat, wp.lng], {
+            icon: icon,
+            draggable: true,
+            title: `${wp.label} (Geser untuk ubah koordinat)`
+          }).addTo(this.modalMap);
+
+          marker.on('drag', (e) => {
+            const pos = e.target.getLatLng();
+            wp.lat = Number(pos.lat.toFixed(6));
+            wp.lng = Number(pos.lng.toFixed(6));
+            this.syncWaypointInputs();
+            this.redrawTrajectoryPolylineOnly();
+            this.recalculateTrajectoryDistance();
+          });
+
+          marker.on('dragend', (e) => {
+            const pos = e.target.getLatLng();
+            wp.lat = Number(pos.lat.toFixed(6));
+            wp.lng = Number(pos.lng.toFixed(6));
+            this.renderTrajectoryWaypoints();
+            this.updateModalMapTrajectory();
+            this.recalculateTrajectoryDistance();
+          });
+
+          this.modalMapMarkers.push(marker);
+        });
+
+        if (latlngs.length >= 2) {
+          this.modalTrajectoryPolyline = L.polyline(latlngs, {
+            color: '#10b981',
+            weight: 4,
+            opacity: 0.95,
+            dashArray: '8, 6',
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(this.modalMap);
+        }
+
+        if (latlngs.length >= 2) {
+          const bounds = L.latLngBounds(latlngs);
+          this.modalMap.fitBounds(bounds, { padding: [35, 35], maxZoom: 17 });
+        } else if (latlngs.length === 1) {
+          this.modalMap.setView(latlngs[0], 16);
+        }
+      }
+
+      syncWaypointInputs() {
+        this.worklogWaypoints.forEach((wp, idx) => {
+          const latInput = document.getElementById(`wp-lat-${idx}`);
+          const lngInput = document.getElementById(`wp-lng-${idx}`);
+          if (latInput && wp.lat !== null) latInput.value = wp.lat;
+          if (lngInput && wp.lng !== null) lngInput.value = wp.lng;
+        });
+      }
+
+      redrawTrajectoryPolylineOnly() {
+        const latlngs = this.worklogWaypoints
+          .filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng))
+          .map(p => [p.lat, p.lng]);
+
+        if (this.modalTrajectoryPolyline) {
+          this.modalTrajectoryPolyline.setLatLngs(latlngs);
+        } else if (latlngs.length >= 2 && this.modalMap) {
+          this.modalTrajectoryPolyline = L.polyline(latlngs, {
+            color: '#10b981',
+            weight: 4,
+            opacity: 0.95,
+            dashArray: '8, 6'
+          }).addTo(this.modalMap);
+        }
+      }
+
+      drawSegmentGuidelineOnModalMap(seg) {
+        if (!this.modalMap) return;
+        if (this.modalSegmentGuideline) {
+          this.modalMap.removeLayer(this.modalSegmentGuideline);
+          this.modalSegmentGuideline = null;
+        }
+
+        if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2) {
+          this.modalSegmentGuideline = L.polyline(seg.coordinates, {
+            color: '#38bdf8',
+            weight: 5,
+            opacity: 0.45,
+            dashArray: '4, 4'
+          }).addTo(this.modalMap);
+
+          const validWaypoints = this.worklogWaypoints.filter(w => w.lat !== null && w.lng !== null);
+          if (validWaypoints.length < 2) {
+            this.modalMap.fitBounds(this.modalSegmentGuideline.getBounds(), { padding: [30, 30] });
           }
         }
       }
@@ -1507,138 +2223,99 @@
           if (type === 'before') {
             this.logPhotoBefore = base64;
             const prev = document.getElementById('preview-photo-before');
-            prev.src = base64;
-            prev.style.display = 'block';
-            document.getElementById('dropzone-before').classList.add('has-image');
+            if (prev) {
+              prev.src = base64;
+              prev.style.display = 'block';
+            }
+            document.getElementById('dropzone-before')?.classList.add('has-image');
           } else {
             this.logPhotoAfter = base64;
             const prev = document.getElementById('preview-photo-after');
-            prev.src = base64;
-            prev.style.display = 'block';
-            document.getElementById('dropzone-after').classList.add('has-image');
+            if (prev) {
+              prev.src = base64;
+              prev.style.display = 'block';
+            }
+            document.getElementById('dropzone-after')?.classList.add('has-image');
           }
         };
         reader.readAsDataURL(file);
       }
 
-      verifyGPSForCurrentLog() {
-        if (!navigator.geolocation) {
-          this.showToast('Perangkat tidak mendukung GPS', 'warning');
+      async handleSubmitWorkLog(e) {
+        e.preventDefault();
+
+        const select = document.getElementById('log-task-select');
+        const selectedVal = select ? select.value : '';
+        if (!selectedVal) {
+          this.showToast('Harap pilih tugas SPK atau ruas jalan yang dikerjakan!', 'warning');
           return;
         }
 
-        const iconEl = document.getElementById('geofence-icon');
-        const textEl = document.getElementById('geofence-status-text');
-        const infoEl = document.getElementById('geofence-distance-info');
-
-        iconEl.textContent = '⏳';
-        textEl.textContent = 'Membaca Satelit GPS...';
-
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const userLat = pos.coords.latitude;
-            const userLng = pos.coords.longitude;
-            this.logUserCoords = [userLat, userLng];
-
-            // Resolve target segment coordinates
-            const select = document.getElementById('log-task-select');
-            const segId = select?.options[select.selectedIndex]?.getAttribute('data-segment');
-            const seg = this.activeSegments.find(s => s.id === segId);
-
-            if (seg && seg.coordinates && seg.coordinates.length > 0) {
-              const target = seg.coordinates[0];
-              // Haversine distance
-              const distMeters = this.calculateDistanceMeters(userLat, userLng, target[0], target[1]);
-              const isValid = distMeters <= 200;
-              this.logGpsVerified = true;
-
-              if (isValid) {
-                iconEl.textContent = '✅';
-                textEl.textContent = 'Geofence Valid! Berada di dalam radius ' + Math.round(distMeters) + 'm dari ruas.';
-                textEl.style.color = '#34d399';
-              } else {
-                iconEl.textContent = '⚠️';
-                textEl.textContent = 'Toleransi Luar Radius: Jarak ' + Math.round(distMeters) + 'm dari titik ruas.';
-                textEl.style.color = '#f59e0b';
-              }
-              infoEl.textContent = `Koordinat GPS Petugas: ${userLat.toFixed(5)}, ${userLng.toFixed(5)} (Akurasi: ±${Math.round(pos.coords.accuracy)}m)`;
-            } else {
-              this.logGpsVerified = true;
-              iconEl.textContent = '✅';
-              textEl.textContent = 'Koordinat GPS Berhasil Direkam!';
-              textEl.style.color = '#34d399';
-              infoEl.textContent = `Lat: ${userLat.toFixed(5)}, Lng: ${userLng.toFixed(5)}`;
-            }
-          },
-          (err) => {
-            iconEl.textContent = '❌';
-            textEl.textContent = 'Gagal membaca GPS: ' + err.message;
-            textEl.style.color = '#ef4444';
-          },
-          { enableHighAccuracy: true, timeout: 8000 }
-        );
-      }
-
-      calculateDistanceMeters(lat1, lon1, lat2, lon2) {
-        const R = 6371000;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
-                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                  Math.sin(dLon/2) * Math.sin(dLon/2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-        return R * c;
-      }
-
-      async handleSubmitWorkLog(e) {
-        e.preventDefault();
-        const taskId = document.getElementById('log-task-select').value;
-        const distanceMeters = Number(document.getElementById('log-distance-meters').value) || 100;
-        const remarks = document.getElementById('log-remarks').value;
-
-        let task = null;
-        let segId = 'SEG-001';
-        let isRoutineDirect = false;
-
-        if (taskId && taskId.startsWith('RUTIN-')) {
-          segId = taskId.replace('RUTIN-', '');
-          isRoutineDirect = true;
-        } else if (taskId) {
-          task = this.activeTasks.find(t => t.id === taskId);
-          segId = task ? task.segmentId : 'SEG-001';
+        const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
+        if (validPoints.length < 2) {
+          this.showToast('Harap tentukan minimal Titik Awal (Start) dan Titik Akhir (Finish) koordinat fisik!', 'warning');
+          return;
         }
 
-        const seg = this.activeSegments.find(s => s.id === segId);
+        const target = this.activeSelectedTarget;
+        const task = target?.task;
+        const seg = target?.seg;
         const myTeams = this.getMyTeams();
         const activeTeam = myTeams.length > 0 ? myTeams[0] : (task?.teamId ? { id: task.teamId, name: task.teamName } : { id: 'TM-001', name: 'Regu Lapangan' });
 
+        const segId = seg ? seg.id : (task?.segmentId || 'SEG-001');
+        const isRoutine = this.worklogSourceType === 'routine';
+        const remarks = document.getElementById('log-remarks')?.value || '';
+        const distanceMeters = Math.max(1, Math.round(this.calculatedDistanceMeters));
+
+        const isGeofenceValid = document.getElementById('hud-geofence-status')?.textContent.includes('Valid') ?? true;
+
         const newLog = {
-          taskId: isRoutineDirect ? `RUTIN-${segId}` : (taskId || 'SPK-MANUAL'),
+          taskId: isRoutine ? `RUTIN-${segId}` : selectedVal,
+          sourceType: this.worklogSourceType,
           segmentId: segId,
-          segmentName: seg ? (seg.name || seg.roadName) : (task?.segmentName || 'Ruas Jalan'),
+          segmentName: target?.segName || 'Ruas Jalan Kota',
           teamId: activeTeam.id,
           teamName: activeTeam.name,
-          category: isRoutineDirect ? (seg?.category || 'Potong Rumput') : (task?.category || 'Potong Rumput'),
+          category: target?.category || 'Potong Rumput',
           distanceMeters: distanceMeters,
-          photoBefore: this.logPhotoBefore || 'https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=400&q=80',
-          photoAfter: this.logPhotoAfter || 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=400&q=80',
-          geofenceValid: this.logGpsVerified,
-          supervisorCoords: this.logUserCoords || [-3.695, 128.181],
+          calculatedDistanceMeters: distanceMeters,
+          waypoints: validPoints.map((wp, i) => ({
+            order: i + 1,
+            type: wp.type,
+            label: wp.label,
+            lat: wp.lat,
+            lng: wp.lng,
+            accuracy: wp.accuracy || null
+          })),
+          startCoords: [validPoints[0].lat, validPoints[0].lng],
+          endCoords: [validPoints[validPoints.length - 1].lat, validPoints[validPoints.length - 1].lng],
+          gpsLat: validPoints[0].lat,
+          gpsLng: validPoints[0].lng,
+          supervisorCoords: [validPoints[0].lat, validPoints[0].lng],
+          photoBefore: this.logPhotoBefore || "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80",
+          photoAfter: this.logPhotoAfter || "https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=600&q=80",
+          beforePhoto: this.logPhotoBefore || "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80",
+          afterPhoto: this.logPhotoAfter || "https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=600&q=80",
+          geofenceValid: isGeofenceValid,
           status: 'pending_approval',
-          remarks: remarks || 'Laporan pengerjaan fisik selesai dilaporkan oleh pengawas lapangan.'
+          remarks: remarks || `Pengerjaan fisik sepanjang ${distanceMeters} meter berhasil dilaporkan oleh pengawas lapangan.`
         };
 
         try {
           const btn = document.getElementById('btn-submit-log');
-          btn.disabled = true;
-          btn.textContent = 'Mengirim...';
+          if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<span>⏳</span> Mengirim Laporan...';
+          }
 
           await api.addWorkLog(newLog);
-          this.showToast('🚀 Laporan berhasil dikirim ke Meja QA/QC Pusat!', 'success');
+          this.showToast('🚀 Laporan fisik berhasil dikirim ke Meja QA/QC Pusat!', 'success');
           this.closeWorkLogModal();
           await this.refreshData();
-          this.switchTab('tugas');
+          this.switchTab('kinerja');
         } catch (err) {
+          console.error('Gagal kirim log:', err);
           this.showToast('Gagal mengirim laporan: ' + err.message, 'error');
         } finally {
           const btn = document.getElementById('btn-submit-log');

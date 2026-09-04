@@ -2178,8 +2178,13 @@ export class BeremUI {
               <div><strong style="color: #94a3b8;">👥 Regu:</strong> <span style="color: #fff; font-weight: 600;">${log.teamName || '-'}</span></div>
               <div><strong style="color: #94a3b8;">🏷️ Kategori:</strong> <span style="color: var(--accent-cyan); font-weight: 600;">${log.category || '-'}</span></div>
               <div><strong style="color: #94a3b8;">📏 Realisasi:</strong> <span style="color: #34d399; font-weight: 700;">${(log.distanceMeters || 0).toLocaleString('id-ID')} m</span> <span style="font-size: 0.68rem; color: #94a3b8;">(${log.staClaim || '-'})</span></div>
-              <div><strong style="color: #94a3b8;">⏱️ Waktu:</strong> <span style="color: #cbd5e1;">${log.startTime || '-'} s/d ${log.endTime || '-'}</span></div>
-              <div style="grid-column: span 2;"><strong style="color: #94a3b8;">📍 GPS Telemetri:</strong> <span class="font-mono" style="color: #38bdf8;">${log.gpsLat ? log.gpsLat.toFixed(5) : '-'}, ${log.gpsLng ? log.gpsLng.toFixed(5) : '-'}</span></div>
+              <div style="grid-column: span 2;">
+                <strong style="color: #94a3b8;">📍 Lintasan Telemetri:</strong> 
+                <span class="font-mono" style="color: #38bdf8;">
+                  ${log.startCoords ? `${Number(log.startCoords[0]).toFixed(5)}, ${Number(log.startCoords[1]).toFixed(5)} ➔ ${log.endCoords ? `${Number(log.endCoords[0]).toFixed(5)}, ${Number(log.endCoords[1]).toFixed(5)}` : ''}` : (log.gpsLat ? `${Number(log.gpsLat).toFixed(5)}, ${Number(log.gpsLng).toFixed(5)}` : '-')}
+                </span>
+                ${log.waypoints && log.waypoints.length > 2 ? `<span class="badge badge-cyan font-mono" style="font-size: 0.62rem; margin-left: 6px;">${log.waypoints.length} Titik Geodesik</span>` : ''}
+              </div>
               <div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px; margin-top: 2px;"><strong style="color: #94a3b8;">📝 Catatan Mandor:</strong> <em style="color: #e2e8f0;">"${log.remarks || '-'}"</em></div>
             </div>
 

@@ -1531,9 +1531,18 @@ class BeremEnterpriseAPI {
       }
     }
 
+    const beforePhotoUrl = await this.uploadToR2(logData.beforePhoto || logData.photoBefore || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16'>[BEFORE] Kondisi Rumput</text></svg>", 'before.jpg');
+    const afterPhotoUrl = await this.uploadToR2(logData.afterPhoto || logData.photoAfter || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16'>[AFTER] Selesai Dipotong</text></svg>", 'after.jpg');
+
+    const waypoints = Array.isArray(logData.waypoints) ? logData.waypoints : [];
+    const firstWp = waypoints.length > 0 ? waypoints[0] : null;
+    const lastWp = waypoints.length > 1 ? waypoints[waypoints.length - 1] : firstWp;
+
     const newLog = {
+      ...logData,
       id: newId,
       taskId: logData.taskId || `TSK-${newId.replace('LOG-', '')}`,
+      sourceType: logData.sourceType || (logData.taskId && logData.taskId.startsWith('RUTIN-') ? 'routine' : 'spk'),
       segmentId: logData.segmentId,
       teamId: logData.teamId || 'TEAM-001',
       teamName: teamName,
@@ -1541,17 +1550,24 @@ class BeremEnterpriseAPI {
       category: logData.category || 'Potong Rumput',
       staClaim: logData.staClaim || 'STA 00+000 - STA 00+100',
       distanceMeters: Number(logData.distanceMeters) || 100,
+      calculatedDistanceMeters: Number(logData.calculatedDistanceMeters) || Number(logData.distanceMeters) || 100,
+      waypoints: waypoints,
+      startCoords: logData.startCoords || (firstWp ? [firstWp.lat, firstWp.lng] : null),
+      endCoords: logData.endCoords || (lastWp ? [lastWp.lat, lastWp.lng] : null),
+      geofenceValid: logData.geofenceValid !== undefined ? logData.geofenceValid : true,
       status: logData.status || 'pending_approval',
-      gpsLat: Number(logData.gpsLat) || -3.6596,
-      gpsLng: Number(logData.gpsLng) || 128.1888,
+      gpsLat: Number(logData.gpsLat) || (firstWp?.lat) || -3.6596,
+      gpsLng: Number(logData.gpsLng) || (firstWp?.lng) || 128.1888,
       startTime: logData.startTime || this.getTimestamp(),
       endTime: logData.endTime || this.getTimestamp(),
       timestamp: this.getTimestamp(),
       verifiedBy: logData.verifiedBy || '-',
       verifiedAt: logData.verifiedAt || null,
       remarks: logData.remarks || 'Laporan hasil pengerjaan pemeliharaan rutin di lapangan.',
-      beforePhoto: await this.uploadToR2(logData.beforePhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16'>[BEFORE] Kondisi Rumput</text></svg>", 'before.jpg'),
-      afterPhoto: await this.uploadToR2(logData.afterPhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16'>[AFTER] Selesai Dipotong</text></svg>", 'after.jpg')
+      beforePhoto: beforePhotoUrl,
+      afterPhoto: afterPhotoUrl,
+      photoBefore: beforePhotoUrl,
+      photoAfter: afterPhotoUrl
     };
 
     await this.putToStore(db, 'workLogs', newLog);
