@@ -609,10 +609,15 @@ class BeremEnterpriseAPI {
       }
     }
 
-    // 3. Extract Real Account Credentials
+    // 3. Extract Real Account Credentials & Strip URLs
     const userId = activeUser?.id || (operator && operator.includes('SYS') ? 'SYS-AUTO' : (operator ? 'EXT-OPR' : 'SYS-AUTO'));
-    const username = activeUser?.username || (activeUser?.role ? activeUser.role : (operator ? operator.toLowerCase().replace(/\s+/g, '_') : 'system'));
-    const actorName = activeUser?.name || operator || 'System Automated Engine';
+    
+    let rawUname = activeUser?.username || (activeUser?.role ? activeUser.role : (operator ? operator.toLowerCase().replace(/\s+/g, '_') : 'system'));
+    const username = String(rawUname).replace(/https?:\/\/[^\s]+/gi, '').trim() || 'system';
+
+    let rawActor = activeUser?.name || operator || 'System Automated Engine';
+    const actorName = String(rawActor).replace(/https?:\/\/[^\s]+/gi, '').trim() || 'System Automated';
+
     const userRole = activeUser?.role || (operator?.toLowerCase().includes('super') ? 'super_admin' : (operator?.toLowerCase().includes('admin') ? 'admin' : 'system'));
 
     let roleLabel = activeUser?.roleLabel;
@@ -624,13 +629,23 @@ class BeremEnterpriseAPI {
       else roleLabel = 'Sistem Otomatis';
     }
 
+    // STRICT: Avatar in audit logs must NEVER be a URL. Always use clean role emoji!
     let avatar = activeUser?.avatar;
-    if (!avatar) {
+    if (!avatar || typeof avatar !== 'string' || avatar.startsWith('http') || avatar.includes('googleusercontent') || avatar.length > 8) {
       if (userRole === 'super_admin') avatar = '👑';
       else if (userRole === 'admin') avatar = '🛡️';
       else if (userRole === 'pengawas') avatar = '👷';
       else if (userRole === 'pimpinan') avatar = '🏛️';
       else avatar = '🤖';
+    }
+
+    // Details sanitization: remove any URL links like googleusercontent
+    let cleanDetails = details || '';
+    if (typeof cleanDetails === 'string') {
+      cleanDetails = cleanDetails
+        .replace(/https?:\/\/lh3\.googleusercontent\.com[^\s,"']+/gi, '')
+        .replace(/https?:\/\/[^\s,"']+\.(png|jpg|jpeg|gif|webp|svg)[^\s,"']*/gi, '')
+        .trim();
     }
 
     // Create Forensic Hash for Tamper-Proof Audit Verification
@@ -647,7 +662,7 @@ class BeremEnterpriseAPI {
       id: logId,
       action,
       category: resolvedCategory,
-      details,
+      details: cleanDetails,
       userId,
       username,
       actorName,
@@ -679,13 +694,35 @@ class BeremEnterpriseAPI {
   async getAuditLogs() {
     const db = await this.getDB();
     const logs = await this.getAllFromStore(db, 'auditLogs');
+
+    const sanitizeLogItem = (item) => {
+      if (!item) return item;
+      if (item.avatar && (item.avatar.startsWith('http') || item.avatar.includes('googleusercontent') || item.avatar.length > 8)) {
+        if (item.userRole === 'super_admin') item.avatar = '👑';
+        else if (item.userRole === 'admin') item.avatar = '🛡️';
+        else if (item.userRole === 'pengawas') item.avatar = '👷';
+        else if (item.userRole === 'pimpinan') item.avatar = '🏛️';
+        else item.avatar = '🤖';
+      }
+      if (item.details && typeof item.details === 'string') {
+        item.details = item.details
+          .replace(/https?:\/\/lh3\.googleusercontent\.com[^\s,"']+/gi, '')
+          .replace(/https?:\/\/[^\s,"']+\.(png|jpg|jpeg|gif|webp|svg)[^\s,"']*/gi, '')
+          .trim();
+      }
+      if (item.actorName && typeof item.actorName === 'string') {
+        item.actorName = item.actorName.replace(/https?:\/\/[^\s]+/gi, '').trim();
+      }
+      return item;
+    };
+
     if (logs.length === 0 && DEFAULT_INITIAL_DATA.auditLogs) {
       for (const item of DEFAULT_INITIAL_DATA.auditLogs) {
-        await this.putToStore(db, 'auditLogs', item);
+        await this.putToStore(db, 'auditLogs', sanitizeLogItem(item));
       }
-      return DEFAULT_INITIAL_DATA.auditLogs;
+      return DEFAULT_INITIAL_DATA.auditLogs.map(sanitizeLogItem);
     }
-    return logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    return logs.map(sanitizeLogItem).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }
 
   async getWaypoints() {

@@ -3372,59 +3372,50 @@
   border-color: #06b6d4;
 }
 
-/* 3. Overhauled Audit Timeline Item Card */
+/* 3. Compact Enterprise Audit Item Card (Simple, Small, 100% Width) */
 .audit-item-card {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(15, 23, 42, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 10px;
-  padding: 14px 16px;
+  border-radius: 6px;
+  padding: 8px 12px;
   display: flex;
-  gap: 14px;
-  margin-bottom: 12px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
   position: relative;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: all 0.18s ease;
 }
 
 .audit-item-card:hover {
-  transform: translateX(4px);
-  border-color: rgba(255, 255, 255, 0.16);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+  background: rgba(15, 23, 42, 0.8);
+  border-color: rgba(56, 189, 248, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  transform: translateX(2px);
 }
 
-.audit-item-card.cat-sistem {
-  border-left: 4px solid #3b82f6;
-}
-.audit-item-card.cat-ruas {
-  border-left: 4px solid #f59e0b;
-}
-.audit-item-card.cat-tugas {
-  border-left: 4px solid #06b6d4;
-}
-.audit-item-card.cat-tim {
-  border-left: 4px solid #10b981;
-}
-.audit-item-card.cat-qa {
-  border-left: 4px solid #a855f7;
-}
-.audit-item-card.cat-akun {
-  border-left: 4px solid #ec4899;
-}
-.audit-item-card.cat-ops {
-  border-left: 4px solid #64748b;
-}
+.audit-item-card.cat-sistem { border-left: 3.5px solid #3b82f6; }
+.audit-item-card.cat-ruas { border-left: 3.5px solid #f59e0b; }
+.audit-item-card.cat-tugas { border-left: 3.5px solid #06b6d4; }
+.audit-item-card.cat-tim { border-left: 3.5px solid #10b981; }
+.audit-item-card.cat-qa { border-left: 3.5px solid #a855f7; }
+.audit-item-card.cat-akun { border-left: 3.5px solid #ec4899; }
+.audit-item-card.cat-ops { border-left: 3.5px solid #64748b; }
 
 .audit-category-indicator {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  font-size: 0.85rem;
   flex-shrink: 0;
 }
 
@@ -3433,15 +3424,16 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  gap: 2px;
 }
 
 .audit-card-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 6px;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .audit-top-left {
@@ -3451,104 +3443,62 @@
   flex-wrap: wrap;
 }
 
+.audit-action-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.2;
+}
+
 .audit-log-id {
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   font-weight: 700;
   color: #38bdf8;
   background: rgba(56, 189, 248, 0.1);
-  padding: 2px 6px;
+  padding: 1px 5px;
   border-radius: 4px;
   border: 1px solid rgba(56, 189, 248, 0.2);
 }
 
-.audit-hash-pill {
-  font-size: 0.65rem;
+.audit-top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.68rem;
   color: #94a3b8;
-  background: rgba(148, 163, 184, 0.08);
-  padding: 2px 6px;
-  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.audit-actor-pill {
+  font-size: 0.64rem;
+  padding: 2px 7px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.hash-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #10b981;
-  display: inline-block;
-}
-
-.audit-top-right {
-  font-size: 0.72rem;
-  color: #94a3b8;
-}
-
-.audit-action-title {
-  font-size: 0.88rem;
-  font-weight: 700;
-  color: #ffffff;
-  margin-bottom: 4px;
-}
-
-.audit-action-details {
-  font-size: 0.78rem;
-  color: #cbd5e1;
-  line-height: 1.4;
-  margin-bottom: 10px;
-}
-
-.audit-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.audit-actor-profile {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.audit-actor-avatar {
-  font-size: 1rem;
-}
-
-.audit-actor-meta {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+  border-radius: 4px;
+  font-weight: 500;
 }
 
 .audit-actor-name {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: #f1f5f9;
+  font-weight: 700;
 }
 
-.audit-actor-username {
-  font-size: 0.7rem;
-  color: #64748b;
+.audit-actor-uname {
+  opacity: 0.85;
 }
 
-.audit-badge-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.audit-uid-badge {
-  font-size: 0.64rem;
+.audit-timestamp {
+  font-size: 0.66rem;
   color: #94a3b8;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 1px 5px;
-  border-radius: 4px;
+}
+
+.audit-action-details {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  line-height: 1.35;
+  word-break: break-word;
+  white-space: normal;
+  margin-top: 2px;
 }
 
 /* 4. Live Pulse & Empty States */

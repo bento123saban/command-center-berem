@@ -2738,48 +2738,58 @@ export class BeremUI {
         roleLabel = log.roleLabel || 'Pimpinan / Kadis';
       }
 
-      const actorName = this.escapeHtml(log.actorName || log.operator || 'System Automated');
-      const username = this.escapeHtml(log.username || (log.userRole === 'super_admin' ? 'superadmin' : (log.userRole === 'admin' ? 'admin_ops' : 'system')));
-      const avatar = log.avatar || (log.userRole === 'super_admin' ? '👑' : (log.userRole === 'admin' ? '🛡️' : '👤'));
-      const forensicHash = log.forensicHash || '0xVERIFIED';
+      // 1. Sanitize actor and details: strip any image URLs (e.g. googleusercontent avatar links)
+      let rawActor = log.actorName || log.operator || 'System Automated';
+      let actorName = String(rawActor).replace(/https?:\/\/[^\s]+/gi, '').trim() || 'Admin';
+
+      let rawDetails = log.details || '';
+      let detailsText = String(rawDetails)
+        .replace(/https?:\/\/lh3\.googleusercontent\.com[^\s,"']+/gi, '')
+        .replace(/https?:\/\/[^\s,"']+\.(png|jpg|jpeg|gif|webp|svg)[^\s,"']*/gi, '')
+        .trim();
+
+      let rawUname = log.username || (log.userRole === 'super_admin' ? 'superadmin' : (log.userRole === 'admin' ? 'admin_ops' : 'system'));
+      let username = String(rawUname).replace(/https?:\/\/[^\s]+/gi, '').trim() || 'user';
+
+      // 2. Ensure avatar is strictly an emoji, NEVER an image URL
+      let avatar = log.avatar;
+      if (!avatar || typeof avatar !== 'string' || avatar.startsWith('http') || avatar.includes('googleusercontent') || avatar.length > 8) {
+        if (log.userRole === 'super_admin') avatar = '👑';
+        else if (log.userRole === 'admin') avatar = '🛡️';
+        else if (log.userRole === 'pengawas') avatar = '👷';
+        else if (log.userRole === 'pimpinan') avatar = '🏛️';
+        else avatar = '🤖';
+      }
+
+      const escapedActor = this.escapeHtml(actorName);
+      const escapedUsername = this.escapeHtml(username);
+      const escapedAction = this.escapeHtml(log.action || 'Aktivitas Sistem');
+      const escapedDetails = this.escapeHtml(detailsText);
 
       return `
         <div class="audit-item-card ${catConfig.borderClass}">
           <div class="audit-category-indicator" title="Kategori: ${catConfig.label}">
             <span class="audit-cat-icon">${catConfig.icon}</span>
           </div>
-          
+
           <div class="audit-card-body">
             <div class="audit-card-top-row">
               <div class="audit-top-left">
-                <span class="badge ${catConfig.badgeClass}" style="font-size: 0.65rem; padding: 2px 7px;">${catConfig.label}</span>
+                <span class="badge ${catConfig.badgeClass}" style="font-size: 0.62rem; padding: 2px 6px;">${catConfig.label}</span>
+                <span class="audit-action-title">${escapedAction}</span>
                 <span class="audit-log-id font-mono">${log.id}</span>
-                <span class="audit-hash-pill font-mono" title="Forensic Hash Verifikasi Ledger">
-                  <span class="hash-dot"></span>${forensicHash}
-                </span>
               </div>
               <div class="audit-top-right">
+                <span class="audit-actor-pill badge ${roleBadgeClass}">
+                  <span>${avatar}</span>
+                  <strong class="audit-actor-name">${escapedActor}</strong>
+                  <span class="audit-actor-uname font-mono">(@${escapedUsername})</span>
+                </span>
                 <span class="audit-timestamp font-mono">🕒 ${log.timestamp}</span>
               </div>
             </div>
 
-            <div class="audit-action-title">${this.escapeHtml(log.action)}</div>
-            <div class="audit-action-details">${this.escapeHtml(log.details)}</div>
-
-            <div class="audit-card-footer">
-              <div class="audit-actor-profile">
-                <span class="audit-actor-avatar">${avatar}</span>
-                <div class="audit-actor-meta">
-                  <span class="audit-actor-name">${actorName}</span>
-                  <span class="audit-actor-username font-mono">@${username}</span>
-                </div>
-              </div>
-
-              <div class="audit-badge-group">
-                <span class="badge ${roleBadgeClass}" style="font-size: 0.64rem;">${roleLabel}</span>
-                <span class="audit-uid-badge font-mono">ID: ${log.userId || "SYS"}</span>
-              </div>
-            </div>
+            ${escapedDetails ? `<div class="audit-action-details">${escapedDetails}</div>` : ''}
           </div>
         </div>
       `;
