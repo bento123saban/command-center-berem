@@ -321,7 +321,8 @@ export class BeremUI {
           window.beremApp.activeTeams,
           window.beremApp.activeSegments,
           window.beremApp.activeLogs,
-          window.beremApp.fleetFilter
+          window.beremApp.fleetFilter,
+          window.beremApp.activeTasks
         );
       }
     } else if (viewId === 'worklogs') {
@@ -2085,7 +2086,7 @@ export class BeremUI {
   }
 
   // Render View 4: Crew & Fleet Management Hub with Advance Filters
-  renderFleetHub(teams, segments, workLogs, filterState = {}) {
+  renderFleetHub(teams, segments, workLogs, filterState = {}, tasks = null) {
     const container = document.getElementById('fleet-cards-container');
     if (!container) return;
 
@@ -2100,24 +2101,89 @@ export class BeremUI {
     const rawTeams = Array.isArray(teams) ? teams : [];
     this.setText('badge-fleet-count', `${rawTeams.length} Regu`);
 
-    // Precalculate stats for each team
+    const allTasks = tasks || window.beremApp?.activeTasks || [];
+
+    // Precalculate truthful stats & operational status for each team (Synchronized with active tasks & QA logs)
     const enrichedTeams = rawTeams.map(team => {
-      let completedKm = 0;
-      let activeTasksCount = 0;
-      let hasActiveTask = false;
+      let stats;
+      if (window.beremApp && typeof window.beremApp.calculateTeamPerformance === 'function') {
+        stats = window.beremApp.calculateTeamPerformance(team, workLogs, allTasks);
+      } else {
+        const tId = String(team?.id || '').trim().toLowerCase();
+        const tName = String(team?.name || '').trim().toLowerCase();
+        const tTasks = (allTasks || []).filter(t => (t.teamId && String(t.teamId).trim().toLowerCase() === tId) || (t.teamName && String(t.teamName).trim().toLowerCase() === tName));
+        const tLogs = (workLogs || []).filter(l => (l.teamId && String(l.teamId).trim().toLowerCase() === tId) || (l.teamName && String(l.teamName).trim().toLowerCase() === tName));
+        const cMeters = tLogs.filter(l => l.status === 'approved').reduce((sum, l) => sum + (Number(l.distanceMeters) || 0), 0);
+        const cKm = cMeters / 1000;
+        const totalT = tTasks.length;
+        const compT = tTasks.filter(t => t.status === 'completed' || t.status === 'approved').length;
+        const actCount = tTasks.filter(t => ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status)).length;
+        const appLogs = tLogs.filter(l => l.status === 'approved').length;
+        const hasAct = actCount > 0 || tLogs.some(l => l.status === 'in_progress' || l.status === 'waiting_approval');
 
-      const teamLogs = (workLogs || []).filter(log => log.teamId === team.id);
-      teamLogs.forEach(log => {
-        if (log.status === 'approved') {
-          completedKm += (log.distanceMeters || 0) / 1000;
-        } else if (log.status === 'in_progress' || log.status === 'waiting_approval') {
-          activeTasksCount++;
-          hasActiveTask = true;
+        let eff = 0;
+        let statusTxt = 'Belum Ada Tugas';
+        let subClr = '#64748b';
+        let valClr = '#94a3b8';
+        let bgStyle = 'rgba(148, 163, 184, 0.05)';
+        let borderStyle = 'rgba(148, 163, 184, 0.15)';
+        let tip = 'Regu belum memiliki alokasi penugasan. Indeks efisiensi 0% (Siaga).';
+
+        if (totalT === 0 && tLogs.length === 0) {
+          eff = 0;
+          statusTxt = 'Belum Ada Tugas';
+        } else if (totalT > 0) {
+          const tRate = compT / totalT;
+          const targetM = tTasks.reduce((s, t) => s + (Number(t.targetLengthMeter) || 0), 0);
+          const dRate = targetM > 0 ? Math.min(1.0, cMeters / targetM) : tRate;
+          const qRate = tLogs.length > 0 ? (appLogs / tLogs.length) : tRate;
+          eff = Math.min(100, Math.max(0, Math.round((tRate * 0.45 + dRate * 0.35 + qRate * 0.20) * 100)));
+          if (eff === 0) {
+            statusTxt = `${actCount} Tugas Berjalan`;
+            subClr = '#f59e0b';
+            valClr = '#fbbf24';
+            bgStyle = 'rgba(245, 158, 11, 0.05)';
+            borderStyle = 'rgba(245, 158, 11, 0.2)';
+            tip = `${actCount} tugas aktif sedang dikerjakan. Belum ada capaian selesai.`;
+          } else if (eff >= 85) {
+            statusTxt = `${compT}/${totalT} Selesai • ${cKm.toFixed(1)} km`;
+            subClr = '#10b981';
+            valClr = '#34d399';
+            bgStyle = 'rgba(16, 185, 129, 0.06)';
+            borderStyle = 'rgba(16, 185, 129, 0.2)';
+            tip = `Efisiensi Prima: ${compT} dari ${totalT} tugas selesai (${appLogs} log QA disetujui)`;
+          } else {
+            statusTxt = `${compT}/${totalT} Selesai • ${cKm.toFixed(1)} km`;
+            subClr = '#38bdf8';
+            valClr = '#38bdf8';
+            bgStyle = 'rgba(56, 189, 248, 0.06)';
+            borderStyle = 'rgba(56, 189, 248, 0.2)';
+            tip = `Efisiensi Sinkron: ${compT} dari ${totalT} tugas selesai (${eff}%)`;
+          }
+        } else {
+          eff = Math.min(100, Math.max(0, Math.round((appLogs / tLogs.length) * 100)));
+          statusTxt = `${appLogs}/${tLogs.length} Log Valid`;
+          subClr = eff >= 85 ? '#10b981' : '#38bdf8';
+          valClr = eff >= 85 ? '#34d399' : '#38bdf8';
+          bgStyle = eff >= 85 ? 'rgba(16, 185, 129, 0.06)' : 'rgba(56, 189, 248, 0.06)';
+          borderStyle = eff >= 85 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(56, 189, 248, 0.2)';
+          tip = `Efisiensi QA Lapangan: ${appLogs} dari ${tLogs.length} log disetujui`;
         }
-      });
 
-      const efficiency = Math.min(100, Math.round(85 + (completedKm * 4)));
-      return { team, completedKm, activeTasksCount, hasActiveTask, efficiency };
+        stats = {
+          efficiency: eff,
+          completedKm: cKm,
+          activeTasksCount: actCount,
+          hasActiveTask: hasAct,
+          statusText: statusTxt,
+          subColor: subClr,
+          valColor: valClr,
+          bg: bgStyle,
+          border: borderStyle,
+          tooltip: tip
+        };
+      }
+      return { team, ...stats };
     });
 
     // Calculate Barometer KPI for preset pills
@@ -2236,19 +2302,28 @@ export class BeremUI {
     }
 
     container.innerHTML = filteredTeams.map(({ team, completedKm, activeTasksCount, hasActiveTask, efficiency, statusText, subColor, valColor, bg, border, tooltip }) => {
-      // Dynamic Badge State
-      const statusBadge = hasActiveTask
-        ? `<span class="badge badge-amber blink">⚡ Sedang Bertugas</span>`
-        : `<span class="badge badge-green">🟢 Siaga</span>`;
+      // Dynamic Operational Status synced with real assigned tasks
+      const isDuty = hasActiveTask;
+      const isMaintenance = team.status === 'maintenance';
+      let statusBadge = '';
+      if (isMaintenance) {
+        statusBadge = '<span class="badge badge-slate font-mono">🛠️ Perawatan / Off</span>';
+      } else if (isDuty) {
+        statusBadge = '<span class="badge badge-amber blink font-mono">⚡ Sedang Bertugas</span>';
+      } else {
+        statusBadge = '<span class="badge badge-green font-mono">🟢 Siaga di Posko</span>';
+      }
+
+      const avatarIcon = isMaintenance ? '🛠️' : (isDuty ? '⚡' : '👷');
 
       return `
-        <div class="fleet-card ${hasActiveTask ? 'is-active-duty' : ''}" id="fleet-card-${team.id}">
+        <div class="fleet-card ${isDuty ? 'is-active-duty' : ''}" id="fleet-card-${team.id}">
           <!-- Enterprise Card Header -->
           <div class="fleet-card-header">
             <div class="fleet-header-top">
               <div class="fleet-identity-group">
                 <div class="fleet-avatar-box">
-                  ${hasActiveTask ? '⚡' : '👷'}
+                  ${avatarIcon}
                 </div>
                 <div class="fleet-title-meta">
                   <div class="fleet-id-status-row">
@@ -2292,11 +2367,11 @@ export class BeremUI {
             </div>
             <div class="fleet-stat-item">
               <span class="fleet-stat-label">Cakupan Selesai</span>
-              <span class="fleet-stat-val text-green font-mono">${completedKm.toFixed(2)} Km</span>
+              <span class="fleet-stat-val ${completedKm > 0 ? 'text-green font-bold' : 'text-slate-400'} font-mono">${completedKm.toFixed(2)} Km</span>
             </div>
             <div class="fleet-stat-item">
               <span class="fleet-stat-label">Tugas Berjalan</span>
-              <span class="fleet-stat-val ${hasActiveTask ? 'text-yellow' : 'text-slate-400'} font-mono">${activeTasksCount} Segmen</span>
+              <span class="fleet-stat-val ${isDuty ? 'text-yellow font-bold' : 'text-slate-400'} font-mono">${activeTasksCount} Segmen</span>
             </div>
             <div class="fleet-stat-item fleet-stat-full">
               <span class="fleet-stat-label">Armada & Alat</span>
@@ -2310,10 +2385,15 @@ export class BeremUI {
             ` : ''}
           </div>
 
-          <!-- Performance & Progress Indicator -->
-          <div class="fleet-progress-ring-wrap">
-            <span class="fleet-progress-label">Indeks Efisiensi Kinerja</span>
-            <span class="fleet-progress-val">${efficiency}%</span>
+          <!-- Performance & Progress Indicator (Synchronized with Real Field Operations) -->
+          <div class="fleet-progress-ring-wrap" style="background: ${bg}; border-color: ${border}; transition: all 0.2s ease;" title="${tooltip}">
+            <div style="display: flex; flex-direction: column; gap: 1px;">
+              <span class="fleet-progress-label">Indeks Efisiensi Kinerja</span>
+              <span style="font-size: 0.64rem; color: ${subColor}; font-weight: 600;">${statusText}</span>
+            </div>
+            <div style="text-align: right;">
+              <span class="fleet-progress-val" style="color: ${valColor}; font-size: 0.95rem;">${efficiency}%</span>
+            </div>
           </div>
 
           <!-- Action Buttons -->
@@ -2681,26 +2761,40 @@ export class BeremUI {
     if (elY) elY.style.width = `${segYellowPct}%`;
     if (elR) elR.style.width = `${segRedPct}%`;
 
-    // Active Crew Deployments Telemetry in Map Side Drawer
+    // Active Crew Deployments Telemetry in Map Side Drawer (Synchronized with Active Tasks)
     const teamsContainer = document.getElementById('drawer-active-teams-list');
     if (teamsContainer) {
-      const teamList = (teams && teams.length > 0) ? teams : (window.beremApp?.teams || []);
+      const teamList = (teams && teams.length > 0) ? teams : (window.beremApp?.activeTeams || []);
+      const allTasks = window.beremApp?.activeTasks || [];
       if (teamList.length > 0) {
         teamsContainer.innerHTML = teamList.map(t => {
-          const isAssigned = t.assignedSegment && t.assignedSegment !== '-';
+          const tId = String(t.id || '').trim().toLowerCase();
+          const tName = String(t.name || '').trim().toLowerCase();
+          const teamActiveTasks = allTasks.filter(task => 
+            ((task.teamId && String(task.teamId).trim().toLowerCase() === tId) ||
+             (task.teamName && String(task.teamName).trim().toLowerCase() === tName)) &&
+            ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(task.status)
+          );
+          const isAssigned = teamActiveTasks.length > 0;
           const statusDot = isAssigned 
-            ? '<span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981; display: inline-block;"></span>' 
-            : '<span style="width: 8px; height: 8px; border-radius: 50%; background: #64748b; display: inline-block;"></span>';
-          const statusText = isAssigned 
-            ? `<span class="text-cyan font-mono" style="font-weight: 700;">${t.assignedSegment}</span>` 
-            : `<span class="text-muted">Standby</span>`;
+            ? '<span style="width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 8px #f59e0b; display: inline-block;"></span>' 
+            : '<span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block;"></span>';
+          
+          let taskDesc = '🟢 Siaga';
+          if (t.status === 'maintenance') {
+            taskDesc = '<span class="text-muted">🛠️ Off</span>';
+          } else if (isAssigned) {
+            const corridorNames = teamActiveTasks.map(tsk => tsk.segmentName || tsk.segmentId).filter(Boolean).slice(0, 1).join(', ');
+            taskDesc = `<span class="text-yellow font-mono" style="font-weight: 700;">⚡ ${corridorNames}</span>`;
+          }
+
           return `
             <div class="drawer-team-pill">
               <div style="display: flex; align-items: center; gap: 6px;">
                 ${statusDot}
                 <span style="font-weight: 600; color: #f1f5f9;">${t.name}</span>
               </div>
-              <div>${statusText}</div>
+              <div>${taskDesc}</div>
             </div>
           `;
         }).join('');
@@ -2887,7 +2981,15 @@ export class BeremUI {
       }
 
       this.setText('sp-team-name', `Log Kerja: ${team.name}`);
-      this.setText('sp-team-id', `${team.id} • Pengawas: ${team.supervisor || '-'}`);
+      const allAppTasks = window.beremApp?.activeTasks || [];
+      const sideTeamActiveTasks = allAppTasks.filter(task => 
+        ((task.teamId && String(task.teamId).trim().toLowerCase() === String(team.id).trim().toLowerCase()) ||
+         (task.teamName && String(task.teamName).trim().toLowerCase() === String(team.name).trim().toLowerCase())) &&
+        ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(task.status)
+      );
+      const isSideDuty = sideTeamActiveTasks.length > 0;
+      const statusTag = isSideDuty ? ` • ⚡ Sedang Bertugas (${sideTeamActiveTasks.length} Tugas)` : ' • 🟢 Siaga di Posko';
+      this.setText('sp-team-id', `${team.id}${statusTag} • Pengawas: ${team.supervisor || '-'}`);
       this.setText('sp-team-supervisor', team.supervisor || '-');
       this.setText('sp-team-contact', team.contact || '-');
       this.setText('sp-team-members', `${team.membersCount || 0} Personil`);
@@ -3430,14 +3532,31 @@ export class BeremUI {
     const grid = document.getElementById('assign-teams-grid');
     if (!grid) return;
 
+    const allTasks = window.beremApp?.activeTasks || [];
+
     grid.innerHTML = (this.assignAvailableTeams || []).map(t => {
       const isChecked = this.assignSelectedTeamIds.has(t.id);
       const supervisor = t.supervisor || t.leader || 'Mandor Lapangan';
-      const count = t.membersCount || t.members || 8;
-      const activeTasksCount = t.activeTasks || 0;
-      const statusBadge = activeTasksCount > 0 
-        ? `<span class="badge badge-amber" style="font-size: 0.58rem; padding: 1px 5px;">⚡ ${activeTasksCount} Tugas</span>`
-        : `<span class="badge badge-emerald" style="font-size: 0.58rem; padding: 1px 5px;">🟢 Siap</span>`;
+      const count = t.membersCount || t.members || 6;
+
+      const tId = String(t.id || '').trim().toLowerCase();
+      const tName = String(t.name || '').trim().toLowerCase();
+      const teamActiveTasks = allTasks.filter(task => 
+        ((task.teamId && String(task.teamId).trim().toLowerCase() === tId) ||
+         (task.teamName && String(task.teamName).trim().toLowerCase() === tName)) &&
+        ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(task.status)
+      );
+      const activeTasksCount = teamActiveTasks.length;
+      const hasActive = activeTasksCount > 0;
+
+      let statusBadge = '';
+      if (t.status === 'maintenance') {
+        statusBadge = '<span class="badge badge-slate" style="font-size: 0.58rem; padding: 2px 6px;">🛠️ Off / Servis</span>';
+      } else if (hasActive) {
+        statusBadge = `<span class="badge badge-amber blink" style="font-size: 0.58rem; padding: 2px 6px;">⚡ Bertugas (${activeTasksCount} Tugas)</span>`;
+      } else {
+        statusBadge = '<span class="badge badge-emerald" style="font-size: 0.58rem; padding: 2px 6px;">🟢 Siap (Siaga)</span>';
+      }
 
       return `
         <label class="assign-team-card ${isChecked ? 'active' : ''}" data-team-id="${t.id}">

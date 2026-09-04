@@ -2682,7 +2682,7 @@ class BeremEnterpriseApp {
 
     const totalTasks = teamTasks.length;
     const completedTasks = teamTasks.filter(t => t.status === 'completed' || t.status === 'approved').length;
-    const inProgressTasks = teamTasks.filter(t => t.status === 'in_progress' || t.status === 'scheduled' || t.status === 'ready' || t.status === 'waiting_approval').length;
+    const inProgressTasks = teamTasks.filter(t => ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status)).length;
 
     // 2. Filter riwayat log pengerjaan aktual dari lapangan
     const teamLogs = logs.filter(l => 

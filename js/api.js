@@ -695,9 +695,32 @@ class BeremEnterpriseAPI {
   // ENTITY 2: PENGAWAS & TIM LAPANGAN (TEAMS) CRUD
   // =========================================================================
 
-  async getTeams() {
+    async getTeams() {
     const db = await this.getDB();
-    return await this.getAllFromStore(db, 'teams');
+    const teams = await this.getAllFromStore(db, 'teams');
+    const tasks = await this.getAllFromStore(db, 'tasks');
+
+    return teams.map(team => {
+      const teamIdNorm = String(team.id || '').trim().toLowerCase();
+      const teamNameNorm = String(team.name || '').trim().toLowerCase();
+      const activeTasks = tasks.filter(t => 
+        ((t.teamId && String(t.teamId).trim().toLowerCase() === teamIdNorm) ||
+         (t.teamName && String(t.teamName).trim().toLowerCase() === teamNameNorm)) &&
+        ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status)
+      );
+
+      const hasActiveTask = activeTasks.length > 0;
+      const operationalStatus = team.status === 'maintenance' ? 'maintenance' : (hasActiveTask ? 'active_duty' : 'standby');
+      const activeCorridors = activeTasks.map(t => t.segmentName || t.segmentId).filter(Boolean);
+
+      return {
+        ...team,
+        status: operationalStatus,
+        activeTasks: activeTasks.length,
+        hasActiveTask,
+        activeCorridors
+      };
+    });
   }
 
   async getTeamById(id) {
@@ -860,6 +883,37 @@ class BeremEnterpriseAPI {
     return await this.getFromStore(db, 'tasks', taskId);
   }
 
+  async syncTeamStatus(teamId) {
+    if (!teamId) return;
+    try {
+      const db = await this.getDB();
+      const team = await this.getFromStore(db, 'teams', teamId);
+      if (!team) return;
+      const tasks = await this.getAllFromStore(db, 'tasks');
+      const teamIdNorm = String(team.id || '').trim().toLowerCase();
+      const teamNameNorm = String(team.name || '').trim().toLowerCase();
+      const activeTasks = tasks.filter(t => 
+        ((t.teamId && String(t.teamId).trim().toLowerCase() === teamIdNorm) ||
+         (t.teamName && String(t.teamName).trim().toLowerCase() === teamNameNorm)) &&
+        ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status)
+      );
+      const hasActive = activeTasks.length > 0;
+      const newStatus = team.status === 'maintenance' ? 'maintenance' : (hasActive ? 'active_duty' : 'standby');
+      const updatedTeam = {
+        ...team,
+        status: newStatus,
+        activeTasks: activeTasks.length,
+        hasActiveTask: hasActive,
+        assignedSegments: activeTasks.map(t => t.segmentId).filter(Boolean),
+        assignedSegment: activeTasks.map(t => t.segmentName || t.segmentId).filter(Boolean).join(', ') || '-',
+        updatedAt: new Date().toISOString()
+      };
+      await this.putToStore(db, 'teams', updatedTeam);
+    } catch (e) {
+      console.warn('[API] syncTeamStatus error:', e);
+    }
+  }
+
   async createTask(taskData) {
     const db = await this.getDB();
     const tasks = await this.getAllFromStore(db, 'tasks');
@@ -923,6 +977,7 @@ class BeremEnterpriseAPI {
       });
     }
 
+    if (newTask.teamId) { await this.syncTeamStatus(newTask.teamId); }
     await this.addAuditLog("Buat Penugasan", `Menerbitkan tugas [${newId}] (${newTask.taskType}) untuk ${teamName} pada ruas ${taskData.segmentId}`, "Dispatcher");
     if (this.syncStream) {
       this.syncStream.broadcast(newTask.taskType === 'LEADERSHIP_URGENT' ? 'URGENT_HOTSPOT' : 'TASK_ASSIGNED', newTask);
@@ -954,6 +1009,7 @@ class BeremEnterpriseAPI {
       }
     }
 
+    if (updated.teamId) { await this.syncTeamStatus(updated.teamId); }
     await this.addAuditLog("Update Tugas", `Status penugasan [${taskId}] ➔ ${updated.status}`, "Dispatcher");
     if (this.syncStream) {
       this.syncStream.broadcast('TASK_UPDATED', updated);
