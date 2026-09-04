@@ -460,6 +460,11 @@
   <section class="hero">
     <div class="hero-grid"></div>
 
+    <!-- Session Alert Notification Banner -->
+    <div id="login-alert-banner" style="display: none; max-width: 640px; margin: 0 auto 24px auto; padding: 12px 20px; border-radius: 10px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; font-size: 0.88rem; font-weight: 600; text-align: center; backdrop-filter: blur(12px); box-shadow: 0 4px 16px rgba(0,0,0,0.4); animation: fadeInDown 0.3s ease;">
+      🔒 <span id="login-alert-text">Sesi login Anda telah berakhir. Silakan masuk kembali.</span>
+    </div>
+
     <div class="hero-eyebrow">
       <span class="eyebrow-dot"></span>
       PLATFORM PEMANTAUAN BAHU JALAN REAL-TIME
@@ -800,17 +805,19 @@
     }
   }
 
-  // SW Auto-reload mechanism
-  if ('serviceWorker' in navigator) {
-    let refreshing = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!refreshing) {
-        refreshing = true;
-        console.log("SW Updated! Reloading...");
-        window.location.reload();
+  // Handle redirect reasons (e.g. session expired)
+  try {
+    const urlParams = new URLSearchParams(window.location.search);
+    const reason = urlParams.get('reason');
+    if (reason) {
+      const banner = document.getElementById('login-alert-banner');
+      const textEl = document.getElementById('login-alert-text');
+      if (banner && textEl) {
+        textEl.textContent = decodeURIComponent(reason);
+        banner.style.display = 'block';
       }
-    });
-  }
+    }
+  } catch (_) { /* ignore */ }
 </script>
 
 </body>

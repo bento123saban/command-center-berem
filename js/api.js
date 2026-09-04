@@ -284,6 +284,11 @@ class BeremEnterpriseAPI {
       // [FAST-PATH] Tarik seluruh database sekaligus dalam 1 roundtrip HTTP tunggal
       try {
         const batchRes = await fetch('/api/data/all', { headers: authHeader });
+        if (batchRes.status === 401) {
+          console.warn('🔒 Sesi otentikasi ditolak oleh server Cloudflare (401).');
+          this.handleUnauthorizedSession();
+          return;
+        }
         if (batchRes.ok) {
           const allData = await batchRes.json();
           if (allData && typeof allData === 'object') {
@@ -326,6 +331,11 @@ class BeremEnterpriseAPI {
       // [FALLBACK] Tarik individual per-store jika endpoint batch tidak tersedia
       for (const storeName of stores) {
         const res = await fetch(`/api/data/${storeName}`, { headers: authHeader });
+        if (res.status === 401) {
+          console.warn('🔒 Sesi otentikasi ditolak oleh server Cloudflare (401).');
+          this.handleUnauthorizedSession();
+          return;
+        }
         if (res.ok) {
           const cloudData = await res.json();
           if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
@@ -382,6 +392,12 @@ class BeremEnterpriseAPI {
         body: JSON.stringify(data)
       });
       
+      if (res.status === 401) {
+        console.warn(`🔒 [CloudSync] Push ${storeName} ditolak server Cloudflare (401 Unauthorized).`);
+        this.handleUnauthorizedSession();
+        return;
+      }
+
       if (res.ok) {
         console.log(`☁️ [CloudSync] Push ${storeName} ke Cloudflare berhasil.`);
       }
@@ -1736,11 +1752,34 @@ class BeremEnterpriseAPI {
     return await this.updateUser(id, { password: newPassword });
   }
 
+  handleUnauthorizedSession(reason = 'Sesi Anda telah berakhir atau tidak valid. Silakan login kembali.') {
+    const isLocal = typeof window !== 'undefined' && (
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.protocol === 'file:'
+    );
+    if (isLocal) {
+      console.warn('🔒 [LocalDev] 401 Unauthorized diterima (diabaikan pada mode dev lokal).');
+      return;
+    }
+
+    this.logout(reason);
+  }
+
   getCurrentUser() {
     try {
       if (typeof window !== 'undefined') {
         const stored = sessionStorage.getItem('berem_gis_user');
-        if (stored) return JSON.parse(stored);
+        if (stored) {
+          const user = JSON.parse(stored);
+          // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)
+          if (user && user.expiresAt && Date.now() > user.expiresAt) {
+            console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
+            this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
+            return null;
+          }
+          return user;
+        }
       }
     } catch (e) { /* ignore */ }
 
@@ -1751,18 +1790,30 @@ class BeremEnterpriseAPI {
   setCurrentUser(user) {
     try {
       if (typeof window !== 'undefined') {
-        sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+        if (user) {
+          // Tetapkan masa aktif sesi client 24 jam jika belum ada
+          if (!user.expiresAt) {
+            user.expiresAt = Date.now() + (24 * 60 * 60 * 1000);
+          }
+          sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+        } else {
+          sessionStorage.removeItem('berem_gis_user');
+        }
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: user }));
       }
     } catch (e) { /* ignore */ }
   }
 
-  logout() {
+  logout(reason = null) {
     try {
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('berem_gis_user');
         localStorage.removeItem('berem_gis_user');
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: null }));
+        if (reason && !window.location.pathname.endsWith('index.html')) {
+          const reasonParam = encodeURIComponent(reason);
+          window.location.href = `index.html?reason=${reasonParam}`;
+        }
       }
     } catch (e) { /* ignore */ }
   }
