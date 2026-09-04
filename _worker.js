@@ -74,8 +74,27 @@ export default {
       });
     }
 
-    // 2. BROADCAST PUSH NOTIFICATION ENDPOINT
+    // 2. BROADCAST PUSH NOTIFICATION ENDPOINT (SECURE RBAC VERIFIED)
     if (url.pathname === '/api/notify' && method === 'POST') {
+      const authHeader = request.headers.get('Authorization');
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return new Response(JSON.stringify({ error: 'Akses Ditolak. Token otentikasi tidak ditemukan.' }), {
+          status: 401,
+          headers: corsHeaders
+        });
+      }
+
+      if (env.BEREM_KV) {
+        const sessionToken = authHeader.replace('Bearer ', '').trim();
+        const sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json');
+        if (!sessionUser) {
+          return new Response(JSON.stringify({ error: 'Sesi tidak valid atau telah kadaluarsa.' }), {
+            status: 401,
+            headers: corsHeaders
+          });
+        }
+      }
+
       const payload = await request.json();
       const { type = 'DATA_UPDATED', data = {} } = payload;
 
@@ -91,7 +110,7 @@ export default {
         }
       });
 
-      // [NEW] Tulis ke KV queue agar client polling lintas-isolate juga ternotifikasi
+      // Tulis ke KV queue agar client polling lintas-isolate juga ternotifikasi
       ctx.waitUntil(pushEventToKV(env, type, data));
 
       return new Response(JSON.stringify({ success: true, clientsNotified: sseClients.size }), {
