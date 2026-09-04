@@ -171,6 +171,18 @@ class BeremEnterpriseAPI {
 
   // ==========================================
   // CLOUDFLARE KV & R2 INTEGRATION
+
+  getAuthHeader() {
+    try {
+      const userStr = sessionStorage.getItem('berem_gis_user');
+      if (userStr) {
+        const user = JSON.parse(userStr);
+        if (user.token) return { 'Authorization': `Bearer ${user.token}` };
+      }
+    } catch(e) {}
+    return {};
+  }
+
   // ==========================================
 
   async syncFromCloudflare(db) {
@@ -182,7 +194,7 @@ class BeremEnterpriseAPI {
     try {
       let dataFound = false;
       for (const storeName of stores) {
-        const res = await fetch(`/api/data/${storeName}`);
+        const res = await fetch(`/api/data/${storeName}`, { headers: this.getAuthHeader() });
         if (res.ok) {
           const cloudData = await res.json();
           if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
@@ -223,7 +235,7 @@ class BeremEnterpriseAPI {
       
       const res = await fetch(`/api/data/${storeName}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
         body: JSON.stringify(data)
       });
       
@@ -250,7 +262,7 @@ class BeremEnterpriseAPI {
       // 1. Dapatkan presigned/upload URL dari Cloudflare Worker
       const urlRes = await fetch('/api/upload-url', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
         body: JSON.stringify({ filename, contentType: 'image/jpeg' })
       });
       const urlData = await urlRes.json();
@@ -1333,8 +1345,8 @@ class BeremEnterpriseAPI {
       }
     } catch (e) { /* ignore */ }
 
-    // Fallback default: Super Administrator
-    return DEFAULT_INITIAL_DATA.users[0];
+    // 🔒 STRICT: RETURN NULL IF NOT LOGGED IN
+    return null;
   }
 
   setCurrentUser(user) {

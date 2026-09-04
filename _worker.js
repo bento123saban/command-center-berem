@@ -100,8 +100,91 @@ export default {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
+    
+    // 5. GOOGLE AUTHENTICATION & LOGIN (SUPER STRICT)
+    if (url.pathname === '/api/auth/login' && method === 'POST') {
+      try {
+        const { access_token } = await request.json();
+        if (!access_token) return new Response(JSON.stringify({ error: 'Missing token' }), { status: 400, headers: corsHeaders });
+
+        // Verifikasi token langsung ke Google
+        const googleRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${access_token}` }
+        });
+        
+        if (!googleRes.ok) return new Response(JSON.stringify({ error: 'Invalid Google Token' }), { status: 401, headers: corsHeaders });
+        
+        const profile = await googleRes.json();
+        const email = profile.email;
+
+        if (!env.BEREM_KV) {
+          return new Response(JSON.stringify({ error: 'Database KV belum di-binding' }), { status: 500, headers: corsHeaders });
+        }
+
+        const usersData = await env.BEREM_KV.get('users', 'json');
+        const users = Array.isArray(usersData) ? usersData : [];
+        
+        const matchedUser = users.find(u => u.email === email);
+        if (!matchedUser) {
+          return new Response(JSON.stringify({ error: 'Email tidak terdaftar di sistem. Hubungi Super Admin.' }), { status: 403, headers: corsHeaders });
+        }
+
+        if (matchedUser.status !== 'active') {
+          return new Response(JSON.stringify({ error: 'Akun dinonaktifkan.' }), { status: 403, headers: corsHeaders });
+        }
+
+        // Generate Secure Session Token
+        const sessionToken = crypto.randomUUID();
+
+        return new Response(JSON.stringify({
+          success: true,
+          token: sessionToken,
+          user: {
+            id: matchedUser.id,
+            username: matchedUser.username,
+            name: matchedUser.name,
+            email: matchedUser.email,
+            role: matchedUser.role,
+            avatar: profile.picture || matchedUser.avatar
+          }
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      } catch (err) {
+        return new Response(JSON.stringify({ error: 'Server error', detail: err.message }), { status: 500, headers: corsHeaders });
+      }
+    }
+
     // 4. CLOUDFLARE KV DATA STORE CRUD
     if (url.pathname.startsWith('/api/data/')) {
+      // API SECURITY: Verify Bearer Token from Session
+      const authHeader = request.headers.get('Authorization');
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return new Response(JSON.stringify({ error: 'Akses Ditolak. Token tidak ditemukan.' }), { status: 401, headers: corsHeaders });
+      }
+      
+      const sessionToken = authHeader.replace('Bearer ', '');
+      const sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json');
+      
+      if (!sessionUser) {
+        return new Response(JSON.stringify({ error: 'Sesi tidak valid atau telah kadaluarsa.' }), { status: 401, headers: corsHeaders });
+      }
+      
+      // Role-based Access Control on Backend
+      if (method === 'PUT' || method === 'POST') {
+         if (sessionUser.role === 'pimpinan') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Pimpinan hanya memiliki akses baca.' }), { status: 403, headers: corsHeaders });
+         }
+         // Prevent non-super-admin from modifying settings or users
+         const targetStore = url.pathname.replace('/api/data/', '');
+
+         if (sessionUser.role === 'pengawas' && targetStore !== 'workLogs') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Pengawas hanya dapat mengirim laporan lapangan (workLogs).' }), { status: 403, headers: corsHeaders });
+         }
+
+         if ((targetStore === 'settings' || targetStore === 'users') && sessionUser.role !== 'super_admin') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat memodifikasi pengaturan sistem atau data pengguna.' }), { status: 403, headers: corsHeaders });
+         }
+      }
+
       const key = url.pathname.replace('/api/data/', '');
 
       if (!env.BEREM_KV) {

@@ -428,7 +428,7 @@
     
     <div class="nav-actions">
       <div class="nav-badge">● SISTEM AKTIF</div>
-      <div class="demo-role-buttons" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+      <div class="demo-role-buttons" style="display: none; align-items: center; gap: 6px; flex-wrap: wrap;">
         <button type="button" class="btn-demo" onclick="handleDemoSignIn('super_admin')" title="Masuk sebagai Super Administrator" style="background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(244, 63, 94, 0.5); color: #f43f5e; padding: 7px 11px; border-radius: 8px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
           👑 Super Admin
         </button>
@@ -711,7 +711,11 @@
     const user = roleProfiles[role] || roleProfiles.super_admin;
     user.loginAt = new Date().toISOString();
     sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
-    window.location.href = './admin.html';
+    if (user.role === 'super_admin' || user.role === 'admin') {
+        window.location.href = './admin.html';
+      } else {
+        window.location.href = './dashboard.html';
+      }
   }
 
   function onGoogleCredentialResponse(response) {
@@ -732,7 +736,11 @@
     };
 
     sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
-    window.location.href = './admin.html';
+    if (user.role === 'super_admin' || user.role === 'admin') {
+        window.location.href = './admin.html';
+      } else {
+        window.location.href = './dashboard.html';
+      }
   }
 
   function onGoogleTokenResponse(tokenResponse) {
@@ -742,25 +750,34 @@
       return;
     }
 
-    // Fetch user profile info with access token
-    fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-      headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+        // Send token to Cloudflare Worker API for Strict Verification
+    fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ access_token: tokenResponse.access_token })
     })
-    .then(r => r.json())
-    .then(profile => {
-      const user = {
-        id: profile.sub,
-        name: profile.name || 'Pengguna Google',
-        email: profile.email || 'user@commandcenter.berem',
-        picture: profile.picture || '',
-        role: 'Administrator',
-        loginAt: new Date().toISOString()
-      };
+    .then(async r => {
+      const data = await r.json();
+      if (!r.ok || !data.success) throw new Error(data.error || 'Akses ditolak');
+      return data;
+    })
+    .then(data => {
+      const user = data.user;
+      user.loginAt = new Date().toISOString();
+      user.token = data.token; // secure session token
+      
       sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
-      window.location.href = './admin.html';
+      
+      // Redirect behavior
+      if (user.role === 'super_admin' || user.role === 'admin') {
+        window.location.href = './admin.html';
+      } else {
+        window.location.href = './dashboard.html';
+      }
     })
     .catch(err => {
-      console.error('[GSI] Gagal memuat profil pengguna:', err);
+      console.error('[GSI] Login Error:', err);
+      alert('Login Gagal: ' + err.message);
       resetLoginBtn();
     });
   }

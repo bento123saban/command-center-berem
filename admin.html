@@ -2,6 +2,30 @@
 <html lang="id">
 
 <head>
+  <script>
+    // 🔒 [SUPER STRICT AUTH] GUARD
+    (function() {
+      const userStr = sessionStorage.getItem('berem_gis_user');
+      if (!userStr) {
+        window.location.href = './index.html';
+        return;
+      }
+      try {
+        const user = JSON.parse(userStr);
+        if (!user.token) {
+           window.location.href = './index.html';
+           return;
+        }
+        if (user.role !== 'super_admin' && user.role !== 'admin') {
+          alert('🔒 AKSES DITOLAK: Halaman admin khusus untuk Admin dan Super Admin.');
+          window.location.href = './dashboard.html';
+        }
+      } catch (e) {
+        window.location.href = './index.html';
+      }
+    })();
+  </script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Command Center Perawatan Berem - Enterprise Web GIS Suite</title>
