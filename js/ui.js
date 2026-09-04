@@ -2509,6 +2509,24 @@ export class BeremUI {
               <span class="fleet-stat-val text-slate-300" style="font-size: 0.72rem;">📍 ${team.baseLocation}</span>
             </div>
             ` : ''}
+            <!-- Koridor Binaan (N:M Multiple Segments) -->
+            <div class="fleet-stat-item fleet-stat-full" style="background: rgba(14, 165, 233, 0.04); border: 1px solid rgba(56, 189, 248, 0.15); border-radius: 6px; padding: 6px 8px;">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <span class="fleet-stat-label" style="color: var(--accent-cyan); font-weight: 700;">🛣️ Koridor Binaan</span>
+                <span class="badge badge-cyan font-mono" style="font-size: 0.58rem; padding: 1px 5px;">
+                  ${Array.isArray(team.assignedSegments) ? team.assignedSegments.length : (team.assignedSegment && team.assignedSegment !== '-' ? 1 : 0)} Ruas
+                </span>
+              </div>
+              <div style="font-size: 0.70rem; color: #cbd5e1; line-height: 1.35; max-height: 48px; overflow-y: auto;">
+                ${Array.isArray(team.assignedSegments) && team.assignedSegments.length > 0
+                  ? team.assignedSegments.map(sId => {
+                      const segObj = (segments || []).find(s => s.id === sId);
+                      const sName = segObj ? (segObj.name || segObj.roadName || sId) : sId;
+                      return `<span style="display: inline-block; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 1px 6px; margin: 1px 2px; font-size: 0.62rem; color: #e2e8f0;">${sName}</span>`;
+                    }).join('')
+                  : (team.assignedSegment && team.assignedSegment !== '-' ? `<span class="text-slate-300">${team.assignedSegment}</span>` : '<span class="text-slate-500 italic">Floating Pool (Siaga Bebas Seluruh Ruas)</span>')}
+              </div>
+            </div>
           </div>
 
           <!-- Performance & Progress Indicator (Synchronized with Real Field Operations) -->
@@ -3620,8 +3638,9 @@ export class BeremUI {
     const teamPanel = document.getElementById('side-panel-team-detail');
     if (teamPanel) teamPanel.classList.remove('open');
 
-    // Query relational data: Team & Work Logs
-    const team = await api.getTeamBySegmentId(seg.id) || (seg.teamId ? await api.getTeamById(seg.teamId) : null);
+    // Query relational data: All Teams (Multiple-to-Multiple) & Work Logs
+    const assignedTeams = (await api.getTeamsBySegmentId(seg.id)) || [];
+    const team = assignedTeams.length > 0 ? assignedTeams[0] : (seg.teamId ? await api.getTeamById(seg.teamId) : null);
     const workLogs = await api.getWorkLogsBySegmentId(seg.id);
 
     // 1. Header & ID
@@ -3649,16 +3668,32 @@ export class BeremUI {
     const kmText = (seg.lengthMeter / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
     this.setText('sp-detail-length', `${seg.lengthMeter.toLocaleString('id-ID')} m (${kmText} km)`);
     
-    // Team & Supervisor Info
-    const teamName = team ? team.name : (seg.assignedTo || 'Belum Ditugaskan');
-    const teamId = team ? team.id : (seg.teamId || '-');
-    const supervisorName = team ? team.supervisor : (seg.supervisor || 'Belum Ditentukan');
-    const supervisorContact = team ? `📞 ${team.contact}` : '📞 -';
+    // Multiple-to-Multiple Teams & Supervisors Info
+    let teamNameDisplay = 'Belum Ditugaskan';
+    let teamIdDisplay = '-';
+    let supervisorDisplay = 'Belum Ditentukan';
+    let supervisorContactDisplay = '📞 -';
 
-    this.setText('sp-detail-team', teamName);
-    this.setText('sp-detail-team-id', teamId);
-    this.setText('sp-detail-supervisor', supervisorName);
-    this.setText('sp-detail-supervisor-contact', supervisorContact);
+    if (assignedTeams.length > 0) {
+      teamNameDisplay = assignedTeams.map(t => t.name).join(' • ');
+      teamIdDisplay = assignedTeams.map(t => t.id).join(', ');
+      supervisorDisplay = assignedTeams.map(t => `${t.supervisor || 'Pengawas'} (${t.name})`).join(' • ');
+      supervisorContactDisplay = assignedTeams.map(t => `📞 ${t.contact || '-'}`).join(' | ');
+    } else if (team) {
+      teamNameDisplay = team.name;
+      teamIdDisplay = team.id;
+      supervisorDisplay = team.supervisor || 'Belum Ditentukan';
+      supervisorContactDisplay = team.contact ? `📞 ${team.contact}` : '📞 -';
+    } else if (seg.assignedTo && seg.assignedTo !== 'Belum Ditugaskan') {
+      teamNameDisplay = seg.assignedTo;
+      teamIdDisplay = seg.teamId || '-';
+      supervisorDisplay = seg.supervisor || 'Belum Ditentukan';
+    }
+
+    this.setText('sp-detail-team', teamNameDisplay);
+    this.setText('sp-detail-team-id', `${teamIdDisplay} (N:M Sync: ${assignedTeams.length} Regu)`);
+    this.setText('sp-detail-supervisor', supervisorDisplay);
+    this.setText('sp-detail-supervisor-contact', supervisorContactDisplay);
     this.setText('sp-detail-updated', seg.lastUpdate || '-');
     this.setText('sp-detail-category', `🌿 ${seg.category || 'Potong Rumput'}`);
 
@@ -7068,14 +7103,7 @@ export class BeremUI {
   handleTeamFormSegmentChange(checkbox) {
     const isChecked = checkbox.checked;
 
-    if (isChecked) {
-      const selected = this.getSelectedTeamFormSegments();
-      if (selected.length > 4) {
-        checkbox.checked = false;
-        this.showToast('Peringatan: Maksimal 4 ruas penugasan default yang dapat dipilih per regu!', 'warning');
-        return;
-      }
-    }
+    // Multiple-to-Multiple: Unlimited assigned segments support per team
 
     const card = checkbox.closest('.category-select-card');
     if (card) {
@@ -7138,8 +7166,8 @@ export class BeremUI {
         countBadge.textContent = '0 Ruas (Floating Pool)';
         countBadge.className = 'badge badge-amber font-mono';
       } else {
-        countBadge.textContent = `${selected.length}/4 Ruas Terpilih`;
-        countBadge.className = selected.length === 4 ? 'badge badge-emerald font-mono' : 'badge badge-cyan font-mono';
+        countBadge.textContent = `${selected.length} Ruas Terpilih (N:M Sync)`;
+        countBadge.className = 'badge badge-emerald font-mono';
       }
     }
 
@@ -7187,13 +7215,29 @@ export class BeremUI {
       sel.appendChild(legacyOption);
     }
 
+    // Ambil daftar tim yang ada untuk cek kepemimpinan 1 pengawas = 1 regu
+    const allTeams = window.beremApp?.activeTeams || [];
+    const currentTeamId = document.getElementById('team-form-id')?.value || '';
+
     // Populate dari daftar pengawas
     pengawasList.forEach(u => {
       const opt = document.createElement('option');
       opt.value = u.id;
       opt.dataset.supervisorName = u.name;
       opt.dataset.supervisorPhone = u.phone || '';
-      opt.textContent = `👷 ${u.name}${u.phone && u.phone !== '-' ? '  ·  ' + u.phone : ''}`;
+      
+      // Cek apakah pengawas ini sudah memimpin regu lain
+      const existingTeam = allTeams.find(t => 
+        (t.supervisorId === u.id || t.supervisor === u.name) && t.id !== currentTeamId
+      );
+
+      if (existingTeam) {
+        opt.disabled = true;
+        opt.textContent = `⛔ ${u.name} (Sudah memimpin ${existingTeam.name})`;
+      } else {
+        opt.textContent = `👷 ${u.name}${u.phone && u.phone !== '-' ? '  ·  ' + u.phone : ''}`;
+      }
+
       sel.appendChild(opt);
     });
 

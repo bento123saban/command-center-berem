@@ -3149,6 +3149,16 @@ class BeremEnterpriseApp {
       return;
     }
 
+    // Aturan Bisnis: 1 Pengawas hanya boleh memimpin 1 Regu
+    const conflictingTeam = (this.activeTeams || []).find(t => 
+      (t.supervisorId === supervisorId || t.supervisor === supervisorName) && (!id || t.id !== id)
+    );
+    if (conflictingTeam) {
+      this.ui.highlightFormError('team-form-supervisor');
+      this.ui.showToast(`Peringatan: Pengawas ${supervisorName} sudah memimpin ${conflictingTeam.name}! Satu pengawas hanya boleh memimpin 1 regu.`, 'warning');
+      return;
+    }
+
     if (!contact || contact.length < 6) {
       this.ui.highlightFormError('team-form-contact');
       this.ui.showToast('Peringatan: Nomor Kontak / WhatsApp Lapangan wajib diisi dengan benar (min 6 digit)!', 'warning');

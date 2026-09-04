@@ -1021,14 +1021,70 @@
         }
       }
 
-      // Filter data sesuai pengawas
-      getAssignedSegments() {
-        // Ruas yang diawasi oleh pengawas ini
-        return this.activeSegments;
+      // ─── FILTER DATA SESUAI PENGAWAS & ATURAN BISNIS ───
+      // 1. Regu yang dipimpin oleh akun pengawas ini (1 Pengawas = 1 Regu)
+      getMyTeams() {
+        const u = this.currentUser;
+        if (!u) return [];
+        const uId = String(u.id || '').trim().toLowerCase();
+        const uName = String(u.name || '').trim().toLowerCase();
+        const uUsername = String(u.username || '').trim().toLowerCase();
+
+        return (this.activeTeams || []).filter(t => {
+          const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+          const tSupName = String(t.supervisor || '').trim().toLowerCase();
+          return (tSupId && tSupId === uId) ||
+                 (tSupName && (tSupName === uName || tSupName === uUsername || tSupName.includes(uName) || uName.includes(tSupName)));
+        });
       }
 
+      // 2. Ruas Jalur Rutin yang menjadi tanggung jawab regu pengawas ini (Muncul di tab "Jalur Saya")
+      getAssignedSegments() {
+        const myTeams = this.getMyTeams();
+        if (myTeams.length === 0) {
+          // Jika akun pengawas belum dikaitkan ke regu apapun di admin,
+          // tampilkan ruas rutin yang belum memiliki regu atau fallback aman
+          return (this.activeSegments || []).filter(s => !s.roadType || s.roadType === 'routine');
+        }
+
+        const myTeamIds = new Set(myTeams.map(t => t.id));
+        const myAssignedSegmentIds = new Set();
+        myTeams.forEach(t => {
+          if (Array.isArray(t.assignedSegments)) {
+            t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(sId));
+          } else if (t.assignedSegment && t.assignedSegment !== '-') {
+            t.assignedSegment.split(',').forEach(sId => myAssignedSegmentIds.add(sId.trim()));
+          }
+        });
+
+        return (this.activeSegments || []).filter(seg => {
+          // Harus ruas bertipe Rutin
+          const isRoutine = !seg.roadType || seg.roadType === 'routine';
+          if (!isRoutine) return false;
+
+          const segTeamIds = Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : []);
+          const hasTeamMatch = segTeamIds.some(tId => myTeamIds.has(tId));
+          const hasSegmentMatch = myAssignedSegmentIds.has(seg.id);
+
+          return hasTeamMatch || hasSegmentMatch;
+        });
+      }
+
+      // 3. Tugas SPK / Penugasan Lapangan untuk regu pengawas ini (Muncul di tab "Tugas SPK")
       getAssignedTasks() {
-        return this.activeTasks;
+        const myTeams = this.getMyTeams();
+        if (myTeams.length === 0) {
+          return this.activeTasks || [];
+        }
+
+        const myTeamIds = new Set(myTeams.map(t => t.id));
+        const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
+
+        return (this.activeTasks || []).filter(t => {
+          const tTeamId = t.teamId;
+          const tTeamName = (t.teamName || '').toLowerCase();
+          return myTeamIds.has(tTeamId) || myTeamNames.has(tTeamName);
+        });
       }
 
       // ─── TAB SWITCHING ───
@@ -1086,16 +1142,19 @@
           badgeDock.style.display = activeTasks.length > 0 ? 'inline-block' : 'none';
         }
 
-        // Render Teams
+        // Render Teams (Hanya regu yang dipimpin oleh akun pengawas ini)
         const containerTeams = document.getElementById('pengawas-teams-container');
-        if (containerTeams) {
-          document.getElementById('badge-teams-count').textContent = `${this.activeTeams.length} Regu`;
-          document.getElementById('hero-team-count').textContent = `${this.activeTeams.length} Regu Lapangan`;
+        const myTeams = this.getMyTeams();
+        const displayTeams = myTeams.length > 0 ? myTeams : this.activeTeams;
 
-          if (this.activeTeams.length === 0) {
-            containerTeams.innerHTML = '<div class="text-xs text-muted text-center py-4">Belum ada regu operasional terdaftar.</div>';
+        if (containerTeams) {
+          document.getElementById('badge-teams-count').textContent = `${displayTeams.length} Regu`;
+          document.getElementById('hero-team-count').textContent = `${displayTeams.length} Regu Lapangan`;
+
+          if (displayTeams.length === 0) {
+            containerTeams.innerHTML = '<div class="text-xs text-muted text-center py-4">Belum ada regu operasional yang dipimpin oleh akun Anda. Hubungi Administrator untuk menetapkan regu.</div>';
           } else {
-            containerTeams.innerHTML = this.activeTeams.map(team => `
+            containerTeams.innerHTML = displayTeams.map(team => `
               <div class="pengawas-card">
                 <div class="pengawas-card-head">
                   <div>
@@ -1422,11 +1481,27 @@
         const modal = document.getElementById('modal-submit-worklog');
         if (!modal) return;
 
-        // Populate tasks dropdown
+        // Populate dropdown tugas SPK atau jalur rutin binaan
         const select = document.getElementById('log-task-select');
         if (select) {
-          select.innerHTML = '<option value="">-- Pilih Penugasan SPK --</option>' +
-            this.activeTasks.map(t => `<option value="${t.id}" data-segment="${t.segmentId}">${t.id} - ${t.segmentName || 'Ruas'} (${t.teamName || 'Regu'})</option>`).join('');
+          const myTasks = this.getAssignedTasks();
+          const mySegments = this.getAssignedSegments();
+
+          let optHtml = '<option value="">-- Pilih Penugasan SPK / Jalur Rutin --</option>';
+
+          if (myTasks.length > 0) {
+            optHtml += '<optgroup label="📋 Tugas SPK Khusus">';
+            optHtml += myTasks.map(t => `<option value="${t.id}" data-type="spk" data-segment="${t.segmentId}">[SPK] ${t.id} - ${t.segmentName || 'Ruas'} (${t.teamName || 'Regu'})</option>`).join('');
+            optHtml += '</optgroup>';
+          }
+
+          if (mySegments.length > 0) {
+            optHtml += '<optgroup label="🔄 Jalur Rutin Binaan">';
+            optHtml += mySegments.map(s => `<option value="RUTIN-${s.id}" data-type="routine" data-segment="${s.id}">[RUTIN] ${s.id} - ${s.name || s.roadName} (${((s.lengthMeter || 0)/1000).toFixed(2)} km)</option>`).join('');
+            optHtml += '</optgroup>';
+          }
+
+          select.innerHTML = optHtml;
 
           if (defaultTaskId) {
             select.value = defaultTaskId;
@@ -1567,16 +1642,29 @@
         const distanceMeters = Number(document.getElementById('log-distance-meters').value) || 100;
         const remarks = document.getElementById('log-remarks').value;
 
-        const task = this.activeTasks.find(t => t.id === taskId);
-        const segId = task ? task.segmentId : 'SEG-001';
+        let task = null;
+        let segId = 'SEG-001';
+        let isRoutineDirect = false;
+
+        if (taskId && taskId.startsWith('RUTIN-')) {
+          segId = taskId.replace('RUTIN-', '');
+          isRoutineDirect = true;
+        } else if (taskId) {
+          task = this.activeTasks.find(t => t.id === taskId);
+          segId = task ? task.segmentId : 'SEG-001';
+        }
+
         const seg = this.activeSegments.find(s => s.id === segId);
+        const myTeams = this.getMyTeams();
+        const activeTeam = myTeams.length > 0 ? myTeams[0] : (task?.teamId ? { id: task.teamId, name: task.teamName } : { id: 'TM-001', name: 'Regu Lapangan' });
 
         const newLog = {
-          taskId: taskId || 'SPK-MANUAL',
+          taskId: isRoutineDirect ? `RUTIN-${segId}` : (taskId || 'SPK-MANUAL'),
           segmentId: segId,
-          segmentName: seg ? seg.name : (task?.segmentName || 'Ruas Jalan'),
-          teamId: task?.teamId || 'TM-001',
-          teamName: task?.teamName || 'Regu Alpha',
+          segmentName: seg ? (seg.name || seg.roadName) : (task?.segmentName || 'Ruas Jalan'),
+          teamId: activeTeam.id,
+          teamName: activeTeam.name,
+          category: isRoutineDirect ? (seg?.category || 'Potong Rumput') : (task?.category || 'Potong Rumput'),
           distanceMeters: distanceMeters,
           photoBefore: this.logPhotoBefore || 'https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=400&q=80',
           photoAfter: this.logPhotoAfter || 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=400&q=80',

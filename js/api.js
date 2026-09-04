@@ -969,11 +969,45 @@ class BeremEnterpriseAPI {
     const seg = await this.getFromStore(db, 'segments', id);
     if (!seg) return null;
 
-    if (updateFields.teamId) {
-      const team = await this.getTeamById(updateFields.teamId);
-      if (team) {
-        updateFields.assignedTo = team.name;
-        updateFields.supervisor = team.supervisor || seg.supervisor;
+    // Support both single teamId and multi teamIds
+    if (updateFields.teamIds !== undefined || updateFields.teamId !== undefined) {
+      const incomingTeamIds = Array.isArray(updateFields.teamIds) 
+        ? updateFields.teamIds 
+        : (updateFields.teamId ? [updateFields.teamId] : []);
+      
+      const allTeams = await this.getAllFromStore(db, 'teams');
+      const teamMap = new Map(allTeams.map(t => [t.id, t]));
+      const resolvedTeams = incomingTeamIds.map(tId => teamMap.get(tId)).filter(Boolean);
+
+      updateFields.teamIds = incomingTeamIds;
+      updateFields.teamId = incomingTeamIds[0] || '';
+      updateFields.assignedTeams = resolvedTeams.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
+      updateFields.assignedTo = resolvedTeams.length > 0 ? resolvedTeams.map(t => t.name).join(', ') : 'Belum Ditugaskan';
+      updateFields.supervisor = resolvedTeams.length > 0 ? resolvedTeams.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') : 'Pengawas Lapangan';
+
+      // Bidirectional sync to teams: update assignedSegments of all involved teams
+      for (const tm of allTeams) {
+        const curAssigned = Array.isArray(tm.assignedSegments) ? [...tm.assignedSegments] : (tm.assignedSegment && tm.assignedSegment !== '-' ? [tm.assignedSegment] : []);
+        let tmChanged = false;
+        if (incomingTeamIds.includes(tm.id)) {
+          if (!curAssigned.includes(id)) {
+            curAssigned.push(id);
+            tmChanged = true;
+          }
+        } else {
+          if (curAssigned.includes(id)) {
+            const nextAssigned = curAssigned.filter(sId => sId !== id);
+            tm.assignedSegments = nextAssigned;
+            tm.assignedSegment = nextAssigned.join(', ') || '-';
+            await this.putToStore(db, 'teams', tm);
+            continue;
+          }
+        }
+        if (tmChanged) {
+          tm.assignedSegments = curAssigned;
+          tm.assignedSegment = curAssigned.join(', ') || '-';
+          await this.putToStore(db, 'teams', tm);
+        }
       }
     }
 
@@ -1029,10 +1063,23 @@ class BeremEnterpriseAPI {
     return await this.getFromStore(db, 'teams', id);
   }
 
-  async getTeamBySegmentId(segmentId) {
+  async getTeamsBySegmentId(segmentId) {
     const db = await this.getDB();
     const teams = await this.getAllFromStore(db, 'teams');
-    return teams.find(t => t.assignedSegment === segmentId) || null;
+    const seg = await this.getFromStore(db, 'segments', segmentId);
+    const segTeamIds = Array.isArray(seg?.teamIds) ? seg.teamIds : (seg?.teamId ? [seg.teamId] : []);
+    
+    return teams.filter(t => {
+      const inTeamAssigned = Array.isArray(t.assignedSegments) && t.assignedSegments.includes(segmentId);
+      const inSegTeamIds = segTeamIds.includes(t.id);
+      const inLegacyStr = (t.assignedSegment || '').split(',').map(s => s.trim()).includes(segmentId);
+      return inTeamAssigned || inSegTeamIds || inLegacyStr;
+    });
+  }
+
+  async getTeamBySegmentId(segmentId) {
+    const matchedTeams = await this.getTeamsBySegmentId(segmentId);
+    return matchedTeams.length > 0 ? matchedTeams[0] : null;
   }
 
   async createTeam(teamData) {
@@ -1074,16 +1121,31 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'teams', newTeam);
 
-    // Sync assigned segments
-    if (assignedSegments.length > 0) {
-      const segments = await this.getAllFromStore(db, 'segments');
-      for (const seg of segments) {
-        if (assignedSegments.includes(seg.id)) {
-          seg.teamId = newTeam.id;
-          seg.assignedTo = newTeam.name;
-          seg.supervisor = newTeam.supervisor;
-          await this.putToStore(db, 'segments', seg);
+    // Multiple-to-Multiple Bidirectional Sync with Segments
+    const segments = await this.getAllFromStore(db, 'segments');
+    for (const seg of segments) {
+      let changed = false;
+      const currentTeamIds = Array.isArray(seg.teamIds) ? [...seg.teamIds] : (seg.teamId ? [seg.teamId] : []);
+      
+      if (assignedSegments.includes(seg.id)) {
+        if (!currentTeamIds.includes(newTeam.id)) {
+          currentTeamIds.push(newTeam.id);
+          changed = true;
         }
+      }
+      
+      if (changed) {
+        seg.teamIds = currentTeamIds;
+        seg.teamId = currentTeamIds[0] || '';
+        // Kumpulkan nama dan supervisor dari seluruh regu yang terdaftar pada ruas ini
+        const assignedTeamsList = teams.filter(t => currentTeamIds.includes(t.id));
+        if (!assignedTeamsList.some(t => t.id === newTeam.id)) {
+          assignedTeamsList.push(newTeam);
+        }
+        seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
+        seg.assignedTo = assignedTeamsList.map(t => t.name).join(', ') || 'Belum Ditugaskan';
+        seg.supervisor = assignedTeamsList.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') || 'Pengawas Lapangan';
+        await this.putToStore(db, 'segments', seg);
       }
     }
 
@@ -1115,18 +1177,37 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'teams', updatedTeam);
 
-    // Sync team name, supervisor & assigned segments
+    // Multiple-to-Multiple Bidirectional Sync with Segments
     const segments = await this.getAllFromStore(db, 'segments');
+    const allTeams = await this.getAllFromStore(db, 'teams');
+    // Masukkan updatedTeam ke daftar referensi
+    const teamMap = new Map(allTeams.map(t => [t.id, t]));
+    teamMap.set(id, updatedTeam);
+
     for (const seg of segments) {
+      let changed = false;
+      let currentTeamIds = Array.isArray(seg.teamIds) ? [...seg.teamIds] : (seg.teamId ? [seg.teamId] : []);
+      
       if (assignedSegments.includes(seg.id)) {
-        seg.teamId = id;
-        seg.assignedTo = updatedTeam.name;
-        seg.supervisor = updatedTeam.supervisor;
-        await this.putToStore(db, 'segments', seg);
-      } else if (seg.teamId === id && !assignedSegments.includes(seg.id)) {
-        // Unassign segment if removed from this team
-        seg.teamId = '';
-        seg.assignedTo = 'Belum Ditugaskan';
+        if (!currentTeamIds.includes(id)) {
+          currentTeamIds.push(id);
+          changed = true;
+        }
+      } else {
+        if (currentTeamIds.includes(id)) {
+          currentTeamIds = currentTeamIds.filter(tId => tId !== id);
+          changed = true;
+        }
+      }
+
+      // Selalu perbarui nama / supervisor jika regu ini ada di daftar
+      if (currentTeamIds.includes(id) || changed) {
+        seg.teamIds = currentTeamIds;
+        seg.teamId = currentTeamIds[0] || '';
+        const assignedTeamsList = currentTeamIds.map(tId => teamMap.get(tId)).filter(Boolean);
+        seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
+        seg.assignedTo = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.name).join(', ') : 'Belum Ditugaskan';
+        seg.supervisor = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') : 'Pengawas Lapangan';
         await this.putToStore(db, 'segments', seg);
       }
     }
@@ -1149,12 +1230,21 @@ class BeremEnterpriseAPI {
       console.warn(`[API] Menghapus regu [${id}] yang memiliki ${activeTasks.length} tugas aktif.`);
     }
 
-    // Reset references in segments
+    // Reset references in segments (Multiple-to-Multiple Safe)
     const segments = await this.getAllFromStore(db, 'segments');
+    const remainingTeams = (await this.getAllFromStore(db, 'teams')).filter(t => t.id !== id);
+    const remainingTeamMap = new Map(remainingTeams.map(t => [t.id, t]));
+
     for (const seg of segments) {
-      if (seg.teamId === id) {
-        seg.teamId = '';
-        seg.assignedTo = 'Belum Ditugaskan';
+      let currentTeamIds = Array.isArray(seg.teamIds) ? [...seg.teamIds] : (seg.teamId ? [seg.teamId] : []);
+      if (currentTeamIds.includes(id)) {
+        currentTeamIds = currentTeamIds.filter(tId => tId !== id);
+        seg.teamIds = currentTeamIds;
+        seg.teamId = currentTeamIds[0] || '';
+        const assignedTeamsList = currentTeamIds.map(tId => remainingTeamMap.get(tId)).filter(Boolean);
+        seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
+        seg.assignedTo = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.name).join(', ') : 'Belum Ditugaskan';
+        seg.supervisor = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') : 'Pengawas Lapangan';
         await this.putToStore(db, 'segments', seg);
       }
     }
@@ -1488,6 +1578,11 @@ class BeremEnterpriseAPI {
       this.syncStream.broadcast('LOG_SUBMITTED', newLog);
     }
     return newLog;
+  }
+
+  // Alias untuk kompatibilitas portal pengawas
+  async addWorkLog(logData) {
+    return await this.submitWorkLog(logData);
   }
 
   async approveWorkLog(id, verifiedBy = null, notes = null) {
