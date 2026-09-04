@@ -70,51 +70,10 @@ const DEFAULT_INITIAL_DATA = {
       "avatar": "👑",
       "department": "Pusat Kendali PUPR",
       "createdAt": "2026-08-01 08:00:00",
-      "lastLogin": "2026-09-02 15:45:00"
-    },
-    {
-      "id": "USR-002",
-      "username": "dispatcher",
-      "name": "Ir. Hendra Saputra, ST",
-      "role": "admin",
-      "roleLabel": "Admin Operasional",
-      "email": "dispatcher.pupr@ambon.go.id",
-      "phone": "0812-4411-0001",
-      "status": "active",
-      "avatar": "🛡️",
-      "department": "Bidang Bina Marga & Preservasi Jalan",
-      "createdAt": "2026-08-01 08:30:00",
-      "lastLogin": "2026-09-02 14:15:00"
-    },
-    {
-      "id": "USR-003",
-      "username": "pengawas1",
-      "name": "Bpk. Dominggus Tahitu",
-      "role": "pengawas",
-      "roleLabel": "Pengawas Lapangan",
-      "email": "dominggus.pengawas@berem.ambon.go.id",
-      "phone": "0813-4422-0002",
-      "status": "active",
-      "avatar": "👷",
-      "department": "Seksi Pengawasan Lapangan Koridor Sirimau",
-      "createdAt": "2026-08-05 09:00:00",
-      "lastLogin": "2026-09-02 11:30:00"
-    },
-    {
-      "id": "USR-004",
-      "username": "pimpinan",
-      "name": "Dr. Ir. Pieter Siahaya, M.Si",
-      "role": "pimpinan",
-      "roleLabel": "Kepala Dinas (Pimpinan)",
-      "email": "kadis.pupr@ambon.go.id",
-      "phone": "0811-4433-0003",
-      "status": "active",
-      "avatar": "🏛️",
-      "department": "Pimpinan Dinas PUPR Kota Ambon",
-      "createdAt": "2026-08-01 07:00:00",
-      "lastLogin": "2026-09-02 15:00:00"
+      "lastLogin": "2026-09-02 15:45:00",
+      "passwordHash": "c005b6b19a1656eb3a778007a4a8dbdb01b1bbf86eefbd7ba36e1c4558e80718" // hashed 'superadmin123'
     }
-  ]
+  ],
 };
 
 
