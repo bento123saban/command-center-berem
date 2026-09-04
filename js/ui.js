@@ -1079,6 +1079,13 @@ export class BeremUI {
             <div class="kanban-task-title" style="font-size: 0.84rem; font-weight: 700; color: ${urgencyColor}; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;" title="${roadName}">
               ${roadName}
             </div>
+            <button type="button" class="btn-kanban-card-edit" title="Edit Konfigurasi SPK (Admin)" onclick="event.stopPropagation(); window.beremApp.openEditTaskModal('${task.id}')">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 3px;">
+                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+              </svg>
+              <span>Edit</span>
+            </button>
           </div>
 
           <!-- 2. Sumber & Jarak -->
@@ -2601,144 +2608,11 @@ export class BeremUI {
   }
   
   // =========================================================================
-  // MODAL: EDIT DATA PENUGASAN (SPK) - ADMIN CONTROLLED WITH FIELD PROTECTION
+  // MODAL: EDIT DATA PENUGASAN (SPK) - USES SAME ENTERPRISE FORM AS DISPATCH
   // =========================================================================
   openEditTaskModal(task, activeSegments = [], activeTeams = []) {
     if (!task) return;
-    this.currentEditingTask = task;
-
-    const modal = document.getElementById('modal-edit-task');
-    if (!modal) return;
-
-    // 1. Header Badges
-    this.setText('edit-task-modal-id', task.id || 'TSK-XXX');
-    const statusBadgeEl = document.getElementById('edit-task-modal-status-badge');
-    if (statusBadgeEl) {
-      const st = (task.status || 'scheduled').toLowerCase();
-      if (st === 'in_progress' || st === 'progress') {
-        statusBadgeEl.className = 'badge badge-yellow';
-        statusBadgeEl.textContent = 'Sedang Dikerjakan';
-      } else if (st === 'waiting_approval' || st === 'submitted') {
-        statusBadgeEl.className = 'badge badge-amber blink';
-        statusBadgeEl.textContent = 'Menunggu Validasi';
-      } else if (st === 'approved' || st === 'completed') {
-        statusBadgeEl.className = 'badge badge-green';
-        statusBadgeEl.textContent = 'Selesai & Valid';
-      } else {
-        statusBadgeEl.className = 'badge badge-cyan';
-        statusBadgeEl.textContent = 'Terjadwal';
-      }
-    }
-
-    // 2. Hidden ID
-    const hiddenId = document.getElementById('edit-task-id-hidden');
-    if (hiddenId) hiddenId.value = task.id;
-
-    // 3. Segment dropdown options
-    const segSelect = document.getElementById('edit-task-segment-id');
-    if (segSelect) {
-      const segs = Array.isArray(activeSegments) ? activeSegments : (window.beremApp?.activeSegments || []);
-      segSelect.innerHTML = segs.map(s => `
-        <option value="${s.id}" ${String(s.id) === String(task.segmentId) ? 'selected' : ''}>
-          ${s.id} - ${s.name} (${(Number(s.lengthMeter) || 0).toLocaleString('id-ID')} m)
-        </option>
-      `).join('');
-    }
-
-    // 4. Team dropdown options
-    const teamSelect = document.getElementById('edit-task-team-id');
-    if (teamSelect) {
-      const teams = Array.isArray(activeTeams) ? activeTeams : (window.beremApp?.activeTeams || []);
-      teamSelect.innerHTML = teams.map(t => `
-        <option value="${t.id}" ${String(t.id) === String(task.teamId) ? 'selected' : ''}>
-          ${t.name} (Mandor: ${t.supervisor || '-'})
-        </option>
-      `).join('');
-    }
-
-    // 5. Admin editable fields
-    const prioSelect = document.getElementById('edit-task-priority');
-    if (prioSelect) prioSelect.value = task.priority || 'Normal';
-
-    const typeSelect = document.getElementById('edit-task-type');
-    if (typeSelect) typeSelect.value = task.taskType || 'ROUTINE_CORRIDOR';
-
-    const catSelect = document.getElementById('edit-task-category');
-    if (catSelect) catSelect.value = task.category || 'Potong Rumput';
-
-    const staInput = document.getElementById('edit-task-sta-range');
-    if (staInput) staInput.value = task.staRange || 'STA 00+000 - STA 01+000';
-
-    const lengthInput = document.getElementById('edit-task-target-length');
-    if (lengthInput) lengthInput.value = task.targetLengthMeter || task.lengthMeter || 100;
-
-    const assignedDateInput = document.getElementById('edit-task-assigned-date');
-    if (assignedDateInput) assignedDateInput.value = task.assignedDate || '';
-
-    const dueDateInput = document.getElementById('edit-task-due-date');
-    if (dueDateInput) dueDateInput.value = task.dueDate || task.assignedDate || '';
-
-    const refNoInput = document.getElementById('edit-task-ref-no');
-    if (refNoInput) refNoInput.value = task.referenceNumber || task.citizenReportId || task.refNo || '';
-
-    const issuerInput = document.getElementById('edit-task-issuer');
-    if (issuerInput) issuerInput.value = task.directiveIssuedBy || 'Admin Pusat Berem';
-
-    const instrInput = document.getElementById('edit-task-instructions');
-    if (instrInput) instrInput.value = task.instructions || task.notes || '';
-
-    // 6. Populate Protected Field Data (Strictly Read-Only)
-    const stTxt = (task.status || 'scheduled').toLowerCase();
-    let statusLabel = '📅 Terjadwal (Belum Dikerjakan)';
-    if (stTxt === 'in_progress' || stTxt === 'progress') statusLabel = '⚡ Sedang Dikerjakan di Lapangan';
-    else if (stTxt === 'waiting_approval' || stTxt === 'submitted') statusLabel = '⏳ Menunggu Validasi QA/QC';
-    else if (stTxt === 'approved' || stTxt === 'completed') statusLabel = '✅ Tuntas & Tervalidasi QA/QC';
-    this.setText('edit-task-field-status', statusLabel);
-
-    const progressM = Number(task.progressLengthMeter) || 0;
-    const targetM = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
-    const pct = Math.min(100, Math.round((progressM / targetM) * 100));
-    this.setText('edit-task-field-progress', `${progressM.toLocaleString('id-ID')} m (${pct}% dari target)`);
-    this.setText('edit-task-field-supervisor', task.supervisor || 'Mandor Lapangan');
-    this.setText('edit-task-field-qa', task.completedDate ? `Selesai (${task.completedDate})` : (stTxt === 'approved' ? 'Tervalidasi QA' : 'Belum Divalidasi'));
-
-    // Open Modal
-    this.openModal('modal-edit-task');
-
-    // Attach form submit handler once
-    const form = document.getElementById('form-edit-task');
-    if (form && !form.dataset.bound) {
-      form.dataset.bound = 'true';
-      form.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const currentId = document.getElementById('edit-task-id-hidden').value;
-        if (!currentId) return;
-
-        const selSeg = document.getElementById('edit-task-segment-id');
-        const selTeam = document.getElementById('edit-task-team-id');
-
-        const updatedData = {
-          segmentId: selSeg ? selSeg.value : '',
-          segmentName: selSeg && selSeg.selectedOptions[0] ? selSeg.selectedOptions[0].text.replace(/^[^s]+s+-s+/, '').split(' (')[0] : '',
-          teamId: selTeam ? selTeam.value : '',
-          priority: document.getElementById('edit-task-priority')?.value || 'Normal',
-          taskType: document.getElementById('edit-task-type')?.value || 'ROUTINE_CORRIDOR',
-          category: document.getElementById('edit-task-category')?.value || 'Potong Rumput',
-          staRange: document.getElementById('edit-task-sta-range')?.value?.trim() || '',
-          targetLengthMeter: Number(document.getElementById('edit-task-target-length')?.value) || 100,
-          assignedDate: document.getElementById('edit-task-assigned-date')?.value || '',
-          dueDate: document.getElementById('edit-task-due-date')?.value || '',
-          referenceNumber: document.getElementById('edit-task-ref-no')?.value?.trim() || '',
-          directiveIssuedBy: document.getElementById('edit-task-issuer')?.value?.trim() || '',
-          instructions: document.getElementById('edit-task-instructions')?.value?.trim() || '',
-          notes: document.getElementById('edit-task-instructions')?.value?.trim() || ''
-        };
-
-        if (window.beremApp && window.beremApp.handleUpdateTaskSubmit) {
-          window.beremApp.handleUpdateTaskSubmit(currentId, updatedData);
-        }
-      });
-    }
+    this.openAssignModal(null, task);
   }
 
 
@@ -3227,6 +3101,9 @@ export class BeremUI {
     if (modal) {
       modal.classList.remove('active');
       this.activeModal = null;
+      if (modal.id === 'modal-task-assign') {
+        this.currentEditingTaskId = null;
+      }
     }
   }
 
@@ -3664,7 +3541,7 @@ export class BeremUI {
   // ENTERPRISE MULTI-DISPATCH TASK ASSIGNMENT ENGINE
   // =========================================================================
 
-  async openAssignModal(preselectedSegmentId = null) {
+  async openAssignModal(preselectedSegmentId = null, taskToEdit = null) {
     const segments = await api.getSegments();
     const teams = await api.getTeams();
     const modal = document.getElementById('modal-task-assign');
@@ -3673,28 +3550,159 @@ export class BeremUI {
     this.assignAvailableSegments = segments || [];
     this.assignAvailableTeams = teams || [];
 
-    // State initialization: DO NOT select any segment or team by default
-    if (preselectedSegmentId) {
+    const isEditMode = !!taskToEdit;
+    this.currentEditingTaskId = isEditMode ? taskToEdit.id : null;
+
+    // 1. Configure Header & Notice Banner
+    const modalTitle = document.getElementById('assign-modal-title');
+    const modalBadge = document.getElementById('assign-modal-badge');
+    const modalSub = document.getElementById('assign-modal-subtitle');
+    const modalIcon = document.getElementById('assign-modal-icon-badge');
+    const noticeBanner = document.getElementById('assign-edit-notice-banner');
+    const noticeText = document.getElementById('assign-edit-notice-text');
+    const submitBtnIcon = document.getElementById('btn-submit-task-assign-icon');
+    const submitBtnText = document.getElementById('btn-submit-task-assign-text');
+
+    if (isEditMode) {
+      if (modalTitle) modalTitle.textContent = 'Edit Konfigurasi SPK Penugasan Lapangan';
+      if (modalBadge) {
+        modalBadge.className = 'badge badge-amber font-mono';
+        modalBadge.textContent = `Mode Edit SPK [${taskToEdit.id}]`;
+      }
+      if (modalSub) modalSub.textContent = 'Perbarui parameter operasional penugasan. Data fisik lapangan terjaga aman dari perubahan.';
+      if (modalIcon) {
+        modalIcon.textContent = '✏️';
+        modalIcon.style.background = 'rgba(245, 158, 11, 0.15)';
+        modalIcon.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+      }
+      if (noticeBanner) noticeBanner.style.display = 'flex';
+      if (noticeText) {
+        const prog = Number(taskToEdit.progressLengthMeter) || 0;
+        const stLabel = taskToEdit.status ? taskToEdit.status.toUpperCase() : 'SCHEDULED';
+        noticeText.textContent = `Memperbarui penugasan #${taskToEdit.id} (${stLabel}). Data riil lapangan (realisasi ${prog.toLocaleString('id-ID')} m, foto dokumentasi, GPS, & verifikasi) dikunci aman dan tidak dapat diubah oleh form admin.`;
+      }
+      if (submitBtnIcon) submitBtnIcon.textContent = '💾';
+      if (submitBtnText) submitBtnText.textContent = 'Simpan Perubahan SPK';
+    } else {
+      if (modalTitle) modalTitle.textContent = 'Penerbitan SPK Penugasan Lapangan';
+      if (modalBadge) {
+        modalBadge.className = 'badge badge-cyan';
+        modalBadge.textContent = 'Enterprise Multi-Dispatch';
+      }
+      if (modalSub) modalSub.textContent = 'Konfigurasi penugasan terpadu dengan multi-kategori, multi-ruas jalan, alokasi multi-regu, serta durasi operasional presisi.';
+      if (modalIcon) {
+        modalIcon.textContent = '📋';
+        modalIcon.style.background = 'rgba(14, 165, 233, 0.15)';
+        modalIcon.style.borderColor = 'rgba(56, 189, 248, 0.35)';
+      }
+      if (noticeBanner) noticeBanner.style.display = 'none';
+      if (submitBtnIcon) submitBtnIcon.textContent = '🚀';
+      if (submitBtnText) submitBtnText.textContent = 'Terbitkan SPK Penugasan';
+    }
+
+    // 2. Priority Selection
+    const targetPrio = (isEditMode ? (taskToEdit.priority || 'Normal') : 'Tinggi').trim();
+    ['normal', 'tinggi', 'kritis'].forEach(p => {
+      const card = document.getElementById(`card-prio-${p}`);
+      const radio = card?.querySelector('input[name="assign-priority"]');
+      const isMatch = (p.toLowerCase() === targetPrio.toLowerCase());
+      if (card) card.classList.toggle('active', isMatch);
+      if (radio) radio.checked = isMatch;
+    });
+
+    // 3. Task Type / Source Selection
+    const validTypes = ['LEADERSHIP_URGENT', 'CITIZEN_REPORT', 'EMERGENCY_BKO', 'OTHER_SOURCE', 'INTER_AGENCY_REQUEST', 'CITY_EVENT'];
+    let targetType = isEditMode ? (taskToEdit.taskType || 'LEADERSHIP_URGENT') : 'LEADERSHIP_URGENT';
+    if (!validTypes.includes(targetType)) targetType = 'LEADERSHIP_URGENT';
+
+    document.querySelectorAll('.source-radio-card').forEach(card => {
+      const radio = card.querySelector('input[name="assign-task-type"]');
+      const isMatch = radio && radio.value === targetType;
+      card.classList.toggle('active', isMatch);
+      if (radio) radio.checked = isMatch;
+    });
+
+    // Directive inputs
+    const dirSection = document.getElementById('assign-directive-section');
+    if (dirSection) dirSection.style.display = 'block';
+    const dirBy = document.getElementById('assign-directive-by');
+    if (dirBy) dirBy.value = isEditMode ? (taskToEdit.directiveIssuedBy || 'Admin Pusat Berem') : 'Kepala Dinas PUPR Kota Ambon';
+    const dirHotspot = document.getElementById('assign-directive-hotspot');
+    if (dirHotspot) dirHotspot.value = isEditMode ? (taskToEdit.hotspotLocation || taskToEdit.staRange || '') : '';
+    const dirNotes = document.getElementById('assign-directive-notes');
+    if (dirNotes) dirNotes.value = isEditMode ? (taskToEdit.directiveNote || taskToEdit.instructions || taskToEdit.notes || '') : '';
+
+    // 4. Categories Selection
+    if (isEditMode) {
+      let cats = [];
+      if (Array.isArray(taskToEdit.categories) && taskToEdit.categories.length > 0) {
+        cats = taskToEdit.categories;
+      } else if (taskToEdit.category) {
+        cats = taskToEdit.category.split(/[+,/]/).map(s => s.trim()).filter(Boolean);
+      }
+      if (cats.length === 0) cats = ['Potong Rumput', 'Cabut Rumput', 'Bersihkan Lumut'];
+      this.assignSelectedCategories = new Set(cats);
+    } else {
+      this.assignSelectedCategories = new Set(['Potong Rumput', 'Cabut Rumput', 'Bersihkan Lumut']);
+    }
+
+    // 5. Segment Selection
+    if (isEditMode) {
+      this.assignSelectedSegmentIds = new Set(taskToEdit.segmentId ? [taskToEdit.segmentId] : []);
+    } else if (preselectedSegmentId) {
       this.assignSelectedSegmentIds = new Set([preselectedSegmentId]);
     } else {
       this.assignSelectedSegmentIds = new Set();
     }
 
-    // Default select NO team (let user explicitly select)
-    this.assignSelectedTeamIds = new Set();
+    // 6. Team Selection
+    if (isEditMode) {
+      this.assignSelectedTeamIds = new Set(taskToEdit.teamId ? [taskToEdit.teamId] : []);
+    } else {
+      this.assignSelectedTeamIds = new Set();
+    }
 
-    // Default select all 3 categories
-    this.assignSelectedCategories = new Set(['Potong Rumput', 'Cabut Rumput', 'Bersihkan Lumut']);
+    // 7. Custom Spatial Corridors state
+    this.assignCustomCorridors = [];
 
-    // Custom Spatial Corridors state
-    this.assignCustomCorridors = this.assignCustomCorridors || [];
+    // 8. Start Time & Duration
+    if (isEditMode) {
+      const startInput = document.getElementById('assign-start-time');
+      if (startInput) {
+        let dStr = taskToEdit.assignedDate || taskToEdit.createdAt || '';
+        if (dStr && !dStr.includes('T')) dStr += 'T08:00';
+        if (dStr) startInput.value = dStr.slice(0, 16);
+      }
+      if (taskToEdit.assignedDate && taskToEdit.dueDate) {
+        const d1 = new Date(taskToEdit.assignedDate);
+        const d2 = new Date(taskToEdit.dueDate);
+        const diffDays = Math.max(1, Math.round((d2 - d1) / (1000 * 60 * 60 * 24)));
+        const durVal = document.getElementById('assign-duration-val');
+        if (durVal) durVal.value = diffDays;
+        const durUnit = document.getElementById('assign-duration-unit');
+        if (durUnit) durUnit.value = 'days';
+        this.assignCalculatedDueDate = taskToEdit.dueDate;
+        this.assignCalculatedDurationLabel = `${diffDays} Hari Kerja`;
+        const etaText = document.getElementById('assign-eta-text');
+        if (etaText) etaText.textContent = `Target: ${taskToEdit.dueDate}`;
+        const etaBadge = document.getElementById('assign-eta-badge');
+        if (etaBadge) etaBadge.textContent = `${diffDays} Hari Kerja`;
+      }
+    } else {
+      this.initAssignTimeAndDuration();
+    }
+
+    // 9. Dispatcher Notes
+    const notesEl = document.getElementById('assign-notes');
+    if (notesEl) {
+      notesEl.value = isEditMode ? (taskToEdit.instructions || taskToEdit.notes || '') : '';
+    }
 
     // Render components
     this.renderAssignCategoriesState();
     this.renderAssignSegmentsList();
     this.renderAssignCustomCorridorsState();
     this.renderAssignTeamsList();
-    this.initAssignTimeAndDuration();
     this.setupAssignModalEvents();
     this.updateAssignSummaryHUD();
 

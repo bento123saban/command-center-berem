@@ -1117,6 +1117,41 @@ class BeremEnterpriseApp {
           return;
         }
 
+        // 5. IF THIS IS AN EDIT OPERATION ON AN EXISTING SPK (Admin Edit Mode)
+        if (this.ui.currentEditingTaskId) {
+          const editTaskId = this.ui.currentEditingTaskId;
+          const primarySegId = selectedSegIds[0] || null;
+          const primarySeg = (this.activeSegments || []).find(s => s.id === primarySegId);
+          const primaryTeamId = selectedTeamIds[0] || null;
+          const primaryTeam = (this.activeTeams || []).find(t => t.id === primaryTeamId);
+
+          const updatedFields = {
+            segmentId: primarySegId,
+            segmentName: primarySeg ? (primarySeg.name || primarySeg.roadName) : undefined,
+            teamId: primaryTeamId,
+            teamName: primaryTeam ? primaryTeam.name : undefined,
+            priority: priority,
+            taskType: taskType,
+            category: selectedCategories[0] || 'Potong Rumput',
+            categories: selectedCategories,
+            assignedDate: startTimeInput ? startTimeInput.split('T')[0] : undefined,
+            dueDate: dueDate,
+            targetLengthMeter: primarySeg ? (primarySeg.lengthMeter || 1000) : undefined,
+            staRange: primarySeg ? `${primarySeg.staStart || 'STA 0'} s/d ${primarySeg.staEnd || ''}` : undefined,
+            instructions: notes || directiveNote || '',
+            notes: notes || directiveNote || '',
+            directiveIssuedBy: directiveIssuedBy,
+            hotspotLocation: hotspotLocation,
+            directiveNote: directiveNote,
+            _source: 'admin_edit'
+          };
+
+          this.handleUpdateTaskSubmit(editTaskId, updatedFields);
+          this.ui.currentEditingTaskId = null;
+          this.ui.closeModal('modal-task-assign');
+          return;
+        }
+
         // Combine categories label
         const categoryLabel = selectedCategories.join(' + ');
 
@@ -2496,7 +2531,9 @@ class BeremEnterpriseApp {
       updatedFields._source = 'admin_edit';
       const result = await api.updateTask(taskId, updatedFields);
       if (result) {
+        this.ui.closeModal('modal-task-assign');
         this.ui.closeModal('modal-edit-task');
+        this.ui.currentEditingTaskId = null;
         this.ui.showToast(`Penugasan [${taskId}] berhasil diperbarui!`, 'success');
         await this.refreshData();
 

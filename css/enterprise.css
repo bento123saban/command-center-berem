@@ -9491,27 +9491,73 @@ body.role-admin .rbac-disable-admin {
 
 /* Quick Edit Button on Kanban Card */
 .btn-kanban-card-edit {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
-  color: #94a3b8;
-  font-size: 0.72rem;
-  padding: 2px 6px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(217, 119, 6, 0.08));
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 5px;
+  color: #fbbf24;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2.5px 7px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
+  letter-spacing: 0.2px;
   flex-shrink: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 .btn-kanban-card-edit:hover {
-  background: rgba(56, 189, 248, 0.2);
-  border-color: #38bdf8;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.35), rgba(217, 119, 6, 0.22));
+  border-color: #f59e0b;
   color: #ffffff;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.3);
-  transform: scale(1.08);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn-kanban-card-edit:active {
+  transform: translateY(0);
+}
+
+/* Edit SPK Button in Drawer & Modals */
+.btn-edit-spk {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(217, 119, 6, 0.09));
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 6px;
+  color: #fef08a;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  text-decoration: none;
+}
+
+.btn-edit-spk-header {
+  padding: 5px 12px;
+  font-size: 0.74rem;
+}
+
+.btn-edit-spk-footer {
+  padding: 9px 16px;
+  font-size: 0.80rem;
+}
+
+.btn-edit-spk:hover {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.38), rgba(217, 119, 6, 0.24));
+  border-color: #f59e0b;
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+  transform: translateY(-1px);
+}
+
+.btn-edit-spk:active {
+  transform: translateY(0);
 }
 
 /* Security Notice Box for Task Editing */
