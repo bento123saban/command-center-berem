@@ -18,7 +18,8 @@
         }
         if (user.role !== 'super_admin' && user.role !== 'admin') {
           alert('🔒 AKSES DITOLAK: Halaman admin khusus untuk Admin dan Super Admin.');
-          window.location.href = './dashboard.html';
+          const dest = user.role === 'pengawas' ? './pengawas.html' : './dashboard.html';
+          window.location.href = dest;
         }
       } catch (e) {
         window.location.href = './index.html';

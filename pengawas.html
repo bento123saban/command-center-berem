@@ -1,6 +1,25 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+  <script>
+    // 🔒 EARLY AUTH GUARD — Pengawas Portal
+    (function () {
+      try {
+        const raw = sessionStorage.getItem('berem_gis_user');
+        if (!raw) { window.location.href = './index.html'; return; }
+        const user = JSON.parse(raw);
+        if (!user || !user.token) { window.location.href = './index.html'; return; }
+        if (user.role === 'super_admin' || user.role === 'admin') {
+          window.location.href = './admin.html'; return;
+        }
+        if (user.role !== 'pengawas' && user.role !== 'pimpinan') {
+          window.location.href = './dashboard.html'; return;
+        }
+      } catch (e) {
+        window.location.href = './index.html';
+      }
+    })();
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Portal Pengawas Lapangan — Command Center Berem</title>

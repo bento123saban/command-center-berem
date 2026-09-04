@@ -20,6 +20,10 @@
         if (user.role === 'super_admin' || user.role === 'admin') {
           window.location.href = './admin.html';
         }
+        // Redirect pengawas to their dedicated portal
+        if (user.role === 'pengawas') {
+          window.location.href = './pengawas.html';
+        }
       } catch (e) {
         window.location.href = './index.html';
       }
