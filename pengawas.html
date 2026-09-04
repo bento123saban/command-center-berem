@@ -1,0 +1,1614 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Portal Pengawas Lapangan — Command Center Berem</title>
+  <meta name="description" content="Dashboard Mobile Pengawas Lapangan untuk Manajemen Jalur, Penugasan SPK, dan Pelaporan Berbasis Web GIS">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Leaflet GIS CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <!-- Core Stylesheets -->
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/enterprise.css?v=2.3">
+
+  <style>
+    /* ─── PUSH / MOBILE-FIRST OVERRIDES FOR PENGAWAS DASHBOARD ─── */
+    :root {
+      --pengawas-primary: #10b981;
+      --pengawas-primary-glow: rgba(16, 185, 129, 0.25);
+      --pengawas-accent: #38bdf8;
+      --pengawas-bg: #020817;
+      --pengawas-card-bg: rgba(15, 23, 42, 0.75);
+      --pengawas-card-border: rgba(255, 255, 255, 0.08);
+      --pengawas-text: #f8fafc;
+      --pengawas-text-muted: #94a3b8;
+    }
+
+    body {
+      background-color: var(--pengawas-bg);
+      color: var(--pengawas-text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      padding-bottom: 76px; /* ruang untuk bottom mobile navigation dock */
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ── Header Mobile App Bar ── */
+    .pengawas-app-header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(2, 8, 23, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .pengawas-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .pengawas-brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(6, 182, 212, 0.25));
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      flex-shrink: 0;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.2);
+    }
+
+    .pengawas-brand-text h1 {
+      font-size: 0.92rem;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      margin: 0;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pengawas-brand-text p {
+      font-size: 0.68rem;
+      color: var(--pengawas-primary);
+      font-weight: 600;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pengawas-user-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .pengawas-user-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 5px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      max-width: 140px;
+    }
+
+    .pengawas-user-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .btn-header-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.15s ease;
+    }
+
+    .btn-header-icon:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+    }
+
+    /* ── Bottom Navigation Dock (Mobile-First) ── */
+    .mobile-bottom-dock {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      background: rgba(11, 17, 33, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      padding: 6px 8px;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .dock-tab-btn {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      padding: 6px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      min-width: 60px;
+    }
+
+    .dock-tab-btn .dock-icon {
+      font-size: 1.25rem;
+      line-height: 1;
+      transition: transform 0.15s ease;
+    }
+
+    .dock-tab-btn .dock-label {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .dock-tab-btn.active {
+      color: var(--pengawas-primary);
+      background: rgba(16, 185, 129, 0.1);
+    }
+
+    .dock-tab-btn.active .dock-icon {
+      transform: translateY(-2px);
+    }
+
+    .dock-badge {
+      position: absolute;
+      top: -2px;
+      right: 14px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.60rem;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 10px;
+      border: 1.5px solid #0b1121;
+    }
+
+    /* ── Tab Views Container ── */
+    .pengawas-content-wrapper {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    .pengawas-tab-pane {
+      display: none;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .pengawas-tab-pane.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Hero Profile Banner ── */
+    .pengawas-profile-hero {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(6, 182, 212, 0.08));
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    .pengawas-hero-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid #10b981;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.7rem;
+      flex-shrink: 0;
+    }
+
+    .pengawas-hero-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .pengawas-hero-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #fff;
+      margin: 0 0 4px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pengawas-hero-sub {
+      font-size: 0.74rem;
+      color: #94a3b8;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* ── Scorecard KPI Grid ── */
+    .pengawas-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (min-width: 768px) {
+      .pengawas-kpi-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .pengawas-kpi-card {
+      background: var(--pengawas-card-bg);
+      border: 1px solid var(--pengawas-card-border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pengawas-kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 4px;
+      height: 100%;
+      background: var(--card-accent, #38bdf8);
+    }
+
+    .pengawas-kpi-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--pengawas-text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .pengawas-kpi-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.2;
+    }
+
+    .pengawas-kpi-meta {
+      font-size: 0.70rem;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ── Filter / Search Bar ── */
+    .pengawas-search-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+
+    .pengawas-search-input-wrap {
+      position: relative;
+      flex: 1;
+    }
+
+    .pengawas-search-input {
+      width: 100%;
+      box-sizing: border-box;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px 14px 10px 36px;
+      color: #fff;
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .pengawas-search-input:focus {
+      border-color: var(--pengawas-primary);
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15);
+    }
+
+    .pengawas-search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #64748b;
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    /* ── Pill Filter Horizontal Scroller ── */
+    .pengawas-filter-pills {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 14px;
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .pengawas-filter-pills::-webkit-scrollbar {
+      display: none;
+    }
+
+    .pengawas-pill-btn {
+      white-space: nowrap;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #94a3b8;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+
+    .pengawas-pill-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: #10b981;
+      color: #34d399;
+    }
+
+    /* ── Cards List ── */
+    .pengawas-card-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .pengawas-card {
+      background: var(--pengawas-card-bg);
+      border: 1px solid var(--pengawas-card-border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+      position: relative;
+    }
+
+    .pengawas-card:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .pengawas-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .pengawas-card-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #fff;
+      margin: 0 0 3px 0;
+      line-height: 1.3;
+    }
+
+    .pengawas-card-subtitle {
+      font-size: 0.72rem;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pengawas-card-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.74rem;
+      padding: 8px 10px;
+      background: rgba(2, 6, 23, 0.4);
+      border-radius: 8px;
+    }
+
+    .pengawas-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .btn-pengawas-action {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-pengawas-action:active {
+      transform: scale(0.98);
+    }
+
+    .btn-pengawas-primary {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #fff;
+      box-shadow: 0 2px 10px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-pengawas-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* ── Mini GIS Map Container ── */
+    .pengawas-map-wrapper {
+      width: 100%;
+      height: 68vh;
+      min-height: 400px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      position: relative;
+    }
+
+    #pengawas-gis-map {
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+    }
+
+    .map-floating-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-map-fab {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-map-fab:active {
+      background: #10b981;
+    }
+
+    /* ── Geofence Radar Box ── */
+    .geofence-radar-box {
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 12px;
+      background: rgba(2, 6, 23, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .geofence-radar-status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    /* Photo Upload Dropzone */
+    .photo-dropzone-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .photo-dropzone-box {
+      border: 1.5px dashed rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      padding: 14px 8px;
+      text-align: center;
+      background: rgba(15, 23, 42, 0.5);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      min-height: 130px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .photo-dropzone-box.has-image {
+      border-style: solid;
+      border-color: #10b981;
+    }
+
+    .photo-dropzone-preview {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- APP HEADER (STICKY) -->
+  <header class="pengawas-app-header">
+    <div class="pengawas-brand">
+      <div class="pengawas-brand-badge">👷</div>
+      <div class="pengawas-brand-text">
+        <h1>PORTAL PENGAWAS</h1>
+        <p><span class="badge-pulse" style="width: 7px; height: 7px; border-radius: 50%; background: #10b981; display: inline-block;"></span> Command Center Berem</p>
+      </div>
+    </div>
+
+    <div class="pengawas-user-actions">
+      <div class="pengawas-user-pill" title="Profil Pengawas Lapangan">
+        <span>👷</span>
+        <span class="pengawas-user-name" id="header-user-name">Pengawas</span>
+      </div>
+      <button type="button" class="btn-header-icon" onclick="window.pengawasApp.refreshData()" title="Segarkan Data Operasional">
+        🔄
+      </button>
+      <button type="button" class="btn-header-icon" onclick="window.pengawasApp.logout()" title="Keluar Sesi">
+        🚪
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN VIEW CONTAINER -->
+  <main class="pengawas-content-wrapper">
+
+    <!-- HERO PROFILE CARD -->
+    <div class="pengawas-profile-hero">
+      <div class="pengawas-hero-avatar" id="hero-avatar">👷</div>
+      <div class="pengawas-hero-info">
+        <h2 class="pengawas-hero-title" id="hero-name">Bpk. Dominggus Tahitu</h2>
+        <div class="pengawas-hero-sub">
+          <span style="color: #38bdf8; font-weight: 700;">Wilayah Binaan: Kota Ambon</span>
+          <span>•</span>
+          <span id="hero-team-count">2 Regu Lapangan</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 1: KINERJA PENGAWAS (SCORECARD & TELEMETRI) -->
+    <!-- ========================================================================= -->
+    <section id="pane-kinerja" class="pengawas-tab-pane active">
+      <div class="pengawas-kpi-grid">
+        <div class="pengawas-kpi-card" style="--card-accent: #10b981;">
+          <div class="pengawas-kpi-header">
+            <span>Realisasi Selesai</span>
+            <span>🏁</span>
+          </div>
+          <div class="pengawas-kpi-value text-green" id="kpi-completed-km">0.0 km</div>
+          <div class="pengawas-kpi-meta">
+            <span id="kpi-completed-pct">0%</span> dari target siklus
+          </div>
+        </div>
+
+        <div class="pengawas-kpi-card" style="--card-accent: #38bdf8;">
+          <div class="pengawas-kpi-header">
+            <span>Jalur Diawasi</span>
+            <span>🛣️</span>
+          </div>
+          <div class="pengawas-kpi-value text-cyan" id="kpi-total-segments">0 Ruas</div>
+          <div class="pengawas-kpi-meta">
+            <span id="kpi-total-km">0.0 km</span> total panjang
+          </div>
+        </div>
+
+        <div class="pengawas-kpi-card" style="--card-accent: #f59e0b;">
+          <div class="pengawas-kpi-header">
+            <span>SPK Berjalan</span>
+            <span>⚡</span>
+          </div>
+          <div class="pengawas-kpi-value text-amber" id="kpi-active-tasks">0 SPK</div>
+          <div class="pengawas-kpi-meta">
+            <span id="kpi-urgent-tasks">0 Kritis</span> prioritas tinggi
+          </div>
+        </div>
+
+        <div class="pengawas-kpi-card" style="--card-accent: #a855f7;">
+          <div class="pengawas-kpi-header">
+            <span>Kepatuhan SLA</span>
+            <span>🛡️</span>
+          </div>
+          <div class="pengawas-kpi-value text-purple" id="kpi-sla-score">100%</div>
+          <div class="pengawas-kpi-meta">
+            <span>Status: Prima</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Regu Binaan Pengawas Section -->
+      <div style="margin-bottom: 20px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
+          <h3 style="font-size: 0.92rem; font-weight: 700; color: #f8fafc; margin: 0; display: flex; align-items: center; gap: 6px;">
+            👥 <span>Regu Lapangan Binaan Pengawas</span>
+          </h3>
+          <span class="badge badge-cyan font-mono" id="badge-teams-count">0 Regu</span>
+        </div>
+        <div class="pengawas-card-list" id="pengawas-teams-container">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Quick Action Floating Shortcut -->
+      <div style="text-align: center; margin-top: 10px;">
+        <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; padding: 13px; font-size: 0.88rem;" onclick="window.pengawasApp.openWorkLogModal()">
+          📸 Ambil Foto &amp; Lapor Pengerjaan Lapangan
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 2: JALUR MILIK PENGAWAS (ROAD SEGMENTS LIST) -->
+    <!-- ========================================================================= -->
+    <section id="pane-jalur" class="pengawas-tab-pane">
+      <!-- Search & Filters -->
+      <div class="pengawas-search-bar">
+        <div class="pengawas-search-input-wrap">
+          <span class="pengawas-search-icon">🔍</span>
+          <input type="text" id="jalur-search-input" class="pengawas-search-input" placeholder="Cari nama jalan atau ID ruas..." oninput="window.pengawasApp.filterSegments()">
+        </div>
+      </div>
+
+      <!-- Status Pills -->
+      <div class="pengawas-filter-pills">
+        <button type="button" class="pengawas-pill-btn active" data-filter="all" onclick="window.pengawasApp.setSegmentFilter('all', this)">Semua Status</button>
+        <button type="button" class="pengawas-pill-btn" data-filter="fresh" onclick="window.pengawasApp.setSegmentFilter('fresh', this)">🟢 Bersih</button>
+        <button type="button" class="pengawas-pill-btn" data-filter="growth" onclick="window.pengawasApp.setSegmentFilter('growth', this)">🟡 Menurun</button>
+        <button type="button" class="pengawas-pill-btn" data-filter="warning" onclick="window.pengawasApp.setSegmentFilter('warning', this)">🟠 Atensi</button>
+        <button type="button" class="pengawas-pill-btn" data-filter="overdue" onclick="window.pengawasApp.setSegmentFilter('overdue', this)">🔴 Kritis</button>
+      </div>
+
+      <!-- Segments List -->
+      <div class="pengawas-card-list" id="pengawas-segments-container">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 3: DAFTAR TUGAS SPK DITERIMA -->
+    <!-- ========================================================================= -->
+    <section id="pane-tugas" class="pengawas-tab-pane">
+      <!-- Status Pills -->
+      <div class="pengawas-filter-pills">
+        <button type="button" class="pengawas-pill-btn active" data-task-filter="all" onclick="window.pengawasApp.setTaskFilter('all', this)">Semua SPK</button>
+        <button type="button" class="pengawas-pill-btn" data-task-filter="in_progress" onclick="window.pengawasApp.setTaskFilter('in_progress', this)">⚡ Sedang Berjalan</button>
+        <button type="button" class="pengawas-pill-btn" data-task-filter="scheduled" onclick="window.pengawasApp.setTaskFilter('scheduled', this)">📅 Terjadwal</button>
+        <button type="button" class="pengawas-pill-btn" data-task-filter="waiting_approval" onclick="window.pengawasApp.setTaskFilter('waiting_approval', this)">⏳ Menunggu QA</button>
+        <button type="button" class="pengawas-pill-btn" data-task-filter="completed" onclick="window.pengawasApp.setTaskFilter('completed', this)">✅ Selesai</button>
+      </div>
+
+      <!-- Tasks List -->
+      <div class="pengawas-card-list" id="pengawas-tasks-container">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 4: MINI PETA GIS SPASIAL -->
+    <!-- ========================================================================= -->
+    <section id="pane-peta" class="pengawas-tab-pane">
+      <div class="pengawas-map-wrapper">
+        <div id="pengawas-gis-map"></div>
+        <div class="map-floating-controls">
+          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.locateSupervisorGPS()" title="Deteksi Lokasi GPS Saya">
+            📍
+          </button>
+          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.toggleBasemap()" title="Ganti Tampilan Satelit / Peta">
+            🛰️
+          </button>
+          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.fitAssignedBounds()" title="Pusatkan Seluruh Ruas">
+            🎯
+          </button>
+        </div>
+      </div>
+      <div style="margin-top: 10px; font-size: 0.72rem; color: #94a3b8; display: flex; align-items: center; justify-content: space-between;">
+        <span>Status GPS: <strong id="gps-status-label" class="text-green">Siap</strong></span>
+        <span>Radius Geofencing: <strong>200 Meter</strong></span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MOBILE BOTTOM DOCK (STICKY BAR) -->
+  <nav class="mobile-bottom-dock">
+    <button type="button" class="dock-tab-btn active" data-tab="kinerja" onclick="window.pengawasApp.switchTab('kinerja')">
+      <span class="dock-icon">📊</span>
+      <span class="dock-label">Kinerja</span>
+    </button>
+    <button type="button" class="dock-tab-btn" data-tab="jalur" onclick="window.pengawasApp.switchTab('jalur')">
+      <span class="dock-icon">🛣️</span>
+      <span class="dock-label">Jalur Saya</span>
+    </button>
+    <button type="button" class="dock-tab-btn" data-tab="tugas" onclick="window.pengawasApp.switchTab('tugas')" style="position: relative;">
+      <span class="dock-icon">📋</span>
+      <span class="dock-label">Tugas SPK</span>
+      <span class="dock-badge" id="dock-tasks-count" style="display: none;">0</span>
+    </button>
+    <button type="button" class="dock-tab-btn" data-tab="peta" onclick="window.pengawasApp.switchTab('peta')">
+      <span class="dock-icon">🗺️</span>
+      <span class="dock-label">Peta GIS</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: LAPOR PENGERJAAN KERJA LAPANGAN (DENGAN GPS GEOFENCING) -->
+  <!-- ========================================================================= -->
+  <div id="modal-submit-worklog" class="modal-backdrop" style="display: none; z-index: 100050;">
+    <div class="modal-card" style="max-width: 520px; width: 92%; background: #0b1121; border: 1px solid rgba(255,255,255,0.15); border-radius: 14px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); max-height: 90vh; overflow-y: auto;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 10px;">
+        <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
+          <span>📸</span> Lapor Pengerjaan Lapangan
+        </h3>
+        <button type="button" onclick="window.pengawasApp.closeWorkLogModal()" style="background: transparent; border: none; color: #94a3b8; font-size: 1.4rem; cursor: pointer;">✕</button>
+      </div>
+
+      <form id="form-submit-worklog" onsubmit="window.pengawasApp.handleSubmitWorkLog(event)">
+        <!-- Ruas & SPK Selection -->
+        <div style="margin-bottom: 12px;">
+          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">Pilih Penugasan SPK / Ruas Jalan</label>
+          <select id="log-task-select" class="pengawas-search-input" style="padding-left: 12px;" required onchange="window.pengawasApp.onLogTaskChanged()">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+
+        <!-- Volume Realisasi -->
+        <div style="margin-bottom: 12px;">
+          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">Panjang yang Telah Dibersihkan (Meter)</label>
+          <input type="number" id="log-distance-meters" class="pengawas-search-input" style="padding-left: 12px;" placeholder="Contoh: 450" min="1" required>
+        </div>
+
+        <!-- Before & After Photos -->
+        <div style="margin-bottom: 14px;">
+          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 6px;">Dokumentasi Foto Lapangan (Before &amp; After)</label>
+          <div class="photo-dropzone-grid">
+            <div class="photo-dropzone-box" id="dropzone-before" onclick="document.getElementById('file-photo-before').click()">
+              <input type="file" id="file-photo-before" accept="image/*" capture="environment" style="display: none;" onchange="window.pengawasApp.handlePhotoSelect(event, 'before')">
+              <img id="preview-photo-before" class="photo-dropzone-preview" alt="Foto Sebelum">
+              <span style="font-size: 1.6rem;">📷</span>
+              <span style="font-size: 0.74rem; font-weight: 700; color: #f8fafc;">Foto Sebelum</span>
+              <span style="font-size: 0.65rem; color: #94a3b8;">Kondisi Berem Liar</span>
+            </div>
+
+            <div class="photo-dropzone-box" id="dropzone-after" onclick="document.getElementById('file-photo-after').click()">
+              <input type="file" id="file-photo-after" accept="image/*" capture="environment" style="display: none;" onchange="window.pengawasApp.handlePhotoSelect(event, 'after')">
+              <img id="preview-photo-after" class="photo-dropzone-preview" alt="Foto Sesudah">
+              <span style="font-size: 1.6rem;">✨</span>
+              <span style="font-size: 0.74rem; font-weight: 700; color: #f8fafc;">Foto Sesudah</span>
+              <span style="font-size: 0.65rem; color: #94a3b8;">Kondisi Bersih Selesai</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- GPS Geofence Verification Radar -->
+        <div class="geofence-radar-box" style="margin-bottom: 14px;">
+          <div class="geofence-radar-status">
+            <span id="geofence-icon">🛰️</span>
+            <span id="geofence-status-text" style="color: #cbd5e1;">Menunggu Verifikasi Geofence Lapangan</span>
+          </div>
+          <div style="font-size: 0.70rem; color: #94a3b8;" id="geofence-distance-info">
+            Tekan tombol di bawah untuk mencocokkan koordinat GPS posisi Anda dengan ruas jalan.
+          </div>
+          <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="margin-top: 4px;" onclick="window.pengawasApp.verifyGPSForCurrentLog()">
+            <span>📍</span> Verifikasi Koordinat Lokasi Saya
+          </button>
+        </div>
+
+        <!-- Catatan Lapangan -->
+        <div style="margin-bottom: 16px;">
+          <label style="display: block; font-size: 0.76rem; font-weight: 700; color: #cbd5e1; margin-bottom: 4px;">Catatan Tambahan Lapangan (Opsional)</label>
+          <textarea id="log-remarks" rows="2" class="pengawas-search-input" style="padding: 10px; resize: none;" placeholder="Contoh: Pembersihan bahu kiri jalan selesai lancar, sisa rumput diangkut dump truck."></textarea>
+        </div>
+
+        <!-- Submit Actions -->
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="flex: none; width: 90px;" onclick="window.pengawasApp.closeWorkLogModal()">
+            Batal
+          </button>
+          <button type="submit" id="btn-submit-log" class="btn-pengawas-action btn-pengawas-primary">
+            <span>🚀</span> Kirim Laporan ke Pusat
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- ES6 APP LOGIC MODULE -->
+  <script type="module">
+    import { api } from './js/api.js';
+
+    class BeremPengawasApp {
+      constructor() {
+        this.currentUser = null;
+        this.activeSegments = [];
+        this.activeTasks = [];
+        this.activeTeams = [];
+        this.activeLogs = [];
+        this.currentTab = 'kinerja';
+        this.currentSegmentFilter = 'all';
+        this.currentTaskFilter = 'all';
+        this.currentSearchKeyword = '';
+
+        // Leaflet Mini GIS State
+        this.map = null;
+        this.segmentLayersGroup = null;
+        this.userGpsMarker = null;
+        this.currentBasemap = 'satellite';
+        this.baseOsmLayer = null;
+        this.baseSatelliteLayer = null;
+
+        // Worklog Form State
+        this.logPhotoBefore = null;
+        this.logPhotoAfter = null;
+        this.logGpsVerified = false;
+        this.logUserCoords = null;
+      }
+
+      async init() {
+        // 1. Authenticate user
+        let user = api.getCurrentUser();
+        if (!user || user.role !== 'pengawas') {
+          // In local dev/demo, auto mock supervisor
+          user = {
+            id: 'USR-003',
+            name: 'Bpk. Dominggus Tahitu',
+            role: 'pengawas',
+            roleLabel: 'Pengawas Lapangan',
+            avatar: '👷',
+            email: 'dominggus.pengawas@berem.ambon.go.id'
+          };
+          api.setCurrentUser(user);
+        }
+        this.currentUser = user;
+
+        // Update UI headers
+        const nameEl = document.getElementById('header-user-name');
+        if (nameEl) nameEl.textContent = user.name.split(' ')[0] || 'Pengawas';
+        const heroName = document.getElementById('hero-name');
+        if (heroName) heroName.textContent = user.name;
+
+        // 2. Fetch fresh data
+        await this.refreshData();
+
+        // 3. Init GIS Map on tab switch
+        this.initGisMap();
+
+        console.log('✅ Portal Pengawas Lapangan Berem Siap!');
+      }
+
+      async refreshData() {
+        try {
+          this.activeSegments = await api.getSegments() || [];
+          this.activeTasks = await api.getTasks() || [];
+          this.activeTeams = await api.getTeams() || [];
+          this.activeLogs = await api.getWorkLogs() || [];
+
+          this.renderKinerja();
+          this.renderSegments();
+          this.renderTasks();
+          this.renderMapSegments();
+          this.showToast('Data operasional diperbarui', 'info');
+        } catch (err) {
+          console.error('Gagal memuat data:', err);
+          this.showToast('Gagal menyinkronkan data: ' + err.message, 'error');
+        }
+      }
+
+      // Filter data sesuai pengawas
+      getAssignedSegments() {
+        // Ruas yang diawasi oleh pengawas ini
+        return this.activeSegments;
+      }
+
+      getAssignedTasks() {
+        return this.activeTasks;
+      }
+
+      // ─── TAB SWITCHING ───
+      switchTab(tabId) {
+        this.currentTab = tabId;
+        document.querySelectorAll('.pengawas-tab-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.dock-tab-btn').forEach(b => b.classList.remove('active'));
+
+        const targetPane = document.getElementById(`pane-${tabId}`);
+        if (targetPane) targetPane.classList.add('active');
+
+        const activeDockBtn = document.querySelector(`.dock-tab-btn[data-tab="${tabId}"]`);
+        if (activeDockBtn) activeDockBtn.classList.add('active');
+
+        if (tabId === 'peta') {
+          setTimeout(() => {
+            if (this.map) {
+              this.map.invalidateSize();
+              this.fitAssignedBounds();
+            }
+          }, 150);
+        }
+      }
+
+      // ─── KINERJA SCORECARD ───
+      renderKinerja() {
+        const segments = this.getAssignedSegments();
+        const tasks = this.getAssignedTasks();
+        const logs = this.activeLogs;
+
+        // Total Panjang Koridor
+        const totalMeter = segments.reduce((sum, s) => sum + (Number(s.lengthMeter) || 0), 0);
+        const totalKm = (totalMeter / 1000).toFixed(1);
+
+        // Realisasi Selesai
+        const completedLogs = logs.filter(l => l.status === 'approved');
+        const completedMeter = completedLogs.reduce((sum, l) => sum + (Number(l.distanceMeters) || 0), 0);
+        const completedKm = (completedMeter / 1000).toFixed(1);
+        const completedPct = totalMeter > 0 ? Math.min(100, Math.round((completedMeter / totalMeter) * 100)) : 0;
+
+        // Active Tasks
+        const activeTasks = tasks.filter(t => t.status !== 'completed' && t.status !== 'approved');
+        const urgentTasks = activeTasks.filter(t => t.priority === 'Kritis' || t.priority === 'Critical');
+
+        document.getElementById('kpi-completed-km').textContent = `${completedKm} km`;
+        document.getElementById('kpi-completed-pct').textContent = `${completedPct}%`;
+        document.getElementById('kpi-total-segments').textContent = `${segments.length} Ruas`;
+        document.getElementById('kpi-total-km').textContent = `${totalKm} km`;
+        document.getElementById('kpi-active-tasks').textContent = `${activeTasks.length} SPK`;
+        document.getElementById('kpi-urgent-tasks').textContent = `${urgentTasks.length} Kritis`;
+
+        const badgeDock = document.getElementById('dock-tasks-count');
+        if (badgeDock) {
+          badgeDock.textContent = activeTasks.length;
+          badgeDock.style.display = activeTasks.length > 0 ? 'inline-block' : 'none';
+        }
+
+        // Render Teams
+        const containerTeams = document.getElementById('pengawas-teams-container');
+        if (containerTeams) {
+          document.getElementById('badge-teams-count').textContent = `${this.activeTeams.length} Regu`;
+          document.getElementById('hero-team-count').textContent = `${this.activeTeams.length} Regu Lapangan`;
+
+          if (this.activeTeams.length === 0) {
+            containerTeams.innerHTML = '<div class="text-xs text-muted text-center py-4">Belum ada regu operasional terdaftar.</div>';
+          } else {
+            containerTeams.innerHTML = this.activeTeams.map(team => `
+              <div class="pengawas-card">
+                <div class="pengawas-card-head">
+                  <div>
+                    <div class="pengawas-card-title">${team.name}</div>
+                    <div class="pengawas-card-subtitle">
+                      <span>Mandor: <strong class="text-white">${team.supervisor || 'Bpk. Mandor'}</strong></span>
+                    </div>
+                  </div>
+                  <span class="badge badge-cyan font-mono">${team.membersCount || 6} Personil</span>
+                </div>
+                <div class="pengawas-card-meta-row">
+                  <span>📱 Kontak: <a href="tel:${team.phone || ''}" style="color: #38bdf8; text-decoration: none;">${team.phone || '-'}</a></span>
+                  <span>🚛 Armada: <span class="text-white">${team.vehiclePlate || 'Dump Truck'}</span></span>
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+      }
+
+      // ─── JALUR MILIK PENGAWAS ───
+      setSegmentFilter(filter, el) {
+        this.currentSegmentFilter = filter;
+        document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
+        if (el) el.classList.add('active');
+        this.renderSegments();
+      }
+
+      filterSegments() {
+        const input = document.getElementById('jalur-search-input');
+        this.currentSearchKeyword = (input?.value || '').toLowerCase().trim();
+        this.renderSegments();
+      }
+
+      renderSegments() {
+        const container = document.getElementById('pengawas-segments-container');
+        if (!container) return;
+
+        let list = this.getAssignedSegments();
+
+        // Status filter
+        if (this.currentSegmentFilter !== 'all') {
+          list = list.filter(s => {
+            const st = (s.status || '').toLowerCase();
+            return st === this.currentSegmentFilter || (this.currentSegmentFilter === 'growth' && st === 'growing');
+          });
+        }
+
+        // Keyword filter
+        if (this.currentSearchKeyword) {
+          list = list.filter(s =>
+            (s.name || '').toLowerCase().includes(this.currentSearchKeyword) ||
+            (s.id || '').toLowerCase().includes(this.currentSearchKeyword)
+          );
+        }
+
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div style="padding: 36px 16px; text-align: center; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255,255,255,0.1); border-radius: 12px;">
+              <div style="font-size: 1.8rem; margin-bottom: 6px;">🛣️</div>
+              <div style="font-size: 0.88rem; font-weight: 700; color: #fff; margin-bottom: 4px;">Tidak Ada Ruas Sesuai Filter</div>
+              <div style="font-size: 0.72rem; color: #94a3b8;">Coba sesuaikan kata kunci atau pilih tab status yang lain.</div>
+            </div>
+          `;
+          return;
+        }
+
+        const statusBadges = {
+          fresh: '<span class="badge badge-green">🟢 Bersih</span>',
+          growth: '<span class="badge badge-amber">🟡 Menurun</span>',
+          growing: '<span class="badge badge-amber">🟡 Menurun</span>',
+          warning: '<span class="badge badge-amber">🟠 Atensi</span>',
+          overdue: '<span class="badge badge-red">🔴 Kritis</span>'
+        };
+
+        container.innerHTML = list.map(seg => {
+          const badge = statusBadges[seg.status] || '<span class="badge badge-neutral">⚪ Normal</span>';
+          const roadTypeBadge = seg.roadType === 'non_routine'
+            ? '<span class="badge badge-purple font-mono" style="font-size: 0.65rem;">⚡ Non-Rutin</span>'
+            : '<span class="badge badge-cyan font-mono" style="font-size: 0.65rem;">🔄 Rutin</span>';
+
+          return `
+            <div class="pengawas-card">
+              <div class="pengawas-card-head">
+                <div style="flex: 1; min-width: 0;">
+                  <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+                    <span class="font-mono text-cyan font-bold" style="font-size: 0.74rem;">${seg.id}</span>
+                    ${roadTypeBadge}
+                  </div>
+                  <h4 class="pengawas-card-title">${seg.name}</h4>
+                  <div class="pengawas-card-subtitle">
+                    <span>📍 Kec. ${seg.district || 'Sirimau'}, Kel. ${seg.subDistrict || 'Batu Merah'}</span>
+                  </div>
+                </div>
+                <div>${badge}</div>
+              </div>
+
+              <div class="pengawas-card-meta-row">
+                <span>📏 Panjang: <strong class="text-white font-mono">${(seg.lengthMeter || 0).toLocaleString('id-ID')} m</strong> (${((seg.lengthMeter || 0)/1000).toFixed(2)} km)</span>
+                <span>🗓️ Terakhir: <strong class="text-white font-mono">${seg.lastUpdate || '-'}</strong></span>
+              </div>
+
+              <div class="pengawas-card-actions">
+                <button type="button" class="btn-pengawas-action btn-pengawas-secondary" onclick="window.pengawasApp.panMapToSegment('${seg.id}')">
+                  <span>🗺️</span> Lihat di Peta
+                </button>
+                <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${seg.id}')">
+                  <span>📸</span> Lapor Pengerjaan
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ─── DAFTAR TUGAS SPK ───
+      setTaskFilter(filter, el) {
+        this.currentTaskFilter = filter;
+        document.querySelectorAll('[data-task-filter]').forEach(b => b.classList.remove('active'));
+        if (el) el.classList.add('active');
+        this.renderTasks();
+      }
+
+      renderTasks() {
+        const container = document.getElementById('pengawas-tasks-container');
+        if (!container) return;
+
+        let list = this.getAssignedTasks();
+
+        if (this.currentTaskFilter !== 'all') {
+          list = list.filter(t => (t.status || 'scheduled').toLowerCase() === this.currentTaskFilter);
+        }
+
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div style="padding: 36px 16px; text-align: center; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255,255,255,0.1); border-radius: 12px;">
+              <div style="font-size: 1.8rem; margin-bottom: 6px;">📋</div>
+              <div style="font-size: 0.88rem; font-weight: 700; color: #fff; margin-bottom: 4px;">Tidak Ada SPK Pada Kategori Ini</div>
+              <div style="font-size: 0.72rem; color: #94a3b8;">Seluruh penugasan telah diselesaikan atau belum diterbitkan.</div>
+            </div>
+          `;
+          return;
+        }
+
+        const priorityColors = {
+          'Kritis': '#ef4444',
+          'Tinggi': '#f59e0b',
+          'Normal': '#10b981'
+        };
+
+        container.innerHTML = list.map(task => {
+          const priorityClr = priorityColors[task.priority] || '#38bdf8';
+          const isCompleted = task.status === 'completed' || task.status === 'approved';
+
+          return `
+            <div class="pengawas-card" style="border-left: 3.5px solid ${priorityClr};">
+              <div class="pengawas-card-head">
+                <div style="flex: 1; min-width: 0;">
+                  <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+                    <span class="font-mono text-cyan font-bold" style="font-size: 0.72rem;">${task.id}</span>
+                    <span class="badge font-mono" style="font-size: 0.62rem; background: ${priorityClr}22; color: ${priorityClr}; border: 1px solid ${priorityClr}66;">
+                      ${task.priority || 'Normal'}
+                    </span>
+                  </div>
+                  <h4 class="pengawas-card-title">${task.segmentName || 'Ruas Jalan Kota'}</h4>
+                  <div class="pengawas-card-subtitle">
+                    <span>👥 Regu: <strong class="text-white">${task.teamName || 'Regu Alpha'}</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pengawas-card-meta-row">
+                <span>🎯 Target: <strong class="text-white font-mono">${(task.targetLengthMeter || 500).toLocaleString('id-ID')} m</strong></span>
+                <span>📅 Tenggat: <strong class="text-white font-mono">${task.dueDate || task.assignedDate || '-'}</strong></span>
+              </div>
+
+              <div class="pengawas-card-actions">
+                ${isCompleted ? `
+                  <span class="badge badge-green font-mono" style="width: 100%; justify-content: center; padding: 8px;">
+                    ✅ Pengerjaan Tuntas &amp; Disetujui
+                  </span>
+                ` : `
+                  <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}')">
+                    <span>📸</span> Ambil Foto &amp; Lapor Realisasi
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ─── MINI GIS MAP SYSTEM ───
+      initGisMap() {
+        const mapDiv = document.getElementById('pengawas-gis-map');
+        if (!mapDiv || this.map) return;
+
+        // Ambon coordinate center
+        this.map = L.map('pengawas-gis-map', {
+          zoomControl: false,
+          attributionControl: false
+        }).setView([-3.695, 128.181], 13);
+
+        this.baseSatelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19
+        });
+
+        this.baseOsmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19
+        });
+
+        this.baseSatelliteLayer.addTo(this.map);
+        this.segmentLayersGroup = L.featureGroup().addTo(this.map);
+      }
+
+      renderMapSegments() {
+        if (!this.map || !this.segmentLayersGroup) return;
+        this.segmentLayersGroup.clearLayers();
+
+        const segments = this.getAssignedSegments();
+        const statusColors = {
+          fresh: '#10b981',
+          growth: '#eab308',
+          growing: '#eab308',
+          warning: '#f97316',
+          overdue: '#ef4444'
+        };
+
+        segments.forEach(seg => {
+          if (!seg.coordinates || seg.coordinates.length < 2) return;
+          const color = statusColors[seg.status] || '#38bdf8';
+
+          const line = L.polyline(seg.coordinates, {
+            color: color,
+            weight: 5,
+            opacity: 0.9
+          });
+
+          line.bindPopup(`
+            <div style="font-family: inherit; font-size: 0.82rem; color: #020817;">
+              <strong style="font-size: 0.9rem;">${seg.name}</strong><br>
+              <span style="font-size: 0.74rem; color: #64748b;">[${seg.id}] • ${(seg.lengthMeter || 0)} meter</span><br>
+              <button style="margin-top: 6px; padding: 4px 10px; background: #10b981; color: #fff; border: none; border-radius: 4px; font-weight: 700; cursor: pointer;" onclick="window.pengawasApp.openWorkLogModal('${seg.id}')">
+                📸 Lapor Pengerjaan
+              </button>
+            </div>
+          `);
+
+          this.segmentLayersGroup.addLayer(line);
+        });
+      }
+
+      toggleBasemap() {
+        if (!this.map) return;
+        if (this.currentBasemap === 'satellite') {
+          this.map.removeLayer(this.baseSatelliteLayer);
+          this.baseOsmLayer.addTo(this.map);
+          this.currentBasemap = 'osm';
+          this.showToast('Tampilan Peta: Mode Jalan (OSM)', 'info');
+        } else {
+          this.map.removeLayer(this.baseOsmLayer);
+          this.baseSatelliteLayer.addTo(this.map);
+          this.currentBasemap = 'satellite';
+          this.showToast('Tampilan Peta: Mode Satelit', 'info');
+        }
+      }
+
+      fitAssignedBounds() {
+        if (this.segmentLayersGroup && this.segmentLayersGroup.getLayers().length > 0) {
+          this.map.fitBounds(this.segmentLayersGroup.getBounds(), { padding: [30, 30] });
+        }
+      }
+
+      panMapToSegment(segId) {
+        this.switchTab('peta');
+        const seg = this.activeSegments.find(s => s.id === segId);
+        if (seg && seg.coordinates && seg.coordinates.length > 0 && this.map) {
+          const latlngs = seg.coordinates;
+          const bounds = L.latLngBounds(latlngs);
+          this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+        }
+      }
+
+      locateSupervisorGPS() {
+        if (!navigator.geolocation) {
+          this.showToast('Perangkat tidak mendukung Geolocation GPS', 'warning');
+          return;
+        }
+
+        const label = document.getElementById('gps-status-label');
+        if (label) label.textContent = 'Mencari Satelit...';
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const lat = pos.coords.latitude;
+            const lng = pos.coords.longitude;
+            if (label) label.textContent = 'Akurat (±' + Math.round(pos.coords.accuracy) + 'm)';
+
+            if (this.map) {
+              if (this.userGpsMarker) this.map.removeLayer(this.userGpsMarker);
+              this.userGpsMarker = L.circleMarker([lat, lng], {
+                radius: 9,
+                fillColor: '#38bdf8',
+                color: '#fff',
+                weight: 2,
+                opacity: 1,
+                fillOpacity: 0.9
+              }).addTo(this.map).bindPopup('📍 Posisi Anda Saat Ini').openPopup();
+
+              this.map.setView([lat, lng], 16);
+            }
+            this.showToast('GPS Terdeteksi di lokasi Anda', 'success');
+          },
+          (err) => {
+            if (label) label.textContent = 'Gagal Deteksi';
+            this.showToast('Gagal membaca GPS: ' + err.message, 'warning');
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      }
+
+      // ─── WORKLOG MODAL & SUBMIT ───
+      openWorkLogModal(defaultSegmentId = null, defaultTaskId = null) {
+        const modal = document.getElementById('modal-submit-worklog');
+        if (!modal) return;
+
+        // Populate tasks dropdown
+        const select = document.getElementById('log-task-select');
+        if (select) {
+          select.innerHTML = '<option value="">-- Pilih Penugasan SPK --</option>' +
+            this.activeTasks.map(t => `<option value="${t.id}" data-segment="${t.segmentId}">${t.id} - ${t.segmentName || 'Ruas'} (${t.teamName || 'Regu'})</option>`).join('');
+
+          if (defaultTaskId) {
+            select.value = defaultTaskId;
+          } else if (defaultSegmentId) {
+            const matchTask = this.activeTasks.find(t => t.segmentId === defaultSegmentId);
+            if (matchTask) select.value = matchTask.id;
+          }
+        }
+
+        // Reset form inputs
+        this.logPhotoBefore = null;
+        this.logPhotoAfter = null;
+        this.logGpsVerified = false;
+        document.getElementById('dropzone-before').classList.remove('has-image');
+        document.getElementById('dropzone-after').classList.remove('has-image');
+        document.getElementById('preview-photo-before').style.display = 'none';
+        document.getElementById('preview-photo-after').style.display = 'none';
+        document.getElementById('geofence-status-text').textContent = 'Menunggu Verifikasi Geofence Lapangan';
+        document.getElementById('geofence-status-text').style.color = '#cbd5e1';
+        document.getElementById('geofence-icon').textContent = '🛰️';
+
+        modal.style.display = 'flex';
+      }
+
+      closeWorkLogModal() {
+        const modal = document.getElementById('modal-submit-worklog');
+        if (modal) modal.style.display = 'none';
+      }
+
+      onLogTaskChanged() {
+        const select = document.getElementById('log-task-select');
+        const selectedOpt = select.options[select.selectedIndex];
+        const segId = selectedOpt?.getAttribute('data-segment');
+        if (segId) {
+          const seg = this.activeSegments.find(s => s.id === segId);
+          if (seg) {
+            document.getElementById('log-distance-meters').value = seg.lengthMeter || 500;
+          }
+        }
+      }
+
+      handlePhotoSelect(e, type) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const base64 = ev.target.result;
+          if (type === 'before') {
+            this.logPhotoBefore = base64;
+            const prev = document.getElementById('preview-photo-before');
+            prev.src = base64;
+            prev.style.display = 'block';
+            document.getElementById('dropzone-before').classList.add('has-image');
+          } else {
+            this.logPhotoAfter = base64;
+            const prev = document.getElementById('preview-photo-after');
+            prev.src = base64;
+            prev.style.display = 'block';
+            document.getElementById('dropzone-after').classList.add('has-image');
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+
+      verifyGPSForCurrentLog() {
+        if (!navigator.geolocation) {
+          this.showToast('Perangkat tidak mendukung GPS', 'warning');
+          return;
+        }
+
+        const iconEl = document.getElementById('geofence-icon');
+        const textEl = document.getElementById('geofence-status-text');
+        const infoEl = document.getElementById('geofence-distance-info');
+
+        iconEl.textContent = '⏳';
+        textEl.textContent = 'Membaca Satelit GPS...';
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const userLat = pos.coords.latitude;
+            const userLng = pos.coords.longitude;
+            this.logUserCoords = [userLat, userLng];
+
+            // Resolve target segment coordinates
+            const select = document.getElementById('log-task-select');
+            const segId = select?.options[select.selectedIndex]?.getAttribute('data-segment');
+            const seg = this.activeSegments.find(s => s.id === segId);
+
+            if (seg && seg.coordinates && seg.coordinates.length > 0) {
+              const target = seg.coordinates[0];
+              // Haversine distance
+              const distMeters = this.calculateDistanceMeters(userLat, userLng, target[0], target[1]);
+              const isValid = distMeters <= 200;
+              this.logGpsVerified = true;
+
+              if (isValid) {
+                iconEl.textContent = '✅';
+                textEl.textContent = 'Geofence Valid! Berada di dalam radius ' + Math.round(distMeters) + 'm dari ruas.';
+                textEl.style.color = '#34d399';
+              } else {
+                iconEl.textContent = '⚠️';
+                textEl.textContent = 'Toleransi Luar Radius: Jarak ' + Math.round(distMeters) + 'm dari titik ruas.';
+                textEl.style.color = '#f59e0b';
+              }
+              infoEl.textContent = `Koordinat GPS Petugas: ${userLat.toFixed(5)}, ${userLng.toFixed(5)} (Akurasi: ±${Math.round(pos.coords.accuracy)}m)`;
+            } else {
+              this.logGpsVerified = true;
+              iconEl.textContent = '✅';
+              textEl.textContent = 'Koordinat GPS Berhasil Direkam!';
+              textEl.style.color = '#34d399';
+              infoEl.textContent = `Lat: ${userLat.toFixed(5)}, Lng: ${userLng.toFixed(5)}`;
+            }
+          },
+          (err) => {
+            iconEl.textContent = '❌';
+            textEl.textContent = 'Gagal membaca GPS: ' + err.message;
+            textEl.style.color = '#ef4444';
+          },
+          { enableHighAccuracy: true, timeout: 8000 }
+        );
+      }
+
+      calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon/2) * Math.sin(dLon/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        return R * c;
+      }
+
+      async handleSubmitWorkLog(e) {
+        e.preventDefault();
+        const taskId = document.getElementById('log-task-select').value;
+        const distanceMeters = Number(document.getElementById('log-distance-meters').value) || 100;
+        const remarks = document.getElementById('log-remarks').value;
+
+        const task = this.activeTasks.find(t => t.id === taskId);
+        const segId = task ? task.segmentId : 'SEG-001';
+        const seg = this.activeSegments.find(s => s.id === segId);
+
+        const newLog = {
+          taskId: taskId || 'SPK-MANUAL',
+          segmentId: segId,
+          segmentName: seg ? seg.name : (task?.segmentName || 'Ruas Jalan'),
+          teamId: task?.teamId || 'TM-001',
+          teamName: task?.teamName || 'Regu Alpha',
+          distanceMeters: distanceMeters,
+          photoBefore: this.logPhotoBefore || 'https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=400&q=80',
+          photoAfter: this.logPhotoAfter || 'https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=400&q=80',
+          geofenceValid: this.logGpsVerified,
+          supervisorCoords: this.logUserCoords || [-3.695, 128.181],
+          status: 'pending_approval',
+          remarks: remarks || 'Laporan pengerjaan fisik selesai dilaporkan oleh pengawas lapangan.'
+        };
+
+        try {
+          const btn = document.getElementById('btn-submit-log');
+          btn.disabled = true;
+          btn.textContent = 'Mengirim...';
+
+          await api.addWorkLog(newLog);
+          this.showToast('🚀 Laporan berhasil dikirim ke Meja QA/QC Pusat!', 'success');
+          this.closeWorkLogModal();
+          await this.refreshData();
+          this.switchTab('tugas');
+        } catch (err) {
+          this.showToast('Gagal mengirim laporan: ' + err.message, 'error');
+        } finally {
+          const btn = document.getElementById('btn-submit-log');
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<span>🚀</span> Kirim Laporan ke Pusat';
+          }
+        }
+      }
+
+      showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type} animate-slide-in`;
+        const icon = type === 'success' ? '✅' : (type === 'error' ? '❌' : (type === 'warning' ? '⚠️' : 'ℹ️'));
+        toast.innerHTML = `<span class="toast-icon">${icon}</span><span class="toast-text">${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => toast.remove(), 3500);
+      }
+
+      logout() {
+        api.logout('Anda telah keluar dari Portal Pengawas.');
+      }
+    }
+
+    // Initialize on DOM Ready
+    document.addEventListener('DOMContentLoaded', () => {
+      window.pengawasApp = new BeremPengawasApp();
+      window.pengawasApp.init();
+    });
+  </script>
+</body>
+</html>
