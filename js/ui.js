@@ -6647,11 +6647,12 @@ export class BeremUI {
   // MODAL: ENTERPRISE TEAM & FLEET EDITOR CRUD HELPERS
   // =========================================================================
 
-  openTeamModal(team = null, segments = []) {
+  openTeamModal(team = null, segments = [], pengawasList = []) {
     const modal = document.getElementById('modal-team-editor');
     if (!modal) return;
 
     this.allSegmentsForTeamForm = Array.isArray(segments) ? segments : [];
+    this._currentPengawasList = Array.isArray(pengawasList) ? pengawasList : [];
 
     const titleEl = document.getElementById('modal-team-editor-title');
     const badgeEl = document.getElementById('team-form-mode-badge');
@@ -6687,7 +6688,7 @@ export class BeremUI {
       if (nameInput) nameInput.value = team.name || '';
       if (specSelect) specSelect.value = team.specialization || 'Potong Rumput';
       if (baseInput) baseInput.value = team.baseLocation || '';
-      if (supInput) supInput.value = team.supervisor || '';
+      // supervisor is now a select — will be populated below
       if (contactInput) contactInput.value = team.contact || '';
       if (vehicleInput) vehicleInput.value = team.vehicle || '';
       if (statusSelect) statusSelect.value = team.status || 'active';
@@ -6720,7 +6721,7 @@ export class BeremUI {
       if (nameInput) nameInput.value = '';
       if (specSelect) specSelect.value = 'Potong Rumput';
       if (baseInput) baseInput.value = 'Posko Sektor Sirimau / JL. Pattimura';
-      if (supInput) supInput.value = '';
+      // supervisor select will be reset in populateSupervisorDropdown below
       if (contactInput) contactInput.value = '';
       if (vehicleInput) vehicleInput.value = 'Truk Engkel Operasional';
       if (statusSelect) statusSelect.value = 'active';
@@ -6734,6 +6735,7 @@ export class BeremUI {
     this.populateTeamFormRoster(initialMembers);
     this.renderTeamFormSegments(this.allSegmentsForTeamForm, preselectedSegments);
     this.updateTeamFormSegmentsBadge();
+    this.populateSupervisorDropdown(this._currentPengawasList, team ? (team.supervisorId || team.supervisor || '') : '');
 
     modal.classList.add('active');
   }
@@ -7143,6 +7145,83 @@ export class BeremUI {
 
     if (clearBtn) {
       clearBtn.style.display = selected.length > 0 ? 'inline-block' : 'none';
+    }
+  }
+
+  /**
+   * Populate supervisor dropdown dari daftar user pengawas aktif
+   * @param {Array} pengawasList - list of users with role 'pengawas'
+   * @param {string} preselectedValue - supervisorId atau supervisor name untuk preselect
+   */
+  populateSupervisorDropdown(pengawasList = [], preselectedValue = '') {
+    const sel = document.getElementById('team-form-supervisor');
+    const hint = document.getElementById('team-form-supervisor-hint');
+    if (!sel) return;
+
+    // Bersihkan opsi lama
+    sel.innerHTML = '<option value="">— Pilih Pengawas Lapangan —</option>';
+
+    if (!pengawasList || pengawasList.length === 0) {
+      // Tidak ada user pengawas terdaftar — tampilkan hint
+      if (hint) hint.style.display = 'block';
+      const fallbackOpt = document.createElement('option');
+      fallbackOpt.value = '';
+      fallbackOpt.disabled = true;
+      fallbackOpt.textContent = '⚠️ Belum ada Pengawas terdaftar';
+      sel.appendChild(fallbackOpt);
+      return;
+    }
+
+    if (hint) hint.style.display = 'none';
+
+    // Tambah backward compat: jika preselected adalah nama lama (bukan ID) yang tidak cocok di list
+    const idsInList = pengawasList.map(u => u.id);
+    let legacyOption = null;
+    if (preselectedValue && !idsInList.includes(preselectedValue)) {
+      // Nilai lama berupa nama bebas — tampilkan sebagai opsi warisan
+      legacyOption = document.createElement('option');
+      legacyOption.value = preselectedValue;
+      legacyOption.dataset.supervisorName = preselectedValue;
+      legacyOption.dataset.supervisorPhone = '';
+      legacyOption.textContent = `👤 ${preselectedValue} (data lama)`;
+      sel.appendChild(legacyOption);
+    }
+
+    // Populate dari daftar pengawas
+    pengawasList.forEach(u => {
+      const opt = document.createElement('option');
+      opt.value = u.id;
+      opt.dataset.supervisorName = u.name;
+      opt.dataset.supervisorPhone = u.phone || '';
+      opt.textContent = `👷 ${u.name}${u.phone && u.phone !== '-' ? '  ·  ' + u.phone : ''}`;
+      sel.appendChild(opt);
+    });
+
+    // Preselect
+    if (preselectedValue) {
+      sel.value = preselectedValue;
+      // Jika tidak ditemukan, coba cocokkan berdasarkan nama (backward compat)
+      if (!sel.value || sel.value === '') {
+        const matchByName = pengawasList.find(u => u.name === preselectedValue);
+        if (matchByName) sel.value = matchByName.id;
+        else if (legacyOption) sel.value = preselectedValue;
+      }
+    }
+  }
+
+  /**
+   * Auto-fill nomor kontak saat pengawas dipilih dari dropdown
+   */
+  onSupervisorSelectChange(selectEl) {
+    const opt = selectEl?.options[selectEl?.selectedIndex];
+    if (!opt) return;
+    const phone = opt.dataset?.supervisorPhone || '';
+    const contactInput = document.getElementById('team-form-contact');
+    if (contactInput && phone && phone !== '-' && phone.trim() !== '') {
+      contactInput.value = phone;
+      // Visual feedback
+      contactInput.style.borderColor = 'rgba(16, 185, 129, 0.6)';
+      setTimeout(() => { contactInput.style.borderColor = ''; }, 1500);
     }
   }
 

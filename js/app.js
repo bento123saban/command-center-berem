@@ -3076,7 +3076,12 @@ class BeremEnterpriseApp {
   // =========================================================================
 
   openCreateTeamModal() {
-    this.ui.openTeamModal(null, this.activeSegments);
+    api.getUsers().then(users => {
+      const pengawasList = (users || []).filter(u => u.role === 'pengawas' && u.status !== 'inactive');
+      this.ui.openTeamModal(null, this.activeSegments, pengawasList);
+    }).catch(() => {
+      this.ui.openTeamModal(null, this.activeSegments, []);
+    });
   }
 
   openEditTeamModal(teamId) {
@@ -3085,7 +3090,12 @@ class BeremEnterpriseApp {
       this.ui.showToast(`Regu dengan ID [${teamId}] tidak ditemukan!`, 'error');
       return;
     }
-    this.ui.openTeamModal(team, this.activeSegments);
+    api.getUsers().then(users => {
+      const pengawasList = (users || []).filter(u => u.role === 'pengawas' && u.status !== 'inactive');
+      this.ui.openTeamModal(team, this.activeSegments, pengawasList);
+    }).catch(() => {
+      this.ui.openTeamModal(team, this.activeSegments, []);
+    });
   }
 
   closeTeamModal() {
@@ -3115,7 +3125,11 @@ class BeremEnterpriseApp {
     const name = document.getElementById('team-form-name')?.value.trim();
     const specialization = document.getElementById('team-form-specialization')?.value || 'Potong Rumput';
     const baseLocation = document.getElementById('team-form-base')?.value.trim();
-    const supervisor = document.getElementById('team-form-supervisor')?.value.trim();
+    // Read supervisor from select — value = userId, dataset.name = display name
+    const supSelect = document.getElementById('team-form-supervisor');
+    const supervisorId = supSelect?.value || '';
+    const supervisorName = supSelect?.options[supSelect?.selectedIndex]?.dataset?.supervisorName || supervisorId;
+    const supervisor = supervisorName;
     const contact = document.getElementById('team-form-contact')?.value.trim();
     const vehicle = document.getElementById('team-form-vehicle')?.value.trim();
     const status = document.getElementById('team-form-status')?.value || 'active';
@@ -3129,9 +3143,9 @@ class BeremEnterpriseApp {
       return;
     }
 
-    if (!supervisor || supervisor.length < 3) {
+    if (!supervisorId) {
       this.ui.highlightFormError('team-form-supervisor');
-      this.ui.showToast('Peringatan: Nama Mandor / Pengawas minimal harus 3 karakter atau lebih!', 'warning');
+      this.ui.showToast('Peringatan: Pilih Pengawas Lapangan dari daftar yang tersedia!', 'warning');
       return;
     }
 
@@ -3160,6 +3174,7 @@ class BeremEnterpriseApp {
       specialization,
       baseLocation: baseLocation || 'Posko Sektor Sirimau / JL. Pattimura',
       supervisor,
+      supervisorId,
       contact,
       members,
       membersCount,
