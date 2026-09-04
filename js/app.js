@@ -229,7 +229,7 @@ class BeremEnterpriseApp {
         this.ui.setSettings(this.activeSettings);
       }
 
-      this.applyFiltersAndRefresh();
+      this.applyFiltersAndRefresh(true);
     } catch (err) {
       console.error("Gagal sinkronisasi data:", err);
       this.ui.showToast("Gagal memperbarui data dari storage", "error");
@@ -239,7 +239,7 @@ class BeremEnterpriseApp {
     }
   }
 
-  applyFiltersAndRefresh() {
+  applyFiltersAndRefresh(forceAll = false) {
     const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
 
     // Update GIS Map with complete unified road segments and center marker
@@ -255,45 +255,56 @@ class BeremEnterpriseApp {
     const chipsContainer = document.getElementById('active-filter-chips');
     this.filterEngine.renderActiveChips(chipsContainer);
 
-    // Update Corridor Cycles Straight-Line Ribbon Deck View with Presets, Pagination & Road Type Filter
-    this.ui.renderCorridorCyclesDeck(
-      filteredSegments,
-      this.activeTasks,
-      this.map,
-      this.cyclesFilterKeyword,
-      this.cyclesSortMode,
-      this.cyclesStatusFilter,
-      this.pagination.cycles,
-      this.cyclesRoadTypeFilter || 'all'
-    );
+    const activeView = this.currentView;
 
-    // Update Kanban View (Tugas Manual Admin Saja) with Filter State
-    this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
+    // Selective View Rendering: Render the currently active view (or all if forceAll is true)
+    if (forceAll || activeView === 'cycles' || activeView === 'gis' || activeView === 'sld') {
+      this.ui.renderCorridorCyclesDeck(
+        filteredSegments,
+        this.activeTasks,
+        this.map,
+        this.cyclesFilterKeyword,
+        this.cyclesSortMode,
+        this.cyclesStatusFilter,
+        this.pagination.cycles,
+        this.cyclesRoadTypeFilter || 'all'
+      );
+    }
 
-    // Update Daily Work Logs Master View with Smart Filter State, Column Filter/Sort & Pagination
-    this.ui.renderMasterWorkLogsView(
-      this.activeLogs,
-      filteredSegments,
-      this.activeTeams,
-      this.worklogsFilter,
-      this.pagination.worklogs,
-      this.tableState.worklogs
-    );
+    if (forceAll || activeView === 'kanban') {
+      this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
+    }
 
-    // Update Approval Desk View with Pagination & Filter State
-    this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
+    if (forceAll || activeView === 'worklogs') {
+      this.ui.renderMasterWorkLogsView(
+        this.activeLogs,
+        filteredSegments,
+        this.activeTeams,
+        this.worklogsFilter,
+        this.pagination.worklogs,
+        this.tableState.worklogs
+      );
+    }
 
-    // Update Fleet Hub View with Filter State
-    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+    if (forceAll || activeView === 'approval') {
+      this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
+    }
 
-    // Update Master Database Grid View with Column Filter/Sort & Pagination
-    this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
+    if (forceAll || activeView === 'fleet') {
+      this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+    }
 
-    // Update Audit Trail Ledger View with Pagination
-    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+    if (forceAll || activeView === 'database') {
+      this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
+    }
 
-    // Update Users RBAC Management View
-    this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+    if (forceAll || activeView === 'audit') {
+      this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+    }
+
+    if (forceAll || activeView === 'users') {
+      this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+    }
   }
 
   get currentView() {
@@ -2388,10 +2399,10 @@ class BeremEnterpriseApp {
     }
   }
 
-    handleAuditSearch(keyword) {
+  handleAuditSearch(keyword) {
     this.auditFilter.keyword = (keyword || '').trim().toLowerCase();
     this.pagination.audit.page = 1;
-    this.applyFiltersAndRefresh();
+    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
   }
 
   handleAuditRoleFilter(role) {
@@ -2406,13 +2417,13 @@ class BeremEnterpriseApp {
       }
     });
 
-    this.applyFiltersAndRefresh();
+    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
   }
 
   handleAuditCategoryFilter(cat) {
     this.auditFilter.category = cat || 'all';
     this.pagination.audit.page = 1;
-    this.applyFiltersAndRefresh();
+    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
   }
 
   async exportAuditLedger(format = 'csv') {
