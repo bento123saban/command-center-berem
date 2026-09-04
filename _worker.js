@@ -136,7 +136,12 @@ export default {
       }
     }
 
-    // Fallback 404
+    // Jika BUKAN request API, kembalikan static assets (HTML/CSS/JS) dari Cloudflare Pages
+    if (!url.pathname.startsWith('/api/')) {
+      return env.ASSETS.fetch(request);
+    }
+
+    // Fallback 404 API Endpoint
     return new Response(JSON.stringify({ status: 'Command Center Berem Worker API Active', version: '2.0.0' }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' }
     });
