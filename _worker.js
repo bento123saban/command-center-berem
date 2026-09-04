@@ -33,11 +33,37 @@ export default {
     const url = new URL(request.url);
     const method = request.method;
 
-    // CORS Headers for Cloudflare Pages cross-origin access
+    // Dynamic CORS Origin Validation
+    const reqOrigin = request.headers.get('Origin') || '';
+    let allowedOrigin = url.origin; // default same-origin
+
+    if (reqOrigin) {
+      try {
+        const originUrl = new URL(reqOrigin);
+        const host = originUrl.hostname.toLowerCase();
+        // Izinkan localhost, IP lokal, Cloudflare Pages, domain kedinasan, dan self-origin
+        if (
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          host.endsWith('.pages.dev') ||
+          host.endsWith('ambon.go.id') ||
+          host === url.hostname.toLowerCase()
+        ) {
+          allowedOrigin = reqOrigin;
+        } else {
+          allowedOrigin = url.origin;
+        }
+      } catch (_) {
+        allowedOrigin = url.origin;
+      }
+    }
+
     const corsHeaders = {
-      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Origin': allowedOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Max-Age': '86400',
+      'Vary': 'Origin'
     };
 
     if (method === 'OPTIONS') {
