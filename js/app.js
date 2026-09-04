@@ -2434,6 +2434,19 @@ class BeremEnterpriseApp {
     this.applyFiltersAndRefresh();
   }
 
+  setDatabasePreset(preset) {
+    ['all', 'routine', 'non_routine'].forEach(p => {
+      const el = document.getElementById(`preset-db-${p}`);
+      if (el) el.classList.toggle('active', p === preset);
+    });
+
+    const select = document.getElementById('colfilter-db-roadType');
+    if (select) {
+      select.value = preset;
+    }
+    this.handleColumnFilter('database', 'roadType', preset);
+  }
+
   resetColumnFilters(tableKey) {
     const state = this.tableState[tableKey];
     if (state) {

@@ -8916,3 +8916,32 @@ body.role-admin .rbac-disable-admin {
   .adv-btn-submit:active {
     transform: translateY(0);
   }
+
+
+/* Database Workspace Command Header Enhancement */
+.database-workspace .cycles-header-glass-card {
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.96) 0%, rgba(20, 30, 55, 0.92) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 14px;
+  padding: 16px 20px;
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  margin-bottom: 16px;
+  gap: 12px;
+}
+
+.database-workspace .cycles-header-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.database-workspace .cycles-icon-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}

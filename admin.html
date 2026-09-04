@@ -2614,47 +2614,92 @@
       <div class="workspace-view-container" id="view-database">
         <div class="database-workspace">
           <!-- Premium Unified Enterprise Database Command Header -->
-          <div class="cycles-header-glass-card" style="margin-bottom: 14px;">
+          <!-- Premium Unified Enterprise Database Command Header -->
+          <div class="cycles-header-glass-card" style="margin-bottom: 16px;">
+            <!-- Tier 1: Identity & Primary Actions Row -->
             <div class="cycles-command-top-row">
               <!-- Left: Identity & Badges -->
               <div class="cycles-header-identity">
                 <div class="cycles-icon-badge"
-                  style="background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.05)); border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);">
+                  style="background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(14, 165, 233, 0.06)); border-color: rgba(56, 189, 248, 0.4); box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);">
                   🗄️</div>
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <h2 class="cycles-main-title">Master Geodatabase Jaringan Ruas Jalan</h2>
                     <span class="badge badge-cyan"
-                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">GIS
-                      Inventory</span>
+                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">GIS Inventory Core</span>
+                    <span class="badge badge-purple"
+                      style="font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Datasets v2.6</span>
                   </div>
-                  <p class="cycles-sub-desc">Inventarisasi spasial koridor jalan, konfigurasi siklus per-ruas, dan
-                    ekspor dataset GIS</p>
+                  <p class="cycles-sub-desc">Inventarisasi spasial koridor jalan, konfigurasi siklus preservasi per-ruas, dan ekspor dataset GIS resmi</p>
                 </div>
               </div>
 
-              <!-- Right: Search & Actions -->
-              <div class="cycles-header-actions-group">
-                <!-- Search Box -->
-                <div class="cycles-search-box" style="min-width: 220px;">
-                  <span class="cycles-search-lens">🔍</span>
-                  <input type="text" id="db-search-input" class="cycles-search-field"
-                    placeholder="Filter nama ruas jalan atau kategori..." autocomplete="off">
+              <!-- Right: Primary Action & Export Suite Buttons -->
+              <div class="cycles-header-actions-group" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-action-primary"
+                  style="padding: 7px 15px; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;"
+                  onclick="window.beremApp.openNewSegmentModal()" title="Tambah Ruas Jalan Spasial Baru">
+                  <span>➕</span> <span>Tambah Ruas Baru</span>
+                </button>
+                <button type="button" class="btn-cycles-header-tool"
+                  style="padding: 7px 12px; font-size: 0.78rem; font-weight: 600;"
+                  onclick="window.beremApp.exportToCSV()" title="Ekspor Seluruh Database Ruas ke CSV">
+                  <span>📊</span> <span>Ekspor CSV</span>
+                </button>
+                <button type="button" class="btn-cycles-header-tool"
+                  style="padding: 7px 12px; font-size: 0.78rem; font-weight: 600; border-color: rgba(168, 85, 247, 0.4);"
+                  onclick="window.beremApp.exportToGeoJSON()" title="Unduh File Spasial GeoJSON untuk GIS / QGIS">
+                  <span style="color: #c084fc;">🗺️</span> <span>GeoJSON</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Tier 2: Search, HUD Filter Barometer & Table Tool Actions -->
+            <div class="worklogs-deck-bottom-row" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 6px;">
+              <!-- Left: Search Box & Telemetry HUD Pills -->
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 0;">
+                <div class="unified-search-input-wrap" style="width: 280px; min-width: 220px; height: 34px;">
+                  <span class="search-icon">🔍</span>
+                  <input type="text" id="db-search-input" class="search-input-field font-mono"
+                    placeholder="Cari nama ruas, kode, kategori..." autocomplete="off">
+                  <button type="button" class="btn-clear-search" id="btn-clear-db-search" style="display: none;"
+                    onclick="const el = document.getElementById('db-search-input'); if(el){ el.value=''; el.dispatchEvent(new Event('input')); this.style.display='none'; }">✕</button>
                 </div>
 
-                <!-- Action Buttons -->
-                <button type="button" class="btn-action-primary" style="padding: 7px 12px; font-size: 0.78rem;"
-                  onclick="window.beremApp.openNewSegmentModal()" title="Tambah Ruas Jalan Spasial Baru">
-                  ➕ Tambah Ruas
+                <div class="worklogs-metric-hud-pills" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <div class="worklogs-metric-hud-pill active" id="preset-db-all" role="button" tabindex="0"
+                    onclick="window.beremApp.setDatabasePreset('all')" title="Tampilkan Seluruh Ruas Terdata">
+                    <span class="pill-tag">Semua:</span>
+                    <span class="pill-val" id="db-stat-total">0 Ruas</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-progress" id="preset-db-routine" role="button" tabindex="0"
+                    onclick="window.beremApp.setDatabasePreset('routine')" title="Filter Jalur Rutin Saja">
+                    <span class="pill-tag" style="color: #38bdf8;">🔄 Jalur Rutin:</span>
+                    <span class="pill-val" id="db-stat-routine">0</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-pending" id="preset-db-non-routine" role="button" tabindex="0"
+                    onclick="window.beremApp.setDatabasePreset('non_routine')" title="Filter Jalur Non-Rutin">
+                    <span class="pill-tag" style="color: #f59e0b;">⚡ Non-Rutin:</span>
+                    <span class="pill-val" id="db-stat-non-routine">0</span>
+                  </div>
+                  <div class="worklogs-metric-hud-pill theme-approved" id="preset-db-total-km" role="button" tabindex="0"
+                    title="Total Akumulasi Panjang Seluruh Ruas Terpantau">
+                    <span class="pill-tag" style="color: #10b981;">📏 Total Jarak:</span>
+                    <span class="pill-val" id="db-stat-total-km">0.00 km</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right: Refresh & Reset Tools Group -->
+              <div class="worklogs-deck-tools-group" style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" class="btn-cycles-header-tool" onclick="window.beremApp.refreshData();" title="Muat Ulang Data Geodatabase dari Server">
+                  <span>🔄</span>
+                  <span>Refresh</span>
                 </button>
-                <button type="button" class="btn-action-emerald" style="padding: 7px 12px; font-size: 0.78rem;"
-                  onclick="window.beremApp.exportToCSV()" title="Ekspor Seluruh Database ke CSV">
-                  📊 Ekspor CSV
-                </button>
-                <button type="button" class="btn-action-primary" onclick="window.beremApp.exportToGeoJSON()"
-                  style="padding: 7px 12px; font-size: 0.78rem; background: linear-gradient(135deg, #7c3aed, #6d28d9); border-color: #a78bfa;"
-                  title="Unduh File Spasial GeoJSON">
-                  🗺️ GeoJSON
+                <button type="button" class="btn-cycles-header-tool" onclick="window.beremApp.resetColumnFilters('database'); const el = document.getElementById('db-search-input'); if(el){ el.value=''; el.dispatchEvent(new Event('input')); }" title="Reset Seluruh Filter Kolom & Pencarian">
+                  <span>↺</span>
+                  <span>Reset Filter</span>
                 </button>
               </div>
             </div>

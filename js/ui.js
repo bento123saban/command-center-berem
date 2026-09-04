@@ -2339,6 +2339,22 @@ export class BeremUI {
     const state = tableState || window.beremApp?.tableState?.database || { sortCol: null, sortDir: 'asc', filters: {} };
     const filters = state.filters || {};
 
+    // Update Geodatabase Header HUD Telemetry
+    const allSegments = window.beremApp?.activeSegments || segments || [];
+    const totalCount = allSegments.length;
+    const routineCount = allSegments.filter(s => !s.roadType || s.roadType === 'routine').length;
+    const nonRoutineCount = allSegments.filter(s => s.roadType === 'non_routine').length;
+    const totalKm = (allSegments.reduce((sum, s) => sum + (Number(s.lengthMeter) || 0), 0) / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const elTotal = document.getElementById('db-stat-total');
+    if (elTotal) elTotal.textContent = `${totalCount} Ruas`;
+    const elRoutine = document.getElementById('db-stat-routine');
+    if (elRoutine) elRoutine.textContent = `${routineCount}`;
+    const elNonRoutine = document.getElementById('db-stat-non-routine');
+    if (elNonRoutine) elNonRoutine.textContent = `${nonRoutineCount}`;
+    const elKm = document.getElementById('db-stat-total-km');
+    if (elKm) elKm.textContent = `${totalKm} km`;
+
     // 1. Update sort icon states on header
     ['id', 'name', 'roadType', 'lengthMeter', 'category', 'cycleDays', 'status', 'assignedTo', 'lastUpdate'].forEach(col => {
       const icon = document.getElementById(`sort-icon-db-${col}`);
