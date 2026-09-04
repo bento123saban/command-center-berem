@@ -111,6 +111,19 @@ export default {
         });
       }
 
+      // [OPTIMASI] Batch Fetch Seluruh Stores dalam 1 HTTP Request Tunggal
+      if (key === 'all' && method === 'GET') {
+        const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
+        const allData = {};
+        await Promise.all(stores.map(async (storeName) => {
+          allData[storeName] = await env.BEREM_KV.get(storeName, 'json');
+        }));
+
+        return new Response(JSON.stringify(allData), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }
+        });
+      }
+
       if (method === 'GET') {
         const val = await env.BEREM_KV.get(key, 'json');
         return new Response(JSON.stringify(val || null), {

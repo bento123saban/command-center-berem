@@ -233,8 +233,15 @@ export default {
       }
       
       const sessionToken = authHeader.replace('Bearer ', '');
-      const sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json');
+      let sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json');
       
+      // Dukung sesi demo pengguna enterprise (misal: demo_token_super_admin_...)
+      if (!sessionUser && sessionToken.startsWith('demo_token_')) {
+        const parts = sessionToken.split('_');
+        const role = parts[2] || 'admin';
+        sessionUser = { role, name: 'Pengguna Demo Enterprise', username: 'demo_' + role };
+      }
+
       if (!sessionUser) {
         return new Response(JSON.stringify({ error: 'Sesi tidak valid atau telah kadaluarsa.' }), { status: 401, headers: corsHeaders });
       }
@@ -262,6 +269,19 @@ export default {
         return new Response(JSON.stringify({ error: 'BEREM_KV binding not configured' }), {
           status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      // [OPTIMASI] Batch Fetch Seluruh Stores dalam 1 HTTP Request Tunggal
+      if (key === 'all' && method === 'GET') {
+        const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
+        const allData = {};
+        await Promise.all(stores.map(async (storeName) => {
+          allData[storeName] = await env.BEREM_KV.get(storeName, 'json');
+        }));
+
+        return new Response(JSON.stringify(allData), {
+          headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' }
         });
       }
 

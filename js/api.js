@@ -276,11 +276,56 @@ class BeremEnterpriseAPI {
     
     console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV...');
     const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
+    const authHeader = this.getAuthHeader();
     
     try {
       let dataFound = false;
+
+      // [FAST-PATH] Tarik seluruh database sekaligus dalam 1 roundtrip HTTP tunggal
+      try {
+        const batchRes = await fetch('/api/data/all', { headers: authHeader });
+        if (batchRes.ok) {
+          const allData = await batchRes.json();
+          if (allData && typeof allData === 'object') {
+            for (const storeName of stores) {
+              const cloudData = allData[storeName];
+              if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
+                dataFound = true;
+                await new Promise((resolve, reject) => {
+                  const tx = db.transaction(storeName, 'readwrite');
+                  const store = tx.objectStore(storeName);
+                  store.clear();
+                  for (const item of cloudData) {
+                    store.put(item);
+                  }
+                  tx.oncomplete = () => resolve();
+                  tx.onerror = () => reject(tx.error);
+                });
+              } else if (cloudData && typeof cloudData === 'object' && storeName === 'settings') {
+                dataFound = true;
+                await new Promise((resolve, reject) => {
+                  const tx = db.transaction(storeName, 'readwrite');
+                  tx.objectStore(storeName).put(cloudData);
+                  tx.oncomplete = () => resolve();
+                  tx.onerror = () => reject(tx.error);
+                });
+              }
+            }
+
+            if (dataFound) {
+              console.log('⚡ [CloudSync] Batch sinkronisasi 7 stores berhasil (1 HTTP Roundtrip)!');
+              this.notifyChange();
+              return; // Sukses batch, lewati fallback individual
+            }
+          }
+        }
+      } catch (batchErr) {
+        console.warn('⚠️ [CloudSync] Endpoint batch tidak merespon, beralih ke sinkronisasi sekuensial...', batchErr);
+      }
+
+      // [FALLBACK] Tarik individual per-store jika endpoint batch tidak tersedia
       for (const storeName of stores) {
-        const res = await fetch(`/api/data/${storeName}`, { headers: this.getAuthHeader() });
+        const res = await fetch(`/api/data/${storeName}`, { headers: authHeader });
         if (res.ok) {
           const cloudData = await res.json();
           if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
