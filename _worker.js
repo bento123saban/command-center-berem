@@ -124,9 +124,9 @@ export default {
         const usersData = await env.BEREM_KV.get('users', 'json');
         const users = Array.isArray(usersData) ? usersData : [];
         
-        const matchedUser = users.find(u => u.email === email);
+        const matchedUser = users.find(u => u.email.toLowerCase() === email.toLowerCase());
         if (!matchedUser) {
-          return new Response(JSON.stringify({ error: 'Email tidak terdaftar di sistem. Hubungi Super Admin.' }), { status: 403, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: `Email '${email}' tidak terdaftar di sistem. Hubungi Super Admin.` }), { status: 403, headers: corsHeaders });
         }
 
         if (matchedUser.status !== 'active') {
