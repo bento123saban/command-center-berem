@@ -2585,13 +2585,15 @@ export class BeremUI {
           <td>${statusBadge}</td>
           <td><span class="text-slate-200">${seg.assignedTo || 'Belum Ditugaskan'}</span></td>
           <td class="font-mono text-xs">${seg.lastUpdate || '-'}</td>
-          <td class="text-right">
-            <button class="btn-table-action btn-edit-action" onclick="window.beremApp.openEditSegmentModal('${seg.id}')" title="Edit Data Ruas Jalan" style="color: #38bdf8;">
-              ✏️
-            </button>
-            <button class="btn-table-action" onclick="window.beremApp.handleDeleteSegment('${seg.id}')" title="Hapus Segmen" style="color:#ef4444;">
-              🗑️
-            </button>
+          <td class="table-actions-cell">
+            <div class="table-actions-wrapper">
+              <button type="button" class="btn-table-action btn-edit-action" onclick="window.beremApp.openEditSegmentModal('${seg.id}')" title="Edit Data Ruas [${seg.id}]">
+                <span>✏️</span>
+              </button>
+              <button type="button" class="btn-table-action btn-del-action" onclick="window.beremApp.handleDeleteSegment('${seg.id}')" title="Hapus Ruas [${seg.id}]">
+                <span>🗑️</span>
+              </button>
+            </div>
           </td>
         </tr>
       `;
@@ -2849,10 +2851,12 @@ export class BeremUI {
           <td><span class="font-mono text-green">${(log.distanceMeters || 0).toLocaleString('id-ID')} m</span></td>
           <td>${geoIcon}</td>
           <td>${statusBadge}</td>
-          <td class="text-right">
-            <button class="btn-table-action" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Detail & Validasi">
-              🔍
-            </button>
+          <td class="table-actions-cell">
+            <div class="table-actions-wrapper">
+              <button type="button" class="btn-table-action btn-view-action" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Detail & Validasi QA/QC [${log.id}]">
+                <span>🔍</span>
+              </button>
+            </div>
           </td>
         </tr>
       `;
