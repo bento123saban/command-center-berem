@@ -115,7 +115,7 @@ export class BeremSyncStream {
       };
 
       // Listen for domain-specific events
-      ['LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED', 'TASK_ASSIGNED', 'URGENT_HOTSPOT', 'SETTINGS_UPDATED', 'SEGMENT_CREATED'].forEach(eventType => {
+      ['LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED', 'TASK_ASSIGNED', 'URGENT_HOTSPOT', 'SETTINGS_UPDATED', 'SEGMENT_CREATED', 'AUDIT_LOG_ADDED'].forEach(eventType => {
         this.eventSource.addEventListener(eventType, (e) => {
           try {
             const data = JSON.parse(e.data);

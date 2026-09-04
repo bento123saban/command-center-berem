@@ -26,6 +26,7 @@ class BeremEnterpriseApp {
     this.activeUsers = [];
     this.currentUser = null;
     this.usersFilter = { keyword: '', role: 'all' };
+    this.auditFilter = { keyword: '', role: 'all', category: 'all' };
     this.cyclesFilterKeyword = '';
     this.cyclesSortMode = 'oldest';
     this.cyclesStatusFilter = 'all';
@@ -274,7 +275,7 @@ class BeremEnterpriseApp {
     this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
 
     // Update Audit Trail Ledger View with Pagination
-    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit);
+    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
 
     // Update Users RBAC Management View
     this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
@@ -316,7 +317,7 @@ class BeremEnterpriseApp {
     } else if (viewId === 'settings') {
       this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
     } else if (viewId === 'audit') {
-      this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit);
+      this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
     } else if (viewId === 'users') {
       if (this.currentUser && this.currentUser.role !== 'super_admin') {
         this.ui.showToast('Akses Ditolak: Menu Pengaturan Pengguna hanya untuk Super Admin!', 'error');
@@ -400,6 +401,17 @@ class BeremEnterpriseApp {
     // 1. Reactive Internal & Cross-Tab Data Invalidation
     window.addEventListener('berem:data-changed', () => {
       this.refreshData();
+    });
+
+        // 1c. Reactive Audit Ledger Sync
+    window.addEventListener('berem:audit-logged', (e) => {
+      const log = e.detail;
+      if (log && !this.auditLogs.some(l => l.id === log.id)) {
+        this.auditLogs.unshift(log);
+      }
+      if (this.currentView === 'audit') {
+        this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+      }
     });
 
     // 1b. Reactive System Settings Invalidation & Immediate View Recalculation
@@ -495,6 +507,26 @@ class BeremEnterpriseApp {
   }
 
   setupEventListeners() {
+        // Audit Ledger Search & Filter Listeners
+    const auditSearchInput = document.getElementById('audit-search-input');
+    const btnClearAuditSearch = document.getElementById('btn-clear-audit-search');
+    if (auditSearchInput) {
+      auditSearchInput.addEventListener('input', (e) => {
+        if (btnClearAuditSearch) {
+          btnClearAuditSearch.style.display = e.target.value.trim().length > 0 ? 'inline-flex' : 'none';
+        }
+        this.handleAuditSearch(e.target.value);
+      });
+    }
+    if (btnClearAuditSearch) {
+      btnClearAuditSearch.addEventListener('click', () => {
+        if (auditSearchInput) auditSearchInput.value = '';
+        btnClearAuditSearch.style.display = 'none';
+        this.handleAuditSearch('');
+        if (auditSearchInput) auditSearchInput.focus();
+      });
+    }
+
     // Search listener for User Management Table
     const userSearchInput = document.getElementById('users-filter-search');
     if (userSearchInput) {
@@ -2205,6 +2237,80 @@ class BeremEnterpriseApp {
       }
       this.ui.showToast(isCollapsed ? '⛶ Viewport Siklus Diperlebar Penuh' : '🗗 Tampilan Viewport Normal', 'info');
     }
+  }
+
+    handleAuditSearch(keyword) {
+    this.auditFilter.keyword = (keyword || '').trim().toLowerCase();
+    this.pagination.audit.page = 1;
+    this.applyFiltersAndRefresh();
+  }
+
+  handleAuditRoleFilter(role) {
+    this.auditFilter.role = role || 'all';
+    this.pagination.audit.page = 1;
+
+    document.querySelectorAll('.audit-role-pill').forEach(btn => {
+      if (btn.getAttribute('data-role') === role) {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+
+    this.applyFiltersAndRefresh();
+  }
+
+  handleAuditCategoryFilter(cat) {
+    this.auditFilter.category = cat || 'all';
+    this.pagination.audit.page = 1;
+    this.applyFiltersAndRefresh();
+  }
+
+  async exportAuditLedger(format = 'csv') {
+    const list = this.auditLogs || [];
+    if (list.length === 0) {
+      this.ui.showToast('Tidak ada data jejak audit untuk diekspor.', 'warning');
+      return;
+    }
+
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    if (format === 'json') {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(list, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", "berem_audit_ledger_" + timestamp + ".json");
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      this.ui.showToast('Audit Ledger diekspor (' + list.length + ' entri JSON)!', 'success');
+    } else {
+      // CSV Format
+      const headers = ["ID Log", "Timestamp (WIB)", "Kategori", "Aksi", "ID Pengguna", "Username", "Nama Pengguna", "Peran", "Hash Forensik", "Detail"];
+      const rows = list.map(item => [
+        item.id || '',
+        item.timestamp || '',
+        item.category || 'OPERASIONAL',
+        '"' + (item.action || '').replace(/"/g, '""') + '"',
+        item.userId || 'SYS',
+        item.username || 'system',
+        '"' + (item.actorName || item.operator || 'System').replace(/"/g, '""') + '"',
+        '"' + (item.roleLabel || item.userRole || 'Admin').replace(/"/g, '""') + '"',
+        item.forensicHash || '-',
+        '"' + (item.details || '').replace(/"/g, '""') + '"'
+      ]);
+
+      const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", "berem_audit_ledger_" + timestamp + ".csv");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      this.ui.showToast('Audit Ledger diekspor (' + list.length + ' entri CSV)!', 'success');
+    }
+
+    await api.addAuditLog("Ekspor Jejak Audit", "Mengunduh " + list.length + " rekaman audit ledger format " + format.toUpperCase(), null, "SISTEM");
   }
 
   handlePageChange(scope, newPage) {

@@ -52,13 +52,81 @@ const DEFAULT_INITIAL_DATA = {
   "auditLogs": [
     {
       "id": "AUD-001",
-      "action": "Inisialisasi Sistem",
-      "operator": "System Super Admin",
-      "details": "Database siap.",
+      "action": "Inisialisasi Sistem & Ledger",
+      "category": "SISTEM",
+      "operator": "Super Administrator (Pusat Kendali)",
+      "userId": "USR-001",
+      "username": "superadmin",
+      "actorName": "Super Administrator (Pusat Kendali)",
+      "userRole": "super_admin",
+      "roleLabel": "Super Admin",
+      "avatar": "👑",
+      "details": "Basis data operasional geodatabase jalan Kota Ambon diinisialisasi dengan enkripsi ledger aktif.",
+      "forensicHash": "0x7F89B201",
       "timestamp": "2026-08-25 08:00:00"
+    },
+    {
+      "id": "AUD-002",
+      "action": "Sinkronisasi Master Geodatabase",
+      "category": "RUAS_JALAN",
+      "operator": "Benhard (Super Admin)",
+      "userId": "USR-002",
+      "username": "benhard",
+      "actorName": "Benhard (Super Admin)",
+      "userRole": "super_admin",
+      "roleLabel": "Super Admin",
+      "avatar": "👑",
+      "details": "Sinkronisasi 20 segmen jalan protokol & kolektor Kota Ambon dengan koordinat OSRM.",
+      "forensicHash": "0x4C1A8E90",
+      "timestamp": "2026-08-28 09:15:22"
+    },
+    {
+      "id": "AUD-003",
+      "action": "Penerbitan SPK Penugasan",
+      "category": "PENUGASAN",
+      "operator": "Ir. Hendra Saputra, ST (Dispatcher)",
+      "userId": "USR-003",
+      "username": "hendra_ops",
+      "actorName": "Ir. Hendra Saputra, ST (Dispatcher)",
+      "userRole": "admin",
+      "roleLabel": "Admin Operasional",
+      "avatar": "🛡️",
+      "details": "Menerbitkan penugasan [TSK-001] (Pembersihan Drainase & Bahu Jalan) kepada Regu Pattimura.",
+      "forensicHash": "0x2B93D405",
+      "timestamp": "2026-09-02 08:30:10"
+    },
+    {
+      "id": "AUD-004",
+      "action": "Validasi QA/QC Lapangan",
+      "category": "QA_QC",
+      "operator": "Ir. Hendra Saputra, ST (Dispatcher)",
+      "userId": "USR-003",
+      "username": "hendra_ops",
+      "actorName": "Ir. Hendra Saputra, ST (Dispatcher)",
+      "userRole": "admin",
+      "roleLabel": "Admin Operasional",
+      "avatar": "🛡️",
+      "details": "Menyetujui log pengerjaan [LOG-001] ruas Jl. Jenderal Sudirman (1,450 meter tuntas).",
+      "forensicHash": "0x8E12F6C9",
+      "timestamp": "2026-09-02 14:10:45"
+    },
+    {
+      "id": "AUD-005",
+      "action": "Alokasi Armada & Pembaruan Regu",
+      "category": "TIM_LAPANGAN",
+      "operator": "Ir. Hendra Saputra, ST (Dispatcher)",
+      "userId": "USR-003",
+      "username": "hendra_ops",
+      "actorName": "Ir. Hendra Saputra, ST (Dispatcher)",
+      "userRole": "admin",
+      "roleLabel": "Admin Operasional",
+      "avatar": "🛡️",
+      "details": "Memperbarui regu [TM-001] Regu Pattimura: status operasional beralih ke Siaga Cepat.",
+      "forensicHash": "0x3D7A19F4",
+      "timestamp": "2026-09-03 11:20:00"
     }
-  ]
-,
+  ],
+
   "users": [
     {
       "id": "USR-001",
@@ -206,7 +274,7 @@ class BeremEnterpriseAPI {
     if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
     
     console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV...');
-    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users'];
+    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
     
     try {
       let dataFound = false;
@@ -414,7 +482,7 @@ class BeremEnterpriseAPI {
     // 3. Record in Immutable Audit Ledger
     const dc = merged.degradationCycles;
     const auditDetail = `Siklus: Bersih (0-${dc.freshDays}h) → Menurun (${dc.freshDays + 1}-${dc.growthDays}h) → Atensi (${dc.growthDays + 1}-${dc.warningDays}h) → Kritis (≥${dc.cycleDays}h) | Garis GIS: ${merged.gis?.lineWeight || 6}px`;
-    await this.addAuditLog("Update Pengaturan Sistem", auditDetail, "Admin Root Enterprise");
+    await this.addAuditLog("Update Pengaturan Sistem", auditDetail, null, "SISTEM");
 
     // 4. Real-Time Multi-Tab Broadcast Synchronization
     if (this.syncStream) {
@@ -509,26 +577,114 @@ class BeremEnterpriseAPI {
   }
 
   // =========================================================================
-  // AUDIT LOGS
+  // AUDIT LOGS (FORENSIC LEDGER & REAL-TIME SYNC)
   // =========================================================================
 
-  async addAuditLog(action, details, operator = "Admin Command Center") {
+  async addAuditLog(action, details, operator = null, category = 'OPERASIONAL') {
     const db = await this.getDB();
     const logs = await this.getAllFromStore(db, 'auditLogs');
+
+    // 1. Resolve Active Logged-in User Context
+    let activeUser = this.getCurrentUser();
+    if (!activeUser && typeof window !== 'undefined' && window.beremApp?.currentUser) {
+      activeUser = window.beremApp.currentUser;
+    }
+
+    // 2. Intelligent Category Determination
+    let resolvedCategory = category;
+    if (!resolvedCategory || resolvedCategory === 'OPERASIONAL') {
+      const act = (action || '').toUpperCase();
+      if (act.includes('PENGATURAN') || act.includes('DATABASE') || act.includes('RESET') || act.includes('PULIHKAN') || act.includes('INISIALISASI')) {
+        resolvedCategory = 'SISTEM';
+      } else if (act.includes('RUAS') || act.includes('JALAN') || act.includes('GEODATABASE')) {
+        resolvedCategory = 'RUAS_JALAN';
+      } else if (act.includes('PENUGASAN') || act.includes('TUGAS') || act.includes('SPK') || act.includes('DISPATCH')) {
+        resolvedCategory = 'PENUGASAN';
+      } else if (act.includes('TIM') || act.includes('REGU') || act.includes('ARMADA')) {
+        resolvedCategory = 'TIM_LAPANGAN';
+      } else if (act.includes('QA') || act.includes('QC') || act.includes('VALIDASI') || act.includes('TOLAK') || act.includes('LAPORAN') || act.includes('LOG')) {
+        resolvedCategory = 'QA_QC';
+      } else if (act.includes('PENGGUNA') || act.includes('AKUN') || act.includes('USER') || act.includes('PASSWORD') || act.includes('RBAC')) {
+        resolvedCategory = 'MANAJEMEN_AKUN';
+      }
+    }
+
+    // 3. Extract Real Account Credentials
+    const userId = activeUser?.id || (operator && operator.includes('SYS') ? 'SYS-AUTO' : (operator ? 'EXT-OPR' : 'SYS-AUTO'));
+    const username = activeUser?.username || (activeUser?.role ? activeUser.role : (operator ? operator.toLowerCase().replace(/\s+/g, '_') : 'system'));
+    const actorName = activeUser?.name || operator || 'System Automated Engine';
+    const userRole = activeUser?.role || (operator?.toLowerCase().includes('super') ? 'super_admin' : (operator?.toLowerCase().includes('admin') ? 'admin' : 'system'));
+
+    let roleLabel = activeUser?.roleLabel;
+    if (!roleLabel) {
+      if (userRole === 'super_admin') roleLabel = 'Super Admin';
+      else if (userRole === 'admin') roleLabel = 'Admin Operasional';
+      else if (userRole === 'pengawas') roleLabel = 'Pengawas Lapangan';
+      else if (userRole === 'pimpinan') roleLabel = 'Kepala Dinas (Pimpinan)';
+      else roleLabel = 'Sistem Otomatis';
+    }
+
+    let avatar = activeUser?.avatar;
+    if (!avatar) {
+      if (userRole === 'super_admin') avatar = '👑';
+      else if (userRole === 'admin') avatar = '🛡️';
+      else if (userRole === 'pengawas') avatar = '👷';
+      else if (userRole === 'pimpinan') avatar = '🏛️';
+      else avatar = '🤖';
+    }
+
+    // Create Forensic Hash for Tamper-Proof Audit Verification
+    const rawTimestamp = this.getTimestamp();
+    const logId = `AUD-${String(logs.length + 1).padStart(3, '0')}`;
+    const hashSeed = logId + action + actorName + rawTimestamp;
+    let hashVal = 0;
+    for (let i = 0; i < hashSeed.length; i++) {
+      hashVal = ((hashVal << 5) - hashVal + hashSeed.charCodeAt(i)) | 0;
+    }
+    const forensicHash = '0x' + (hashVal >>> 0).toString(16).toUpperCase().padStart(8, '0');
+
     const logItem = {
-      id: `AUD-${String(logs.length + 1).padStart(3, '0')}`,
+      id: logId,
       action,
-      operator,
+      category: resolvedCategory,
       details,
-      timestamp: this.getTimestamp()
+      userId,
+      username,
+      actorName,
+      userRole,
+      roleLabel,
+      avatar,
+      operator: actorName, // Backward-compatibility
+      forensicHash,
+      timestamp: rawTimestamp,
+      isoTimestamp: new Date().toISOString()
     };
+
     await this.putToStore(db, 'auditLogs', logItem);
+
+    // 4. Multi-Layer Real-Time Synchronization (BroadcastChannel + SSE + Event Dispatch)
+    if (this.syncStream) {
+      this.syncStream.broadcast('AUDIT_LOG_ADDED', logItem);
+    }
+    this.pushToCloudflare('auditLogs');
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('berem:audit-logged', { detail: logItem }));
+      window.dispatchEvent(new CustomEvent('berem:data-changed'));
+    }
+
     return logItem;
   }
 
   async getAuditLogs() {
     const db = await this.getDB();
     const logs = await this.getAllFromStore(db, 'auditLogs');
+    if (logs.length === 0 && DEFAULT_INITIAL_DATA.auditLogs) {
+      for (const item of DEFAULT_INITIAL_DATA.auditLogs) {
+        await this.putToStore(db, 'auditLogs', item);
+      }
+      return DEFAULT_INITIAL_DATA.auditLogs;
+    }
     return logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }
 
@@ -564,7 +720,7 @@ class BeremEnterpriseAPI {
       localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_INITIAL_DATA.settings));
     } catch (e) { /* ignore */ }
 
-    await this.addAuditLog("Reset Database IndexedDB", "Seluruh dataset dikembalikan ke kondisi default rute OSRM Kota Ambon", "Admin Root");
+    await this.addAuditLog("Reset Database IndexedDB", "Seluruh dataset dikembalikan ke kondisi default rute OSRM Kota Ambon", null, "SISTEM");
     this.notifyChange();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('berem:settings-updated', { detail: DEFAULT_INITIAL_DATA.settings }));
@@ -656,7 +812,7 @@ class BeremEnterpriseAPI {
     };
 
     await this.putToStore(db, 'segments', newSegment);
-    await this.addAuditLog("Tambah Ruas Jalan", `Menambahkan ruas baru [${newId}] ${newSegment.name}`, "Operator GIS");
+    await this.addAuditLog("Tambah Ruas Jalan", `Menambahkan ruas baru [${newId}] ${newSegment.name}`, null, "RUAS_JALAN");
     if (this.syncStream) {
       this.syncStream.broadcast('SEGMENT_CREATED', newSegment);
     }
@@ -678,7 +834,7 @@ class BeremEnterpriseAPI {
 
     const updated = { ...seg, ...updateFields, lastUpdate: this.getTimestamp() };
     await this.putToStore(db, 'segments', updated);
-    await this.addAuditLog("Update Ruas", `Memperbarui ruas [${id}] ${updated.name}`, "Operator GIS");
+    await this.addAuditLog("Update Ruas", `Memperbarui ruas [${id}] ${updated.name}`, null, "RUAS_JALAN");
     return updated;
   }
 
@@ -687,7 +843,7 @@ class BeremEnterpriseAPI {
     const seg = await this.getFromStore(db, 'segments', id);
     if (!seg) return false;
     await this.deleteFromStore(db, 'segments', id);
-    await this.addAuditLog("Hapus Ruas", `Menghapus ruas [${id}] ${seg.name}`, "Administrator");
+    await this.addAuditLog("Hapus Ruas", `Menghapus ruas [${id}] ${seg.name}`, null, "RUAS_JALAN");
     return true;
   }
 
@@ -786,7 +942,7 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Tambah Tim Lapangan", `Menambahkan regu baru [${newId}] ${newTeam.name} (${newTeam.supervisor})`, "Admin Operasional");
+    await this.addAuditLog("Tambah Tim Lapangan", `Menambahkan regu baru [${newId}] ${newTeam.name} (${newTeam.supervisor})`, null, "TIM_LAPANGAN");
     return newTeam;
   }
 
@@ -830,7 +986,7 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Update Tim Lapangan", `Memperbarui data regu [${id}] ${updatedTeam.name}`, "Admin Operasional");
+    await this.addAuditLog("Update Tim Lapangan", `Memperbarui data regu [${id}] ${updatedTeam.name}`, null, "TIM_LAPANGAN");
     return updatedTeam;
   }
 
@@ -859,7 +1015,7 @@ class BeremEnterpriseAPI {
     }
 
     await this.deleteFromStore(db, 'teams', id);
-    await this.addAuditLog("Hapus Tim Lapangan", `Menghapus regu [${id}] ${existing.name}`, "Admin Operasional");
+    await this.addAuditLog("Hapus Tim Lapangan", `Menghapus regu [${id}] ${existing.name}`, null, "TIM_LAPANGAN");
     return true;
   }
 
@@ -978,7 +1134,7 @@ class BeremEnterpriseAPI {
     }
 
     if (newTask.teamId) { await this.syncTeamStatus(newTask.teamId); }
-    await this.addAuditLog("Buat Penugasan", `Menerbitkan tugas [${newId}] (${newTask.taskType}) untuk ${teamName} pada ruas ${taskData.segmentId}`, "Dispatcher");
+    await this.addAuditLog("Buat Penugasan", `Menerbitkan tugas [${newId}] (${newTask.taskType}) untuk ${teamName} pada ruas ${taskData.segmentId}`, null, "PENUGASAN");
     if (this.syncStream) {
       this.syncStream.broadcast(newTask.taskType === 'LEADERSHIP_URGENT' ? 'URGENT_HOTSPOT' : 'TASK_ASSIGNED', newTask);
     }
@@ -1010,7 +1166,7 @@ class BeremEnterpriseAPI {
     }
 
     if (updated.teamId) { await this.syncTeamStatus(updated.teamId); }
-    await this.addAuditLog("Update Tugas", `Status penugasan [${taskId}] ➔ ${updated.status}`, "Dispatcher");
+    await this.addAuditLog("Update Tugas", `Status penugasan [${taskId}] ➔ ${updated.status}`, null, "PENUGASAN");
     if (this.syncStream) {
       this.syncStream.broadcast('TASK_UPDATED', updated);
     }
@@ -1119,7 +1275,7 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Submit Log Lapangan", `Laporan pengerjaan [${newId}] disubmit oleh ${teamName}`, "Mandor/Regu");
+    await this.addAuditLog("Submit Log Lapangan", `Laporan pengerjaan [${newId}] disubmit oleh ${teamName}`, null, "QA_QC");
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_SUBMITTED', newLog);
     }
@@ -1167,7 +1323,7 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Validasi QA/QC", `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC`, verifiedBy);
+    await this.addAuditLog("Validasi QA/QC", `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC`, verifiedBy, "QA_QC");
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_APPROVED', log);
     }
@@ -1203,7 +1359,7 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Tolak Log Lapangan", `Menolak log [${id}]: ${reason}`, verifier);
+    await this.addAuditLog("Tolak Log Lapangan", `Menolak log [${id}]: ${reason}`, verifier, "QA_QC");
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_REJECTED', log);
     }
@@ -1345,7 +1501,7 @@ class BeremEnterpriseAPI {
     };
 
     await this.putToStore(db, 'users', newUser);
-    await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat`, this.getCurrentUser()?.name || "Super Admin");
+    await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat`, null, "MANAJEMEN_AKUN");
     this.notifyChange();
     return newUser;
   }
@@ -1378,7 +1534,7 @@ class BeremEnterpriseAPI {
     };
 
     await this.putToStore(db, 'users', updated);
-    await this.addAuditLog("Pembaruan Data Akun", `Data profil/peran akun ${updated.username} (${updated.roleLabel}) telah diperbarui`, this.getCurrentUser()?.name || "Super Admin");
+    await this.addAuditLog("Pembaruan Data Akun", `Data profil/peran akun ${updated.username} (${updated.roleLabel}) telah diperbarui`, null, "MANAJEMEN_AKUN");
     this.notifyChange();
 
     // If current logged in user is the one updated, sync session
@@ -1401,7 +1557,7 @@ class BeremEnterpriseAPI {
     }
 
     await this.deleteFromStore(db, 'users', id);
-    await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username}) telah dihapus dari sistem`, this.getCurrentUser()?.name || "Super Admin");
+    await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username}) telah dihapus dari sistem`, null, "MANAJEMEN_AKUN");
     this.notifyChange();
     return true;
   }

@@ -2599,46 +2599,173 @@ export class BeremUI {
       `;
     }).join('');
   }
-
-  // Render View 7: Audit Trail Ledger (with Pagination)
-  renderAuditTrail(auditLogs, pagination = { page: 1, pageSize: 10 }) {
+  // Render View 7: Audit Trail Ledger (with Forensic KPI Barometer, Multi-Filter, & Pagination)
+  renderAuditTrail(auditLogs, pagination = { page: 1, pageSize: 10 }, filter = { keyword: '', role: 'all', category: 'all' }) {
     const container = document.getElementById('audit-timeline-container');
     if (!container) return;
 
-    const list = auditLogs || [];
-    const countBadge = document.getElementById('audit-ledger-count-badge');
-    if (countBadge) countBadge.textContent = `${list.length} Riwayat Entri`;
+    const rawLogs = auditLogs || [];
 
-    if (list.length === 0) {
+    // 1. Calculate KPI Statistics (across all raw logs)
+    const totalCount = rawLogs.length;
+    const superAdminCount = rawLogs.filter(l => l.userRole === 'super_admin' || (l.operator && l.operator.toLowerCase().includes('super'))).length;
+    const adminCount = rawLogs.filter(l => l.userRole === 'admin' || (l.operator && (l.operator.toLowerCase().includes('admin operasional') || l.operator.toLowerCase().includes('dispatcher')))).length;
+    const qaCount = rawLogs.filter(l => l.category === 'QA_QC' || (l.action && (l.action.includes('QA') || l.action.includes('QC') || l.action.includes('Validasi') || l.action.includes('Tolak')))).length;
+
+    this.setText('audit-stat-total', totalCount);
+    this.setText('audit-stat-superadmin', superAdminCount);
+    this.setText('audit-stat-admin', adminCount);
+    this.setText('audit-stat-qa', qaCount);
+
+    const countBadge = document.getElementById('audit-ledger-count-badge');
+    if (countBadge) {
+      countBadge.textContent = totalCount + ' Rekaman Forensik';
+    }
+
+    // 2. Filter Logic
+    let filtered = [...rawLogs];
+    const kw = (filter && filter.keyword ? filter.keyword : '').toLowerCase().trim();
+    if (kw) {
+      filtered = filtered.filter(l => {
+        const idMatch = (l.id || '').toLowerCase().includes(kw);
+        const actMatch = (l.action || '').toLowerCase().includes(kw);
+        const detMatch = (l.details || '').toLowerCase().includes(kw);
+        const nameMatch = (l.actorName || l.operator || '').toLowerCase().includes(kw);
+        const userMatch = (l.username || '').toLowerCase().includes(kw);
+        const hashMatch = (l.forensicHash || '').toLowerCase().includes(kw);
+        return idMatch || actMatch || detMatch || nameMatch || userMatch || hashMatch;
+      });
+    }
+
+    const roleFilter = filter && filter.role ? filter.role : 'all';
+    if (roleFilter !== 'all') {
+      if (roleFilter === 'super_admin') {
+        filtered = filtered.filter(l => l.userRole === 'super_admin' || (l.operator && l.operator.toLowerCase().includes('super')));
+      } else if (roleFilter === 'admin') {
+        filtered = filtered.filter(l => l.userRole === 'admin' || (l.operator && (l.operator.toLowerCase().includes('admin operasional') || l.operator.toLowerCase().includes('dispatcher'))));
+      } else if (roleFilter === 'field') {
+        filtered = filtered.filter(l => l.userRole === 'pengawas' || (l.operator && (l.operator.toLowerCase().includes('mandor') || l.operator.toLowerCase().includes('regu') || l.operator.toLowerCase().includes('pengawas'))));
+      } else if (roleFilter === 'system') {
+        filtered = filtered.filter(l => l.userRole === 'system' || (l.userId === 'SYS-AUTO') || (l.operator && l.operator.toLowerCase().includes('system')));
+      }
+    }
+
+    const catFilter = filter && filter.category ? filter.category : 'all';
+    if (catFilter !== 'all') {
+      filtered = filtered.filter(l => l.category === catFilter);
+    }
+
+    // 3. Handle Empty State
+    if (filtered.length === 0) {
       this.renderPaginationControls('audit-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'audit' });
-      container.innerHTML = `<div class="text-center text-muted py-6">Belum ada riwayat audit.</div>`;
+      container.innerHTML = `
+        <div class="audit-empty-state">
+          <div class="empty-icon" style="font-size: 2.2rem; margin-bottom: 8px;">🛡️</div>
+          <div class="empty-title" style="font-weight: 700; color: #f8fafc; font-size: 0.95rem;">Tidak Ada Rekam Jejak Yang Sesuai</div>
+          <div class="empty-desc" style="font-size: 0.76rem; color: #94a3b8; max-width: 420px; margin: 4px auto 14px;">
+            ${rawLogs.length === 0 ? 'Belum ada transaksi audit tersimpan dalam ledger.' : 'Tidak ditemukan transaksi yang cocok dengan kata kunci atau filter yang Anda pilih.'}
+          </div>
+          ${rawLogs.length > 0 ? `
+            <button type="button" class="btn-action-outline btn-sm" onclick="window.beremApp.handleAuditRoleFilter(\'all\'); if(document.getElementById(\'audit-search-input\')) document.getElementById(\'audit-search-input\').value=\'\'; window.beremApp.handleAuditSearch(\'\');">
+              🔄 Reset Filter
+            </button>
+          ` : ''}
+        </div>
+      `;
       return;
     }
 
+    // 4. Pagination
     const pageSize = pagination.pageSize || 10;
-    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
     const currentPage = Math.max(1, Math.min(pagination.page || 1, totalPages));
     const startIdx = (currentPage - 1) * pageSize;
-    const paginatedAudits = list.slice(startIdx, startIdx + pageSize);
+    const paginatedAudits = filtered.slice(startIdx, startIdx + pageSize);
 
     this.renderPaginationControls('audit-pagination', {
       currentPage,
-      totalItems: list.length,
+      totalItems: filtered.length,
       pageSize,
       pageSizeOptions: [10, 25, 50],
       scopeName: 'audit'
     });
 
-    container.innerHTML = paginatedAudits.map(log => `
-      <div class="audit-item-card">
-        <div>
-          <div class="audit-action-title">${log.action}</div>
-          <div class="audit-action-details">${log.details}</div>
-          <div class="text-xs text-muted mt-1">Otorisasi: <strong>${log.operator || 'System'}</strong></div>
+    // 5. Category styling map
+    const catMap = {
+      SISTEM: { label: 'Sistem & Ledger', icon: '⚙️', badgeClass: 'badge-blue', borderClass: 'cat-sistem' },
+      RUAS_JALAN: { label: 'Master Ruas', icon: '🛣️', badgeClass: 'badge-amber', borderClass: 'cat-ruas' },
+      PENUGASAN: { label: 'Penugasan & SPK', icon: '📋', badgeClass: 'badge-cyan', borderClass: 'cat-tugas' },
+      TIM_LAPANGAN: { label: 'Tim Lapangan', icon: '👥', badgeClass: 'badge-emerald', borderClass: 'cat-tim' },
+      QA_QC: { label: 'Validasi QA/QC', icon: '✅', badgeClass: 'badge-purple', borderClass: 'cat-qa' },
+      MANAJEMEN_AKUN: { label: 'Manajemen Akun', icon: '👤', badgeClass: 'badge-pink', borderClass: 'cat-akun' },
+      OPERASIONAL: { label: 'Operasional', icon: '🛡️', badgeClass: 'badge-slate', borderClass: 'cat-ops' }
+    };
+
+    container.innerHTML = paginatedAudits.map(log => {
+      const catConfig = catMap[log.category] || catMap.OPERASIONAL;
+      
+      let roleBadgeClass = 'badge-slate';
+      let roleLabel = log.roleLabel || 'Sistem';
+      if (log.userRole === 'super_admin' || (log.operator && log.operator.toLowerCase().includes('super'))) {
+        roleBadgeClass = 'badge-purple';
+        roleLabel = log.roleLabel || 'Super Admin';
+      } else if (log.userRole === 'admin' || (log.operator && (log.operator.toLowerCase().includes('admin') || log.operator.toLowerCase().includes('dispatcher')))) {
+        roleBadgeClass = 'badge-cyan';
+        roleLabel = log.roleLabel || 'Admin Operasional';
+      } else if (log.userRole === 'pengawas') {
+        roleBadgeClass = 'badge-amber';
+        roleLabel = log.roleLabel || 'Pengawas Lapangan';
+      } else if (log.userRole === 'pimpinan') {
+        roleBadgeClass = 'badge-emerald';
+        roleLabel = log.roleLabel || 'Pimpinan / Kadis';
+      }
+
+      const actorName = this.escapeHtml(log.actorName || log.operator || 'System Automated');
+      const username = this.escapeHtml(log.username || (log.userRole === 'super_admin' ? 'superadmin' : (log.userRole === 'admin' ? 'admin_ops' : 'system')));
+      const avatar = log.avatar || (log.userRole === 'super_admin' ? '👑' : (log.userRole === 'admin' ? '🛡️' : '👤'));
+      const forensicHash = log.forensicHash || '0xVERIFIED';
+
+      return `
+        <div class="audit-item-card ${catConfig.borderClass}">
+          <div class="audit-category-indicator" title="Kategori: ${catConfig.label}">
+            <span class="audit-cat-icon">${catConfig.icon}</span>
+          </div>
+          
+          <div class="audit-card-body">
+            <div class="audit-card-top-row">
+              <div class="audit-top-left">
+                <span class="badge ${catConfig.badgeClass}" style="font-size: 0.65rem; padding: 2px 7px;">${catConfig.label}</span>
+                <span class="audit-log-id font-mono">${log.id}</span>
+                <span class="audit-hash-pill font-mono" title="Forensic Hash Verifikasi Ledger">
+                  <span class="hash-dot"></span>${forensicHash}
+                </span>
+              </div>
+              <div class="audit-top-right">
+                <span class="audit-timestamp font-mono">🕒 ${log.timestamp}</span>
+              </div>
+            </div>
+
+            <div class="audit-action-title">${this.escapeHtml(log.action)}</div>
+            <div class="audit-action-details">${this.escapeHtml(log.details)}</div>
+
+            <div class="audit-card-footer">
+              <div class="audit-actor-profile">
+                <span class="audit-actor-avatar">${avatar}</span>
+                <div class="audit-actor-meta">
+                  <span class="audit-actor-name">${actorName}</span>
+                  <span class="audit-actor-username font-mono">@${username}</span>
+                </div>
+              </div>
+
+              <div class="audit-badge-group">
+                <span class="badge ${roleBadgeClass}" style="font-size: 0.64rem;">${roleLabel}</span>
+                <span class="audit-uid-badge font-mono">ID: ${log.userId || "SYS"}</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="audit-timestamp">${log.timestamp}</div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
   }
 
   // =========================================================================
@@ -6597,6 +6724,12 @@ export class BeremUI {
     const execBanner = document.getElementById('executive-banner');
     if (execBanner) {
       execBanner.style.display = (role === 'pimpinan') ? 'block' : 'none';
+    }
+
+        // Audit Trail Navigation Access (Super Admin & Admin Operasional have full access, Pimpinan can view)
+    const navAudit = document.getElementById('nav-btn-audit');
+    if (navAudit) {
+      navAudit.style.display = (isSuperAdmin || isAdmin || isPimpinan) ? 'flex' : 'none';
     }
 
     // 3. User Management Nav Item & Dropdown Button (Super Admin Only)

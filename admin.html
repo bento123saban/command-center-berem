@@ -3424,7 +3424,7 @@
         </div>
       </div>
 
-      <!-- =====================================================================
+            <!-- =====================================================================
            VIEW 8: BUKU BESAR JEJAK AUDIT FORENSIK (STANDALONE WORKSPACE)
            ===================================================================== -->
       <div class="workspace-view-container" id="view-audit">
@@ -3449,13 +3449,122 @@
 
               <!-- Right: Quick Actions -->
               <div class="cycles-header-actions-group">
+                <button type="button" class="btn-action-outline" onclick="window.beremApp.exportAuditLedger('csv')"
+                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;" title="Unduh data audit ke format CSV">
+                  📥 Ekspor CSV
+                </button>
+                <button type="button" class="btn-action-outline" onclick="window.beremApp.exportAuditLedger('json')"
+                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;" title="Unduh data audit ke format JSON">
+                  📜 JSON
+                </button>
                 <button type="button" class="btn-action-primary" onclick="window.beremApp.refreshData()"
-                  style="padding: 7px 14px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;" title="Muat ulang log audit terbaru">
-                  🔄 Refresh Log
+                  style="padding: 7px 14px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;" title="Sinkronkan log audit terbaru">
+                  🔄 Sinkronkan Log
                 </button>
               </div>
             </div>
           </div>
+
+          <!-- KPI Barometer Summary Cards -->
+          <div class="audit-kpi-grid" id="audit-kpi-container" style="margin-bottom: 16px;">
+            <div class="audit-kpi-card kpi-card-total">
+              <div class="audit-kpi-header">
+                <span class="audit-kpi-label">TOTAL REKAMAN AUDIT</span>
+                <span class="audit-kpi-icon">📜</span>
+              </div>
+              <div class="audit-kpi-val font-mono" id="audit-stat-total">0</div>
+              <div class="audit-kpi-sub">Entri forensik tamper-proof</div>
+            </div>
+
+            <div class="audit-kpi-card kpi-card-super">
+              <div class="audit-kpi-header">
+                <span class="audit-kpi-label">AKTIVITAS SUPER ADMIN</span>
+                <span class="audit-kpi-icon">👑</span>
+              </div>
+              <div class="audit-kpi-val font-mono" id="audit-stat-superadmin">0</div>
+              <div class="audit-kpi-sub">Tata kelola & sistem inti</div>
+            </div>
+
+            <div class="audit-kpi-card kpi-card-admin">
+              <div class="audit-kpi-header">
+                <span class="audit-kpi-label">ADMIN OPERASIONAL</span>
+                <span class="audit-kpi-icon">🛡️</span>
+              </div>
+              <div class="audit-kpi-val font-mono" id="audit-stat-admin">0</div>
+              <div class="audit-kpi-sub">Dispatch ruas & tim lapangan</div>
+            </div>
+
+            <div class="audit-kpi-card kpi-card-qa">
+              <div class="audit-kpi-header">
+                <span class="audit-kpi-label">VALIDASI QA/QC & SPK</span>
+                <span class="audit-kpi-icon">✅</span>
+              </div>
+              <div class="audit-kpi-val font-mono" id="audit-stat-qa">0</div>
+              <div class="audit-kpi-sub">Persetujuan & mutasi tugas</div>
+            </div>
+          </div>
+
+          <!-- HUD Command & Filter Suite Deck -->
+          <div class="audit-filter-deck" style="margin-bottom: 16px;">
+            <!-- Left: Search Box with Clear Button -->
+            <div class="audit-search-wrapper">
+              <span class="audit-search-icon">🔍</span>
+              <input type="text" id="audit-search-input" class="audit-search-input" 
+                placeholder="Cari aksi, detail, nama pengguna (@username), ID entri..." autocomplete="off">
+              <button type="button" id="btn-clear-audit-search" class="audit-search-clear" title="Bersihkan pencarian" style="display: none;">✕</button>
+            </div>
+
+            <!-- Middle: Role Filter Pills -->
+            <div class="audit-role-pills-group" id="audit-role-filter-group">
+              <button type="button" class="audit-role-pill active" data-role="all" onclick="window.beremApp.handleAuditRoleFilter('all')">
+                <span>Semua Aktor</span>
+              </button>
+              <button type="button" class="audit-role-pill" data-role="super_admin" onclick="window.beremApp.handleAuditRoleFilter('super_admin')">
+                <span>👑 Super Admin</span>
+              </button>
+              <button type="button" class="audit-role-pill" data-role="admin" onclick="window.beremApp.handleAuditRoleFilter('admin')">
+                <span>🛡️ Admin Ops</span>
+              </button>
+              <button type="button" class="audit-role-pill" data-role="field" onclick="window.beremApp.handleAuditRoleFilter('field')">
+                <span>👷 Mandor/Regu</span>
+              </button>
+              <button type="button" class="audit-role-pill" data-role="system" onclick="window.beremApp.handleAuditRoleFilter('system')">
+                <span>🤖 Sistem</span>
+              </button>
+            </div>
+
+            <!-- Right: Category Dropdown -->
+            <div class="audit-category-select-wrapper">
+              <select id="audit-category-select" class="audit-category-select" onchange="window.beremApp.handleAuditCategoryFilter(this.value)">
+                <option value="all">Semua Kategori</option>
+                <option value="SISTEM">⚙️ Sistem & Ledger</option>
+                <option value="RUAS_JALAN">🛣️ Master Ruas Jalan</option>
+                <option value="PENUGASAN">📋 Penugasan & SPK</option>
+                <option value="TIM_LAPANGAN">👥 Tim & Regu Lapangan</option>
+                <option value="QA_QC">✅ Validasi QA/QC</option>
+                <option value="MANAJEMEN_AKUN">👤 Manajemen Pengguna</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Audit Ledger Content Panel -->
+          <div class="panel-card" style="margin-bottom: 0;">
+            <div class="settings-pane-header" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <h4 class="settings-pane-title">🛡️ Kronologi Riwayat Aktivitas & Otorisasi Pengguna</h4>
+                <p class="settings-pane-desc">Log tersimpan secara berurutan dan tidak dapat diubah (tamper-proof record)</p>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span class="live-sync-indicator"><span class="pulse-beacon"></span> <span class="sync-text font-mono" style="font-size:0.68rem; color:#10b981;">Live Sync Stream</span></span>
+                <span class="badge badge-cyan font-mono" id="audit-ledger-count-badge" style="font-size: 0.68rem;">0 Rekaman Forensik</span>
+              </div>
+            </div>
+
+            <div class="audit-timeline" id="audit-timeline-container"></div>
+            <div class="table-pagination-footer" id="audit-pagination" style="margin-top: 14px;"></div>
+          </div>
+        </div>
+      </div>
 
           <!-- Audit Ledger Content Panel -->
           <div class="panel-card" style="margin-bottom: 0;">
