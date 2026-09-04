@@ -155,7 +155,12 @@ export class BeremSyncStream {
 
   // 4. Handle Incoming Event (From SSE or BroadcastChannel)
   handleIncomingEvent(type, payload, source = 'local') {
-    console.log(`[SyncStream] 📥 Event Received [${type}] from ${source}:`, payload);
+    const isDebug = typeof window !== 'undefined' && !!window.__BEREM_DEBUG__;
+    if (isDebug) {
+      console.log(`[SyncStream] 📥 Event Received [${type}] from ${source}:`, payload);
+    } else {
+      console.log(`[SyncStream] 📥 Event Received [${type}] from ${source}`);
+    }
 
     // Trigger internal callbacks
     if (this.onEventReceived) {
