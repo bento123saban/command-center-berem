@@ -2639,6 +2639,127 @@ class BeremEnterpriseApp {
       this.ui.showToast(`Gagal menghapus regu: ${err.message}`, 'error');
     }
   }
+
+  // =========================================================================
+  // USER MANAGEMENT (RBAC) ACTIONS
+  // =========================================================================
+
+  openUserModal(userId = null) {
+    if (this.currentUser && this.currentUser.role !== 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Hanya Super Admin yang dapat mengelola akun', 'error');
+      return;
+    }
+    this.ui.openUserModal(userId);
+  }
+
+  closeUserModal() {
+    this.ui.closeUserModal();
+  }
+
+  updateRoleCardSelection(role) {
+    this.ui.updateRoleCardSelection(role);
+  }
+
+  async saveUserForm(event) {
+    event.preventDefault();
+    if (this.currentUser && this.currentUser.role !== 'super_admin') return;
+
+    try {
+      const id = document.getElementById('user-id-input')?.value;
+      const role = document.querySelector('input[name="user-role-select"]:checked')?.value || 'pengawas';
+      
+      const userData = {
+        name: document.getElementById('user-name-input').value.trim(),
+        username: document.getElementById('user-username-input').value.trim(),
+        email: document.getElementById('user-email-input').value.trim(),
+        phone: document.getElementById('user-phone-input').value.trim(),
+        department: document.getElementById('user-department-input').value.trim(),
+        role: role,
+        password: document.getElementById('user-password-input')?.value || 'berem2026'
+      };
+
+      if (!userData.name || !userData.username) {
+        this.ui.showToast('Nama Lengkap dan Username wajib diisi', 'warning');
+        return;
+      }
+
+      if (id) {
+        await api.updateUser(id, userData);
+        this.ui.showToast(`Akun ${userData.username} berhasil diperbarui`, 'success');
+      } else {
+        await api.createUser(userData);
+        this.ui.showToast(`Akun ${userData.username} berhasil didaftarkan`, 'success');
+      }
+
+      this.closeUserModal();
+      await this.refreshData(); // Refresh UI tables
+    } catch (err) {
+      console.error("Gagal menyimpan data pengguna:", err);
+      this.ui.showToast(`Gagal menyimpan pengguna: ${err.message}`, 'error');
+    }
+  }
+
+  async deleteUserPrompt(userId) {
+    if (this.currentUser && this.currentUser.role !== 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Hanya Super Admin yang dapat menghapus akun', 'error');
+      return;
+    }
+    const user = this.activeUsers.find(u => u.id === userId);
+    if (!user) return;
+    
+    if (user.role === 'super_admin') {
+      this.ui.showToast('Tidak dapat menghapus akun Super Admin utama!', 'error');
+      return;
+    }
+
+    if (confirm(`AWAS: Apakah Anda yakin ingin menghapus akun ${user.name} (${user.username}) secara permanen?`)) {
+      try {
+        await api.deleteUser(userId);
+        this.ui.showToast(`Akun ${user.username} berhasil dihapus`, 'success');
+        await this.refreshData();
+      } catch (err) {
+        console.error("Gagal menghapus pengguna:", err);
+        this.ui.showToast(`Gagal menghapus pengguna: ${err.message}`, 'error');
+      }
+    }
+  }
+
+  async resetUserPasswordPrompt(userId) {
+    if (this.currentUser && this.currentUser.role !== 'super_admin') return;
+    const user = this.activeUsers.find(u => u.id === userId);
+    if (!user) return;
+
+    if (confirm(`Reset password akun ${user.username} menjadi default (password123)?`)) {
+      try {
+        await api.resetUserPassword(userId, 'password123');
+        this.ui.showToast(`Password ${user.username} berhasil di-reset`, 'success');
+      } catch (err) {
+        console.error("Gagal reset password:", err);
+        this.ui.showToast(`Gagal reset password: ${err.message}`, 'error');
+      }
+    }
+  }
+
+  setUsersRolePreset(role) {
+    this.usersFilter.role = role;
+    this.usersFilter.keyword = '';
+    const searchInput = document.getElementById('search-users-input');
+    if (searchInput) searchInput.value = '';
+    
+    // Update pills UI
+    ['all', 'super_admin', 'admin', 'pengawas', 'pimpinan'].forEach(r => {
+      const el = document.getElementById(`preset-user-${r}`);
+      if (el) el.classList.toggle('active', r === role);
+    });
+
+    this.pagination.users.page = 1;
+    this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+  }
+
+  resetUsersFilters() {
+    this.setUsersRolePreset('all');
+  }
+
 }
 
 document.addEventListener('DOMContentLoaded', () => {
