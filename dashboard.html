@@ -888,84 +888,70 @@
             <span class="health-sub">Live GIS Polling Active</span>
           </div>
         </div>
-      </div>
-    </aside>
 
-    <!-- MAIN CONTENT VIEWPORT -->
-    <div class="enterprise-main">
-
-      <!-- TOP ENTERPRISE HUD NAV BAR -->
-      <header class="enterprise-top-nav">
-        <!-- Left Section: Dynamic Navigation Title / Breadcrumb -->
-        <div class="top-nav-left">
-          <div class="view-breadcrumb">
-            <div class="breadcrumb-badge">
-              <span class="breadcrumb-icon" id="breadcrumb-icon">🌐</span>
-              <span class="breadcrumb-root">COMMAND CENTER</span>
-            </div>
-            <span class="breadcrumb-separator">/</span>
-            <span class="breadcrumb-current" id="breadcrumb-current-view">LIVE WEB GIS MAP</span>
-          </div>
-        </div>
-
-        <!-- Right Section: Telemetry, Clock & Settings -->
-        <div class="top-nav-right">
-          <!-- Telemetry & System Clock Hub -->
-          <div class="nav-telemetry-hub">
+        <!-- Sidebar User & Live Telemetry Section (Replaces Top Header) -->
+        <div class="sidebar-user-box" style="position: relative;">
+          <div class="sidebar-telemetry-row">
             <div class="live-status-pill" id="sync-indicator" title="Koneksi Sistem Normal (Live Real-Time Stream)">
               <span class="status-dot"></span>
               <span class="status-text">LIVE SYNC</span>
             </div>
-
             <div class="live-clock-badge" id="live-clock" title="Waktu Operasional Real-Time">
               --:--:-- WIB
             </div>
+          </div>
 
-                        <!-- Enterprise Settings Button -->
-            <button type="button" class="btn-top-settings" id="btn-open-settings"
-              title="Buka Pengaturan Sistem Enterprise & Siklus Degradasi">
-              <span class="settings-icon">⚙️</span>
-              <span class="settings-text">Pengaturan</span>
+          <!-- User Profile Trigger Pill in Sidebar -->
+          <div class="user-profile-header-wrap" style="position: relative; width: 100%;">
+            <button type="button" class="sidebar-user-pill" id="btn-user-profile-toggle" onclick="window.beremApp.toggleUserDropdown()" title="Menu Akun & Profil">
+              <span class="user-pill-avatar" id="header-user-avatar">👑</span>
+              <div class="user-pill-info" style="flex: 1; min-width: 0;">
+                <span class="user-pill-name" id="header-user-name">Super Admin</span>
+                <span class="user-pill-role badge-role-super_admin" id="header-user-role">Super Admin</span>
+              </div>
+              <span class="user-pill-caret">▲</span>
             </button>
 
-            <!-- User Profile & RBAC Dropdown Pill -->
-            <div class="user-profile-header-wrap" style="position: relative;">
-              <button type="button" class="btn-user-profile-pill" id="btn-user-profile-toggle" onclick="window.beremApp.toggleUserDropdown()">
-                <span class="user-pill-avatar" id="header-user-avatar">👑</span>
-                <div class="user-pill-info">
-                  <span class="user-pill-name" id="header-user-name">Super Admin</span>
-                  <span class="user-pill-role badge-role-super_admin" id="header-user-role">Super Admin</span>
+            <!-- User Profile Dropdown Menu in Sidebar -->
+            <div class="user-profile-dropdown-menu" id="user-profile-dropdown" style="display: none;">
+              <div class="user-dropdown-header">
+                <div class="user-dropdown-avatar" id="dropdown-user-avatar">👑</div>
+                <div class="user-dropdown-details">
+                  <div class="user-dropdown-fullname" id="dropdown-user-fullname">Super Administrator</div>
+                  <div class="user-dropdown-email" id="dropdown-user-email">superadmin@berem.ambon.go.id</div>
+                  <span class="user-dropdown-badge badge-role-super_admin" id="dropdown-user-rolebadge">Super Admin</span>
                 </div>
-                <span class="user-pill-caret">▼</span>
-              </button>
+              </div>
 
-              <!-- User Profile Dropdown Menu -->
-              <div class="user-profile-dropdown-menu" id="user-profile-dropdown" style="display: none;">
-                <div class="user-dropdown-header">
-                  <div class="user-dropdown-avatar" id="dropdown-user-avatar">👑</div>
-                  <div class="user-dropdown-details">
-                    <div class="user-dropdown-fullname" id="dropdown-user-fullname">Super Administrator</div>
-                    <div class="user-dropdown-email" id="dropdown-user-email">superadmin@berem.ambon.go.id</div>
-                    <span class="user-dropdown-badge badge-role-super_admin" id="dropdown-user-rolebadge">Super Admin</span>
-                  </div>
-                </div>
+              <div class="user-dropdown-divider"></div>
 
-                <div class="user-dropdown-divider"></div>
-
-                <!-- Actions -->
-                <div class="user-dropdown-actions">
-                  <button type="button" class="btn-dropdown-action" id="btn-dropdown-manage-users" onclick="window.beremApp.switchView('users'); window.beremApp.toggleUserDropdown(false);">
-                    <span>👤</span> Kelola Akun & Hak Akses
-                  </button>
-                  <button type="button" class="btn-dropdown-action text-red" onclick="window.beremApp.logout()">
-                    <span>🚪</span> Keluar Sistem (Logout)
-                  </button>
-                </div>
+              <!-- Actions -->
+              <div class="user-dropdown-actions">
+                <button type="button" class="btn-dropdown-action" id="btn-dropdown-manage-users" onclick="window.beremApp.switchView('users'); window.beremApp.toggleUserDropdown(false);">
+                  <span>👤</span> Kelola Akun & Hak Akses
+                </button>
+                <button type="button" class="btn-dropdown-action" onclick="window.beremApp.switchView('settings'); window.beremApp.toggleUserDropdown(false);">
+                  <span>⚙️</span> Pengaturan Sistem
+                </button>
+                <button type="button" class="btn-dropdown-action text-red" onclick="window.beremApp.logout()">
+                  <span>🚪</span> Keluar Sistem (Logout)
+                </button>
               </div>
             </div>
           </div>
         </div>
-            </header>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT VIEWPORT (Full Height, No Top Header) -->
+    <div class="enterprise-main">
+
+      <!-- Hidden compatibility anchors for JS element references -->
+      <div style="display: none !important;" aria-hidden="true">
+        <span id="breadcrumb-icon">🌐</span>
+        <span id="breadcrumb-current-view">LIVE WEB GIS MAP</span>
+        <button type="button" id="btn-open-settings" onclick="window.beremApp.switchView('settings')"></button>
+      </div>
 
       <!-- Executive Mode Read-Only Banner -->
       <div class="executive-mode-banner" id="executive-banner" style="display: none;">

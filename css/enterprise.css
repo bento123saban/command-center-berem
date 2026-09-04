@@ -239,6 +239,88 @@
   display: none;
 }
 
+/* Sidebar User & Telemetry Widget */
+.sidebar-user-box {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-telemetry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sidebar-telemetry-row .live-status-pill {
+  flex: 1;
+  justify-content: center;
+  font-size: 0.65rem;
+  padding: 3px 6px;
+}
+
+.sidebar-telemetry-row .live-clock-badge {
+  font-size: 0.65rem;
+  padding: 3px 8px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 6px;
+  color: var(--accent-cyan);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.sidebar-user-pill {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.sidebar-user-pill:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(56, 189, 248, 0.6);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+}
+
+.enterprise-sidebar.collapsed .sidebar-user-box .sidebar-telemetry-row,
+.enterprise-sidebar.collapsed .sidebar-user-box .user-pill-info,
+.enterprise-sidebar.collapsed .sidebar-user-box .user-pill-caret {
+  display: none !important;
+}
+
+.enterprise-sidebar.collapsed .sidebar-user-pill {
+  padding: 6px;
+  justify-content: center;
+}
+
+/* User Profile Dropdown Menu in Sidebar */
+.sidebar-user-box .user-profile-dropdown-menu {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 10px;
+  right: auto;
+  top: auto;
+  width: 280px;
+  z-index: 1200;
+}
+
+.enterprise-sidebar.collapsed .sidebar-user-box .user-profile-dropdown-menu {
+  left: 70px;
+  bottom: 10px;
+}
+
 /* ==========================================================================
    ENTERPRISE MAIN CONTENT VIEWPORT
    ========================================================================== */
@@ -251,21 +333,15 @@
   position: relative;
 }
 
-/* Top Navigation Bar / HUD */
+/* Top Navigation Bar / HUD - HIDDEN to maximize vertical screen space */
 .enterprise-top-nav {
-  height: 62px;
-  min-height: 62px;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(10, 15, 29, 0.98) 100%);
-  backdrop-filter: blur(20px);
-  border-bottom: 1px solid rgba(56, 189, 248, 0.16);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  gap: 16px;
-  z-index: 1000;
-  position: relative;
+  display: none !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+  overflow: hidden !important;
 }
 
 /* Left Section: Breadcrumb & Region Identity */
@@ -557,7 +633,7 @@
   flex: 1;
   display: none !important;
   overflow: hidden;
-  height: calc(100vh - 64px);
+  height: 100vh;
   position: relative;
 }
 
@@ -1783,8 +1859,8 @@
    VIEW 3: SPATIAL DISPATCHER KANBAN BOARD (100% CONTAINER FIT & ZERO WINDOW SCROLL)
    ========================================================================== */
 #view-kanban.active {
-  height: calc(100vh - 64px);
-  max-height: calc(100vh - 64px);
+  height: 100vh;
+  max-height: 100vh;
   overflow: hidden;
   display: flex !important;
   flex-direction: column;
@@ -2284,16 +2360,24 @@
 
 .approval-enterprise-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
   gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 640px) {
+  .approval-enterprise-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ==========================================================================
    VIEW 4: CREW & FLEET MANAGEMENT HUB (#fleet-cards-container IS SCROLLABLE)
    ========================================================================== */
 #view-fleet.active {
-  height: calc(100vh - 64px);
-  max-height: calc(100vh - 64px);
+  height: 100vh;
+  max-height: 100vh;
   overflow: hidden;
   display: flex !important;
   flex-direction: column;
@@ -2415,10 +2499,11 @@
 #fleet-cards-container,
 .fleet-cards-grid {
   flex: 1;
+  width: 100%;
   min-height: 0;
   overflow-y: auto;
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)) !important;
   grid-auto-rows: max-content !important;
   gap: 16px;
   padding: 2px 4px 24px 2px;
@@ -2427,14 +2512,7 @@
   scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
 }
 
-@media (max-width: 1200px) {
-  #fleet-cards-container,
-  .fleet-cards-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-}
-
-@media (max-width: 768px) {
+@media (max-width: 640px) {
   #fleet-cards-container,
   .fleet-cards-grid {
     grid-template-columns: 1fr !important;
@@ -2793,7 +2871,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  height: calc(100vh - 60px);
+  height: 100vh;
 }
 
 .analytics-header-bar {
@@ -2975,7 +3053,7 @@
 .database-workspace {
   flex: 1;
   padding: 18px 24px;
-  height: calc(100vh - 62px);
+  height: 100vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -3222,7 +3300,7 @@
 .audit-workspace {
   flex: 1;
   padding: 18px 24px;
-  height: calc(100vh - 62px);
+  height: 100vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -5870,7 +5948,7 @@
   gap: 10px;
   flex: 1;
   min-height: 0;
-  height: calc(100vh - 64px);
+  height: 100vh;
   overflow: hidden;
   box-sizing: border-box;
 }
@@ -6467,7 +6545,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  height: calc(100vh - 62px);
+  height: 100vh;
   overflow-y: auto;
   overflow-x: hidden;
   scroll-behavior: smooth;
