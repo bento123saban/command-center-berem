@@ -6489,6 +6489,13 @@ export class BeremUI {
         if (formDepartment) formDepartment.value = user.department || '';
         if (formStatus) formStatus.checked = (user.status === 'active' || user.status === true);
 
+        const statusBadge = document.getElementById('adv-status-badge');
+        const headerIcon = document.getElementById('adv-modal-header-icon');
+        if (headerIcon) headerIcon.textContent = '✏️';
+        if (statusBadge && formStatus) {
+          statusBadge.textContent = formStatus.checked ? 'AKTIF' : 'NONAKTIF';
+          statusBadge.classList.toggle('inactive', !formStatus.checked);
+        }
         this.updateRoleCardSelection(user.role || 'pengawas');
         modal.style.display = 'flex';
         return;
@@ -6510,6 +6517,10 @@ export class BeremUI {
     if (formDepartment) formDepartment.value = 'Bidang Bina Marga & Preservasi';
     if (formStatus) formStatus.checked = true;
 
+    const statusBadge = document.getElementById('adv-status-badge');
+    const headerIcon = document.getElementById('adv-modal-header-icon');
+    if (headerIcon) headerIcon.textContent = '👤';
+    if (statusBadge) { statusBadge.textContent = 'AKTIF'; statusBadge.classList.remove('inactive'); }
     this.updateRoleCardSelection('pengawas');
     modal.style.display = 'flex';
   }

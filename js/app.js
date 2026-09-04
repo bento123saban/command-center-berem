@@ -2662,33 +2662,54 @@ class BeremEnterpriseApp {
 
   async saveUserForm(event) {
     event.preventDefault();
-    if (this.currentUser && this.currentUser.role !== 'super_admin') return;
+    if (this.currentUser && this.currentUser.role !== 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Hanya Super Admin yang dapat mengubah akun', 'error');
+      return;
+    }
 
     try {
-      const id = document.getElementById('user-id-input')?.value;
+      const id = (document.getElementById('user-form-id')?.value || document.getElementById('user-id-input')?.value || '').trim();
       const role = document.querySelector('input[name="user-role-select"]:checked')?.value || 'pengawas';
       
-      const userData = {
-        name: document.getElementById('user-name-input').value.trim(),
-        username: document.getElementById('user-username-input').value.trim(),
-        email: document.getElementById('user-email-input').value.trim(),
-        phone: document.getElementById('user-phone-input').value.trim(),
-        department: document.getElementById('user-department-input').value.trim(),
-        role: role,
-        password: document.getElementById('user-password-input')?.value || 'berem2026'
-      };
+      const name = (document.getElementById('user-form-name')?.value || document.getElementById('user-name-input')?.value || '').trim();
+      const username = (document.getElementById('user-form-username')?.value || document.getElementById('user-username-input')?.value || '').trim();
+      const email = (document.getElementById('user-form-email')?.value || document.getElementById('user-email-input')?.value || '').trim();
+      const phone = (document.getElementById('user-form-phone')?.value || document.getElementById('user-phone-input')?.value || '').trim();
+      const department = (document.getElementById('user-form-department')?.value || document.getElementById('user-department-input')?.value || '').trim();
+      const password = (document.getElementById('user-form-password')?.value || document.getElementById('user-password-input')?.value || '').trim();
+      const isStatusActive = document.getElementById('user-form-status') ? document.getElementById('user-form-status').checked : true;
 
-      if (!userData.name || !userData.username) {
-        this.ui.showToast('Nama Lengkap dan Username wajib diisi', 'warning');
+      if (!name || !username) {
+        this.ui.showToast('Nama Lengkap dan Username wajib diisi!', 'warning');
         return;
       }
 
+      const userData = {
+        name,
+        username,
+        email,
+        phone,
+        department,
+        role,
+        status: isStatusActive ? 'active' : 'inactive'
+      };
+
       if (id) {
+        // Only attach password if user filled it in
+        if (password) {
+          if (password.length < 6) {
+            this.ui.showToast('Password baru minimal 6 karakter!', 'warning');
+            return;
+          }
+          userData.password = password;
+        }
         await api.updateUser(id, userData);
-        this.ui.showToast(`Akun ${userData.username} berhasil diperbarui`, 'success');
+        this.ui.showToast(`Akun ${userData.username} berhasil diperbarui!`, 'success');
       } else {
+        // For new users, use provided password or system default
+        userData.password = password || 'berem2026';
         await api.createUser(userData);
-        this.ui.showToast(`Akun ${userData.username} berhasil didaftarkan`, 'success');
+        this.ui.showToast(`Akun ${userData.username} berhasil didaftarkan!`, 'success');
       }
 
       this.closeUserModal();

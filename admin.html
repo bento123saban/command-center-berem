@@ -82,172 +82,702 @@
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/enterprise.css?v=2.2">
-  <!-- Premium Modal UI Styles -->
-<style>
-  #modal-user-form .form-control-custom {
-    background: rgba(30, 41, 59, 0.5);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 12px;
-    padding: 12px 16px;
+  
+
+  <!-- Super Advance RBAC Modal Styles -->
+  <style>
+
+  /* ==========================================================================
+     SUPER ADVANCED ENTERPRISE MODAL: RBAC USER MANAGEMENT
+     ========================================================================== */
+  .modal-backdrop-custom {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    background: rgba(3, 7, 18, 0.82) !important;
+    backdrop-filter: blur(20px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+    z-index: 99999 !important;
+    display: none;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 2.5vh 2vw !important;
+    box-sizing: border-box !important;
+    animation: advFadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes advFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes advScaleUp {
+    from { opacity: 0; transform: scale(0.96) translateY(12px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+
+  /* Main Dialog Container - HEIGHT 90% MANDATORY */
+  .adv-user-modal-dialog {
+    height: 90% !important;
+    max-height: 90% !important;
+    width: 100% !important;
+    max-width: 920px !important;
+    margin: 0 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: linear-gradient(165deg, rgba(17, 24, 39, 0.95) 0%, rgba(15, 23, 42, 0.98) 50%, rgba(8, 14, 28, 0.99) 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.25) !important;
+    border-radius: 20px !important;
+    box-shadow: 
+      0 0 0 1px rgba(255, 255, 255, 0.06),
+      0 25px 65px -15px rgba(0, 0, 0, 0.9),
+      0 0 50px rgba(56, 189, 248, 0.12) !important;
+    overflow: hidden !important;
+    position: relative !important;
+    animation: advScaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  /* Ambient Radial Glow */
+  .adv-modal-ambient-glow {
+    position: absolute;
+    top: -120px;
+    right: -100px;
+    width: 320px;
+    height: 320px;
+    background: radial-gradient(circle, rgba(56, 189, 248, 0.15) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Header Section */
+  .adv-modal-header {
+    position: relative;
+    z-index: 1;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 20px 28px !important;
+    background: linear-gradient(90deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.92) 100%) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .adv-header-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .adv-header-avatar-badge {
+    position: relative;
+    width: 50px;
+    height: 50px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(15, 23, 42, 0.9));
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+  }
+
+  .adv-header-pulse {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    background: #38bdf8;
+    border-radius: 50%;
+    border: 2px solid #0f172a;
+    box-shadow: 0 0 8px #38bdf8;
+    animation: advPulse 2s infinite;
+  }
+
+  @keyframes advPulse {
+    0% { transform: scale(0.95); opacity: 0.8; }
+    50% { transform: scale(1.3); opacity: 1; }
+    100% { transform: scale(0.95); opacity: 0.8; }
+  }
+
+  .adv-header-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .adv-header-tag-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .adv-cyber-badge {
+    font-size: 0.65rem;
+    font-family: var(--font-mono, monospace);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: #38bdf8;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    padding: 2px 8px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .badge-dot {
+    width: 5px;
+    height: 5px;
+    background: #38bdf8;
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 0 6px #38bdf8;
+  }
+
+  .adv-version-badge {
+    font-size: 0.65rem;
+    color: #94a3b8;
+    font-family: var(--font-mono, monospace);
+  }
+
+  .adv-modal-title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: #f8fafc;
-    transition: all 0.3s ease;
   }
-  #modal-user-form .form-control-custom:focus {
-    background: rgba(30, 41, 59, 0.8);
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
-    outline: none;
+
+  .adv-modal-subtitle {
+    margin: 0;
+    font-size: 0.78rem;
+    color: #94a3b8;
   }
-  #modal-user-form .form-label-custom {
+
+  .adv-btn-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.04);
+    color: #94a3b8;
+    font-size: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .adv-btn-close:hover {
+    background: rgba(244, 63, 94, 0.15);
+    border-color: rgba(244, 63, 94, 0.4);
+    color: #f43f5e;
+    transform: rotate(90deg);
+  }
+
+  /* Main Form Wrapper */
+  .adv-user-form {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    flex: 1 !important;
+    overflow: hidden !important;
+  }
+
+  /* Scrollable Body */
+  .adv-modal-body {
+    flex: 1 !important;
+    overflow-y: auto !important;
+    padding: 24px 28px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 20px !important;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Custom Sleek Scrollbar */
+  .adv-modal-body::-webkit-scrollbar {
+    width: 6px;
+  }
+  .adv-modal-body::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.4);
+    border-radius: 8px;
+  }
+  .adv-modal-body::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.25);
+    border-radius: 8px;
+  }
+  .adv-modal-body::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.45);
+  }
+
+  /* Section Cards */
+  .adv-form-section-card {
+    background: rgba(30, 41, 59, 0.3);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 14px;
+    padding: 20px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    transition: border-color 0.2s ease;
+  }
+
+  .adv-form-section-card:hover {
+    border-color: rgba(56, 189, 248, 0.2);
+  }
+
+  .adv-section-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    padding-bottom: 12px;
+    margin-bottom: 4px;
+  }
+
+  .adv-section-pill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: #38bdf8;
+  }
+
+  .adv-pill-icon {
+    font-size: 0.95rem;
+  }
+
+  .adv-section-hint {
+    font-size: 0.72rem;
+    color: #64748b;
+  }
+
+  /* Grids */
+  .adv-form-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 700px) {
+    .adv-form-grid-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Input Fields & Labels */
+  .adv-field-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .adv-label {
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    color: #cbd5e1 !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+
+  .adv-label-icon {
     font-size: 0.85rem;
-    font-weight: 600;
-    color: #cbd5e1;
-    margin-bottom: 8px;
-    display: block;
-    letter-spacing: 0.5px;
+    opacity: 0.85;
   }
-  #modal-user-form .rbac-role-radio-card {
-    background: rgba(30, 41, 59, 0.4);
+
+  .adv-pwd-hint-badge {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    font-weight: 400;
+    margin-left: 4px;
+  }
+
+  .adv-input-shell {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .adv-input {
+    width: 100%;
+    background: rgba(15, 23, 42, 0.65) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    border-radius: 10px !important;
+    padding: 10px 14px !important;
+    font-size: 0.85rem !important;
+    color: #f8fafc !important;
+    transition: all 0.25s ease !important;
+  }
+
+  .adv-input:focus {
+    background: rgba(15, 23, 42, 0.9) !important;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 0 16px rgba(56, 189, 248, 0.15) !important;
+    outline: none !important;
+  }
+
+  .adv-input[readonly] {
+    background: rgba(30, 41, 59, 0.4) !important;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+    color: #64748b !important;
+    cursor: not-allowed;
+  }
+
+  /* Super Advance RBAC Matrix Cards */
+  .adv-rbac-matrix-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  @media (max-width: 768px) {
+    .adv-rbac-matrix-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .adv-role-option {
+    cursor: pointer;
+    display: block;
+    margin: 0;
+    position: relative;
+  }
+
+  .adv-role-radio-native {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .adv-role-card {
+    position: relative;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 14px;
     padding: 16px;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  #modal-user-form .rbac-radio-input:checked + .rbac-role-radio-card,
-  #modal-user-form .rbac-role-radio-label:has(input:checked) .rbac-role-radio-card {
-    background: rgba(15, 23, 42, 0.8);
-    border: 1px solid #3b82f6;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), inset 0 0 0 1px #3b82f6;
+
+  .adv-role-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(30, 41, 59, 0.45);
+  }
+
+  .adv-role-card-ambient {
+    position: absolute;
+    top: -40px;
+    right: -40px;
+    width: 100px;
+    height: 100px;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .adv-role-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .adv-role-badge-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .adv-role-tier-badge {
+    font-size: 0.65rem;
+    font-family: var(--font-mono, monospace);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid;
+  }
+
+  .adv-role-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .adv-role-title {
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .adv-role-summary {
+    margin: 0;
+    font-size: 0.73rem;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+
+  .adv-role-features {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.68rem;
+    color: #64748b;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    padding-top: 8px;
+  }
+
+  /* Individual Role Themes: Unchecked states */
+  .role-super_admin .adv-role-title { color: #fb7185; }
+  .role-super_admin .adv-role-tier-badge { color: #f43f5e; border-color: rgba(244, 63, 94, 0.3); background: rgba(244, 63, 94, 0.1); }
+  .role-super_admin .adv-role-card-ambient { background: radial-gradient(circle, rgba(244, 63, 94, 0.35) 0%, transparent 70%); }
+
+  .role-admin .adv-role-title { color: #38bdf8; }
+  .role-admin .adv-role-tier-badge { color: #38bdf8; border-color: rgba(56, 189, 248, 0.3); background: rgba(56, 189, 248, 0.1); }
+  .role-admin .adv-role-card-ambient { background: radial-gradient(circle, rgba(56, 189, 248, 0.35) 0%, transparent 70%); }
+
+  .role-pengawas .adv-role-title { color: #34d399; }
+  .role-pengawas .adv-role-tier-badge { color: #10b981; border-color: rgba(16, 185, 129, 0.3); background: rgba(16, 185, 129, 0.1); }
+  .role-pengawas .adv-role-card-ambient { background: radial-gradient(circle, rgba(16, 185, 129, 0.35) 0%, transparent 70%); }
+
+  .role-pimpinan .adv-role-title { color: #c084fc; }
+  .role-pimpinan .adv-role-tier-badge { color: #c084fc; border-color: rgba(192, 132, 252, 0.3); background: rgba(192, 132, 252, 0.1); }
+  .role-pimpinan .adv-role-card-ambient { background: radial-gradient(circle, rgba(192, 132, 252, 0.35) 0%, transparent 70%); }
+
+  /* Checked States (Activated via CSS) */
+  .adv-role-radio-native:checked + .adv-role-card {
+    background: rgba(15, 23, 42, 0.95);
     transform: translateY(-2px);
   }
-  #modal-user-form .btn-action-primary {
-    background: linear-gradient(135deg, #3b82f6, #2563eb);
+  .adv-role-radio-native:checked + .adv-role-card .adv-role-card-ambient {
+    opacity: 1;
+  }
+
+  .adv-role-radio-native:checked + .role-super_admin {
+    border-color: #f43f5e !important;
+    box-shadow: 0 0 20px rgba(244, 63, 94, 0.3), inset 0 0 0 1px #f43f5e !important;
+  }
+  .adv-role-radio-native:checked + .role-admin {
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.3), inset 0 0 0 1px #38bdf8 !important;
+  }
+  .adv-role-radio-native:checked + .role-pengawas {
+    border-color: #10b981 !important;
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.3), inset 0 0 0 1px #10b981 !important;
+  }
+  .adv-role-radio-native:checked + .role-pimpinan {
+    border-color: #c084fc !important;
+    box-shadow: 0 0 20px rgba(192, 132, 252, 0.3), inset 0 0 0 1px #c084fc !important;
+  }
+
+  /* Account Status Control Card */
+  .adv-status-control-card {
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid rgba(56, 189, 248, 0.2);
+    border-radius: 14px;
+    padding: 16px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .adv-status-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .adv-status-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .adv-status-indicator-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 8px #10b981;
+  }
+
+  .adv-status-heading {
+    font-size: 0.84rem;
+    color: #f8fafc;
+  }
+
+  .adv-status-chip {
+    font-size: 0.65rem;
+    font-family: var(--font-mono, monospace);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    color: #34d399;
+    transition: all 0.2s ease;
+  }
+
+  .adv-status-chip.inactive {
+    background: rgba(244, 63, 94, 0.15);
+    border-color: rgba(244, 63, 94, 0.4);
+    color: #fb7185;
+  }
+
+  .adv-status-desc {
+    margin: 0;
+    font-size: 0.72rem;
+    color: #64748b;
+  }
+
+  /* Modern Switch Toggle */
+  .adv-switch-toggle {
+    position: relative;
+    display: inline-block;
+    width: 48px;
+    height: 26px;
+    flex-shrink: 0;
+  }
+
+  .adv-switch-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .adv-switch-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: rgba(30, 41, 59, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    transition: 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    border-radius: 34px;
+  }
+
+  .adv-switch-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #94a3b8;
+    transition: 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    border-radius: 50%;
+  }
+
+  .adv-switch-toggle input:checked + .adv-switch-slider {
+    background-color: rgba(16, 185, 129, 0.25);
+    border-color: #10b981;
+  }
+
+  .adv-switch-toggle input:checked + .adv-switch-slider:before {
+    transform: translateX(22px);
+    background-color: #10b981;
+    box-shadow: 0 0 10px #10b981;
+  }
+
+  /* Footer Section */
+  .adv-modal-footer {
+    position: relative;
+    z-index: 1;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 16px 28px !important;
+    background: rgba(10, 15, 30, 0.95) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  }
+
+  .adv-footer-security-note {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.72rem;
+    color: #64748b;
+  }
+
+  .adv-lock-icon {
+    font-size: 0.85rem;
+  }
+
+  .adv-footer-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .adv-btn-cancel {
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #94a3b8;
+    border-radius: 10px;
+    padding: 9px 20px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .adv-btn-cancel:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #f8fafc;
+    border-color: rgba(255, 255, 255, 0.25);
+  }
+
+  .adv-btn-submit {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 50%, #4f46e5 100%);
     border: none;
+    color: #fff;
     border-radius: 10px;
     padding: 10px 24px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
-    transition: all 0.3s ease;
+    font-size: 0.84rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 18px rgba(37, 99, 235, 0.4);
+    transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   }
-  #modal-user-form .btn-action-primary:hover {
+
+  .adv-btn-submit:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+    box-shadow: 0 6px 24px rgba(37, 99, 235, 0.55), 0 0 20px rgba(56, 189, 248, 0.3);
   }
 
-  .modal-backdrop-custom {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100vw !important;
-    height: 100vh !important;
-    background: rgba(0, 0, 0, 0.75) !important;
-    backdrop-filter: blur(12px) !important;
-    -webkit-backdrop-filter: blur(12px) !important;
-    z-index: 99999 !important;
-    display: none;
-    justify-content: center !important;
-    align-items: center !important;
-    padding: 24px !important;
-    box-sizing: border-box !important;
-  }
-  .modal-dialog-custom {
-    height: 90% !important;
-    display: flex !important;
-    flex-direction: column !important;
-    width: 100% !important;
-    margin: 0 auto !important;
-    position: relative !important;
+  .adv-btn-submit:active {
+    transform: translateY(0);
   }
 
-  #modal-user-form form {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-  #modal-user-form .modal-body-custom {
-    display: flex;
-    flex-direction: column;
-    gap: 28px;
-    justify-content: flex-start;
-  }
-  #modal-user-form .modal-body-custom > div {
-    margin-bottom: 0 !important;
-  }
-  #modal-user-form .rbac-role-selector-grid {
-    gap: 16px !important;
-    margin-top: 12px !important;
-  }
-  #modal-user-form .form-group-custom label.form-label-custom {
-    font-size: 0.95rem; /* slightly larger label */
-    margin-bottom: 10px;
-  }
-
-  /* ========================================================
-     PREMIUM MODAL CLASSES (USER FORM)
-     ======================================================== */
-  .modal-dialog-premium {
-    max-width: 720px !important;
-    background: rgba(15, 23, 42, 0.65) !important;
-    backdrop-filter: blur(24px) !important;
-    -webkit-backdrop-filter: blur(24px) !important;
-    border: 1px solid rgba(255, 255, 255, 0.15) !important;
-    border-radius: 20px !important;
-    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7) !important;
-    overflow: hidden !important;
-  }
-  
-  .modal-header-premium {
-    background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9)) !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-    padding: 24px 32px !important;
-  }
-  
-  .modal-body-premium {
-    padding: 32px !important;
-    flex: 1 !important;
-    overflow-y: auto !important;
-  }
-  
-  .modal-footer-premium {
-    background: rgba(15, 23, 42, 0.8) !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-    padding: 20px 32px !important;
-  }
-
-  .premium-form-row {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 20px !important;
-  }
-
-  /* Make sure internal elements don't collapse */
-  #modal-user-form form {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-  }
-
-  #modal-user-form .modal-body-premium {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-    justify-content: flex-start;
-  }
-
-  #modal-user-form .modal-body-premium > div {
-    margin-bottom: 0 !important;
-  }
-
-  #modal-user-form .rbac-role-selector-grid {
-    display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
-    gap: 16px !important;
-    margin-top: 12px !important;
-  }
-
-</style>
-
+  </style>
 </head>
 
 <body>
@@ -4742,125 +5272,254 @@
   <!-- ES6 Modules Entry Point -->
   <script type="module" src="js/app.js"></script>
 
-  <!-- =========================================================================
-       MODAL: FORM TAMBAH / EDIT PENGGUNA (RBAC USER MANAGEMENT)
+    <!-- =========================================================================
+       MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)
        ========================================================================= -->
   <div class="modal-backdrop-custom" id="modal-user-form" style="display: none;">
-    <div class="modal-dialog-custom modal-dialog-premium">
-      <div class="modal-header-custom modal-header-premium">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 1.3rem;">👤</span>
-          <div>
-            <h3 class="modal-title-custom" id="modal-user-title">Tambah Akun Pengguna Baru</h3>
-            <p class="modal-subtitle-custom">Konfigurasi data login, kredensial, dan otorisasi peran sistem</p>
+    <div class="modal-dialog-custom modal-dialog-premium adv-user-modal-dialog">
+      <!-- Ambient Glow Behind Modal -->
+      <div class="adv-modal-ambient-glow"></div>
+
+      <!-- Super Advance Header -->
+      <div class="modal-header-custom modal-header-premium adv-modal-header">
+        <div class="adv-header-left">
+          <div class="adv-header-avatar-badge">
+            <span class="adv-header-icon" id="adv-modal-header-icon">👤</span>
+            <span class="adv-header-pulse"></span>
+          </div>
+          <div class="adv-header-meta">
+            <div class="adv-header-tag-row">
+              <span class="adv-cyber-badge"><span class="badge-dot"></span> RBAC CORE PROTOCOL</span>
+              <span class="adv-version-badge">ENTERPRISE 2026</span>
+            </div>
+            <h3 class="modal-title-custom adv-modal-title" id="modal-user-title">Tambah Akun Pengguna Baru</h3>
+            <p class="modal-subtitle-custom adv-modal-subtitle">Konfigurasi data login, kredensial dinas, dan matriks hak akses sistem</p>
           </div>
         </div>
-        <button type="button" class="btn-close-modal" onclick="window.beremApp.closeUserModal()">✕</button>
+        <button type="button" class="btn-close-modal adv-btn-close" onclick="window.beremApp.closeUserModal()" title="Tutup Modal (Esc)">
+          <span>✕</span>
+        </button>
       </div>
 
-      <form id="form-user-entry" onsubmit="window.beremApp.saveUserForm(event)">
+      <!-- Main Form Container -->
+      <form id="form-user-entry" class="adv-user-form" onsubmit="window.beremApp.saveUserForm(event)">
         <input type="hidden" id="user-form-id" value="">
-        <div class="modal-body-custom modal-body-premium">
-          <!-- Grid Identitas Akun -->
-          <div class="premium-form-row">
-            <div class="form-group-custom">
-              <label class="form-label-custom">Nama Lengkap & Gelar <span class="text-red">*</span></label>
-              <input type="text" id="user-form-name" class="form-control-custom" placeholder="Contoh: Ir. Budi Santoso, MT" required>
+        
+        <!-- Scrollable Modal Body (Height Managed) -->
+        <div class="modal-body-custom modal-body-premium adv-modal-body">
+          
+          <!-- SECTION 1: PROFIL & IDENTITAS RESMI -->
+          <div class="adv-form-section-card">
+            <div class="adv-section-card-header">
+              <div class="adv-section-pill">
+                <span class="adv-pill-icon">📋</span>
+                <span class="adv-pill-text">PROFIL &amp; IDENTITAS RESMI</span>
+              </div>
+              <span class="adv-section-hint">Identitas resmi kedinasan ASN / Tenaga Ahli</span>
             </div>
-            <div class="form-group-custom">
-              <label class="form-label-custom">Username Login <span class="text-red">*</span></label>
-              <input type="text" id="user-form-username" class="form-control-custom font-mono" placeholder="budi.santoso" required>
+
+            <div class="adv-form-grid-2">
+              <div class="form-group-custom adv-field-wrap">
+                <label class="form-label-custom adv-label">
+                  <span class="adv-label-icon">👤</span> Nama Lengkap &amp; Gelar
+                  <span class="text-red">*</span>
+                </label>
+                <div class="adv-input-shell">
+                  <input type="text" id="user-form-name" class="form-control-custom adv-input" placeholder="Contoh: Ir. Budi Santoso, MT" required autocomplete="off">
+                </div>
+              </div>
+
+              <div class="form-group-custom adv-field-wrap">
+                <label class="form-label-custom adv-label">
+                  <span class="adv-label-icon">🏢</span> Bidang / Unit Kerja
+                </label>
+                <div class="adv-input-shell">
+                  <input type="text" id="user-form-department" class="form-control-custom adv-input" placeholder="Bidang Bina Marga &amp; Preservasi" autocomplete="off">
+                </div>
+              </div>
+            </div>
+
+            <div class="adv-form-grid-2">
+              <div class="form-group-custom adv-field-wrap">
+                <label class="form-label-custom adv-label">
+                  <span class="adv-label-icon">✉️</span> Email Kedinasan (Akun Google)
+                </label>
+                <div class="adv-input-shell">
+                  <input type="email" id="user-form-email" class="form-control-custom adv-input" placeholder="budi.santoso@gmail.com" autocomplete="off">
+                </div>
+              </div>
+
+              <div class="form-group-custom adv-field-wrap">
+                <label class="form-label-custom adv-label">
+                  <span class="adv-label-icon">📱</span> Nomor Telepon / WhatsApp
+                </label>
+                <div class="adv-input-shell">
+                  <input type="text" id="user-form-phone" class="form-control-custom adv-input font-mono" placeholder="0812-3456-7890" autocomplete="off">
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="premium-form-row">
-            <div class="form-group-custom">
-              <label class="form-label-custom">Email Kedinasan</label>
-              <input type="email" id="user-form-email" class="form-control-custom" placeholder="budi@berem.ambon.go.id">
+          <!-- SECTION 2: KREDENSIAL LOGIN -->
+          <div class="adv-form-section-card">
+            <div class="adv-section-card-header">
+              <div class="adv-section-pill">
+                <span class="adv-pill-icon">🔐</span>
+                <span class="adv-pill-text">KREDENSIAL LOGIN &amp; AUTENTIKASI</span>
+              </div>
+              <span class="adv-section-hint">Kunci akses akun internal &amp; otentikasi sesi</span>
             </div>
-            <div class="form-group-custom">
-              <label class="form-label-custom">Nomor Telepon / WA</label>
-              <input type="text" id="user-form-phone" class="form-control-custom font-mono" placeholder="0812-xxxx-xxxx">
+
+            <div class="adv-form-grid-2">
+              <div class="form-group-custom adv-field-wrap">
+                <label class="form-label-custom adv-label">
+                  <span class="adv-label-icon">🆔</span> Username Login
+                  <span class="text-red">*</span>
+                </label>
+                <div class="adv-input-shell">
+                  <input type="text" id="user-form-username" class="form-control-custom adv-input font-mono" placeholder="budi.santoso" required autocomplete="off">
+                </div>
+              </div>
+
+              <div class="form-group-custom adv-field-wrap">
+                <label class="form-label-custom adv-label">
+                  <span class="adv-label-icon">🔑</span> Password Akun
+                  <span class="adv-pwd-hint-badge" id="user-form-pwd-hint">(Minimal 6 karakter)</span>
+                </label>
+                <div class="adv-input-shell">
+                  <input type="password" id="user-form-password" class="form-control-custom adv-input font-mono" placeholder="••••••••" autocomplete="new-password">
+                </div>
+              </div>
             </div>
           </div>
 
-          <div class="premium-form-row">
-            <div class="form-group-custom">
-              <label class="form-label-custom">Password Akun <span class="text-xs text-muted" id="user-form-pwd-hint">(Minimal 6 karakter)</span></label>
-              <input type="password" id="user-form-password" class="form-control-custom font-mono" placeholder="••••••••">
+          <!-- SECTION 3: HAK AKSES & PERAN (RBAC) -->
+          <div class="adv-form-section-card">
+            <div class="adv-section-card-header">
+              <div class="adv-section-pill">
+                <span class="adv-pill-icon">🛡️</span>
+                <span class="adv-pill-text">HAK AKSES &amp; PERAN PENGGUNA (RBAC)</span>
+                <span class="text-red">*</span>
+              </div>
+              <span class="adv-section-hint">Tentukan limitasi wewenang &amp; modul operasional sistem</span>
             </div>
-            <div class="form-group-custom">
-              <label class="form-label-custom">Bidang / Unit Kerja</label>
-              <input type="text" id="user-form-department" class="form-control-custom" placeholder="Bidang Bina Marga">
+
+            <div class="adv-rbac-matrix-grid">
+              <!-- Role 1: Super Admin -->
+              <label class="adv-role-option" id="role-label-super_admin">
+                <input type="radio" name="user-role-select" value="super_admin" class="adv-role-radio-native" onchange="window.beremApp.updateRoleCardSelection('super_admin')">
+                <div class="adv-role-card role-super_admin">
+                  <div class="adv-role-card-ambient"></div>
+                  <div class="adv-role-top-row">
+                    <div class="adv-role-badge-icon">👑</div>
+                    <span class="adv-role-tier-badge">ROOT ACCESS</span>
+                  </div>
+                  <div class="adv-role-meta">
+                    <strong class="adv-role-title">Super Admin</strong>
+                    <p class="adv-role-summary">Kontrol penuh mutlak seluruh sistem, manajemen akun pengguna, pengaturan dinas, dan database Cloudflare KV.</p>
+                  </div>
+                  <div class="adv-role-features">
+                    <span>✓ Akses Mutlak &amp; Bypass RBAC</span>
+                    <span>✓ Kelola Akun &amp; Server Settings</span>
+                  </div>
+                </div>
+              </label>
+
+              <!-- Role 2: Admin Operasional -->
+              <label class="adv-role-option" id="role-label-admin">
+                <input type="radio" name="user-role-select" value="admin" class="adv-role-radio-native" onchange="window.beremApp.updateRoleCardSelection('admin')">
+                <div class="adv-role-card role-admin">
+                  <div class="adv-role-card-ambient"></div>
+                  <div class="adv-role-top-row">
+                    <div class="adv-role-badge-icon">🛡️</div>
+                    <span class="adv-role-tier-badge">OPERATIONAL</span>
+                  </div>
+                  <div class="adv-role-meta">
+                    <strong class="adv-role-title">Admin Operasional</strong>
+                    <p class="adv-role-summary">Disposisi tugas SPK regu, verifikasi QA/QC log kerja lapangan, serta tambah dan modifikasi data ruas koridor.</p>
+                  </div>
+                  <div class="adv-role-features">
+                    <span>✓ Disposisi &amp; SPK Regu Berem</span>
+                    <span>✓ Validasi QA/QC Log Lapangan</span>
+                  </div>
+                </div>
+              </label>
+
+              <!-- Role 3: Pengawas Lapangan -->
+              <label class="adv-role-option" id="role-label-pengawas">
+                <input type="radio" name="user-role-select" value="pengawas" class="adv-role-radio-native" checked onchange="window.beremApp.updateRoleCardSelection('pengawas')">
+                <div class="adv-role-card role-pengawas">
+                  <div class="adv-role-card-ambient"></div>
+                  <div class="adv-role-top-row">
+                    <div class="adv-role-badge-icon">👷</div>
+                    <span class="adv-role-tier-badge">FIELD OFFICER</span>
+                  </div>
+                  <div class="adv-role-meta">
+                    <strong class="adv-role-title">Pengawas Lapangan</strong>
+                    <p class="adv-role-summary">Input realisasi log kerja harian, unggah bukti foto Before &amp; After ke Cloudflare R2, dan monitoring regu.</p>
+                  </div>
+                  <div class="adv-role-features">
+                    <span>✓ Input Log Realisasi Lapangan</span>
+                    <span>✓ Unggah Foto Before/After (R2)</span>
+                  </div>
+                </div>
+              </label>
+
+              <!-- Role 4: Kepala Dinas / Pimpinan -->
+              <label class="adv-role-option" id="role-label-pimpinan">
+                <input type="radio" name="user-role-select" value="pimpinan" class="adv-role-radio-native" onchange="window.beremApp.updateRoleCardSelection('pimpinan')">
+                <div class="adv-role-card role-pimpinan">
+                  <div class="adv-role-card-ambient"></div>
+                  <div class="adv-role-top-row">
+                    <div class="adv-role-badge-icon">🏛️</div>
+                    <span class="adv-role-tier-badge">EXECUTIVE VIEW</span>
+                  </div>
+                  <div class="adv-role-meta">
+                    <strong class="adv-role-title">Kepala Dinas (Pimpinan)</strong>
+                    <p class="adv-role-summary">Akses eksklusif dashboard eksekutif Business Intelligence, SLD, dan peta GIS interaktif dalam mode Read-Only.</p>
+                  </div>
+                  <div class="adv-role-features">
+                    <span>✓ Monitoring Statistik Eksekutif</span>
+                    <span>✓ Mode Read-Only (Anti-Tamper)</span>
+                  </div>
+                </div>
+              </label>
             </div>
           </div>
 
-          <!-- Pilihan Role (Hak Akses) -->
-          <div class="form-group-custom premium-role-group">
-            <label class="form-label-custom">Hak Akses & Peran Pengguna (Role) <span class="text-red">*</span></label>
-            <div class="rbac-role-selector-grid">
-              <label class="rbac-role-radio-label" id="role-label-super_admin">
-                <input type="radio" name="user-role-select" value="super_admin" class="rbac-radio-input" onchange="window.beremApp.updateRoleCardSelection('super_admin')">
-                <div class="rbac-role-radio-card">
-                  <div class="role-radio-top">
-                    <span class="role-radio-icon">👑</span>
-                    <strong class="role-radio-name" style="color: #f43f5e;">Super Admin</strong>
-                  </div>
-                  <span class="role-radio-desc">Akses penuh mutlak ke semua fitur, kelola akun, dan database.</span>
-                </div>
-              </label>
-
-              <label class="rbac-role-radio-label" id="role-label-admin">
-                <input type="radio" name="user-role-select" value="admin" class="rbac-radio-input" onchange="window.beremApp.updateRoleCardSelection('admin')">
-                <div class="rbac-role-radio-card">
-                  <div class="role-radio-top">
-                    <span class="role-radio-icon">🛡️</span>
-                    <strong class="role-radio-name" style="color: #38bdf8;">Admin Operasional</strong>
-                  </div>
-                  <span class="role-radio-desc">Disposisi SPK, QA/QC, tambah ruas. Tanpa hapus data & kelola user.</span>
-                </div>
-              </label>
-
-              <label class="rbac-role-radio-label" id="role-label-pengawas">
-                <input type="radio" name="user-role-select" value="pengawas" class="rbac-radio-input" checked onchange="window.beremApp.updateRoleCardSelection('pengawas')">
-                <div class="rbac-role-radio-card">
-                  <div class="role-radio-top">
-                    <span class="role-radio-icon">👷</span>
-                    <strong class="role-radio-name" style="color: #10b981;">Pengawas Lapangan</strong>
-                  </div>
-                  <span class="role-radio-desc">Input data log kerja harian & bukti foto. Monitoring tugas regu.</span>
-                </div>
-              </label>
-
-              <label class="rbac-role-radio-label" id="role-label-pimpinan">
-                <input type="radio" name="user-role-select" value="pimpinan" class="rbac-role-radio-label" onchange="window.beremApp.updateRoleCardSelection('pimpinan')">
-                <div class="rbac-role-radio-card">
-                  <div class="role-radio-top">
-                    <span class="role-radio-icon">🏛️</span>
-                    <strong class="role-radio-name" style="color: #c084fc;">Kepala Dinas (Pimpinan)</strong>
-                  </div>
-                  <span class="role-radio-desc">Akses Read-Only data eksekutif BI, GIS, SLD tanpa tombol modifikasi.</span>
-                </div>
-              </label>
+          <!-- SECTION 4: STATUS OPERASIONAL AKUN -->
+          <div class="adv-status-control-card">
+            <div class="adv-status-info">
+              <div class="adv-status-title-row">
+                <span class="adv-status-indicator-dot"></span>
+                <strong class="adv-status-heading">Status Akses Akun</strong>
+                <span class="adv-status-chip" id="adv-status-badge">AKTIF</span>
+              </div>
+              <p class="adv-status-desc">Akun yang dinonaktifkan akan otomatis ditolak saat otentikasi Google OAuth maupun login username.</p>
             </div>
-          </div>
-
-          <!-- Status Aktif Toggle -->
-          <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(56, 189, 248, 0.15); border-radius: 6px;">
-            <div>
-              <strong style="font-size: 0.82rem; color: #fff;">Status Akun Aktif</strong>
-              <div class="text-xs text-muted">Akun yang dinonaktifkan tidak dapat login ke sistem</div>
-            </div>
-            <label class="switch-toggle">
-              <input type="checkbox" id="user-form-status" checked>
-              <span class="slider round"></span>
+            <label class="adv-switch-toggle">
+              <input type="checkbox" id="user-form-status" checked onchange="const b = document.getElementById('adv-status-badge'); if(b){ b.textContent = this.checked ? 'AKTIF' : 'NONAKTIF'; b.classList.toggle('inactive', !this.checked); }">
+              <span class="adv-switch-slider"></span>
             </label>
           </div>
+
         </div>
 
-        <div class="modal-footer-custom" style="padding: 14px 24px; display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="btn-action-neutral" onclick="window.beremApp.closeUserModal()">Batal</button>
-          <button type="submit" class="btn-action-primary" style="padding: 7px 18px;">💾 Simpan Akun Pengguna</button>
+        <!-- Super Advance Footer -->
+        <div class="modal-footer-custom modal-footer-premium adv-modal-footer">
+          <div class="adv-footer-security-note">
+            <span class="adv-lock-icon">🔒</span>
+            <span>Data tersinkronisasi aman ke Cloudflare KV &amp; Pages Protocol</span>
+          </div>
+          <div class="adv-footer-actions">
+            <button type="button" class="adv-btn-cancel" onclick="window.beremApp.closeUserModal()">
+              Batal
+            </button>
+            <button type="submit" class="adv-btn-submit">
+              <span class="adv-btn-submit-icon">💾</span>
+              <span class="adv-btn-submit-text">Simpan Akun Pengguna</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>
