@@ -23,7 +23,7 @@ export class BeremSyncStream {
 
     // KV polling state
     this._pollTimer = null;
-    this._pollIntervalMs = options.pollIntervalMs || 10000; // default 10 detik
+    this._pollIntervalMs = options.pollIntervalMs || 60000; // default 1 menit
     this._lastPollTimestamp = Date.now(); // hanya ambil event setelah ini
     this._pollingActive = false;
 
