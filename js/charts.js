@@ -202,12 +202,18 @@ export class BeremCharts {
   renderTeamChart(segments, teams) {
     if (!this.teamCanvas) return;
 
-    const teamList = teams && teams.length > 0 ? teams : [
-      { name: 'Regu Alpha' }, { name: 'Regu Beta' }, { name: 'Regu Gamma' },
-      { name: 'Regu Delta' }, { name: 'Regu Epsilon' }, { name: 'Regu Zeta' }, { name: 'Regu Eta' }
-    ];
+    const teamList = Array.isArray(teams) ? teams : [];
+    if (teamList.length === 0) {
+      if (this.teamChart) {
+        this.teamChart.data.labels = ['Belum Ada Regu'];
+        this.teamChart.data.datasets[0].data = [0];
+        this.teamChart.data.datasets[1].data = [0];
+        this.teamChart.update('none');
+      }
+      return;
+    }
 
-    const teamLabels = teamList.map(t => t.name.replace('Regu ', 'R. '));
+    const teamLabels = teamList.map(t => (t.name || 'Regu').replace('Regu ', 'R. '));
     const teamApproved = teamList.map(() => 0);
     const teamProgress = teamList.map(() => 0);
 
@@ -431,19 +437,24 @@ export class BeremCharts {
   renderBITeamProdChart(segments, teams, workLogs, tasks) {
     if (!this.biTeamCanvas) return;
 
-    const teamList = teams && teams.length > 0 ? teams : [
-      { id: 'REGU-01', name: 'Regu Alpha' },
-      { id: 'REGU-02', name: 'Regu Beta' },
-      { id: 'REGU-03', name: 'Regu Gamma' },
-      { id: 'REGU-04', name: 'Regu Delta' },
-      { id: 'REGU-05', name: 'Regu Epsilon' }
-    ];
+    const teamList = Array.isArray(teams) ? teams : [];
+    if (teamList.length === 0) {
+      const elTopTeam = document.getElementById('bi-team-top-performer');
+      if (elTopTeam) elTopTeam.textContent = '-';
+      if (this.biTeamChart) {
+        this.biTeamChart.data.labels = ['Belum Ada Regu'];
+        this.biTeamChart.data.datasets[0].data = [0];
+        this.biTeamChart.data.datasets[1].data = [0];
+        this.biTeamChart.update('none');
+      }
+      return;
+    }
 
     const logs = workLogs || [];
     const allTasks = tasks || window.beremApp?.activeTasks || [];
     const segs = segments || [];
 
-    const labels = teamList.map(t => t.name);
+    const labels = teamList.map(t => t.name || 'Regu');
     const approvedKm = [];
     const inProgressKm = [];
 
@@ -723,13 +734,19 @@ export class BeremCharts {
       }
     });
 
-    const teamList = teams && teams.length > 0 ? teams : [
-      { id: 'REGU-01', name: 'Regu Alpha', supervisor: 'Bambang Sudarmono', membersCount: 6, contact: '0812-8899-1001' },
-      { id: 'REGU-02', name: 'Regu Beta', supervisor: 'Hendra Gunawan', membersCount: 5, contact: '0813-2233-4455' },
-      { id: 'REGU-03', name: 'Regu Gamma', supervisor: 'Suryadi Pratama', membersCount: 6, contact: '0811-9988-7766' },
-      { id: 'REGU-04', name: 'Regu Delta', supervisor: 'Agus Setiawan', membersCount: 5, contact: '0812-3456-7890' },
-      { id: 'REGU-05', name: 'Regu Epsilon', supervisor: 'Rudi Hartono', membersCount: 7, contact: '0813-9876-5432' }
-    ];
+    const teamList = Array.isArray(teams) ? teams : [];
+    if (teamList.length === 0) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="8" class="text-center py-8 text-slate-400 font-medium" style="background: rgba(15, 23, 42, 0.4);">
+            <div style="font-size: 1.25rem; margin-bottom: 4px;">👥</div>
+            <div>Belum ada data armada/regu lapangan terdaftar di basis data operasional.</div>
+            <div class="text-xs text-slate-500 mt-1">Tambahkan regu di menu Armada Lapangan untuk melihat peringkat efisiensi kerja.</div>
+          </td>
+        </tr>
+      `;
+      return;
+    }
 
     const allTasks = tasks || window.beremApp?.activeTasks || [];
 
