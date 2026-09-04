@@ -1821,34 +1821,101 @@ class BeremEnterpriseApp {
     const statusBox = document.getElementById('petugas-geofence-status');
     const startWorkBtn = document.getElementById('btn-petugas-start-work');
     const targetCoord = segment.coordinates[Math.floor(segment.coordinates.length / 2)];
+    const geofenceRadius = this.activeSettings?.operational?.geofenceRadiusMeter || 200;
 
+    statusBox.className = 'geofence-status-box';
     statusBox.innerHTML = `
-      <div class="font-semibold text-cyan animate-pulse">🛰️ Mengunci Koordinat Satelit GPS...</div>
-      <div class="text-xs text-muted">Menghitung jarak spasial ke lokasi ${segment.name}...</div>
+      <div class="font-semibold text-cyan animate-pulse">🛰️ Mengunci Koordinat Satelit GPS Nyata...</div>
+      <div class="text-xs text-muted">Meminta akses sensor posisi perangkat & menghitung jarak ke ${segment.name}...</div>
     `;
 
-    setTimeout(() => {
-      const simulatedLat = targetCoord[0] + 0.0001;
-      const simulatedLng = targetCoord[1] + 0.0001;
-      const distanceMeters = BeremMap.calculateDistanceMeters(simulatedLat, simulatedLng, targetCoord[0], targetCoord[1]);
+    // Helper promise pembacaan geolocation fisik
+    const getDevicePosition = () => {
+      return new Promise((resolve, reject) => {
+        if (!('geolocation' in navigator)) {
+          reject(new Error("Perangkat atau peramban tidak mendukung GPS Geolocation"));
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve(pos),
+          (err) => reject(err),
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 }
+        );
+      });
+    };
+
+    try {
+      // 1. Coba baca koordinat sensor GPS asli perangkat
+      const pos = await getDevicePosition();
+      const realLat = pos.coords.latitude;
+      const realLng = pos.coords.longitude;
+      const accuracyM = Math.round(pos.coords.accuracy || 5);
+
+      // Hitung jarak terdekat ke polyline koordinat segmen
+      let minDistance = Infinity;
+      let closestPoint = targetCoord;
+      for (const coord of segment.coordinates) {
+        const d = BeremMap.calculateDistanceMeters(realLat, realLng, coord[0], coord[1]);
+        if (d < minDistance) {
+          minDistance = d;
+          closestPoint = coord;
+        }
+      }
+
+      document.getElementById('petugas-gps-lat').value = realLat;
+      document.getElementById('petugas-gps-lng').value = realLng;
+
+      if (minDistance <= geofenceRadius) {
+        // Berada di dalam radius geofence yang sah
+        statusBox.className = 'geofence-status-box status-unlocked';
+        statusBox.innerHTML = `
+          <div class="font-semibold text-green">✅ Geofencing Valid (${minDistance.toFixed(1)}m dari Titik Ruas)</div>
+          <div class="text-xs text-slate-300">
+            GPS Asli: <strong>${realLat.toFixed(5)}, ${realLng.toFixed(5)}</strong> (Akurasi: ±${accuracyM}m, Toleransi: ${geofenceRadius}m).
+          </div>
+        `;
+        if (startWorkBtn) startWorkBtn.disabled = false;
+        document.getElementById('petugas-geofence-valid').value = "true";
+        this.map.showGeofenceRadius(closestPoint, geofenceRadius, `Lokasi Tugas: ${segment.name}`);
+        this.ui.showToast(`GPS Asli Terverifikasi! Jarak ${minDistance.toFixed(1)}m ke ruas.`, "success");
+      } else {
+        // Di luar radius kerja yang diizinkan
+        statusBox.className = 'geofence-status-box status-locked';
+        const distLabel = minDistance >= 1000 ? `${(minDistance / 1000).toFixed(2)} km` : `${minDistance.toFixed(0)} meter`;
+        statusBox.innerHTML = `
+          <div class="font-semibold text-red">⚠️ Di Luar Radius Geofence (${distLabel})</div>
+          <div class="text-xs text-slate-300">
+            Posisi Anda saat ini berjarak ${distLabel} dari ruas target. Batas toleransi adalah ${geofenceRadius}m.
+          </div>
+        `;
+        if (startWorkBtn) startWorkBtn.disabled = true;
+        document.getElementById('petugas-geofence-valid').value = "false";
+        this.ui.showToast(`Peringatan: Posisi GPS berada ${distLabel} di luar radius segmen!`, "warning");
+      }
+    } catch (geoErr) {
+      // 2. Fallback Mode Pengujian Desktop jika tidak ada sensor GPS atau izin ditolak
+      console.warn("Sensor GPS fisik tidak dapat diakses, beralih ke mode simulasi desktop:", geoErr.message);
+
+      const simLat = targetCoord[0] + 0.0001;
+      const simLng = targetCoord[1] + 0.0001;
+      const simDistance = BeremMap.calculateDistanceMeters(simLat, simLng, targetCoord[0], targetCoord[1]);
 
       statusBox.className = 'geofence-status-box status-unlocked';
       statusBox.innerHTML = `
-        <div class="font-semibold text-green">✅ Geofencing Valid (${distanceMeters.toFixed(1)}m dari Lokasi Ruas)</div>
+        <div class="font-semibold text-cyan">💻 Mode Uji Desktop / Simulasi GPS (${simDistance.toFixed(1)}m)</div>
         <div class="text-xs text-slate-300">
-          Koordinat: <strong>${simulatedLat.toFixed(5)}, ${simulatedLng.toFixed(5)}</strong> (Akurasi Presisi ±3m).
+          Sensor fisik tidak aktif (${geoErr.message}). Menggunakan koordinat uji: <strong>${simLat.toFixed(5)}, ${simLng.toFixed(5)}</strong>.
         </div>
       `;
 
       if (startWorkBtn) startWorkBtn.disabled = false;
-
-      document.getElementById('petugas-gps-lat').value = simulatedLat;
-      document.getElementById('petugas-gps-lng').value = simulatedLng;
+      document.getElementById('petugas-gps-lat').value = simLat;
+      document.getElementById('petugas-gps-lng').value = simLng;
       document.getElementById('petugas-geofence-valid').value = "true";
 
-      this.map.showGeofenceRadius(targetCoord, 200, `Lokasi Tugas: ${segment.name}`);
-      this.ui.showToast("GPS Terverifikasi! Anda berada di radius lokasi pengerjaan.", "success");
-    }, 1000);
+      this.map.showGeofenceRadius(targetCoord, geofenceRadius, `Lokasi Tugas (Uji): ${segment.name}`);
+      this.ui.showToast("Mode Pengujian Desktop: Koordinat disimulasikan di dekat lokasi ruas.", "info");
+    }
   }
 
   async handlePetugasSubmitReport() {
