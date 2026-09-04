@@ -1,0 +1,28 @@
+[
+  {
+    "id": "USR-001",
+    "username": "superadmin",
+    "name": "Super Administrator",
+    "role": "super_admin",
+    "roleLabel": "Super Admin",
+    "email": "superadmin@berem.ambon.go.id",
+    "phone": "0811-4400-0001",
+    "status": "active",
+    "avatar": "👑",
+    "department": "Pusat Kendali",
+    "createdAt": "2026-08-01 08:00:00"
+  },
+  {
+    "id": "USR-002",
+    "username": "benhard",
+    "name": "Benhard (Super Admin)",
+    "role": "super_admin",
+    "roleLabel": "Super Admin",
+    "email": "benhard16@gmail.com",
+    "phone": "-",
+    "status": "active",
+    "avatar": "👑",
+    "department": "Pusat Kendali",
+    "createdAt": "2026-09-04 13:00:00"
+  }
+]
