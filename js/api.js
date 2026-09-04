@@ -586,6 +586,36 @@ class BeremEnterpriseAPI {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   }
 
+  /**
+   * Helper Anti-Kolisi ID Universal
+   * Menghitung nilai maksimum ID numerik yang pernah ada + 1 dan memvalidasi keunikan
+   * @param {string} prefix Contoh: 'SEG', 'TSK', 'LOG', 'AUD', 'USR'
+   * @param {Array} existingList List data yang ada di store
+   * @returns {string} ID unik yang belum pernah digunakan
+   */
+  generateNextId(prefix, existingList = []) {
+    let maxNum = 0;
+    const regex = new RegExp(`^${prefix}-(\\d+)$`, 'i');
+    for (const item of (existingList || [])) {
+      if (!item || !item.id) continue;
+      const match = String(item.id).match(regex);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (!isNaN(num) && num > maxNum) {
+          maxNum = num;
+        }
+      }
+    }
+    let candidateNum = maxNum + 1;
+    let candidateId = `${prefix}-${String(candidateNum).padStart(3, '0')}`;
+    const existingIds = new Set((existingList || []).map(item => String(item?.id || '').trim().toUpperCase()));
+    while (existingIds.has(candidateId.toUpperCase())) {
+      candidateNum++;
+      candidateId = `${prefix}-${String(candidateNum).padStart(3, '0')}`;
+    }
+    return candidateId;
+  }
+
   // =========================================================================
   // AUDIT LOGS (FORENSIC LEDGER & REAL-TIME SYNC)
   // =========================================================================
@@ -660,7 +690,7 @@ class BeremEnterpriseAPI {
 
     // Create Forensic Hash for Tamper-Proof Audit Verification
     const rawTimestamp = this.getTimestamp();
-    const logId = `AUD-${String(logs.length + 1).padStart(3, '0')}`;
+    const logId = this.generateNextId('AUD', logs);
     const hashSeed = logId + action + actorName + rawTimestamp;
     let hashVal = 0;
     for (let i = 0; i < hashSeed.length; i++) {
@@ -813,7 +843,7 @@ class BeremEnterpriseAPI {
   async createSegment(segmentData) {
     const db = await this.getDB();
     const segments = await this.getAllFromStore(db, 'segments');
-    const newId = `SEG-${String(segments.length + 1).padStart(3, '0')}`;
+    const newId = this.generateNextId('SEG', segments);
 
     let teamName = segmentData.assignedTo || 'Belum Ditugaskan';
     let supervisorName = segmentData.supervisor || 'Pengawas Lapangan';
@@ -1127,7 +1157,7 @@ class BeremEnterpriseAPI {
   async createTask(taskData) {
     const db = await this.getDB();
     const tasks = await this.getAllFromStore(db, 'tasks');
-    const newId = `TSK-${String(tasks.length + 1).padStart(3, '0')}`;
+    const newId = this.generateNextId('TSK', tasks);
 
     let teamName = taskData.teamName || 'Regu Terpilih';
     let supervisor = taskData.supervisor || 'Pengawas Lapangan';
@@ -1337,7 +1367,7 @@ class BeremEnterpriseAPI {
   async submitWorkLog(logData) {
     const db = await this.getDB();
     const logs = await this.getAllFromStore(db, 'workLogs');
-    const newId = `LOG-${String(logs.length + 1).padStart(3, '0')}`;
+    const newId = this.generateNextId('LOG', logs);
 
     let teamName = logData.teamName || 'Regu Lapangan';
     let supervisor = logData.supervisor || 'Pengawas Lapangan';
@@ -1566,7 +1596,7 @@ class BeremEnterpriseAPI {
       throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
     }
 
-    const nextId = `USR-${String(users.length + 1).padStart(3, '0')}`;
+    const nextId = this.generateNextId('USR', users);
     const roleLabels = {
       super_admin: 'Super Admin',
       admin: 'Admin Operasional',
