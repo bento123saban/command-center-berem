@@ -2135,7 +2135,7 @@ export class BeremUI {
     if (siagaPill) {
       siagaPill.innerHTML = totalDuty > 0
         ? `⚡ ${totalDuty} Regu Bertugas • ${totalStandby} Siaga`
-        : `🟢 4 Regu Operasional • Siaga 100%`;
+        : `🟢 ${enrichedTeams.length} Regu Operasional • Siaga 100%`;
     }
 
     // Update preset pills active class
@@ -2235,7 +2235,7 @@ export class BeremUI {
       return;
     }
 
-    container.innerHTML = filteredTeams.map(({ team, completedKm, activeTasksCount, hasActiveTask, efficiency }) => {
+    container.innerHTML = filteredTeams.map(({ team, completedKm, activeTasksCount, hasActiveTask, efficiency, statusText, subColor, valColor, bg, border, tooltip }) => {
       // Dynamic Badge State
       const statusBadge = hasActiveTask
         ? `<span class="badge badge-amber blink">⚡ Sedang Bertugas</span>`

@@ -268,7 +268,7 @@ class BeremEnterpriseApp {
     this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
 
     // Update Fleet Hub View with Filter State
-    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
 
     // Update Master Database Grid View with Column Filter/Sort & Pagination
     this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
@@ -295,7 +295,7 @@ class BeremEnterpriseApp {
       this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
     } else if (viewId === 'fleet') {
       const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-      this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+      this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
     } else if (viewId === 'worklogs') {
       const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
       this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs, this.tableState.worklogs);
@@ -1989,7 +1989,7 @@ class BeremEnterpriseApp {
       this.fleetFilter.preset = 'all';
     }
     const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
   }
 
   setFleetPreset(preset) {
@@ -1998,7 +1998,7 @@ class BeremEnterpriseApp {
     const sel = document.getElementById('fleet-filter-status');
     if (sel) sel.value = this.fleetFilter.status;
     const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
   }
 
   removeFleetFilterChip(key) {
@@ -2025,7 +2025,7 @@ class BeremEnterpriseApp {
       this.fleetFilter[key] = 'all';
     }
     const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
   }
 
   resetFleetFilters() {
@@ -2049,7 +2049,7 @@ class BeremEnterpriseApp {
     if (clearBtn) clearBtn.style.display = 'none';
 
     const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter);
+    this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
     this.ui.showToast('Semua filter manajemen regu direset', 'info');
   }
 
@@ -2657,6 +2657,135 @@ class BeremEnterpriseApp {
       console.error("Gagal menghapus regu:", err);
       this.ui.showToast(`Gagal menghapus regu: ${err.message}`, 'error');
     }
+  }
+
+  /**
+   * Hitung metrik kinerja & indeks efisiensi regu secara objektif & tersinkronisasi data riil.
+   * Tidak ada formula buatan/offset baseline statis.
+   * - 0% (Belum Ada Tugas) jika belum pernah ada tugas/log.
+   * - 0% (Dalam Pengerjaan) jika tugas masih berjalan dan belum ada hasil valid.
+   * - Sinkron proporsional berdasarkan Tugas Selesai (45%), Capaian Jarak (35%), & Validasi QA/QC (20%).
+   */
+  calculateTeamPerformance(team, workLogs = null, customTasks = null) {
+    if (!team) return { efficiency: 0, completedKm: 0, activeTasksCount: 0, hasActiveTask: false, totalTasks: 0, completedTasks: 0, approvedLogs: 0 };
+
+    const logs = workLogs || this.activeLogs || [];
+    const tasks = customTasks || this.activeTasks || [];
+    const teamIdNorm = String(team.id || '').trim().toLowerCase();
+    const teamNameNorm = String(team.name || '').trim().toLowerCase();
+
+    // 1. Filter tugas yang teralokasi ke regu ini
+    const teamTasks = tasks.filter(t => 
+      (t.teamId && String(t.teamId).trim().toLowerCase() === teamIdNorm) ||
+      (t.teamName && String(t.teamName).trim().toLowerCase() === teamNameNorm)
+    );
+
+    const totalTasks = teamTasks.length;
+    const completedTasks = teamTasks.filter(t => t.status === 'completed' || t.status === 'approved').length;
+    const inProgressTasks = teamTasks.filter(t => t.status === 'in_progress' || t.status === 'scheduled' || t.status === 'ready' || t.status === 'waiting_approval').length;
+
+    // 2. Filter riwayat log pengerjaan aktual dari lapangan
+    const teamLogs = logs.filter(l => 
+      (l.teamId && String(l.teamId).trim().toLowerCase() === teamIdNorm) ||
+      (l.teamName && String(l.teamName).trim().toLowerCase() === teamNameNorm)
+    );
+
+    let completedMeters = 0;
+    let approvedLogsCount = 0;
+    let pendingLogsCount = 0;
+
+    teamLogs.forEach(l => {
+      if (l.status === 'approved') {
+        completedMeters += (Number(l.distanceMeters) || 0);
+        approvedLogsCount++;
+      } else if (l.status === 'in_progress' || l.status === 'waiting_approval' || l.status === 'pending_approval') {
+        pendingLogsCount++;
+      }
+    });
+
+    const completedKm = completedMeters / 1000;
+    const activeTasksCount = totalTasks > 0 ? inProgressTasks : pendingLogsCount;
+    const hasActiveTask = activeTasksCount > 0;
+
+    // Total target panjang dari penugasan (meter)
+    const targetMeters = teamTasks.reduce((sum, t) => sum + (Number(t.targetLengthMeter) || 0), 0);
+
+    // 3. Kalkulasi Indeks Efisiensi Sinkron
+    let efficiency = 0;
+    let statusText = 'Belum Ada Tugas';
+    let subColor = '#64748b';
+    let valColor = '#94a3b8';
+    let bg = 'rgba(148, 163, 184, 0.05)';
+    let border = 'rgba(148, 163, 184, 0.15)';
+    let tooltip = 'Regu siaga dan belum menerima alokasi tugas atau log terverifikasi';
+
+    if (totalTasks === 0 && teamLogs.length === 0) {
+      // Benar-benar belum ada data tugas maupun pengerjaan
+      efficiency = 0;
+      statusText = 'Belum Ada Tugas';
+      subColor = '#64748b';
+      valColor = '#94a3b8';
+      bg = 'rgba(148, 163, 184, 0.05)';
+      border = 'rgba(148, 163, 184, 0.15)';
+      tooltip = 'Regu belum memiliki alokasi penugasan. Indeks efisiensi 0% (Siaga).';
+    } else if (totalTasks > 0) {
+      const taskRate = completedTasks / totalTasks;
+      const distRate = targetMeters > 0 ? Math.min(1.0, completedMeters / targetMeters) : taskRate;
+      const qaRate = teamLogs.length > 0 ? (approvedLogsCount / teamLogs.length) : taskRate;
+
+      // Bobot metrik: Tugas Selesai 45%, Capaian Jarak Target 35%, Kualitas QA/QC 20%
+      efficiency = Math.min(100, Math.max(0, Math.round((taskRate * 0.45 + distRate * 0.35 + qaRate * 0.20) * 100)));
+
+      if (efficiency === 0) {
+        statusText = `${inProgressTasks} Tugas Berjalan`;
+        subColor = '#f59e0b';
+        valColor = '#fbbf24';
+        bg = 'rgba(245, 158, 11, 0.05)';
+        border = 'rgba(245, 158, 11, 0.2)';
+        tooltip = `${inProgressTasks} tugas aktif sedang dikerjakan. Belum ada capaian selesai.`;
+      } else if (efficiency >= 85) {
+        statusText = `${completedTasks}/${totalTasks} Selesai • ${completedKm.toFixed(1)} km`;
+        subColor = '#10b981';
+        valColor = '#34d399';
+        bg = 'rgba(16, 185, 129, 0.06)';
+        border = 'rgba(16, 185, 129, 0.2)';
+        tooltip = `Efisiensi Prima: ${completedTasks} dari ${totalTasks} tugas selesai (${approvedLogsCount} log QA disetujui)`;
+      } else {
+        statusText = `${completedTasks}/${totalTasks} Selesai • ${completedKm.toFixed(1)} km`;
+        subColor = '#38bdf8';
+        valColor = '#38bdf8';
+        bg = 'rgba(56, 189, 248, 0.06)';
+        border = 'rgba(56, 189, 248, 0.2)';
+        tooltip = `Efisiensi Sinkron: ${completedTasks} dari ${totalTasks} tugas selesai (${efficiency}%)`;
+      }
+    } else {
+      // Ada log kerja yang masuk mandiri tanpa tiket tugas formal
+      const qaRate = approvedLogsCount / teamLogs.length;
+      efficiency = Math.min(100, Math.max(0, Math.round(qaRate * 100)));
+      statusText = `${approvedLogsCount}/${teamLogs.length} Log Valid`;
+      subColor = efficiency >= 85 ? '#10b981' : '#38bdf8';
+      valColor = efficiency >= 85 ? '#34d399' : '#38bdf8';
+      bg = efficiency >= 85 ? 'rgba(16, 185, 129, 0.06)' : 'rgba(56, 189, 248, 0.06)';
+      border = efficiency >= 85 ? 'rgba(16, 185, 129, 0.2)' : 'rgba(56, 189, 248, 0.2)';
+      tooltip = `Efisiensi QA Lapangan: ${approvedLogsCount} dari ${teamLogs.length} log disetujui`;
+    }
+
+    return {
+      efficiency,
+      completedKm,
+      activeTasksCount,
+      totalTasks,
+      completedTasks,
+      approvedLogsCount,
+      totalLogsCount: teamLogs.length,
+      hasActiveTask,
+      statusText,
+      subColor,
+      valColor,
+      bg,
+      border,
+      tooltip
+    };
   }
 
   // =========================================================================

@@ -607,30 +607,52 @@ export class BeremCharts {
       { id: 'REGU-05', name: 'Regu Epsilon', supervisor: 'Rudi Hartono', membersCount: 7, contact: '0813-9876-5432' }
     ];
 
+    const allTasks = window.beremApp?.activeTasks || [];
+
     let rankingData = teamList.map(team => {
-      let completedKm = 0;
-      let activeTasks = 0;
-      let hasActiveTask = false;
+      let stats;
+      if (window.beremApp && typeof window.beremApp.calculateTeamPerformance === 'function') {
+        stats = window.beremApp.calculateTeamPerformance(team, workLogs, allTasks);
+      } else {
+        const tId = String(team?.id || '').trim().toLowerCase();
+        const tName = String(team?.name || '').trim().toLowerCase();
+        const tTasks = (allTasks || []).filter(t => (t.teamId && String(t.teamId).trim().toLowerCase() === tId) || (t.teamName && String(t.teamName).trim().toLowerCase() === tName));
+        const tLogs = (workLogs || []).filter(l => (l.teamId && String(l.teamId).trim().toLowerCase() === tId) || (l.teamName && String(l.teamName).trim().toLowerCase() === tName));
+        const cMeters = tLogs.filter(l => l.status === 'approved').reduce((sum, l) => sum + (Number(l.distanceMeters) || 0), 0);
+        const cKm = cMeters / 1000;
+        const totalT = tTasks.length;
+        const compT = tTasks.filter(t => t.status === 'completed' || t.status === 'approved').length;
+        const actCount = tTasks.filter(t => t.status === 'in_progress' || t.status === 'scheduled' || t.status === 'ready' || t.status === 'waiting_approval').length;
+        const appLogs = tLogs.filter(l => l.status === 'approved').length;
+        const hasAct = actCount > 0 || tLogs.some(l => l.status === 'in_progress' || l.status === 'waiting_approval');
 
-      const teamLogs = (workLogs || []).filter(log => log.teamId === team.id || log.teamName === team.name);
-
-      teamLogs.forEach(log => {
-        if (log.status === 'approved') {
-          completedKm += (Number(log.distanceMeters) || 0) / 1000;
-        } else if (log.status === 'in_progress' || log.status === 'waiting_approval' || log.status === 'pending_approval') {
-          activeTasks++;
-          hasActiveTask = true;
+        let eff = 0;
+        if (totalT === 0 && tLogs.length === 0) {
+          eff = 0;
+        } else if (totalT > 0) {
+          const tRate = compT / totalT;
+          const targetM = tTasks.reduce((s, t) => s + (Number(t.targetLengthMeter) || 0), 0);
+          const dRate = targetM > 0 ? Math.min(1.0, cMeters / targetM) : tRate;
+          const qRate = tLogs.length > 0 ? (appLogs / tLogs.length) : tRate;
+          eff = Math.min(100, Math.max(0, Math.round((tRate * 0.45 + dRate * 0.35 + qRate * 0.20) * 100)));
+        } else {
+          eff = Math.min(100, Math.max(0, Math.round((appLogs / tLogs.length) * 100)));
         }
-      });
 
-      const performanceIndex = Math.min(100, Math.round(85 + (completedKm * 4.2)));
+        stats = {
+          efficiency: eff,
+          completedKm: cKm,
+          activeTasksCount: totalT > 0 ? actCount : tLogs.filter(l => l.status === 'in_progress' || l.status === 'waiting_approval').length,
+          hasActiveTask: hasAct
+        };
+      }
 
       return {
         ...team,
-        completedKm,
-        activeTasks,
-        hasActiveTask,
-        performanceIndex
+        completedKm: stats.completedKm,
+        activeTasks: stats.activeTasksCount,
+        hasActiveTask: stats.hasActiveTask,
+        performanceIndex: stats.efficiency
       };
     });
 
@@ -731,7 +753,7 @@ export class BeremCharts {
           <td style="text-align: center;"><span class="font-mono text-cyan font-bold">${t.membersCount || 0}</span> Orang</td>
           <td><span class="font-mono font-bold text-green">${t.completedKm.toFixed(2)} Km</span> <span class="text-xs text-muted font-mono">(${(t.completedKm * 1000).toLocaleString('id-ID')} m)</span></td>
           <td style="text-align: center;"><span class="font-mono ${t.activeTasks > 0 ? 'text-yellow font-bold' : 'text-muted'}">${t.activeTasks} Segmen</span></td>
-          <td style="text-align: center;"><span class="font-mono font-bold ${t.performanceIndex >= 90 ? 'text-green' : 'text-yellow'}" style="font-size: 0.92rem;">${t.performanceIndex}%</span></td>
+          <td style="text-align: center;"><span class="font-mono font-bold ${t.performanceIndex >= 90 ? 'text-green' : (t.performanceIndex > 0 ? 'text-yellow' : 'text-slate-400')}" style="font-size: 0.92rem;">${t.performanceIndex}%</span></td>
           <td style="text-align: center;">${statusBadge}</td>
           <td style="text-align: center;">
             <button class="btn-table-action" onclick="window.beremApp.ui.openTeamModal('${t.id}')" title="Detail Regu">🔍</button>
