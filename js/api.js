@@ -72,7 +72,22 @@ const DEFAULT_INITIAL_DATA = {
       "createdAt": "2026-08-01 08:00:00",
       "lastLogin": "2026-09-02 15:45:00",
       "passwordHash": "c005b6b19a1656eb3a778007a4a8dbdb01b1bbf86eefbd7ba36e1c4558e80718" // hashed 'superadmin123'
+    },
+    {
+      "id": "USR-002",
+      "username": "benhard",
+      "name": "Benhard (Super Admin)",
+      "role": "super_admin",
+      "roleLabel": "Super Admin",
+      "email": "benhard16@gmail.com",
+      "phone": "-",
+      "status": "active",
+      "avatar": "👑",
+      "department": "Pusat Kendali PUPR",
+      "createdAt": "2026-09-04 13:00:00",
+      "lastLogin": ""
     }
+
   ],
 };
 
