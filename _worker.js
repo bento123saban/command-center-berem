@@ -1,15 +1,32 @@
 /**
  * Cloudflare Worker API & Real-Time Event-Driven Push Gateway for Command Center Berem
- * 
+ *
  * Features:
  * 1. Server-Sent Events (SSE) Endpoint: /api/events
  * 2. Event Dispatch / Push Broadcast: /api/notify
- * 3. KV Store CRUD: /api/segments, /api/tasks, /api/logs, /api/settings
- * 4. R2 Presigned Upload URL: /api/upload-url (Zero Egress photo storage)
+ * 3. KV Store CRUD: /api/data/<store>
+ * 4. R2 Presigned Upload URL: /api/upload-url
+ * 5. [NEW] KV Event Queue Polling: /api/events-poll
+ *
+ * CATATAN SSE: sseClients Set hanya hidup dalam satu Worker isolate.
+ * Untuk real-time multi-isolate sejati diperlukan Durable Objects.
+ * Sebagai fallback robust, client polling /api/events-poll setiap 10 detik.
  */
 
-// In-Memory active SSE client stream controllers
+// In-Memory SSE clients (single-isolate only)
 const sseClients = new Set();
+
+// ─── HELPER: Tulis event ke KV queue (TTL 5 menit) ──────────────────────────
+async function pushEventToKV(env, type, payload = {}) {
+  if (!env || !env.BEREM_KV) return;
+  try {
+    const ts = Date.now();
+    const uid = Math.random().toString(36).slice(2, 8);
+    const key = `evtq_${ts}_${uid}`;
+    const obj = { type, payload, timestamp: ts, isoTime: new Date(ts).toISOString() };
+    await env.BEREM_KV.put(key, JSON.stringify(obj), { expirationTtl: 300 });
+  } catch (_) { /* silent — jangan ganggu operasi utama */ }
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -65,7 +82,7 @@ export default {
       const message = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
       const encoded = new TextEncoder().encode(message);
 
-      // Broadcast to all active SSE streams
+      // Broadcast ke SSE clients dalam isolate ini (single-isolate)
       sseClients.forEach(controller => {
         try {
           controller.enqueue(encoded);
@@ -74,10 +91,44 @@ export default {
         }
       });
 
+      // [NEW] Tulis ke KV queue agar client polling lintas-isolate juga ternotifikasi
+      ctx.waitUntil(pushEventToKV(env, type, data));
+
       return new Response(JSON.stringify({ success: true, clientsNotified: sseClients.size }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }
       });
     }
+
+    // 2b. [NEW] KV EVENT QUEUE POLLING ENDPOINT
+    // Client: GET /api/events-poll?since=<unix_ms>
+    // Mengembalikan semua event KV yang terjadi setelah timestamp 'since'
+    if (url.pathname === '/api/events-poll' && method === 'GET') {
+      if (!env.BEREM_KV) {
+        return new Response(JSON.stringify([]), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
+      const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
+      const listResult = await env.BEREM_KV.list({ prefix: 'evtq_' });
+      const events = [];
+
+      for (const key of listResult.keys) {
+        // Key format: evtq_<timestamp>_<uid> → ambil timestamp dari nama key
+        const parts = key.name.split('_');
+        const keyTs = parseInt(parts[1] || '0', 10);
+        if (keyTs > sinceMs) {
+          const raw = await env.BEREM_KV.get(key.name, 'json');
+          if (raw) events.push(raw);
+        }
+      }
+
+      // Urutkan ascending berdasarkan timestamp
+      events.sort((a, b) => a.timestamp - b.timestamp);
+
+      return new Response(JSON.stringify(events), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+      });
+    }
+
 
     // 3. R2 ZERO-EGRESS PRESIGNED UPLOAD URL
     if (url.pathname === '/api/upload-url' && method === 'POST') {
@@ -206,18 +257,23 @@ export default {
         const data = await request.json();
         await env.BEREM_KV.put(key, JSON.stringify(data));
 
-        // Auto-broadcast update to all SSE clients
+        // Broadcast ke SSE clients dalam isolate ini
         const eventType = key.toUpperCase().includes('SETTINGS') ? 'SETTINGS_UPDATED' : 'DATA_UPDATED';
-        const message = `event: ${eventType}\ndata: ${JSON.stringify({ key, timestamp: new Date().toISOString() })}\n\n`;
+        const eventPayload = { key, store: key, timestamp: new Date().toISOString() };
+        const message = `event: ${eventType}\ndata: ${JSON.stringify(eventPayload)}\n\n`;
         const encoded = new TextEncoder().encode(message);
         sseClients.forEach(c => {
           try { c.enqueue(encoded); } catch (e) { sseClients.delete(c); }
         });
 
+        // [NEW] Tulis ke KV queue agar client polling lintas-isolate/browser ternotifikasi
+        ctx.waitUntil(pushEventToKV(env, eventType, eventPayload));
+
         return new Response(JSON.stringify({ success: true, key }), {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       }
+
     }
 
     // Jika BUKAN request API, kembalikan static assets (HTML/CSS/JS) dari Cloudflare Pages

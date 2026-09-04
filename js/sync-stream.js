@@ -11,6 +11,7 @@
 export class BeremSyncStream {
   constructor(options = {}) {
     this.sseEndpoint = options.sseEndpoint || '/api/events';
+    this.pollEndpoint = options.pollEndpoint || '/api/events-poll';
     this.eventSource = null;
     this.broadcastChannel = null;
     this.status = 'disconnected'; // 'connected' | 'reconnecting' | 'offline' | 'broadcast_only'
@@ -19,6 +20,12 @@ export class BeremSyncStream {
     this.reconnectDelayMs = 2000;
     this.onStatusChange = options.onStatusChange || null;
     this.onEventReceived = options.onEventReceived || null;
+
+    // KV polling state
+    this._pollTimer = null;
+    this._pollIntervalMs = options.pollIntervalMs || 10000; // default 10 detik
+    this._lastPollTimestamp = Date.now(); // hanya ambil event setelah ini
+    this._pollingActive = false;
 
     this.initBroadcastChannel();
     this.initNetworkListeners();
@@ -254,6 +261,70 @@ export class BeremSyncStream {
     }
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('berem:sync-status', { detail: { status: newStatus } }));
+    }
+
+    // Kelola KV polling berdasarkan status koneksi
+    if (newStatus === 'broadcast_only' || newStatus === 'offline') {
+      this.startKVPolling();
+    } else if (newStatus === 'connected') {
+      this.stopKVPolling();
+    }
+  }
+
+  // ─── KV EVENT QUEUE POLLING ──────────────────────────────────────────────
+
+  startKVPolling() {
+    // Jangan start jika: sudah aktif, localhost/file:// (tidak ada Worker), atau tidak online
+    if (this._pollingActive) return;
+    if (typeof window === 'undefined') return;
+
+    const isLocalStatic = (
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname === 'localhost' ||
+      window.location.protocol === 'file:'
+    );
+    if (isLocalStatic) return; // Tidak ada Worker di localhost
+
+    this._pollingActive = true;
+    this._lastPollTimestamp = Date.now();
+    console.log(`[SyncStream] 🔄 KV Polling dimulai (interval ${this._pollIntervalMs / 1000}s).`);
+    this._schedulePoll();
+  }
+
+  stopKVPolling() {
+    if (!this._pollingActive) return;
+    this._pollingActive = false;
+    if (this._pollTimer) {
+      clearTimeout(this._pollTimer);
+      this._pollTimer = null;
+    }
+    console.log('[SyncStream] ⏹️ KV Polling dihentikan (SSE aktif kembali).');
+  }
+
+  _schedulePoll() {
+    if (!this._pollingActive) return;
+    this._pollTimer = setTimeout(() => this._doPoll(), this._pollIntervalMs);
+  }
+
+  async _doPoll() {
+    if (!this._pollingActive) return;
+    try {
+      const since = this._lastPollTimestamp;
+      const res = await fetch(`${this.pollEndpoint}?since=${since}`, { cache: 'no-store' });
+      if (res.ok) {
+        const events = await res.json();
+        if (Array.isArray(events) && events.length > 0) {
+          // Update timestamp ke event terbaru yang diterima
+          this._lastPollTimestamp = Math.max(...events.map(e => e.timestamp || 0), since);
+          events.forEach(evt => {
+            this.handleIncomingEvent(evt.type, evt.payload || {}, 'kv-poll');
+          });
+        }
+      }
+    } catch (err) {
+      // Diam saja — mungkin offline sesaat
+    } finally {
+      this._schedulePoll(); // jadwalkan poll berikutnya
     }
   }
 }
