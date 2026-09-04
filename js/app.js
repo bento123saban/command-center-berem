@@ -2012,33 +2012,47 @@ class BeremEnterpriseApp {
   async handleSimulateLiveProgress() {
     const pendingSeg = this.activeSegments.find(s => s.status === 'pending');
     if (pendingSeg) {
+      const activeTeam = (this.activeTeams && this.activeTeams.length > 0) ? this.activeTeams[0] : null;
+      const teamId = activeTeam ? activeTeam.id : "TEAM-001";
+      const teamName = activeTeam ? `${activeTeam.name} (${activeTeam.supervisor || 'Mandor'})` : "Regu Alpha (Budi S.)";
+
       await api.createTask({
         segmentId: pendingSeg.id,
-        teamId: "TEAM-A",
-        teamName: "Regu Alpha (Budi S.)",
+        teamId: teamId,
+        teamName: teamName,
         category: pendingSeg.category || "Potong Rumput",
-        targetLengthMeter: pendingSeg.lengthMeter,
+        targetLengthMeter: pendingSeg.lengthMeter || 1000,
         deadline: new Date(Date.now() + 3600000 * 4).toISOString().replace('T', ' ').slice(0, 16),
-        notes: "Simulasi penugasan otomatis sistem"
+        notes: "Simulasi penerbitan penugasan SPK otomatis"
       });
       this.ui.showToast(`[Simulasi] Menerbitkan penugasan untuk ${pendingSeg.name}`, 'info');
+      await this.refreshData();
     } else {
       const inProgSeg = this.activeSegments.find(s => s.status === 'in_progress');
       if (inProgSeg) {
+        const activeTeam = (this.activeTeams && this.activeTeams.length > 0) ? (this.activeTeams[1] || this.activeTeams[0]) : null;
+        const teamId = activeTeam ? activeTeam.id : "TEAM-002";
+        const teamName = inProgSeg.assignedTo || (activeTeam ? activeTeam.name : "Regu Beta");
+        const coord = (inProgSeg.coordinates && inProgSeg.coordinates.length > 0)
+          ? inProgSeg.coordinates[0]
+          : [-3.6950, 128.1810];
+
         await api.submitWorkLog({
           segmentId: inProgSeg.id,
           segmentName: inProgSeg.name,
-          teamName: inProgSeg.assignedTo || "Regu Beta",
+          teamId: teamId,
+          teamName: teamName,
           category: inProgSeg.category || "Bersih Lumut",
-          distanceMeters: inProgSeg.lengthMeter,
-          gpsLat: inProgSeg.coordinates[0][0],
-          gpsLng: inProgSeg.coordinates[0][1],
+          distanceMeters: inProgSeg.lengthMeter || 1000,
+          gpsLat: coord[0],
+          gpsLng: coord[1],
           geofenceValid: true,
           remarks: "Pengerjaan selesai tuntas melalui simulasi armada",
-          beforePhoto: inProgSeg.beforePhoto,
+          beforePhoto: inProgSeg.beforePhoto || '',
           afterPhoto: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='50' fill='%234ade80' font-size='16'>[AFTER] Selesai Simulasi</text></svg>`
         });
         this.ui.showToast(`[Simulasi] Laporan baru masuk dari ${inProgSeg.name}`, 'success');
+        await this.refreshData();
       } else {
         this.ui.showToast("Semua segmen sudah tuntas dikerjakan!", "info");
       }
