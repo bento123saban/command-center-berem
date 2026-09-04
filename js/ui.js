@@ -6445,10 +6445,7 @@ export class BeremUI {
               onclick="window.beremApp.openUserModal('${u.id}')" title="Edit Profil Pengguna">
               ✏️ Edit
             </button>
-            <button type="button" class="btn-action-neutral" style="padding: 4px 8px; font-size: 0.72rem; margin-right: 4px;"
-              onclick="window.beremApp.resetUserPasswordPrompt('${u.id}')" title="Reset Password Akun">
-              🔑
-            </button>
+            
             ${isRoot ? '' : `
               <button type="button" class="btn-action-delete" style="padding: 4px 8px; font-size: 0.72rem;"
                 onclick="window.beremApp.deleteUserPrompt('${u.id}')" title="Hapus Pengguna">

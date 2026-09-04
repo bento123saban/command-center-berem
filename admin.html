@@ -82,6 +82,60 @@
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/enterprise.css?v=2.2">
+  <!-- Premium Modal UI Styles -->
+<style>
+  #modal-user-form .form-control-custom {
+    background: rgba(30, 41, 59, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: #f8fafc;
+    transition: all 0.3s ease;
+  }
+  #modal-user-form .form-control-custom:focus {
+    background: rgba(30, 41, 59, 0.8);
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3);
+    outline: none;
+  }
+  #modal-user-form .form-label-custom {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #cbd5e1;
+    margin-bottom: 8px;
+    display: block;
+    letter-spacing: 0.5px;
+  }
+  #modal-user-form .rbac-role-radio-card {
+    background: rgba(30, 41, 59, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 14px;
+    padding: 16px;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  #modal-user-form .rbac-radio-input:checked + .rbac-role-radio-card,
+  #modal-user-form .rbac-role-radio-label:has(input:checked) .rbac-role-radio-card {
+    background: rgba(15, 23, 42, 0.8);
+    border: 1px solid #3b82f6;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), inset 0 0 0 1px #3b82f6;
+    transform: translateY(-2px);
+  }
+  #modal-user-form .btn-action-primary {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    border: none;
+    border-radius: 10px;
+    padding: 10px 24px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    transition: all 0.3s ease;
+  }
+  #modal-user-form .btn-action-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+  }
+</style>
+
 </head>
 
 <body>
@@ -4580,8 +4634,8 @@
        MODAL: FORM TAMBAH / EDIT PENGGUNA (RBAC USER MANAGEMENT)
        ========================================================================= -->
   <div class="modal-backdrop-custom" id="modal-user-form" style="display: none;">
-    <div class="modal-dialog-custom modal-dialog-lg" style="max-width: 680px;">
-      <div class="modal-header-custom">
+    <div class="modal-dialog-custom modal-dialog-lg" style="max-width: 720px; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7); overflow: hidden;">
+      <div class="modal-header-custom" style="background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9)); border-bottom: 1px solid rgba(255,255,255,0.08); padding: 24px 32px;">
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="font-size: 1.3rem;">👤</span>
           <div>
@@ -4594,7 +4648,7 @@
 
       <form id="form-user-entry" onsubmit="window.beremApp.saveUserForm(event)">
         <input type="hidden" id="user-form-id" value="">
-        <div class="modal-body-custom" style="padding: 18px 24px; max-height: 70vh; overflow-y: auto;">
+        <div class="modal-body-custom" style="padding: 32px; max-height: 75vh; overflow-y: auto;">
           <!-- Grid Identitas Akun -->
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
             <div class="form-group-custom">
