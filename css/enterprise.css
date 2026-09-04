@@ -9483,3 +9483,63 @@ body.role-admin .rbac-disable-admin {
 .btn-table-action.btn-view-action:active {
   transform: translateY(0) scale(0.95) !important;
 }
+
+
+/* ==========================================================================
+   KANBAN TASK EDITING & STRICT FIELD DATA PROTECTION STYLES
+   ========================================================================== */
+
+/* Quick Edit Button on Kanban Card */
+.btn-kanban-card-edit {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  color: #94a3b8;
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.btn-kanban-card-edit:hover {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.3);
+  transform: scale(1.08);
+}
+
+/* Security Notice Box for Task Editing */
+.task-edit-security-notice {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.12), rgba(2, 132, 199, 0.05));
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* Protected Field Data Section */
+.task-field-locked-section {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(168, 85, 247, 0.25);
+  border-radius: 10px;
+  padding: 12px 14px;
+  position: relative;
+}
+
+.field-readonly-box {
+  background: rgba(11, 17, 33, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

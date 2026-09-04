@@ -1146,13 +1146,56 @@ class BeremEnterpriseAPI {
     const task = await this.getFromStore(db, 'tasks', taskId);
     if (!task) return null;
 
+    // 🔒 STRICT FIELD DATA PROTECTION:
+    // Attributes generated or filled by field workers (mandor/regu) or QA/QC process
+    // MUST NOT be altered or overwritten by administrative form edits.
+    const isAdministrativeEdit = updates._source === 'admin_edit';
+    if (isAdministrativeEdit) {
+      delete updates._source;
+      delete updates.progressLengthMeter;
+      delete updates.actualDistanceMeters;
+      delete updates.beforePhoto;
+      delete updates.afterPhoto;
+      delete updates.gpsLat;
+      delete updates.gpsLng;
+      delete updates.verifiedBy;
+      delete updates.verifiedAt;
+      delete updates.qaRemarks;
+      delete updates.logs;
+
+      // If task is already active/submitted/approved in field, preserve field status
+      if (['in_progress', 'progress', 'waiting_approval', 'submitted', 'approved', 'completed'].includes(task.status)) {
+        delete updates.status;
+      }
+    }
+
+    const oldTeamId = task.teamId;
+    const oldSegmentId = task.segmentId;
+
+    // Resolve team name & supervisor if teamId is changed
+    if (updates.teamId && updates.teamId !== task.teamId) {
+      const newTeam = await this.getTeamById(updates.teamId);
+      if (newTeam) {
+        updates.teamName = newTeam.name;
+        updates.supervisor = newTeam.supervisor || task.supervisor;
+      }
+    }
+
+    // Resolve segment name if segmentId is changed
+    if (updates.segmentId && updates.segmentId !== task.segmentId) {
+      const newSeg = await this.getSegmentById(updates.segmentId);
+      if (newSeg) {
+        updates.segmentName = newSeg.name;
+      }
+    }
+
     const updated = { ...task, ...updates, lastUpdated: this.getTimestamp() };
     if (updates.status === 'approved' || updates.status === 'completed') {
       updated.completedDate = updated.completedDate || this.getTimestamp().split(' ')[0];
     }
     await this.putToStore(db, 'tasks', updated);
 
-    // Update associated segment status if relevant
+    // Sync segment assignment if segment changed or status changed
     if (updated.segmentId) {
       if (updated.status === 'approved' || updated.status === 'completed') {
         await this.updateSegment(updated.segmentId, { status: 'approved' });
@@ -1165,8 +1208,28 @@ class BeremEnterpriseAPI {
       }
     }
 
-    if (updated.teamId) { await this.syncTeamStatus(updated.teamId); }
-    await this.addAuditLog("Update Tugas", `Status penugasan [${taskId}] ➔ ${updated.status}`, null, "PENUGASAN");
+    // If segment changed, release old segment if no other active task
+    if (oldSegmentId && oldSegmentId !== updated.segmentId) {
+      const otherTasks = (await this.getAllFromStore(db, 'tasks'))
+        .filter(t => t.id !== taskId && t.segmentId === oldSegmentId && ['in_progress', 'scheduled', 'waiting_approval'].includes(t.status));
+      if (otherTasks.length === 0) {
+        await this.updateSegment(oldSegmentId, { assignedTo: 'Belum Ditugaskan', teamId: '' });
+      }
+    }
+
+    // Sync team status for old and new team
+    if (oldTeamId && oldTeamId !== updated.teamId) {
+      await this.syncTeamStatus(oldTeamId);
+    }
+    if (updated.teamId) {
+      await this.syncTeamStatus(updated.teamId);
+    }
+
+    const auditDetail = isAdministrativeEdit
+      ? `Konfigurasi SPK [${taskId}] diperbarui: Ruas [${updated.segmentName || updated.segmentId}], Regu [${updated.teamName}], Urgensi [${updated.priority}], Target [${updated.targetLengthMeter}m]`
+      : `Status penugasan [${taskId}] ➔ ${updated.status}`;
+
+    await this.addAuditLog(isAdministrativeEdit ? "Pembaruan SPK Penugasan" : "Update Tugas", auditDetail, null, "PENUGASAN");
     if (this.syncStream) {
       this.syncStream.broadcast('TASK_UPDATED', updated);
     }

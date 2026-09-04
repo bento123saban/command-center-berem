@@ -2473,6 +2473,47 @@ class BeremEnterpriseApp {
     }
   }
 
+  
+  async openEditTaskModal(taskId) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak mengedit data penugasan SPK!', 'error');
+      return;
+    }
+
+    const task = (this.activeTasks || []).find(t => String(t.id) === String(taskId)) || (await api.getTaskById(taskId));
+    if (!task) {
+      this.ui.showToast('Data penugasan tidak ditemukan!', 'error');
+      return;
+    }
+
+    this.ui.openEditTaskModal(task, this.activeSegments || [], this.activeTeams || []);
+  }
+
+  async handleUpdateTaskSubmit(taskId, updatedFields) {
+    try {
+      this.ui.showToast('Menyimpan perubahan penugasan...', 'info');
+      // Mark as administrative edit to invoke field data protection filter
+      updatedFields._source = 'admin_edit';
+      const result = await api.updateTask(taskId, updatedFields);
+      if (result) {
+        this.ui.closeModal('modal-edit-task');
+        this.ui.showToast(`Penugasan [${taskId}] berhasil diperbarui!`, 'success');
+        await this.refreshData();
+
+        // If task detail side panel is open, refresh its content
+        if (this.ui.currentSelectedDetailTask && String(this.ui.currentSelectedDetailTask.id) === String(taskId)) {
+          const refreshed = (this.activeTasks || []).find(t => String(t.id) === String(taskId));
+          if (refreshed) {
+            this.ui.openTaskDetailSidePanel(refreshed, this.activeTeams, this.activeSegments);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('[App] handleUpdateTaskSubmit error:', err);
+      this.ui.showToast(`Gagal memperbarui penugasan: ${err.message}`, 'error');
+    }
+  }
+
   openAssignModal(segmentId = null) {
     this.ui.openAssignModal(segmentId);
   }

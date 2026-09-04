@@ -2599,6 +2599,149 @@ export class BeremUI {
       `;
     }).join('');
   }
+  
+  // =========================================================================
+  // MODAL: EDIT DATA PENUGASAN (SPK) - ADMIN CONTROLLED WITH FIELD PROTECTION
+  // =========================================================================
+  openEditTaskModal(task, activeSegments = [], activeTeams = []) {
+    if (!task) return;
+    this.currentEditingTask = task;
+
+    const modal = document.getElementById('modal-edit-task');
+    if (!modal) return;
+
+    // 1. Header Badges
+    this.setText('edit-task-modal-id', task.id || 'TSK-XXX');
+    const statusBadgeEl = document.getElementById('edit-task-modal-status-badge');
+    if (statusBadgeEl) {
+      const st = (task.status || 'scheduled').toLowerCase();
+      if (st === 'in_progress' || st === 'progress') {
+        statusBadgeEl.className = 'badge badge-yellow';
+        statusBadgeEl.textContent = 'Sedang Dikerjakan';
+      } else if (st === 'waiting_approval' || st === 'submitted') {
+        statusBadgeEl.className = 'badge badge-amber blink';
+        statusBadgeEl.textContent = 'Menunggu Validasi';
+      } else if (st === 'approved' || st === 'completed') {
+        statusBadgeEl.className = 'badge badge-green';
+        statusBadgeEl.textContent = 'Selesai & Valid';
+      } else {
+        statusBadgeEl.className = 'badge badge-cyan';
+        statusBadgeEl.textContent = 'Terjadwal';
+      }
+    }
+
+    // 2. Hidden ID
+    const hiddenId = document.getElementById('edit-task-id-hidden');
+    if (hiddenId) hiddenId.value = task.id;
+
+    // 3. Segment dropdown options
+    const segSelect = document.getElementById('edit-task-segment-id');
+    if (segSelect) {
+      const segs = Array.isArray(activeSegments) ? activeSegments : (window.beremApp?.activeSegments || []);
+      segSelect.innerHTML = segs.map(s => `
+        <option value="${s.id}" ${String(s.id) === String(task.segmentId) ? 'selected' : ''}>
+          ${s.id} - ${s.name} (${(Number(s.lengthMeter) || 0).toLocaleString('id-ID')} m)
+        </option>
+      `).join('');
+    }
+
+    // 4. Team dropdown options
+    const teamSelect = document.getElementById('edit-task-team-id');
+    if (teamSelect) {
+      const teams = Array.isArray(activeTeams) ? activeTeams : (window.beremApp?.activeTeams || []);
+      teamSelect.innerHTML = teams.map(t => `
+        <option value="${t.id}" ${String(t.id) === String(task.teamId) ? 'selected' : ''}>
+          ${t.name} (Mandor: ${t.supervisor || '-'})
+        </option>
+      `).join('');
+    }
+
+    // 5. Admin editable fields
+    const prioSelect = document.getElementById('edit-task-priority');
+    if (prioSelect) prioSelect.value = task.priority || 'Normal';
+
+    const typeSelect = document.getElementById('edit-task-type');
+    if (typeSelect) typeSelect.value = task.taskType || 'ROUTINE_CORRIDOR';
+
+    const catSelect = document.getElementById('edit-task-category');
+    if (catSelect) catSelect.value = task.category || 'Potong Rumput';
+
+    const staInput = document.getElementById('edit-task-sta-range');
+    if (staInput) staInput.value = task.staRange || 'STA 00+000 - STA 01+000';
+
+    const lengthInput = document.getElementById('edit-task-target-length');
+    if (lengthInput) lengthInput.value = task.targetLengthMeter || task.lengthMeter || 100;
+
+    const assignedDateInput = document.getElementById('edit-task-assigned-date');
+    if (assignedDateInput) assignedDateInput.value = task.assignedDate || '';
+
+    const dueDateInput = document.getElementById('edit-task-due-date');
+    if (dueDateInput) dueDateInput.value = task.dueDate || task.assignedDate || '';
+
+    const refNoInput = document.getElementById('edit-task-ref-no');
+    if (refNoInput) refNoInput.value = task.referenceNumber || task.citizenReportId || task.refNo || '';
+
+    const issuerInput = document.getElementById('edit-task-issuer');
+    if (issuerInput) issuerInput.value = task.directiveIssuedBy || 'Admin Pusat Berem';
+
+    const instrInput = document.getElementById('edit-task-instructions');
+    if (instrInput) instrInput.value = task.instructions || task.notes || '';
+
+    // 6. Populate Protected Field Data (Strictly Read-Only)
+    const stTxt = (task.status || 'scheduled').toLowerCase();
+    let statusLabel = '📅 Terjadwal (Belum Dikerjakan)';
+    if (stTxt === 'in_progress' || stTxt === 'progress') statusLabel = '⚡ Sedang Dikerjakan di Lapangan';
+    else if (stTxt === 'waiting_approval' || stTxt === 'submitted') statusLabel = '⏳ Menunggu Validasi QA/QC';
+    else if (stTxt === 'approved' || stTxt === 'completed') statusLabel = '✅ Tuntas & Tervalidasi QA/QC';
+    this.setText('edit-task-field-status', statusLabel);
+
+    const progressM = Number(task.progressLengthMeter) || 0;
+    const targetM = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
+    const pct = Math.min(100, Math.round((progressM / targetM) * 100));
+    this.setText('edit-task-field-progress', `${progressM.toLocaleString('id-ID')} m (${pct}% dari target)`);
+    this.setText('edit-task-field-supervisor', task.supervisor || 'Mandor Lapangan');
+    this.setText('edit-task-field-qa', task.completedDate ? `Selesai (${task.completedDate})` : (stTxt === 'approved' ? 'Tervalidasi QA' : 'Belum Divalidasi'));
+
+    // Open Modal
+    this.openModal('modal-edit-task');
+
+    // Attach form submit handler once
+    const form = document.getElementById('form-edit-task');
+    if (form && !form.dataset.bound) {
+      form.dataset.bound = 'true';
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const currentId = document.getElementById('edit-task-id-hidden').value;
+        if (!currentId) return;
+
+        const selSeg = document.getElementById('edit-task-segment-id');
+        const selTeam = document.getElementById('edit-task-team-id');
+
+        const updatedData = {
+          segmentId: selSeg ? selSeg.value : '',
+          segmentName: selSeg && selSeg.selectedOptions[0] ? selSeg.selectedOptions[0].text.replace(/^[^s]+s+-s+/, '').split(' (')[0] : '',
+          teamId: selTeam ? selTeam.value : '',
+          priority: document.getElementById('edit-task-priority')?.value || 'Normal',
+          taskType: document.getElementById('edit-task-type')?.value || 'ROUTINE_CORRIDOR',
+          category: document.getElementById('edit-task-category')?.value || 'Potong Rumput',
+          staRange: document.getElementById('edit-task-sta-range')?.value?.trim() || '',
+          targetLengthMeter: Number(document.getElementById('edit-task-target-length')?.value) || 100,
+          assignedDate: document.getElementById('edit-task-assigned-date')?.value || '',
+          dueDate: document.getElementById('edit-task-due-date')?.value || '',
+          referenceNumber: document.getElementById('edit-task-ref-no')?.value?.trim() || '',
+          directiveIssuedBy: document.getElementById('edit-task-issuer')?.value?.trim() || '',
+          instructions: document.getElementById('edit-task-instructions')?.value?.trim() || '',
+          notes: document.getElementById('edit-task-instructions')?.value?.trim() || ''
+        };
+
+        if (window.beremApp && window.beremApp.handleUpdateTaskSubmit) {
+          window.beremApp.handleUpdateTaskSubmit(currentId, updatedData);
+        }
+      });
+    }
+  }
+
+
   // Render View 7: Audit Trail Ledger (with Forensic KPI Barometer, Multi-Filter, & Pagination)
   renderAuditTrail(auditLogs, pagination = { page: 1, pageSize: 10 }, filter = { keyword: '', role: 'all', category: 'all' }) {
     const container = document.getElementById('audit-timeline-container');
