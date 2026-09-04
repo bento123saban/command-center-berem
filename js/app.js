@@ -551,13 +551,17 @@ class BeremEnterpriseApp {
 
     // 2. Real-Time Remote Events & Notifications
     window.addEventListener('berem:remote-event', (e) => {
-      const { type, payload } = e.detail || {};
-      if (type === 'URGENT_HOTSPOT') {
-        this.ui.showToast(`🔥 [Instruksi Pimpinan] Hotspot Urgensi baru diterbitkan untuk ${payload.segmentName || payload.segmentId || 'Ruas Prioritas'}!`, 'warning');
-      } else if (type === 'LOG_SUBMITTED') {
-        this.ui.showToast(`📝 [Laporan Baru] Log pengerjaan masuk dari ${payload.teamName || 'Regu'}`, 'info');
-      } else if (type === 'LOG_APPROVED') {
-        this.ui.showToast(`✅ [QA/QC Approved] Log ${payload.id || ''} telah divalidasi!`, 'success');
+      const { type, payload, source } = e.detail || {};
+      
+      // Jika event berasal dari tab lokal saat ini, abaikan toast (karena handler lokal sudah menampilkan konfirmasi)
+      if (source !== 'local') {
+        if (type === 'URGENT_HOTSPOT') {
+          this.ui.showToast(`🔥 [Instruksi Pimpinan] Hotspot Urgensi baru diterbitkan untuk ${payload.segmentName || payload.segmentId || 'Ruas Prioritas'}!`, 'warning');
+        } else if (type === 'LOG_SUBMITTED') {
+          this.ui.showToast(`📝 [Laporan Baru] Log pengerjaan masuk dari ${payload.teamName || 'Regu'}`, 'info');
+        } else if (type === 'LOG_APPROVED') {
+          this.ui.showToast(`✅ [QA/QC Approved] Log ${payload.id || ''} telah divalidasi!`, 'success');
+        }
       }
       this.debouncedRefreshData(300);
     });

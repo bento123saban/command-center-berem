@@ -3190,6 +3190,25 @@ export class BeremUI {
       .replace(/^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{FE00}-\u{FE0F}\u2713\u2714\u2716\u274C\u26A0\uFE0F\u2705\u2757\u2753\u2139\uFE0F\s]+/u, '')
       .trim();
 
+    if (!cleanMessage) return;
+
+    // Toast Deduplication Guard (Prevent duplicate/redundant toasts within 1500ms)
+    if (!this._recentToasts) this._recentToasts = new Map();
+    const now = Date.now();
+    const dedupeKey = `${type}:${cleanMessage.toLowerCase().slice(0, 50)}`;
+    const lastTime = this._recentToasts.get(dedupeKey);
+    if (lastTime && (now - lastTime) < 1500) {
+      return; // Abaikan kemunculan ganda
+    }
+    this._recentToasts.set(dedupeKey, now);
+
+    // Bersihkan entri lama pada deduplication map
+    if (this._recentToasts.size > 50) {
+      for (const [k, ts] of this._recentToasts.entries()) {
+        if (now - ts > 10000) this._recentToasts.delete(k);
+      }
+    }
+
     const toast = document.createElement('div');
     toast.className = `toast toast-${type} animate-slide-in`;
     const icon = type === 'success' ? '✅' : (type === 'error' ? '❌' : (type === 'warning' ? '⚠️' : 'ℹ️'));
