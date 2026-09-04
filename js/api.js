@@ -285,19 +285,31 @@ class BeremEnterpriseAPI {
           const cloudData = await res.json();
           if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
             dataFound = true;
-            // Timpa/Update data lokal dengan data cloud
-            const tx = db.transaction(storeName, 'readwrite');
-            const store = tx.objectStore(storeName);
-            await store.clear();
-            for (const item of cloudData) {
-              store.put(item);
-            }
-            console.log(`☁️ [CloudSync] Sinkronisasi ${storeName} berhasil (PULL: ${cloudData.length} items)`);
+            // Timpa/Update data lokal dengan data cloud secara atomik
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction(storeName, 'readwrite');
+              const store = tx.objectStore(storeName);
+              store.clear();
+              for (const item of cloudData) {
+                store.put(item);
+              }
+              tx.oncomplete = () => {
+                console.log(`☁️ [CloudSync] Sinkronisasi ${storeName} berhasil (PULL: ${cloudData.length} items)`);
+                resolve();
+              };
+              tx.onerror = () => reject(tx.error);
+            });
           } else if (cloudData && typeof cloudData === 'object' && storeName === 'settings') {
             dataFound = true;
-            const tx = db.transaction(storeName, 'readwrite');
-            tx.objectStore(storeName).put(cloudData);
-            console.log(`☁️ [CloudSync] Sinkronisasi settings berhasil`);
+            await new Promise((resolve, reject) => {
+              const tx = db.transaction(storeName, 'readwrite');
+              tx.objectStore(storeName).put(cloudData);
+              tx.oncomplete = () => {
+                console.log(`☁️ [CloudSync] Sinkronisasi settings berhasil`);
+                resolve();
+              };
+              tx.onerror = () => reject(tx.error);
+            });
           }
         }
       }
@@ -400,9 +412,6 @@ class BeremEnterpriseAPI {
     }
   }
 
-  async getDB() {
-    return this.dbPromise;
-  }
 
   // =========================================================================
   // ENTERPRISE SYSTEM SETTINGS CONFIGURATION CRUD (DUAL-LAYER STORAGE RESILIENCE)
