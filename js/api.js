@@ -79,7 +79,7 @@ const DEFAULT_INITIAL_DATA = {
       "name": "Benhard (Super Admin)",
       "role": "super_admin",
       "roleLabel": "Super Admin",
-      "email": "benhard16@gmail.com",
+      "email": "bendhard16@gmail.com",
       "phone": "-",
       "status": "active",
       "avatar": "👑",
