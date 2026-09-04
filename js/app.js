@@ -3173,10 +3173,10 @@ class BeremEnterpriseApp {
     const user = this.activeUsers.find(u => u.id === userId);
     if (!user) return;
 
-    if (confirm(`Reset password akun ${user.username} menjadi default (password123)?`)) {
+    if (confirm(`Reset password akun ${user.username} menjadi default (berem2026)?`)) {
       try {
-        await api.resetUserPassword(userId, 'password123');
-        this.ui.showToast(`Password ${user.username} berhasil di-reset`, 'success');
+        await api.resetUserPassword(userId, 'berem2026');
+        this.ui.showToast(`Password ${user.username} berhasil di-reset menjadi berem2026`, 'success');
       } catch (err) {
         console.error("Gagal reset password:", err);
         this.ui.showToast(`Gagal reset password: ${err.message}`, 'error');

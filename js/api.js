@@ -155,7 +155,8 @@ const DEFAULT_INITIAL_DATA = {
       "avatar": "👑",
       "department": "Pusat Kendali PUPR",
       "createdAt": "2026-09-04 13:00:00",
-      "lastLogin": ""
+      "lastLogin": "",
+      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
     }
 
   ],
@@ -1517,12 +1518,55 @@ class BeremEnterpriseAPI {
       pengawas: 'Pengawas Lapangan',
       pimpinan: 'Kepala Dinas (Pimpinan)'
     };
+  /**
+   * Cryptographic SHA-256 Hash for User Password Storage
+   * @param {string} password 
+   * @returns {Promise<string>}
+   */
+  async hashPassword(password) {
+    if (!password) return '';
+    try {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (err) {
+      console.warn('[API] crypto.subtle fallback hash:', err);
+      let hash = 0;
+      for (let i = 0; i < password.length; i++) {
+        hash = ((hash << 5) - hash + password.charCodeAt(i)) | 0;
+      }
+      return '0x' + (hash >>> 0).toString(16).padStart(8, '0');
+    }
+  }
+
+  async createUser(userData) {
+    const db = await this.getDB();
+    const users = await this.getUsers();
+
+    // Check existing username
+    const existing = users.find(u => u.username.toLowerCase() === (userData.username || '').toLowerCase().trim());
+    if (existing) {
+      throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
+    }
+
+    const nextId = `USR-${String(users.length + 1).padStart(3, '0')}`;
+    const roleLabels = {
+      super_admin: 'Super Admin',
+      admin: 'Admin Operasional',
+      pengawas: 'Pengawas Lapangan',
+      pimpinan: 'Kepala Dinas (Pimpinan)'
+    };
     const roleAvatars = {
       super_admin: '👑',
       admin: '🛡️',
       pengawas: '👷',
       pimpinan: '🏛️'
     };
+
+    const rawPassword = userData.password || 'berem2026';
+    const passwordHash = await this.hashPassword(rawPassword);
 
     const newUser = {
       id: nextId,
@@ -1535,7 +1579,7 @@ class BeremEnterpriseAPI {
       status: userData.status !== undefined ? userData.status : 'active',
       avatar: roleAvatars[userData.role] || '👤',
       department: userData.department ? userData.department.trim() : 'Dinas PUPR Kota Ambon',
-      password: userData.password || 'berem123',
+      passwordHash: passwordHash,
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
       lastLogin: '-'
     };
@@ -1564,12 +1608,18 @@ class BeremEnterpriseAPI {
       pimpinan: '🏛️'
     };
 
+    const payload = { ...userData };
+    if (payload.password) {
+      payload.passwordHash = await this.hashPassword(payload.password);
+      delete payload.password; // Hindari penyimpanan plain-text
+    }
+
     const updated = {
       ...existing,
-      ...userData,
+      ...payload,
       id,
-      roleLabel: roleLabels[userData.role || existing.role] || existing.roleLabel,
-      avatar: roleAvatars[userData.role || existing.role] || existing.avatar,
+      roleLabel: roleLabels[payload.role || existing.role] || existing.roleLabel,
+      avatar: roleAvatars[payload.role || existing.role] || existing.avatar,
       updatedAt: new Date().toISOString().replace('T', ' ').substring(0, 19)
     };
 
@@ -1602,7 +1652,7 @@ class BeremEnterpriseAPI {
     return true;
   }
 
-  async resetUserPassword(id, newPassword = 'password123') {
+  async resetUserPassword(id, newPassword = 'berem2026') {
     return await this.updateUser(id, { password: newPassword });
   }
 
