@@ -6859,6 +6859,11 @@ export class BeremUI {
     if (!currentUser) return;
     const role = currentUser.role || 'pengawas';
 
+    const isSuperAdmin = (role === 'super_admin');
+    const isAdmin = (role === 'admin');
+    const isPimpinan = (role === 'pimpinan');
+    const isPengawas = (role === 'pengawas');
+
     // 1. Update body class for css level scoping
     document.body.classList.remove('role-super_admin', 'role-admin', 'role-pengawas', 'role-pimpinan');
     document.body.classList.add(`role-${role}`);
@@ -6866,10 +6871,10 @@ export class BeremUI {
     // 2. Executive Read-Only Banner for Pimpinan
     const execBanner = document.getElementById('executive-banner');
     if (execBanner) {
-      execBanner.style.display = (role === 'pimpinan') ? 'block' : 'none';
+      execBanner.style.display = isPimpinan ? 'block' : 'none';
     }
 
-        // Audit Trail Navigation Access (Super Admin & Admin Operasional have full access, Pimpinan can view)
+    // Audit Trail Navigation Access (Super Admin & Admin Operasional have full access, Pimpinan can view)
     const navAudit = document.getElementById('nav-btn-audit');
     if (navAudit) {
       navAudit.style.display = (isSuperAdmin || isAdmin || isPimpinan) ? 'flex' : 'none';
@@ -6878,17 +6883,13 @@ export class BeremUI {
     // 3. User Management Nav Item & Dropdown Button (Super Admin Only)
     const navUsers = document.getElementById('nav-tab-users');
     const btnManageUsers = document.getElementById('btn-dropdown-manage-users');
-    const isSuperAdmin = (role === 'super_admin');
     if (navUsers) navUsers.style.display = isSuperAdmin ? 'flex' : 'none';
     if (btnManageUsers) btnManageUsers.style.display = isSuperAdmin ? 'flex' : 'none';
 
     // 4. Operational & Modification Access Control:
     // PIMPINAN: READ-ONLY (No create, edit, delete, approve, settings save)
-    const isPimpinan = (role === 'pimpinan');
     // PENGAWAS: Field Input & Monitoring (Can input worklogs, cannot edit/delete segments, cannot save settings, cannot approve QA/QC)
-    const isPengawas = (role === 'pengawas');
     // ADMIN: Operational dispatch & approval (Can add segments, assign tasks, approve QA/QC. Cannot delete permanent data, cannot access user management)
-    const isAdmin = (role === 'admin');
 
     // Create / Add buttons
     const btnAddSegGIS = document.getElementById('btn-adv-seg-submit');
