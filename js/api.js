@@ -1474,7 +1474,7 @@ class BeremEnterpriseAPI {
     return newLog;
   }
 
-  async approveWorkLog(id, verifiedBy = null) {
+  async approveWorkLog(id, verifiedBy = null, notes = null) {
     const db = await this.getDB();
     const log = await this.getFromStore(db, 'workLogs', id);
     if (!log) return null;
@@ -1485,6 +1485,9 @@ class BeremEnterpriseAPI {
     log.status = 'approved';
     log.verifiedBy = verifierName;
     log.verifiedAt = this.getTimestamp();
+    if (notes) {
+      log.approvalNotes = notes;
+    }
 
     await this.putToStore(db, 'workLogs', log);
 
@@ -1518,7 +1521,11 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Validasi QA/QC", `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC`, verifierName, "QA_QC");
+    const auditDetail = notes
+      ? `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC (${notes})`
+      : `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC`;
+
+    await this.addAuditLog("Validasi QA/QC", auditDetail, verifierName, "QA_QC");
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_APPROVED', log);
     }

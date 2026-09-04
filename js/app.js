@@ -479,7 +479,7 @@ class BeremEnterpriseApp {
     try {
       const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
       for (const log of pendingLogs) {
-        await api.approveWorkLog(log.id, approverName);
+        await api.approveWorkLog(log.id, approverName, 'Persetujuan Massal Meja Kendali (Bulk Approval)');
       }
       this.ui.showToast(`Sukses menyetujui ${pendingLogs.length} berkas laporan kerja!`, 'success');
       await this.refreshData();
@@ -2061,10 +2061,10 @@ class BeremEnterpriseApp {
     this.ui.showToast(`Laporan berhasil dikirim! Menunggu validasi di Meja Approval.`, 'success');
   }
 
-  async handleApproveLog(logId) {
+  async handleApproveLog(logId, notes = null) {
     try {
       const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
-      await api.approveWorkLog(logId, approverName);
+      await api.approveWorkLog(logId, approverName, notes || 'Hasil inspeksi lapangan memenuhi standar teknis.');
       this.ui.showToast(`Laporan ${logId} Disetujui! Segmen jalan berubah menjadi Hijau (Selesai).`, 'success');
       await this.refreshData();
     } catch (err) {
