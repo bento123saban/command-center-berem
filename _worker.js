@@ -16,6 +16,47 @@
 // In-Memory SSE clients (single-isolate only)
 const sseClients = new Set();
 
+// ─── HELPER: Sliding Window Rate Limiter (per isolate) ─────────────────────
+const rateLimitStore = new Map();
+
+function checkRateLimit(ip, category = 'general', limit = 120, windowMs = 60000) {
+  const now = Date.now();
+  const key = `${category}:${ip}`;
+  const record = rateLimitStore.get(key);
+
+  // Bersihkan data yang sudah kedaluwarsa secara berkala saat map membesar
+  if (rateLimitStore.size > 2000) {
+    for (const [k, v] of rateLimitStore.entries()) {
+      if (now > v.resetAt) rateLimitStore.delete(k);
+    }
+  }
+
+  if (!record || now > record.resetAt) {
+    const newRecord = { count: 1, resetAt: now + windowMs };
+    rateLimitStore.set(key, newRecord);
+    return {
+      allowed: true,
+      remaining: limit - 1,
+      resetInSeconds: Math.ceil(windowMs / 1000)
+    };
+  }
+
+  if (record.count >= limit) {
+    return {
+      allowed: false,
+      remaining: 0,
+      resetInSeconds: Math.ceil((record.resetAt - now) / 1000)
+    };
+  }
+
+  record.count += 1;
+  return {
+    allowed: true,
+    remaining: limit - record.count,
+    resetInSeconds: Math.ceil((record.resetAt - now) / 1000)
+  };
+}
+
 // ─── HELPER: Tulis event ke KV queue (TTL 5 menit) ──────────────────────────
 async function pushEventToKV(env, type, payload = {}) {
   if (!env || !env.BEREM_KV) return;
@@ -32,6 +73,11 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const method = request.method;
+
+    // Deteksi IP Klien untuk Keamanan & Rate Limiting
+    const clientIp = request.headers.get('CF-Connecting-IP') ||
+                     request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
+                     '127.0.0.1';
 
     // Dynamic CORS Origin Validation
     const reqOrigin = request.headers.get('Origin') || '';
@@ -62,12 +108,33 @@ export default {
       'Access-Control-Allow-Origin': allowedOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Expose-Headers': 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };
 
     if (method === 'OPTIONS') {
       return new Response(null, { headers: corsHeaders });
+    }
+
+    // 0. API RATE LIMITING (Data CRUD, Notify, Upload) - Maks 120 req/menit per IP
+    if (url.pathname.startsWith('/api/data/') || url.pathname === '/api/notify' || url.pathname === '/api/upload-url') {
+      const rateCheck = checkRateLimit(clientIp, 'api', 120, 60000);
+      if (!rateCheck.allowed) {
+        return new Response(JSON.stringify({
+          error: 'Batas frekuensi permintaan API tercapai (Rate limit exceeded). Silakan tunggu sejenak.',
+          retryAfterSeconds: rateCheck.resetInSeconds
+        }), {
+          status: 429,
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'application/json',
+            'Retry-After': String(rateCheck.resetInSeconds),
+            'X-RateLimit-Limit': '120',
+            'X-RateLimit-Remaining': '0'
+          }
+        });
+      }
     }
 
     // 1. SERVER-SENT EVENTS (SSE) STREAM
@@ -197,8 +264,25 @@ export default {
     }
 
     
-    // 5. GOOGLE AUTHENTICATION & LOGIN (SUPER STRICT)
+    // 5. GOOGLE AUTHENTICATION & LOGIN (SUPER STRICT + ANTI-BRUTE FORCE)
     if (url.pathname === '/api/auth/login' && method === 'POST') {
+      const rateCheck = checkRateLimit(clientIp, 'auth', 10, 60000);
+      if (!rateCheck.allowed) {
+        return new Response(JSON.stringify({
+          error: 'Terlalu banyak percobaan login. Demi keamanan sistem, silakan coba lagi nanti.',
+          retryAfterSeconds: rateCheck.resetInSeconds
+        }), {
+          status: 429,
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'application/json',
+            'Retry-After': String(rateCheck.resetInSeconds),
+            'X-RateLimit-Limit': '10',
+            'X-RateLimit-Remaining': '0'
+          }
+        });
+      }
+
       try {
         const { access_token } = await request.json();
         if (!access_token) return new Response(JSON.stringify({ error: 'Missing token' }), { status: 400, headers: corsHeaders });
