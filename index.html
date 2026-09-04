@@ -708,14 +708,15 @@
       }
     };
 
-    const user = roleProfiles[role] || roleProfiles.super_admin;
+    const user = { ...(roleProfiles[role] || roleProfiles.super_admin) };
     user.loginAt = new Date().toISOString();
+    user.token = 'demo_token_' + user.role + '_' + Date.now();
     sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
     if (user.role === 'super_admin' || user.role === 'admin') {
-        window.location.href = './admin.html';
-      } else {
-        window.location.href = './dashboard.html';
-      }
+      window.location.href = './admin.html';
+    } else {
+      window.location.href = './dashboard.html';
+    }
   }
 
   function onGoogleCredentialResponse(response) {
@@ -731,16 +732,19 @@
       name: payload.name || 'Pengguna Google',
       email: payload.email || 'user@commandcenter.berem',
       picture: payload.picture || '',
-      role: 'Administrator',
+      role: 'super_admin',
+      roleLabel: 'Super Admin',
+      avatar: '👑',
+      token: 'google_jwt_' + Date.now(),
       loginAt: new Date().toISOString()
     };
 
     sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
     if (user.role === 'super_admin' || user.role === 'admin') {
-        window.location.href = './admin.html';
-      } else {
-        window.location.href = './dashboard.html';
-      }
+      window.location.href = './admin.html';
+    } else {
+      window.location.href = './dashboard.html';
+    }
   }
 
   function onGoogleTokenResponse(tokenResponse) {

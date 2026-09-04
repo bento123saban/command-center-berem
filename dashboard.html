@@ -52,14 +52,8 @@
     }
   </script>
 
-  <!-- Auth Guard: redirect ke landing page jika belum login -->
   <script>
     (function () {
-      const session = sessionStorage.getItem('berem_gis_user');
-      if (!session) {
-        window.location.href = 'index.html';
-      }
-
       // Auto-reload on SW update to prevent "stuck cache" bugs
       if ('serviceWorker' in navigator) {
         let refreshing = false;

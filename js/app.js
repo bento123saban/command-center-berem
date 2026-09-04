@@ -181,9 +181,22 @@ class BeremEnterpriseApp {
       this.auditLogs = await api.getAuditLogs();
       this.activeUsers = await api.getUsers();
 
-      // Ensure active session is Super Admin
+      // Resolve active authenticated user session
       let curr = api.getCurrentUser();
       if (!curr || !curr.role || curr.role === 'Administrator' || !['super_admin', 'admin', 'pengawas', 'pimpinan'].includes(curr.role)) {
+        const isLocalStatic = (
+          window.location.hostname === '127.0.0.1' ||
+          window.location.hostname === 'localhost' ||
+          window.location.protocol === 'file:'
+        );
+
+        if (!isLocalStatic && !curr?.token) {
+          console.warn('🔒 Sesi tidak valid atau telah berakhir. Mengalihkan ke login...');
+          window.location.href = './index.html';
+          return;
+        }
+
+        // Fallback aman khusus lingkungan debug lokal
         curr = this.activeUsers.find(u => u.role === 'super_admin') || {
           id: "USR-001",
           username: "superadmin",
@@ -195,6 +208,7 @@ class BeremEnterpriseApp {
           status: "active",
           avatar: "👑",
           department: "Pusat Kendali PUPR",
+          token: "local_dev_token_" + Date.now(),
           createdAt: "2026-08-01 08:00:00",
           lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 19)
         };
