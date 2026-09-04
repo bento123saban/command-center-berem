@@ -5414,7 +5414,7 @@ export class BeremUI {
     const s = settings || this.systemSettings || window.beremApp?.activeSettings || {
       degradationCycles: { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 },
       colors: { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899', customSpatial: '#a855f7' },
-      gis: { lineWeight: 6, defaultBasemap: 'satellite', defaultZoom: 13 },
+      gis: { lineWeight: 6, defaultBasemap: 'satellite', defaultZoom: 12 },
       operational: { dailyProductivityMeter: 100, approvalMode: 'manual' }
     };
 
@@ -5445,7 +5445,7 @@ export class BeremUI {
     // Tab 2: GIS & Map
     setVal('setting-line-weight', gis.lineWeight || 6);
     setVal('setting-default-basemap', gis.defaultBasemap || 'satellite');
-    setVal('setting-default-zoom', gis.defaultZoom || 13);
+    setVal('setting-default-zoom', gis.defaultZoom || 12);
 
     // Tab 3: Operational
     setVal('setting-productivity-target', op.dailyProductivityMeter || 100);

@@ -1039,6 +1039,9 @@
                   <button type="button" class="btn-dock-zoom" id="btn-map-zoom-out" title="Perkecil Peta (Zoom Out)">
                     －
                   </button>
+                  <button type="button" class="btn-dock-zoom" id="btn-map-default-view" onclick="window.beremApp?.map?.resetToDefaultView()" title="Pusatkan Peta (Default Ambon: Lat -3.65739, Lng 128.19191, Zoom 12)">
+                    🎯
+                  </button>
                   <div class="dock-divider"></div>
                   <button type="button" class="btn-dock-basemap active" id="btn-basemap-satellite"
                     data-basemap="satellite" title="Citra Satelit Esri (Default)">
@@ -3190,7 +3193,7 @@
                         <button type="button" class="btn-stepper-action"
                           onclick="window.beremApp.stepSetting('setting-default-zoom', -1, 10, 19)">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-default-zoom" min="10" max="19" value="13"
+                          <input type="number" id="setting-default-zoom" min="10" max="19" value="12"
                             class="deluxe-stepper-input" required>
                           <span class="deluxe-stepper-unit">Level</span>
                         </div>

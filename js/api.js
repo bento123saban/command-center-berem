@@ -29,8 +29,10 @@ const DEFAULT_INITIAL_DATA = {
     "gis": {
       "lineWeight": 6,
       "hotspotWeight": 6,
-      "defaultZoom": 13,
-      "defaultBasemap": "dark"
+      "defaultZoom": 12,
+      "defaultLat": -3.65739,
+      "defaultLng": 128.19191,
+      "defaultBasemap": "satellite"
     },
     "operational": {
       "geofenceRadiusMeter": 200,

@@ -157,6 +157,12 @@ class BeremEnterpriseApp {
     // 8. Zero-Refresh Event Stream & Polling Engine
     this.setupZeroRefreshEngine();
 
+    // 9. Load GIS Map View by default on startup
+    this.switchView('gis');
+    if (this.map && this.map.resetToDefaultView) {
+      this.map.resetToDefaultView();
+    }
+
     console.log("✅ Enterprise Command Center Berem Suite Siap!");
   }
 

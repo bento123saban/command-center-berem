@@ -51,8 +51,8 @@ export class BeremMap {
     try {
       // 2. Instantiate Leaflet Map instance centered on the 3 OSRM coordinates
       this.map = L.map(this.mapContainerId, {
-        center: [-3.6596, 128.1890],
-        zoom: 18,
+        center: [-3.65739, 128.19191],
+        zoom: 12,
         zoomControl: false,
         attributionControl: false,
         preferCanvas: true
@@ -130,7 +130,23 @@ export class BeremMap {
     });
   }
 
+  resetToDefaultView() {
+    if (this.map) {
+      this.map.setView([-3.65739, 128.19191], 12);
+      const hud = document.getElementById('map-coord-hud');
+      if (hud) hud.innerHTML = '🛰️ Lat: -3.65739 | Lng: 128.19191 | Zoom: 12';
+      this.triggerInvalidateSequence();
+    }
+  }
+
   setupDockMapControls() {
+    const btnDefaultView = document.getElementById('btn-map-default-view');
+    if (btnDefaultView) {
+      btnDefaultView.onclick = (e) => {
+        e.preventDefault();
+        this.resetToDefaultView();
+      };
+    }
     // Zoom In / Out Buttons
     const btnZoomIn = document.getElementById('btn-map-zoom-in');
     const btnZoomOut = document.getElementById('btn-map-zoom-out');
@@ -231,7 +247,7 @@ export class BeremMap {
       hud = document.createElement('div');
       hud.id = 'map-coord-hud';
       hud.className = 'map-coord-hud';
-      hud.innerHTML = `🛰️ Lat: -6.2000 | Lng: 106.8300 | Zoom: 12`;
+      hud.innerHTML = `🛰️ Lat: -3.65739 | Lng: 128.19191 | Zoom: 12`;
       const wrapper = document.querySelector('.map-wrapper') || document.getElementById(this.mapContainerId);
       if (wrapper) wrapper.appendChild(hud);
     }
