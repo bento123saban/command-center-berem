@@ -3250,6 +3250,101 @@ export class BeremUI {
     });
   }
 
+  showConfirmModal(options = {}) {
+    return new Promise((resolve) => {
+      const {
+        title = 'Konfirmasi Tindakan',
+        message = 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
+        confirmText = 'Ya, Lanjutkan',
+        cancelText = 'Batal',
+        confirmColor = '#ef4444',
+        icon = '⚠️'
+      } = options;
+
+      let modal = document.getElementById('modal-generic-confirm');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-generic-confirm';
+        modal.className = 'modal-backdrop';
+        modal.style.zIndex = '100010';
+        modal.innerHTML = `
+          <div class="modal-card" style="max-width: 460px; width: 90%; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.7); backdrop-filter: blur(16px); animation: fadeIn 0.2s ease-out;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
+              <h3 id="confirm-modal-title" style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">
+                <span id="confirm-modal-icon">${icon}</span> <span id="confirm-modal-heading-text">${this.escapeHTML(title)}</span>
+              </h3>
+              <button type="button" id="btn-close-confirm-modal" style="background: transparent; border: none; color: #94a3b8; font-size: 1.25rem; cursor: pointer; padding: 4px; line-height: 1;">✕</button>
+            </div>
+            <p id="confirm-modal-message" style="margin: 0 0 20px 0; font-size: 0.9rem; color: #cbd5e1; line-height: 1.6;"></p>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+              <button type="button" id="btn-cancel-confirm-modal" style="padding: 9px 18px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                ${this.escapeHTML(cancelText)}
+              </button>
+              <button type="button" id="btn-action-confirm-modal" style="padding: 9px 20px; border-radius: 8px; background: ${confirmColor}; border: none; color: #fff; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s;">
+                ${this.escapeHTML(confirmText)}
+              </button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+
+      const headingEl = modal.querySelector('#confirm-modal-heading-text');
+      const iconEl = modal.querySelector('#confirm-modal-icon');
+      const msgEl = modal.querySelector('#confirm-modal-message');
+      const btnConfirm = modal.querySelector('#btn-action-confirm-modal');
+      const btnCancel = modal.querySelector('#btn-cancel-confirm-modal');
+      const btnClose = modal.querySelector('#btn-close-confirm-modal');
+
+      if (headingEl) headingEl.textContent = title;
+      if (iconEl) iconEl.textContent = icon;
+      if (msgEl) msgEl.textContent = message;
+      if (btnConfirm) {
+        btnConfirm.textContent = confirmText;
+        btnConfirm.style.background = confirmColor;
+      }
+      if (btnCancel) {
+        btnCancel.textContent = cancelText;
+      }
+
+      let keyHandler;
+      const cleanup = () => {
+        modal.classList.remove('active');
+        btnConfirm.onclick = null;
+        btnCancel.onclick = null;
+        btnClose.onclick = null;
+        if (keyHandler) {
+          document.removeEventListener('keydown', keyHandler);
+        }
+      };
+
+      keyHandler = (e) => {
+        if (e.key === 'Escape') {
+          cleanup();
+          resolve(false);
+        }
+      };
+
+      btnConfirm.onclick = () => {
+        cleanup();
+        resolve(true);
+      };
+
+      btnCancel.onclick = () => {
+        cleanup();
+        resolve(false);
+      };
+
+      btnClose.onclick = () => {
+        cleanup();
+        resolve(false);
+      };
+
+      document.addEventListener('keydown', keyHandler);
+      modal.classList.add('active');
+    });
+  }
+
   async openTeamDetailSidePanel(teamId) {
     console.log("Opening team work log side panel for:", teamId);
     if (!teamId) return;

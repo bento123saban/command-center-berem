@@ -409,7 +409,13 @@ class BeremEnterpriseApp {
       this.ui.showToast('Tidak ada laporan berstatus pending yang perlu disetujui.', 'info');
       return;
     }
-    const confirmed = confirm(`Apakah Anda yakin ingin menyetujui sekaligus ${pendingLogs.length} berkas laporan pending?`);
+    const confirmed = await this.ui.showConfirmModal({
+      title: 'Persetujuan Massal (Bulk Approval)',
+      message: `Apakah Anda yakin ingin menyetujui sekaligus ${pendingLogs.length} berkas laporan pending? Tindakan ini akan memperbarui kemajuan segmen jalan terkait.`,
+      confirmText: `Setujui ${pendingLogs.length} Laporan`,
+      confirmColor: '#10b981',
+      icon: '✅'
+    });
     if (!confirmed) return;
 
     try {
@@ -1658,7 +1664,15 @@ class BeremEnterpriseApp {
                 return;
               }
 
-              if (confirm('Pulihkan data dari file backup JSON ini? Data saat ini akan digantikan dengan data backup.')) {
+              const confirmed = await this.ui.showConfirmModal({
+                title: 'Pulihkan Data Cadangan',
+                message: 'Pulihkan data dari file backup JSON ini? Seluruh data operasional saat ini akan digantikan dengan data cadangan.',
+                confirmText: 'Pulihkan Data',
+                confirmColor: '#3b82f6',
+                icon: '📥'
+              });
+
+              if (confirmed) {
                 const db = await api.getDB();
                 const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'], 'readwrite');
                 
@@ -1711,7 +1725,14 @@ class BeremEnterpriseApp {
     const btnResetDemo = document.getElementById('btn-settings-reset-demo');
     if (btnResetDemo) {
       btnResetDemo.addEventListener('click', async () => {
-        if (confirm('Yakin ingin mereset seluruh database ke default demo enterprise?')) {
+        const confirmed = await this.ui.showConfirmModal({
+          title: 'Reset Database Enterprise',
+          message: 'PERINGATAN: Seluruh basis data dan akun akan direset ke kondisi awal demo enterprise. Tindakan ini tidak dapat dibatalkan.',
+          confirmText: 'Reset Sekarang',
+          confirmColor: '#ef4444',
+          icon: '⚠️'
+        });
+        if (confirmed) {
           await api.resetData();
           await this.refreshData();
           this.ui.closeModal('modal-system-settings');
@@ -1768,7 +1789,14 @@ class BeremEnterpriseApp {
     const btnResetData = document.getElementById('btn-reset-demo-data');
     if (btnResetData) {
       btnResetData.addEventListener('click', async () => {
-        if (confirm("Reset seluruh data ke kondisi awal demo enterprise?")) {
+        const confirmed = await this.ui.showConfirmModal({
+          title: 'Reset Basis Data',
+          message: 'Reset seluruh data dan akun ke kondisi awal demo enterprise? Semua perubahan lokal akan dihapus.',
+          confirmText: 'Reset Data',
+          confirmColor: '#ef4444',
+          icon: '⚠️'
+        });
+        if (confirmed) {
           try {
             this.ui.showToast("Mereset basis data ke kondisi awal...", "info");
             await api.resetData();
@@ -2002,9 +2030,22 @@ class BeremEnterpriseApp {
   }
 
   async handleDeleteSegment(segId) {
-    if (confirm(`Yakin ingin menghapus segmen ${segId} dari Master Road Database?`)) {
-      await api.deleteSegment(segId);
-      this.ui.showToast(`Segmen ${segId} berhasil dihapus.`, 'success');
+    const confirmed = await this.ui.showConfirmModal({
+      title: 'Hapus Ruas Segmen Jalan',
+      message: `Apakah Anda yakin ingin menghapus segmen ${segId} dari Master Road Database? Seluruh riwayat penugasan dan pelaporan terkait segmen ini akan ikut dihapus.`,
+      confirmText: 'Hapus Segmen',
+      confirmColor: '#ef4444',
+      icon: '🗑️'
+    });
+    if (confirmed) {
+      try {
+        await api.deleteSegment(segId);
+        this.ui.showToast(`Segmen ${segId} berhasil dihapus.`, 'success');
+        await this.refreshData();
+      } catch (err) {
+        console.error("Gagal menghapus segmen:", err);
+        this.ui.showToast(`Gagal menghapus segmen: ${err.message}`, 'error');
+      }
     }
   }
 
@@ -3282,7 +3323,15 @@ class BeremEnterpriseApp {
       return;
     }
 
-    if (confirm(`AWAS: Apakah Anda yakin ingin menghapus akun ${user.name} (${user.username}) secara permanen?`)) {
+    const confirmed = await this.ui.showConfirmModal({
+      title: 'Hapus Akun Pengguna',
+      message: `AWAS: Apakah Anda yakin ingin menghapus akun ${user.name} (${user.username}) secara permanen? Akun tidak akan dapat dipulihkan kembali.`,
+      confirmText: 'Hapus Pengguna',
+      confirmColor: '#ef4444',
+      icon: '🗑️'
+    });
+
+    if (confirmed) {
       try {
         await api.deleteUser(userId);
         this.ui.showToast(`Akun ${user.username} berhasil dihapus`, 'success');
@@ -3299,7 +3348,15 @@ class BeremEnterpriseApp {
     const user = this.activeUsers.find(u => u.id === userId);
     if (!user) return;
 
-    if (confirm(`Reset password akun ${user.username} menjadi default (berem2026)?`)) {
+    const confirmed = await this.ui.showConfirmModal({
+      title: 'Reset Password Akun',
+      message: `Reset password akun ${user.username} (${user.name}) kembali ke kata sandi bawaan (berem2026)?`,
+      confirmText: 'Reset Password',
+      confirmColor: '#f59e0b',
+      icon: '🔑'
+    });
+
+    if (confirmed) {
       try {
         await api.resetUserPassword(userId, 'berem2026');
         this.ui.showToast(`Password ${user.username} berhasil di-reset menjadi berem2026`, 'success');
