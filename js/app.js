@@ -18,6 +18,7 @@ class BeremEnterpriseApp {
     this.commandPalette = new CommandPalette(this);
     this.filterEngine = null;
     this.isSyncing = false;
+    this._currentView = 'gis';
     this.activeSegments = [];
     this.activeLogs = [];
     this.activeTeams = [];
@@ -295,7 +296,16 @@ class BeremEnterpriseApp {
     this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
   }
 
+  get currentView() {
+    return this._currentView || this.ui?.currentView || 'gis';
+  }
+
+  set currentView(viewId) {
+    this._currentView = viewId;
+  }
+
   handleViewChanged(viewId) {
+    this._currentView = viewId;
     if (viewId === 'gis') {
       [50, 150, 400, 800].forEach(delay => {
         setTimeout(() => {
@@ -409,6 +419,7 @@ class BeremEnterpriseApp {
   }
 
   switchView(viewId) {
+    this._currentView = viewId;
     this.ui.switchView(viewId);
   }
 
