@@ -1901,8 +1901,13 @@ class BeremEnterpriseApp {
         }
       }
 
-      document.getElementById('petugas-gps-lat').value = realLat;
-      document.getElementById('petugas-gps-lng').value = realLng;
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v;
+      };
+
+      setVal('petugas-gps-lat', realLat);
+      setVal('petugas-gps-lng', realLng);
 
       if (minDistance <= geofenceRadius) {
         // Berada di dalam radius geofence yang sah
@@ -1914,7 +1919,7 @@ class BeremEnterpriseApp {
           </div>
         `;
         if (startWorkBtn) startWorkBtn.disabled = false;
-        document.getElementById('petugas-geofence-valid').value = "true";
+        setVal('petugas-geofence-valid', "true");
         this.map.showGeofenceRadius(closestPoint, geofenceRadius, `Lokasi Tugas: ${segment.name}`);
         this.ui.showToast(`GPS Asli Terverifikasi! Jarak ${minDistance.toFixed(1)}m ke ruas.`, "success");
       } else {
@@ -1928,7 +1933,7 @@ class BeremEnterpriseApp {
           </div>
         `;
         if (startWorkBtn) startWorkBtn.disabled = true;
-        document.getElementById('petugas-geofence-valid').value = "false";
+        setVal('petugas-geofence-valid', "false");
         this.ui.showToast(`Peringatan: Posisi GPS berada ${distLabel} di luar radius segmen!`, "warning");
       }
     } catch (geoErr) {
@@ -1948,9 +1953,13 @@ class BeremEnterpriseApp {
       `;
 
       if (startWorkBtn) startWorkBtn.disabled = false;
-      document.getElementById('petugas-gps-lat').value = simLat;
-      document.getElementById('petugas-gps-lng').value = simLng;
-      document.getElementById('petugas-geofence-valid').value = "true";
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v;
+      };
+      setVal('petugas-gps-lat', simLat);
+      setVal('petugas-gps-lng', simLng);
+      setVal('petugas-geofence-valid', "true");
 
       this.map.showGeofenceRadius(targetCoord, geofenceRadius, `Lokasi Tugas (Uji): ${segment.name}`);
       this.ui.showToast("Mode Pengujian Desktop: Koordinat disimulasikan di dekat lokasi ruas.", "info");
@@ -2622,16 +2631,24 @@ class BeremEnterpriseApp {
     };
 
     const modal = document.getElementById('modal-log-detail');
-    if (!modal) return;
+    if (!modal) {
+      this.ui.showToast('Komponen modal log tidak ditemukan pada halaman ini.', 'warning');
+      return;
+    }
 
-    document.getElementById('modal-log-id').textContent = logData.id;
-    document.getElementById('modal-log-segment').textContent = logData.segmentName;
-    document.getElementById('modal-log-team').textContent = logData.teamName;
-    document.getElementById('modal-log-category').textContent = logData.category;
-    document.getElementById('modal-log-distance').textContent = `${(logData.distanceMeters || 0).toLocaleString('id-ID')} m`;
-    document.getElementById('modal-log-time').textContent = `${logData.startTime} s/d ${logData.endTime}`;
-    document.getElementById('modal-log-verifier').textContent = `${logData.verifiedBy} (${logData.verifiedAt})`;
-    document.getElementById('modal-log-remarks').textContent = logData.remarks || '-';
+    const setElText = (id, text) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text != null ? String(text) : '-';
+    };
+
+    setElText('modal-log-id', logData.id);
+    setElText('modal-log-segment', logData.segmentName);
+    setElText('modal-log-team', logData.teamName);
+    setElText('modal-log-category', logData.category);
+    setElText('modal-log-distance', `${(logData.distanceMeters || 0).toLocaleString('id-ID')} m`);
+    setElText('modal-log-time', `${logData.startTime} s/d ${logData.endTime}`);
+    setElText('modal-log-verifier', `${logData.verifiedBy} (${logData.verifiedAt})`);
+    setElText('modal-log-remarks', logData.remarks || '-');
 
     const sliderWrap = document.getElementById('modal-log-slider-container');
     if (sliderWrap) {
