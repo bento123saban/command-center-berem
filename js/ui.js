@@ -2586,8 +2586,8 @@ export class BeremUI {
           <td><span class="text-slate-200">${seg.assignedTo || 'Belum Ditugaskan'}</span></td>
           <td class="font-mono text-xs">${seg.lastUpdate || '-'}</td>
           <td class="text-right">
-            <button class="btn-table-action" onclick="window.beremApp.openSegmentModal('${seg.id}')" title="Inspeksi Detail Ruas">
-              🔍
+            <button class="btn-table-action btn-edit-action" onclick="window.beremApp.openEditSegmentModal('${seg.id}')" title="Edit Data Ruas Jalan" style="color: #38bdf8;">
+              ✏️
             </button>
             <button class="btn-table-action" onclick="window.beremApp.handleDeleteSegment('${seg.id}')" title="Hapus Segmen" style="color:#ef4444;">
               🗑️
@@ -5153,7 +5153,183 @@ export class BeremUI {
     }
   }
 
+  openEditSegmentModal(seg, teams = []) {
+    if (!seg) return;
+
+    // 1. Set Modal Title & Action Button for Edit Mode
+    const titleEl = document.getElementById('adv-modal-title');
+    const subtitleEl = document.getElementById('adv-modal-subtitle');
+    const iconEl = document.getElementById('adv-modal-icon');
+    const submitBtn = document.getElementById('btn-submit-adv-segment');
+    const hiddenId = document.getElementById('adv-seg-id');
+
+    if (titleEl) titleEl.textContent = `Edit Data Ruas: ${seg.id} - ${seg.name}`;
+    if (subtitleEl) subtitleEl.textContent = 'Perbarui klasifikasi, nama koridor, batas administratif, status, atau geometri ruas';
+    if (iconEl) iconEl.textContent = '✏️';
+    if (submitBtn) submitBtn.innerHTML = '💾 Simpan Perubahan Ruas';
+    if (hiddenId) hiddenId.value = seg.id;
+
+    // 2. Fill Form Fields
+    const nameInput = document.getElementById('adv-seg-name');
+    if (nameInput) {
+      nameInput.value = seg.name || seg.roadName || '';
+      nameInput.dataset.manual = 'true';
+    }
+
+    const roadType = seg.roadType || 'routine';
+    const roadTypeInput = document.getElementById('adv-seg-road-type');
+    if (roadTypeInput) roadTypeInput.value = roadType;
+    this.selectRoadTypeModal(roadType);
+
+    const districtSelect = document.getElementById('adv-seg-district');
+    const targetDistrict = seg.district && ['Sirimau', 'Nusaniwe', 'Baguala', 'Teluk Ambon', 'Leitimur Selatan'].includes(seg.district)
+      ? seg.district
+      : 'Sirimau';
+    if (districtSelect) {
+      districtSelect.value = targetDistrict;
+      districtSelect.dataset.manual = 'true';
+    }
+    this.populateAdvSubDistricts(targetDistrict, seg.subDistrict || '');
+    const subDistrictSelect = document.getElementById('adv-seg-subdistrict');
+    if (subDistrictSelect && seg.subDistrict) {
+      subDistrictSelect.value = seg.subDistrict;
+    }
+
+    // Activities
+    const segActs = Array.isArray(seg.activities) && seg.activities.length > 0 
+      ? seg.activities 
+      : [seg.category || 'Potong Rumput'];
+    document.querySelectorAll('input[name="adv-activity"]').forEach(cb => {
+      cb.checked = segActs.includes(cb.value);
+    });
+
+    // Status & Team
+    const statusSelect = document.getElementById('adv-seg-status');
+    if (statusSelect) statusSelect.value = seg.status || 'in_progress';
+
+    const teamSelect = document.getElementById('adv-seg-team');
+    const allTeams = teams.length > 0 ? teams : (window.beremApp?.activeTeams || []);
+    if (teamSelect) {
+      teamSelect.innerHTML = '<option value="">Belum Ditugaskan</option>' +
+        allTeams.map(tm => `<option value="${tm.id}">${tm.name} (${tm.supervisor || 'Mandor'})` + '</option>').join('');
+      teamSelect.value = seg.teamId || '';
+    }
+
+    const remarksInput = document.getElementById('adv-seg-remarks');
+    if (remarksInput) remarksInput.value = seg.remarks || '';
+
+    // Custom Cycle Config
+    const cycleCheckbox = document.getElementById('adv-custom-cycle-enable');
+    const cycleFields = document.getElementById('adv-custom-cycle-fields');
+    const freshInput = document.getElementById('adv-cycle-fresh');
+    const totalInput = document.getElementById('adv-cycle-total');
+    if (seg.cycleConfig && seg.cycleConfig.isCustom) {
+      if (cycleCheckbox) cycleCheckbox.checked = true;
+      if (cycleFields) cycleFields.style.display = 'block';
+      if (freshInput) freshInput.value = seg.cycleConfig.freshDays || 5;
+      if (totalInput) totalInput.value = seg.cycleConfig.cycleDays || 15;
+    } else {
+      if (cycleCheckbox) cycleCheckbox.checked = false;
+      if (cycleFields) cycleFields.style.display = 'none';
+      if (freshInput) freshInput.value = 5;
+      if (totalInput) totalInput.value = 15;
+    }
+
+    // 3. Mini-GIS Map Setup with Existing Coordinates
+    this.clearAdvMiniMap();
+    this.openModal('modal-new-segment');
+    this.initAdvMiniMap();
+
+    setTimeout(() => {
+      // Extract points from waypointNodes, waypoints, or coordinates
+      let existingPts = [];
+      if (Array.isArray(seg.waypointNodes) && seg.waypointNodes.length > 0) {
+        existingPts = seg.waypointNodes.map(w => [Number(w.lat), Number(w.lng)]);
+      } else if (Array.isArray(seg.waypoints) && seg.waypoints.length > 0) {
+        existingPts = seg.waypoints.map(w => Array.isArray(w) ? [Number(w[0]), Number(w[1])] : [Number(w.lat), Number(w.lng)]);
+      } else if (Array.isArray(seg.coordinates) && seg.coordinates.length > 0) {
+        // Sample start, mid, end
+        const coords = seg.coordinates;
+        existingPts = [coords[0], coords[coords.length - 1]];
+      }
+
+      if (existingPts.length > 0) {
+        this.advPoints = existingPts;
+        if (Array.isArray(seg.coordinates) && seg.coordinates.length > 1) {
+          this.advCalculatedCoordinates = seg.coordinates;
+        } else {
+          this.advCalculatedCoordinates = existingPts;
+        }
+        this.advCalculatedDistance = Number(seg.lengthMeter) || 0;
+
+        // Render markers & line
+        if (this.advMarkersLayer && this.advPolylineLayer && this.advMiniMap) {
+          this.advMarkersLayer.clearLayers();
+          this.advPolylineLayer.clearLayers();
+
+          this.advPoints.forEach((pt, idx) => {
+            const isStart = idx === 0;
+            const isEnd = idx === this.advPoints.length - 1 && this.advPoints.length > 1;
+            const color = isStart ? '#10b981' : (isEnd ? '#38bdf8' : '#f59e0b');
+
+            const pin = L.divIcon({
+              className: 'osrm-waypoint-pin-wrapper',
+              html: `<div class="waypoint-pin-circle" style="border-color:${color}; color:${color};">${idx + 1}</div>`,
+              iconSize: [26, 26],
+              iconAnchor: [13, 13]
+            });
+            L.marker(pt, { icon: pin }).addTo(this.advMarkersLayer);
+          });
+
+          const poly = L.polyline(this.advCalculatedCoordinates, {
+            color: '#38bdf8',
+            weight: 5,
+            opacity: 0.9,
+            lineJoin: 'round'
+          }).addTo(this.advPolylineLayer);
+
+          try {
+            this.advMiniMap.fitBounds(poly.getBounds(), { padding: [30, 30] });
+          } catch (err) {
+            if (existingPts[0]) this.advMiniMap.setView(existingPts[0], 15);
+          }
+        }
+
+        const distKm = (this.advCalculatedDistance / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        this.setText('adv-telemetry-distance', `${this.advCalculatedDistance.toLocaleString('id-ID')} m (${distKm} km)`);
+        this.setText('adv-telemetry-points', `${this.advPoints.length} titik terhubung`);
+        this.setText('adv-hud-points', `${this.advPoints.length} Titik`);
+        this.setText('adv-hud-distance', `${this.advCalculatedDistance.toLocaleString('id-ID')} m (${distKm} km)`);
+      }
+    }, 250);
+  }
+
   openAddSegmentModal() {
+    // Reset modal title & submit button for Create mode
+    const titleEl = document.getElementById('adv-modal-title');
+    const subtitleEl = document.getElementById('adv-modal-subtitle');
+    const iconEl = document.getElementById('adv-modal-icon');
+    const submitBtn = document.getElementById('btn-submit-adv-segment');
+    const hiddenId = document.getElementById('adv-seg-id');
+
+    if (titleEl) titleEl.textContent = 'Tambah Ruas Jalan Baru';
+    if (subtitleEl) subtitleEl.textContent = 'Daftarkan koridor baru dengan kalkulasi rute OSRM dan penandaan titik spasial';
+    if (iconEl) iconEl.textContent = '🛣️';
+    if (submitBtn) submitBtn.innerHTML = '💾 Simpan Ruas ke GIS';
+    if (hiddenId) hiddenId.value = '';
+
+    // Populate team select dropdown
+    const teamSelect = document.getElementById('adv-seg-team');
+    if (teamSelect) {
+      const allTeams = window.beremApp?.activeTeams || [];
+      teamSelect.innerHTML = '<option value="">Belum Ditugaskan</option>' +
+        allTeams.map(tm => `<option value="${tm.id}">${tm.name} (${tm.supervisor || 'Mandor'})` + '</option>').join('');
+      teamSelect.value = '';
+    }
+
+    const statusSelect = document.getElementById('adv-seg-status');
+    if (statusSelect) statusSelect.value = 'in_progress';
+
     // Reset form fields
     const nameInput = document.getElementById('adv-seg-name');
     const districtSelect = document.getElementById('adv-seg-district');

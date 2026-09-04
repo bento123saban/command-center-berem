@@ -1362,28 +1362,82 @@ class BeremEnterpriseApp {
           cycleDays: cycleTotal
         };
 
-        await api.createSegment({
-          name,
-          roadType,
-          lengthMeter: Math.round(distanceMeter),
-          category: primaryCat,
-          activities: checkedActs,
-          remarks: remarks || `Kegiatan: ${checkedActs.join(', ')}`,
-          location,
-          district,
-          subDistrict,
-          cycleConfig,
-          coordinates: coords, // Full OSRM physical curve polyline coordinates
-          waypoints: this.ui.advPoints, // Raw array of clicked [lat, lng] points
-          waypointNodes: waypointNodes, // Detailed structured array of all clicked points
-          clickedPointsCount: this.ui.advPoints.length,
-          geojson: geojson, // OGC GeoJSON Feature representation
-          geometryType: "LineString",
-          isOfflineGeometrySaved: true
-        });
+        const segId = document.getElementById('adv-seg-id')?.value?.trim();
+        const selectedTeamId = document.getElementById('adv-seg-team')?.value || null;
+        const selectedTeam = selectedTeamId ? (this.activeTeams || []).find(t => t.id === selectedTeamId) : null;
+        const segStatus = document.getElementById('adv-seg-status')?.value || 'in_progress';
 
-        this.ui.closeModal('modal-new-segment');
-        this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m - Kec. ${district}, Kel. ${subDistrict}) berhasil disimpan!`, 'success');
+        if (segId) {
+          // --- EDIT MODE ---
+          const updateData = {
+            name,
+            roadName: name,
+            roadType,
+            lengthMeter: Math.round(distanceMeter),
+            lengthKm: Number((distanceMeter / 1000).toFixed(3)),
+            category: primaryCat,
+            activities: checkedActs,
+            status: segStatus,
+            teamId: selectedTeamId,
+            assignedTo: selectedTeam ? selectedTeam.name : 'Belum Ditugaskan',
+            supervisor: selectedTeam ? (selectedTeam.supervisor || 'Pengawas Lapangan') : 'Pengawas Lapangan',
+            remarks: remarks || `Kegiatan: ${checkedActs.join(', ')}`,
+            location,
+            district,
+            subDistrict,
+            cycleConfig
+          };
+
+          if (coords && coords.length >= 2) {
+            updateData.coordinates = coords;
+            updateData.waypoints = this.ui.advPoints;
+            updateData.waypointNodes = waypointNodes;
+            updateData.clickedPointsCount = this.ui.advPoints.length;
+            updateData.geojson = geojson;
+          }
+
+          await api.updateSegment(segId, updateData);
+          if (selectedTeamId) {
+            await api.syncTeamStatus(selectedTeamId);
+          }
+
+          this.ui.closeModal('modal-new-segment');
+          this.ui.showToast(`Data ruas "${name}" [${segId}] berhasil diperbarui!`, 'success');
+          await this.refreshData();
+        } else {
+          // --- CREATE MODE ---
+          await api.createSegment({
+            name,
+            roadType,
+            lengthMeter: Math.round(distanceMeter),
+            category: primaryCat,
+            activities: checkedActs,
+            status: segStatus,
+            teamId: selectedTeamId,
+            assignedTo: selectedTeam ? selectedTeam.name : 'Belum Ditugaskan',
+            supervisor: selectedTeam ? (selectedTeam.supervisor || 'Pengawas Lapangan') : 'Pengawas Lapangan',
+            remarks: remarks || `Kegiatan: ${checkedActs.join(', ')}`,
+            location,
+            district,
+            subDistrict,
+            cycleConfig,
+            coordinates: coords,
+            waypoints: this.ui.advPoints,
+            waypointNodes: waypointNodes,
+            clickedPointsCount: this.ui.advPoints.length,
+            geojson: geojson,
+            geometryType: "LineString",
+            isOfflineGeometrySaved: true
+          });
+
+          if (selectedTeamId) {
+            await api.syncTeamStatus(selectedTeamId);
+          }
+
+          this.ui.closeModal('modal-new-segment');
+          this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m - Kec. ${district}, Kel. ${subDistrict}) berhasil disimpan!`, 'success');
+          await this.refreshData();
+        }
       });
     }
 
@@ -2315,6 +2369,19 @@ class BeremEnterpriseApp {
 
   openAssignModal(segmentId = null) {
     this.ui.openAssignModal(segmentId);
+  }
+
+  async openEditSegmentModal(segmentId) {
+    if (this.currentUser && !['super_admin', 'admin', 'pengawas'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin/Super Admin yang dapat mengubah data ruas', 'error');
+      return;
+    }
+    const seg = (this.activeSegments || []).find(s => s.id === segmentId) || await api.getSegmentById(segmentId);
+    if (!seg) {
+      this.ui.showToast('Data ruas jalan tidak ditemukan!', 'error');
+      return;
+    }
+    this.ui.openEditSegmentModal(seg, this.activeTeams || []);
   }
 
   openNewSegmentModal() {

@@ -4154,9 +4154,10 @@
       <!-- STRUCTURED TOP HEADER BAR (Symmetrical & Clean) -->
       <div class="modal-header adv-modal-header">
         <div class="adv-modal-title-group">
-          <div class="adv-modal-icon-badge">🛣️</div>
+          <div class="adv-modal-icon-badge" id="adv-modal-icon">🛣️</div>
           <div>
-            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Tambah Ruas Jalan Baru</h3>
+            <h3 id="adv-modal-title" style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Tambah Ruas Jalan Baru</h3>
+            <p id="adv-modal-subtitle" style="font-size: 0.70rem; color: #94a3b8; margin: 2px 0 0 0;">Daftarkan atau perbarui data teknis koridor ruas jalan</p>
           </div>
         </div>
         <button type="button" class="btn-close-drawer" data-close-modal="modal-new-segment" title="Tutup Modal">
@@ -4168,6 +4169,7 @@
       </div>
 
       <form id="form-advance-new-segment" class="adv-full-height-form">
+        <input type="hidden" id="adv-seg-id" value="">
         <div class="modal-body advance-segment-split-body">
           <!-- LEFT COLUMN: FORM METADATA & STREAMLINED OSRM LOCATION -->
           <div class="adv-segment-left-pane">
@@ -4265,6 +4267,25 @@
               <div class="filter-form-group" style="margin-bottom: 8px;">
                 <input type="text" id="adv-seg-remarks" class="form-control-custom"
                   placeholder="Keterangan opsional: kondisi rumput, drainase, dll...">
+              </div>
+
+              <!-- Status Operasional & Regu Pelaksana -->
+              <div class="adv-form-grid-2" style="margin-bottom: 8px;">
+                <div class="filter-form-group" style="margin-bottom: 0;">
+                  <label for="adv-seg-status" class="adv-field-label">Status Ruas <span class="text-red">*</span></label>
+                  <select id="adv-seg-status" class="form-control-custom adv-select-compact">
+                    <option value="pending">⏳ Belum Ditangani (Pending)</option>
+                    <option value="in_progress" selected>⚡ Sedang Dikerjakan</option>
+                    <option value="waiting_approval">📋 Menunggu Verifikasi QA/QC</option>
+                    <option value="approved">✨ Selesai Tervalidasi</option>
+                  </select>
+                </div>
+                <div class="filter-form-group" style="margin-bottom: 0;">
+                  <label for="adv-seg-team" class="adv-field-label">Alokasi Regu</label>
+                  <select id="adv-seg-team" class="form-control-custom adv-select-compact">
+                    <option value="">Belum Ditugaskan</option>
+                  </select>
+                </div>
               </div>
 
               <!-- Custom Growth Cycle Accordion -->
