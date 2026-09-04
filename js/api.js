@@ -1546,23 +1546,6 @@ class BeremEnterpriseAPI {
     return users.find(u => u.username.toLowerCase() === (username || '').toLowerCase().trim()) || null;
   }
 
-  async createUser(userData) {
-    const db = await this.getDB();
-    const users = await this.getUsers();
-
-    // Check existing username
-    const existing = users.find(u => u.username.toLowerCase() === (userData.username || '').toLowerCase().trim());
-    if (existing) {
-      throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
-    }
-
-    const nextId = `USR-${String(users.length + 1).padStart(3, '0')}`;
-    const roleLabels = {
-      super_admin: 'Super Admin',
-      admin: 'Admin Operasional',
-      pengawas: 'Pengawas Lapangan',
-      pimpinan: 'Kepala Dinas (Pimpinan)'
-    };
   /**
    * Cryptographic SHA-256 Hash for User Password Storage
    * @param {string} password 
