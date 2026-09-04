@@ -1390,13 +1390,16 @@ class BeremEnterpriseAPI {
     return newLog;
   }
 
-  async approveWorkLog(id, verifiedBy = "Ir. Hendra Saputra, ST (Pengawas Lapangan)") {
+  async approveWorkLog(id, verifiedBy = null) {
     const db = await this.getDB();
     const log = await this.getFromStore(db, 'workLogs', id);
     if (!log) return null;
 
+    const activeUser = this.getCurrentUser();
+    const verifierName = verifiedBy || (activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || 'Verifikator'})` : "Admin Operasional");
+
     log.status = 'approved';
-    log.verifiedBy = verifiedBy;
+    log.verifiedBy = verifierName;
     log.verifiedAt = this.getTimestamp();
 
     await this.putToStore(db, 'workLogs', log);
@@ -1431,20 +1434,23 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Validasi QA/QC", `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC`, verifiedBy, "QA_QC");
+    await this.addAuditLog("Validasi QA/QC", `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC`, verifierName, "QA_QC");
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_APPROVED', log);
     }
     return log;
   }
 
-  async rejectWorkLog(id, reason = "Pekerjaan kurang rapi", verifier = "Pengawas Lapangan") {
+  async rejectWorkLog(id, reason = "Pekerjaan kurang rapi", verifier = null) {
     const db = await this.getDB();
     const log = await this.getFromStore(db, 'workLogs', id);
     if (!log) return null;
 
+    const activeUser = this.getCurrentUser();
+    const verifierName = verifier || (activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || 'Verifikator'})` : "Admin Operasional");
+
     log.status = 'rejected';
-    log.verifiedBy = verifier;
+    log.verifiedBy = verifierName;
     log.verifiedAt = this.getTimestamp();
     log.remarks = `${log.remarks || ''} [DITOLAK: ${reason}]`;
 
@@ -1467,7 +1473,7 @@ class BeremEnterpriseAPI {
       }
     }
 
-    await this.addAuditLog("Tolak Log Lapangan", `Menolak log [${id}]: ${reason}`, verifier, "QA_QC");
+    await this.addAuditLog("Tolak Log Lapangan", `Menolak log [${id}]: ${reason}`, verifierName, "QA_QC");
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_REJECTED', log);
     }

@@ -392,8 +392,9 @@ class BeremEnterpriseApp {
     if (!confirmed) return;
 
     try {
+      const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
       for (const log of pendingLogs) {
-        await api.approveWorkLog(log.id, 'Admin Pusat (Bambang)', 'Batch approval via Meja Verifikasi QA/QC.');
+        await api.approveWorkLog(log.id, approverName);
       }
       this.ui.showToast(`Sukses menyetujui ${pendingLogs.length} berkas laporan kerja!`, 'success');
       await this.refreshData();
@@ -1877,15 +1878,29 @@ class BeremEnterpriseApp {
   }
 
   async handleApproveLog(logId) {
-    await api.approveWorkLog(logId, 'Admin Pusat (Bambang)', 'Foto Before-After dan realisasi fisik terverifikasi sesuai spesifikasi teknis.');
-    this.ui.showToast(`Laporan ${logId} Disetujui! Segmen jalan berubah menjadi Hijau (Selesai).`, 'success');
+    try {
+      const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
+      await api.approveWorkLog(logId, approverName);
+      this.ui.showToast(`Laporan ${logId} Disetujui! Segmen jalan berubah menjadi Hijau (Selesai).`, 'success');
+      await this.refreshData();
+    } catch (err) {
+      console.error("Gagal menyetujui log:", err);
+      this.ui.showToast(`Gagal menyetujui laporan: ${err.message}`, 'error');
+    }
   }
 
   async handleRejectLog(logId) {
     const reason = prompt("Masukkan alasan penolakan laporan:", "Foto hasil pengerjaan buram / elevasi rumput belum seragam");
     if (reason) {
-      await api.rejectWorkLog(logId, 'Admin Pusat (Bambang)', reason);
-      this.ui.showToast(`Laporan ${logId} Ditolak untuk revisi regu.`, 'warning');
+      try {
+        const verifierName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
+        await api.rejectWorkLog(logId, reason, verifierName);
+        this.ui.showToast(`Laporan ${logId} Ditolak untuk revisi regu.`, 'warning');
+        await this.refreshData();
+      } catch (err) {
+        console.error("Gagal menolak log:", err);
+        this.ui.showToast(`Gagal menolak laporan: ${err.message}`, 'error');
+      }
     }
   }
 
