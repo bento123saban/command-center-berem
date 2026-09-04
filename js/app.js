@@ -2451,6 +2451,23 @@ class BeremEnterpriseApp {
     this.ui.showToast('Semua filter manajemen regu direset', 'info');
   }
 
+  resetCyclesFilters() {
+    this.cyclesFilterKeyword = '';
+    this.cyclesStatusFilter = 'all';
+    this.cyclesRoadTypeFilter = 'all';
+    if (this.pagination?.cycles) this.pagination.cycles.page = 1;
+
+    const input = document.getElementById('cycles-search-input');
+    if (input) input.value = '';
+    const selRoad = document.getElementById('cycles-road-type-select');
+    if (selRoad) selRoad.value = 'all';
+    const clearBtn = document.getElementById('btn-clear-cycles-search');
+    if (clearBtn) clearBtn.style.display = 'none';
+
+    this.applyFiltersAndRefresh();
+    this.ui.showToast('Semua filter siklus koridor direset', 'info');
+  }
+
   setCyclesStatusFilter(status) {
     this.cyclesStatusFilter = status;
     this.pagination.cycles.page = 1;

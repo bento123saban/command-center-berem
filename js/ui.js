@@ -617,8 +617,26 @@ export class BeremUI {
     }
 
     if (!eligibleSegments || eligibleSegments.length === 0) {
+      if (window.beremApp?.isSyncing) {
+        container.innerHTML = `
+          <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; padding: 20px;">
+            <div class="skeleton-kanban-card" style="height: 120px;"></div>
+            <div class="skeleton-kanban-card" style="height: 120px;"></div>
+          </div>
+        `;
+        return;
+      }
       this.renderPaginationControls('cycles-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'koridor' });
-      container.innerHTML = `<div class="text-center text-muted py-12">Tidak ada koridor ruas jalan yang terpantau pada kriteria ini.</div>`;
+      container.innerHTML = `
+        <div class="panel-card text-center py-12" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(255,255,255,0.15); border-radius: 12px; padding: 40px 20px;">
+          <div class="text-4xl mb-3">🔄</div>
+          <div class="text-lg font-bold text-white mb-1">Tidak Ada Koridor Ruas Terpantau</div>
+          <div class="text-sm text-muted mb-4">Tidak ada koridor ruas jalan pada kriteria tipe jalan saat ini.</div>
+          <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px; margin: 0 auto;" onclick="window.beremApp.setCyclesRoadTypeFilter('all')">
+            <span>↺</span> Tampilkan Semua Koridor
+          </button>
+        </div>
+      `;
       return;
     }
 
@@ -737,7 +755,16 @@ export class BeremUI {
         pageSize: pagination.pageSize || 10,
         scopeName: 'koridor'
       });
-      container.innerHTML = `<div class="text-center text-muted py-12">Tidak ada ruas jalan yang sesuai dengan kriteria filter saat ini.</div>`;
+      container.innerHTML = `
+        <div class="panel-card text-center py-12" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(255,255,255,0.15); border-radius: 12px; padding: 40px 20px;">
+          <div class="text-4xl mb-3">🔍</div>
+          <div class="text-lg font-bold text-white mb-1">Tidak Ada Ruas Jalan Sesuai Filter</div>
+          <div class="text-sm text-muted mb-4">Tidak ditemukan ruas jalan yang sesuai dengan kata kunci "${this.escapeHtml(filterKeyword)}" atau status siklus yang dipilih.</div>
+          <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px; margin: 0 auto;" onclick="window.beremApp.resetCyclesFilters()">
+            <span>↺</span> Reset Seluruh Filter Siklus
+          </button>
+        </div>
+      `;
       return;
     }
 
@@ -1270,10 +1297,18 @@ export class BeremUI {
     const htmlSubmitted = renderDateGroupsSection(submittedGroups, '#f59e0b');
 
     // Render into Columns or Empty Fallbacks
-    const emptyScheduled = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas terjadwal.</div>';
-    const emptyProgress = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas sedang berjalan.</div>';
-    const emptyOverdue = '<div class="text-xs text-center py-6" style="border: 1px dashed rgba(16,185,129,0.25); border-radius: 6px; color: #34d399;">✓ Tidak ada tugas terlewat / overdue.</div>';
-    const emptySubmitted = '<div class="text-xs text-muted text-center py-6" style="border: 1px dashed rgba(255,255,255,0.1); border-radius: 6px;">Tidak ada tugas menunggu validasi.</div>';
+    const makeEmptyKanbanCard = (icon, title, desc, accentColor = 'rgba(255,255,255,0.08)') => `
+      <div style="padding: 22px 14px; text-align: center; background: rgba(15, 23, 42, 0.45); border: 1px dashed ${accentColor}; border-radius: 8px; margin: 6px 0;">
+        <div style="font-size: 1.35rem; margin-bottom: 5px;">${icon}</div>
+        <div style="font-size: 0.78rem; font-weight: 700; color: #cbd5e1; margin-bottom: 2px;">${title}</div>
+        <div style="font-size: 0.68rem; color: #64748b; line-height: 1.3;">${desc}</div>
+      </div>
+    `;
+
+    const emptyScheduled = makeEmptyKanbanCard('📅', 'Tidak Ada Tugas Antrean', 'Semua SPK telah dialokasikan atau selesai');
+    const emptyProgress = makeEmptyKanbanCard('⚡', 'Tidak Ada Penugasan Aktif', 'Belum ada regu lapangan yang berstatus progres');
+    const emptyOverdue = makeEmptyKanbanCard('🛡️', 'SLA Terjaga Aman', 'Nol tugas melewati tenggat waktu pengerjaan', 'rgba(16,185,129,0.25)');
+    const emptySubmitted = makeEmptyKanbanCard('⚖️', 'Semua Tervalidasi', 'Tidak ada berkas yang tertahan di meja persetujuan');
 
     colScheduled.innerHTML = htmlScheduled || emptyScheduled;
     colProgress.innerHTML = htmlProgress || emptyProgress;
@@ -1906,8 +1941,12 @@ export class BeremUI {
       filtered = filtered.filter(l => l.status === colFilters.status);
     }
 
-    // 6. Render Table Content
+    // 6. Render Table Content & Empty / Skeleton State
     if (filtered.length === 0) {
+      if (window.beremApp?.isSyncing) {
+        this.renderTableSkeleton(tbody, 9, 8);
+        return;
+      }
       this.renderPaginationControls('worklogs-pagination', {
         currentPage: 1,
         totalItems: 0,
