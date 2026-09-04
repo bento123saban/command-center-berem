@@ -318,7 +318,6 @@ class BeremEnterpriseApp {
         return;
       }
       this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
-      this.switchView('fleet');
     } else {
       this.switchView('kanban');
     }
