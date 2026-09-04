@@ -2002,7 +2002,7 @@ class BeremEnterpriseApp {
       this.worklogsFilter.preset = 'all';
     }
     const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs);
+    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs, this.tableState.worklogs);
   }
 
   removeWorklogsFilter(key) {
@@ -2026,7 +2026,7 @@ class BeremEnterpriseApp {
       if (el) el.value = 'all';
     }
     const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs);
+    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs, this.tableState.worklogs);
   }
 
   resetWorklogsFilters() {
@@ -2053,7 +2053,7 @@ class BeremEnterpriseApp {
     });
 
     const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs);
+    this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs, this.tableState.worklogs);
     this.ui.showToast('Semua filter log kerja direset', 'info');
   }
 
