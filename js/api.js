@@ -743,19 +743,26 @@ class BeremEnterpriseAPI {
     await this.clearStore(db, 'settings');
     await this.clearStore(db, 'users');
 
-    const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'], 'readwrite');
+    const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings', 'users'], 'readwrite');
     DEFAULT_INITIAL_DATA.segments.forEach(item => tx.objectStore('segments').put(item));
     DEFAULT_INITIAL_DATA.teams.forEach(item => tx.objectStore('teams').put(item));
     DEFAULT_INITIAL_DATA.tasks.forEach(item => tx.objectStore('tasks').put(item));
     DEFAULT_INITIAL_DATA.workLogs.forEach(item => tx.objectStore('workLogs').put(item));
     DEFAULT_INITIAL_DATA.auditLogs.forEach(item => tx.objectStore('auditLogs').put(item));
     tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
+    if (DEFAULT_INITIAL_DATA.users && DEFAULT_INITIAL_DATA.users.length > 0) {
+      DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
+    }
 
     await new Promise((resolve) => { tx.oncomplete = resolve; });
 
     try {
       localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_INITIAL_DATA.settings));
     } catch (e) { /* ignore */ }
+
+    // Sinkronisasi pemulihan ke Cloudflare
+    this.pushToCloudflare('settings');
+    this.pushToCloudflare('users');
 
     await this.addAuditLog("Reset Database IndexedDB", "Seluruh dataset dikembalikan ke kondisi default rute OSRM Kota Ambon", null, "SISTEM");
     this.notifyChange();

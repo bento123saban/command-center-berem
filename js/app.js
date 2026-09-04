@@ -1730,10 +1730,17 @@ class BeremEnterpriseApp {
     // Reset Demo Data Button
     const btnResetData = document.getElementById('btn-reset-demo-data');
     if (btnResetData) {
-      btnResetData.addEventListener('click', () => {
+      btnResetData.addEventListener('click', async () => {
         if (confirm("Reset seluruh data ke kondisi awal demo enterprise?")) {
-          api.resetData();
-          this.ui.showToast("Database berhasil direset ke kondisi default.", "success");
+          try {
+            this.ui.showToast("Mereset basis data ke kondisi awal...", "info");
+            await api.resetData();
+            await this.refreshData();
+            this.ui.showToast("Database dan akun berhasil direset ke kondisi default.", "success");
+          } catch (err) {
+            console.error("Gagal mereset data:", err);
+            this.ui.showToast(`Gagal mereset database: ${err.message}`, "error");
+          }
         }
       });
     }
