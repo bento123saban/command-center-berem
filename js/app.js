@@ -2521,6 +2521,9 @@ class BeremEnterpriseApp {
       return;
     }
 
+    // Segera tutup drawer detail kanban agar form edit terlihat jelas & lapang
+    this.closeTaskDetailSidePanel();
+
     this.ui.openEditTaskModal(task, this.activeSegments || [], this.activeTeams || []);
   }
 

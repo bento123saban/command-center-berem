@@ -2612,6 +2612,7 @@ export class BeremUI {
   // =========================================================================
   openEditTaskModal(task, activeSegments = [], activeTeams = []) {
     if (!task) return;
+    this.closeTaskDetailSidePanel();
     this.openAssignModal(null, task);
   }
 
@@ -3570,10 +3571,10 @@ export class BeremUI {
     const modalIcon = document.getElementById('assign-modal-icon-badge');
     const noticeBanner = document.getElementById('assign-edit-notice-banner');
     const noticeText = document.getElementById('assign-edit-notice-text');
-    const submitBtnIcon = document.getElementById('btn-submit-task-assign-icon');
-    const submitBtnText = document.getElementById('btn-submit-task-assign-text');
+    const submitBtn = document.getElementById('btn-submit-task-assign');
 
     if (isEditMode) {
+      this.closeTaskDetailSidePanel();
       if (modalTitle) modalTitle.textContent = 'Edit Konfigurasi SPK Penugasan Lapangan';
       if (modalBadge) {
         modalBadge.className = 'badge badge-amber font-mono';
@@ -3591,8 +3592,9 @@ export class BeremUI {
         const stLabel = taskToEdit.status ? taskToEdit.status.toUpperCase() : 'SCHEDULED';
         noticeText.textContent = `Memperbarui penugasan #${taskToEdit.id} (${stLabel}). Data riil lapangan (realisasi ${prog.toLocaleString('id-ID')} m, foto dokumentasi, GPS, & verifikasi) dikunci aman dan tidak dapat diubah oleh form admin.`;
       }
-      if (submitBtnIcon) submitBtnIcon.textContent = '💾';
-      if (submitBtnText) submitBtnText.textContent = 'Simpan Perubahan SPK';
+      if (submitBtn) {
+        submitBtn.innerHTML = `<span id="btn-submit-task-assign-icon">💾</span> <span id="btn-submit-task-assign-text">Simpan Perubahan SPK</span>`;
+      }
     } else {
       if (modalTitle) modalTitle.textContent = 'Penerbitan SPK Penugasan Lapangan';
       if (modalBadge) {
@@ -3606,8 +3608,9 @@ export class BeremUI {
         modalIcon.style.borderColor = 'rgba(56, 189, 248, 0.35)';
       }
       if (noticeBanner) noticeBanner.style.display = 'none';
-      if (submitBtnIcon) submitBtnIcon.textContent = '🚀';
-      if (submitBtnText) submitBtnText.textContent = 'Terbitkan SPK Penugasan';
+      if (submitBtn) {
+        submitBtn.innerHTML = `<span id="btn-submit-task-assign-icon">🚀</span> <span id="btn-submit-task-assign-text">Terbitkan SPK Penugasan</span>`;
+      }
     }
 
     // 2. Priority Selection
@@ -4821,7 +4824,11 @@ export class BeremUI {
 
     const submitBtn = document.getElementById('btn-submit-task-assign');
     if (submitBtn) {
-      submitBtn.innerHTML = `🚀 Terbitkan SPK Penugasan (${totalTargetsCount} Target • ${this.assignSelectedTeamIds.size} Regu)`;
+      if (this.currentEditingTaskId) {
+        submitBtn.innerHTML = `<span id="btn-submit-task-assign-icon">💾</span> <span id="btn-submit-task-assign-text">Simpan Perubahan SPK</span>`;
+      } else {
+        submitBtn.innerHTML = `<span id="btn-submit-task-assign-icon">🚀</span> <span id="btn-submit-task-assign-text">Terbitkan SPK Penugasan (${totalTargetsCount} Target • ${this.assignSelectedTeamIds.size} Regu)</span>`;
+      }
     }
   }
 

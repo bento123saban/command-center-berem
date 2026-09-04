@@ -5262,7 +5262,7 @@
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 6px;">
-        <button type="button" class="btn-edit-spk btn-edit-spk-header" onclick="window.beremApp.openEditTaskModal(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Edit Konfigurasi SPK (Admin)">
+        <button type="button" class="btn-edit-spk btn-edit-spk-header" onclick="window.beremApp.closeTaskDetailSidePanel(); window.beremApp.openEditTaskModal(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Edit SPK (Admin)">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
             <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -5420,12 +5420,12 @@
 
     <!-- Drawer Footer Actions -->
     <div class="side-panel-footer" style="display: flex; gap: 8px;">
-      <button type="button" class="btn-edit-spk btn-edit-spk-footer" onclick="window.beremApp.openEditTaskModal(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Edit Konfigurasi Penugasan SPK">
+      <button type="button" class="btn-edit-spk btn-edit-spk-footer" onclick="window.beremApp.closeTaskDetailSidePanel(); window.beremApp.openEditTaskModal(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Edit SPK (Admin)">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
         </svg>
-        <span>Edit Konfigurasi SPK</span>
+        <span>Edit SPK</span>
       </button>
       <button type="button" class="btn-action-primary" id="btn-sp-focus-map" onclick="window.beremApp.focusTaskOnMap()" style="flex: 1; padding: 8px 14px; font-size: 0.78rem; display: flex; align-items: center; justify-content: center; gap: 6px;">
         📍 Lihat di Peta GIS
