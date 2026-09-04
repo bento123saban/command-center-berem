@@ -87,6 +87,7 @@ class BeremEnterpriseApp {
         filters: {}
       }
     };
+    this._refreshDebounceTimer = null;
   }
 
   async init() {
@@ -166,6 +167,16 @@ class BeremEnterpriseApp {
     }
 
     console.log("✅ Enterprise Command Center Berem Suite Siap!");
+  }
+
+  debouncedRefreshData(delay = 300) {
+    if (this._refreshDebounceTimer) {
+      clearTimeout(this._refreshDebounceTimer);
+    }
+    this._refreshDebounceTimer = setTimeout(async () => {
+      this._refreshDebounceTimer = null;
+      await this.refreshData();
+    }, delay);
   }
 
   async refreshData() {
@@ -501,7 +512,7 @@ class BeremEnterpriseApp {
   setupZeroRefreshEngine() {
     // 1. Reactive Internal & Cross-Tab Data Invalidation
     window.addEventListener('berem:data-changed', () => {
-      this.refreshData();
+      this.debouncedRefreshData(300);
     });
 
         // 1c. Reactive Audit Ledger Sync
@@ -541,7 +552,7 @@ class BeremEnterpriseApp {
       } else if (type === 'LOG_APPROVED') {
         this.ui.showToast(`✅ [QA/QC Approved] Log ${payload.id || ''} telah divalidasi!`, 'success');
       }
-      this.refreshData();
+      this.debouncedRefreshData(300);
     });
 
     // 3. Sync Status Indicator (Connected / Reconnecting / Offline / Broadcast)
@@ -553,7 +564,7 @@ class BeremEnterpriseApp {
     // 4. Low-Frequency Fallback Polling (60s instead of aggressive polling since SSE handles real-time)
     setInterval(() => {
       if (!this.isSyncing) {
-        this.refreshData();
+        this.debouncedRefreshData(100);
       }
     }, 60000);
 
