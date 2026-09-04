@@ -1979,7 +1979,15 @@ class BeremEnterpriseApp {
   }
 
   async handleRejectLog(logId) {
-    const reason = prompt("Masukkan alasan penolakan laporan:", "Foto hasil pengerjaan buram / elevasi rumput belum seragam");
+    const reason = await this.ui.showPromptModal({
+      title: 'Tolak Berkas Laporan Lapangan',
+      message: `Masukkan alasan atau catatan perbaikan untuk berkas laporan [${logId}]. Informasi ini akan dicatat dalam jejak audit QA/QC dan diteruskan ke regu pelaksana:`,
+      defaultValue: 'Foto hasil pengerjaan buram / elevasi rumput belum seragam',
+      confirmText: '⛔ Tolak Laporan',
+      confirmColor: '#ef4444',
+      placeholder: 'Tuliskan catatan teknis perbaikan...'
+    });
+
     if (reason) {
       try {
         const verifierName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';

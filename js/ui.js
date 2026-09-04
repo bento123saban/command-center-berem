@@ -3158,6 +3158,98 @@ export class BeremUI {
     }
   }
 
+  showPromptModal(options = {}) {
+    return new Promise((resolve) => {
+      const {
+        title = 'Konfirmasi Tindakan',
+        message = 'Masukkan keterangan atau alasan:',
+        defaultValue = '',
+        confirmText = 'Kirim',
+        confirmColor = '#ef4444',
+        placeholder = 'Ketik alasan di sini...'
+      } = options;
+
+      let modal = document.getElementById('modal-generic-prompt');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'modal-generic-prompt';
+        modal.className = 'modal-backdrop';
+        modal.style.zIndex = '100010';
+        modal.innerHTML = `
+          <div class="modal-card" style="max-width: 480px; width: 90%; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.7); backdrop-filter: blur(16px);">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+              <h3 id="prompt-modal-title" style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">
+                ⚠️ <span>Konfirmasi</span>
+              </h3>
+              <button type="button" id="btn-close-prompt-modal" style="background: transparent; border: none; color: #94a3b8; font-size: 1.25rem; cursor: pointer; padding: 4px;">✕</button>
+            </div>
+            <p id="prompt-modal-message" style="margin: 0 0 14px 0; font-size: 0.88rem; color: #cbd5e1; line-height: 1.5;"></p>
+            <textarea id="prompt-modal-input" rows="3" style="width: 100%; box-sizing: border-box; background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: #fff; font-family: inherit; font-size: 0.88rem; padding: 10px; resize: vertical; margin-bottom: 18px; outline: none;"></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+              <button type="button" id="btn-cancel-prompt-modal" style="padding: 9px 16px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; font-size: 0.85rem; font-weight: 600; cursor: pointer;">
+                Batal
+              </button>
+              <button type="button" id="btn-confirm-prompt-modal" style="padding: 9px 18px; border-radius: 8px; background: #ef4444; border: none; color: #fff; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px;">
+                Konfirmasi
+              </button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+
+      const titleEl = modal.querySelector('#prompt-modal-title');
+      const msgEl = modal.querySelector('#prompt-modal-message');
+      const inputEl = modal.querySelector('#prompt-modal-input');
+      const btnConfirm = modal.querySelector('#btn-confirm-prompt-modal');
+      const btnCancel = modal.querySelector('#btn-cancel-prompt-modal');
+      const btnClose = modal.querySelector('#btn-close-prompt-modal');
+
+      if (titleEl) titleEl.innerHTML = `<span style="color: ${confirmColor};">⚠️</span> <span>${this.escapeHTML(title)}</span>`;
+      if (msgEl) msgEl.textContent = message;
+      if (inputEl) {
+        inputEl.value = defaultValue;
+        inputEl.placeholder = placeholder;
+        inputEl.style.borderColor = 'rgba(255,255,255,0.2)';
+      }
+      if (btnConfirm) {
+        btnConfirm.textContent = confirmText;
+        btnConfirm.style.background = confirmColor;
+      }
+
+      const cleanup = () => {
+        modal.classList.remove('active');
+        btnConfirm.onclick = null;
+        btnCancel.onclick = null;
+        btnClose.onclick = null;
+      };
+
+      btnConfirm.onclick = () => {
+        const val = inputEl.value.trim();
+        if (!val) {
+          inputEl.style.borderColor = '#ef4444';
+          inputEl.focus();
+          return;
+        }
+        cleanup();
+        resolve(val);
+      };
+
+      btnCancel.onclick = () => {
+        cleanup();
+        resolve(null);
+      };
+
+      btnClose.onclick = () => {
+        cleanup();
+        resolve(null);
+      };
+
+      modal.classList.add('active');
+      setTimeout(() => inputEl.focus(), 100);
+    });
+  }
+
   async openTeamDetailSidePanel(teamId) {
     console.log("Opening team work log side panel for:", teamId);
     if (!teamId) return;
