@@ -1339,20 +1339,32 @@
 
     /* ── Super Advance Fullscreen Worklog Form & Road-Following Trajectory Builder ── */
     #modal-submit-worklog.modal-backdrop {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      background: rgba(2, 6, 23, 0.96);
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      background: rgba(2, 6, 23, 0.96) !important;
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      z-index: 100050;
-      display: flex;
-      align-items: stretch;
-      justify-content: center;
-      padding: 0;
-      margin: 0;
+      z-index: 100050 !important;
+      display: none;
+      align-items: stretch !important;
+      justify-content: center !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    #modal-submit-worklog.modal-backdrop.active,
+    #modal-submit-worklog.modal-backdrop[style*="display: flex"] {
+      display: flex !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
     }
 
     .modal-card-advance {
@@ -1683,6 +1695,10 @@
         </div>
 
         <div class="pengawas-hero-actions">
+          <button type="button" class="btn-hero-action" onclick="window.pengawasApp.openWorkLogModal()"
+            title="Lapor Pengerjaan Fisik Lapangan" style="background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: 1px solid #34d399; font-weight: 700; font-size: 0.74rem; padding: 6px 12px; border-radius: 8px; display: flex; align-items: center; gap: 5px; cursor: pointer; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35); flex: none;">
+            <span>📸</span> Lapor Fisik
+          </button>
           <button type="button" class="btn-hero-action btn-hero-refresh" onclick="window.pengawasApp.refreshData()"
             title="Segarkan Data Operasional" aria-label="Segarkan Data">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
@@ -1950,6 +1966,11 @@
 
         <!-- Floating Top Left Legend Info FAB & Active Simulation Tag -->
         <div class="map-floating-top-left" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+          <button type="button" class="btn-map-fab"
+            onclick="event.stopPropagation(); window.pengawasApp.openWorkLogModal()"
+            title="Lapor Pengerjaan Fisik Lapangan" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.9)); border-color: #34d399; color: #fff;">
+            📸
+          </button>
           <button type="button" class="btn-map-fab"
             onclick="event.stopPropagation(); window.pengawasApp.toggleLegendModal(true)"
             title="Info Legenda Status &amp; Simulasi Hari">
@@ -3808,7 +3829,10 @@
       // ─── WORKLOG MODAL & SUPER ADVANCE GEODESIC TRAJECTORY BUILDER ───
       openWorkLogModal(defaultSegmentId = null, defaultTaskId = null) {
         const modal = document.getElementById('modal-submit-worklog');
-        if (!modal) return;
+        if (!modal) {
+          console.error('[PengawasApp] modal #modal-submit-worklog tidak ditemukan di DOM!');
+          return;
+        }
 
         // Reset photo state
         this.logPhotoBefore = null;
@@ -3824,14 +3848,18 @@
         const remarksEl = document.getElementById('log-remarks');
         if (remarksEl) remarksEl.value = '';
 
+        // Tampilkan modal secara kuat (inline style + active class)
         modal.style.display = 'flex';
-        this.initModalMiniMap();
+        modal.classList.add('active');
+        modal.style.opacity = '1';
+        modal.style.visibility = 'visible';
+        modal.style.pointerEvents = 'auto';
 
         // Tentukan mode awal (SPK atau Rutin)
         if (defaultTaskId) {
           this.setWorklogSourceType('spk', defaultTaskId);
         } else if (defaultSegmentId) {
-          const matchTask = this.activeTasks.find(t => t.segmentId === defaultSegmentId);
+          const matchTask = (this.activeTasks || []).find(t => t.segmentId === defaultSegmentId);
           if (matchTask) {
             this.setWorklogSourceType('spk', matchTask.id);
           } else {
@@ -3839,17 +3867,25 @@
           }
         } else {
           const myTasks = this.getAssignedTasks();
-          if (myTasks.length > 0) {
+          if (myTasks && myTasks.length > 0) {
             this.setWorklogSourceType('spk');
           } else {
             this.setWorklogSourceType('routine');
           }
         }
+
+        this.initModalMiniMap();
       }
 
       closeWorkLogModal() {
         const modal = document.getElementById('modal-submit-worklog');
-        if (modal) modal.style.display = 'none';
+        if (modal) {
+          modal.style.display = 'none';
+          modal.classList.remove('active');
+          modal.style.opacity = '0';
+          modal.style.visibility = 'hidden';
+          modal.style.pointerEvents = 'none';
+        }
       }
 
       setWorklogSourceType(sourceType, targetId = null) {
@@ -4920,14 +4956,22 @@
       logout() {
         this.showLogoutConfirm();
       }
-
     }
 
-    // Initialize on DOM Ready
-    document.addEventListener('DOMContentLoaded', () => {
-      window.pengawasApp = new BeremPengawasApp();
-      window.pengawasApp.init();
-    });
+    // Initialize immediately or on DOM Ready (Guaranteed initialization for module scripts)
+    const initApp = () => {
+      if (!window.pengawasApp) {
+        window.pengawasApp = new BeremPengawasApp();
+        window.openWorkLogModal = (s, t) => window.pengawasApp.openWorkLogModal(s, t);
+        window.pengawasApp.init();
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
   </script>
 </body>
 
