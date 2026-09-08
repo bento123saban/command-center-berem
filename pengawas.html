@@ -2604,9 +2604,9 @@
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
               <span class="modal-section-title" style="margin: 0;">1. Target Ruas</span>
               <button type="button" id="btn-toggle-task-picker" class="btn-pengawas-action btn-pengawas-secondary"
-                style="padding: 3px 8px; font-size: 0.65rem; border-radius: 6px; white-space: nowrap;"
-                onclick="window.pengawasApp.toggleWorklogTaskPicker()">
-                <span>⇄</span> Ganti Ruas
+                style="padding: 2px 7px; font-size: 0.58rem; height: 21px; border-radius: 5px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;"
+                onclick="window.pengawasApp.toggleWorklogTaskPicker()" title="Ganti Ruas atau Tugas">
+                <span>⇄</span> Ganti
               </button>
             </div>
 
@@ -2708,8 +2708,8 @@
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
               <span class="modal-section-title" style="margin: 0;">2. Titik Lintasan (GPS)</span>
               <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
-                style="padding: 3px 8px; font-size: 0.65rem; border-radius: 6px;"
-                onclick="window.pengawasApp.addInterimWaypoint()" title="Tambah titik belokan jika jalan berbelok">
+                style="padding: 0; width: 21px; height: 21px; font-size: 0.60rem; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; flex: none;"
+                onclick="window.pengawasApp.addInterimWaypoint()" title="Tambah titik koordinat belokan">
                 <span>➕</span>
               </button>
             </div>
@@ -5043,7 +5043,7 @@
         const willShow = forceState !== null ? forceState : (drawer.style.display === 'none');
         drawer.style.display = willShow ? 'block' : 'none';
         if (btn) {
-          btn.innerHTML = willShow ? '<span>▲</span> Tutup' : '<span>⇄</span> Ganti Ruas';
+          btn.innerHTML = willShow ? '<span>▲</span> Tutup' : '<span>⇄</span> Ganti';
         }
       }
 
@@ -5076,9 +5076,9 @@
 
         const typeWrap = document.getElementById('worklog-submission-type-wrap');
         if (typeWrap) {
-          typeWrap.style.display = sourceType === 'spk' ? 'block' : 'none';
+          typeWrap.style.display = 'block';
         }
-        this.setWorklogSubmissionType(sourceType === 'spk' ? 'daily_progress' : 'final_completion');
+        this.setWorklogSubmissionType(this.worklogSubmissionType || 'daily_progress');
 
         const select = document.getElementById('log-task-select');
         if (!select) return;
@@ -5159,16 +5159,17 @@
 
         const target = this.activeSelectedTarget;
         const task = target?.task;
+        const seg = target?.seg;
 
-        if (this.worklogSourceType !== 'spk' || !task) {
+        if (!task && !seg) {
           hud.style.display = 'none';
           return;
         }
 
         hud.style.display = 'block';
 
-        const targetLen = Math.max(1, Number(task.targetLengthMeter) || (Number(target?.targetLength) || 500));
-        const prevProgress = Number(task.progressLengthMeter) || 0;
+        const targetLen = Math.max(1, Number(task?.targetLengthMeter) || (Number(seg?.lengthMeter) || (Number(target?.targetLength) || 500)));
+        const prevProgress = Number(task?.progressLengthMeter) || 0;
         const todayDist = Math.max(0, Math.round(this.calculatedDistanceMeters || 0));
         const totalAccum = Math.min(targetLen, prevProgress + todayDist);
         const totalPct = Math.min(100, Math.round((totalAccum / targetLen) * 100));
@@ -5415,8 +5416,6 @@
           const accLabel = wp.accuracy ? `<span class="wp-acc-badge">±${wp.accuracy}m</span>` : '';
           const descVal = (wp.desc || '').replace(/"/g, '&quot;');
 
-          const gpsActionBtnText = isStart ? '📡 Kunci GPS Awal' : (isFinish ? '📡 Kunci GPS Akhir' : '📡 Kunci GPS');
-
           return `
             <div class="trajectory-waypoint-item ${badgeClass}">
               <!-- Baris 1: Label Titik & Aksi Tambahan -->
@@ -5429,8 +5428,8 @@
                 ${deleteBtnHtml}
               </div>
 
-              <!-- Baris 2: Status Koordinat & Tombol Kunci GPS -->
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: rgba(0,0,0,0.3); padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+              <!-- Baris 2: Status Koordinat & Tombol Kunci GPS (Icon Lokasi) -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(0,0,0,0.3); padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
                 <div>
                   ${hasCoords ? `
                     <div style="display: flex; align-items: center; gap: 5px;">
@@ -5453,10 +5452,20 @@
                     </div>
                   `}
                 </div>
-                <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action btn-pengawas-primary"
-                  style="padding: 6px 10px; font-size: 0.72rem; font-weight: 700; border-radius: 7px; flex: none;"
-                  onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="Ambil posisi GPS satelit di lokasi fisik">
-                  ${hasCoords ? '🔄 Update GPS' : gpsActionBtnText}
+                <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action ${hasCoords ? 'btn-pengawas-secondary' : 'btn-pengawas-primary'}"
+                  style="width: 32px; height: 32px; min-width: 32px; border-radius: 7px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; transition: all 0.2s ease;"
+                  onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="${hasCoords ? 'Perbarui Lokasi GPS' : 'Kunci Lokasi GPS'}">
+                  ${hasCoords ? `
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
+                      <circle cx="12" cy="10" r="3"/>
+                    </svg>
+                  ` : `
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
+                      <circle cx="12" cy="10" r="3"/>
+                    </svg>
+                  `}
                 </button>
               </div>
 
@@ -5545,7 +5554,7 @@
         }
 
         const btn = document.getElementById(`btn-gps-wp-${index}`);
-        if (btn) btn.innerHTML = '<span>⏳</span> ...';
+        if (btn) btn.innerHTML = '<span style="font-size: 0.95rem;">⏳</span>';
 
         navigator.geolocation.getCurrentPosition(
           (pos) => {
@@ -5553,11 +5562,12 @@
             const lng = Number(pos.coords.longitude.toFixed(6));
             const acc = Math.round(pos.coords.accuracy);
 
-            if (btn) btn.innerHTML = '<span>📡</span> GPS';
-
             // Validasi toleransi 10 meter terhadap ruas jalan aktif
             const isValid = this.checkAndEnforcePointTolerance(lat, lng, `Sinyal GPS Satelit (Titik #${index + 1})`);
-            if (!isValid) return;
+            if (!isValid) {
+              this.renderTrajectoryWaypoints();
+              return;
+            }
 
             if (this.worklogWaypoints[index]) {
               this.worklogWaypoints[index].lat = lat;
@@ -5575,7 +5585,7 @@
             this.recalculateTrajectoryDistance();
           },
           (err) => {
-            if (btn) btn.innerHTML = '<span>📡</span> GPS';
+            this.renderTrajectoryWaypoints();
             this.showToast('Gagal membaca GPS: ' + err.message, 'warning');
           },
           { enableHighAccuracy: true, timeout: 10000 }
@@ -6392,7 +6402,7 @@
 
         const photoList = (this.worklogPhotos || []).map(p => p.base64);
         const defaultFallbackPhoto = "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80";
-        const submissionType = isRoutine ? 'final_completion' : (this.worklogSubmissionType || 'daily_progress');
+        const submissionType = this.worklogSubmissionType || 'daily_progress';
 
         const newLog = {
           taskId: isRoutine ? `RUTIN-${segId}` : selectedVal,
