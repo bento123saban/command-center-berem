@@ -1489,6 +1489,7 @@ export class BeremUI {
 
       // Timeline
       this.setText('sp-task-assigned-date', task.assignedDate || '-');
+      this.setText('sp-task-due-date', task.dueDate || task.deadline || '-');
       const effectiveStart = task.actualStartTime || task.startTime;
       this.setText('sp-task-start-time', effectiveStart ? effectiveStart.replace('T', ' ') : '-');
       this.setText('sp-task-end-time', task.endTime ? task.endTime.replace('T', ' ') : '-');
@@ -1504,6 +1505,9 @@ export class BeremUI {
           lastCleaned: task.assignedDate || task.createdAt
         };
       this.renderTaskDetailSLD(segObj, task);
+
+      // Section 5: Buku Harian Kerja & Timeline Progres Harian SPK
+      this.renderTaskWorkLogsBreakdown(task);
     } catch (err) {
       console.warn('Error populating side panel details:', err);
     }
@@ -1627,6 +1631,163 @@ export class BeremUI {
         statusBadge.style.color = colors.fresh;
         statusBadge.style.border = `1px solid ${colors.fresh}66`;
         statusBadge.textContent = `🟢 Bersih (${oldestDays}h)`;
+      }
+    }
+  }
+
+  renderTaskWorkLogsBreakdown(task) {
+    if (!task) return;
+
+    const allLogs = Array.isArray(window.beremApp?.activeLogs) ? window.beremApp.activeLogs : [];
+    const logMap = new Map();
+
+    // 1. Kumpulkan semua log yang terikat dengan ID penugasan ini
+    allLogs.forEach(l => {
+      if (l && l.id && l.taskId && String(l.taskId).trim().toLowerCase() === String(task.id).trim().toLowerCase()) {
+        logMap.set(l.id, l);
+      }
+    });
+
+    // 2. Kumpulkan log embedded jika ada pada task
+    if (Array.isArray(task.logs)) {
+      task.logs.forEach((tl, idx) => {
+        const id = tl.id || tl.logId || `${task.id}-LOG-${idx + 1}`;
+        if (!logMap.has(id)) {
+          logMap.set(id, { ...tl, id, taskId: task.id });
+        }
+      });
+    }
+
+    const taskWorkLogs = Array.from(logMap.values());
+    // Urutkan kronologis naik (Hari ke-1 -> Hari ke-N)
+    taskWorkLogs.sort((a, b) => {
+      const ta = new Date(a.timestamp || a.startTime || a.verifiedAt || 0).getTime();
+      const tb = new Date(b.timestamp || b.startTime || b.verifiedAt || 0).getTime();
+      return ta - tb;
+    });
+
+    const targetLengthM = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
+    const validatedLogs = taskWorkLogs.filter(l => l.status === 'approved');
+    const logsSumM = taskWorkLogs.reduce((sum, l) => sum + (Number(l.distanceMeters) || 0), 0);
+    const currentProgressM = Math.min(targetLengthM, Math.max(Number(task.progressLengthMeter) || 0, logsSumM));
+    const progressPct = Math.min(100, Math.round((currentProgressM / targetLengthM) * 100));
+    const remainingM = Math.max(0, targetLengthM - currentProgressM);
+
+    // Update Percentage Badge di header Section 5
+    const pctBadge = document.getElementById('sp-task-progress-pct-badge');
+    if (pctBadge) {
+      pctBadge.textContent = `${progressPct}% (${currentProgressM.toLocaleString('id-ID')} / ${targetLengthM.toLocaleString('id-ID')} m)`;
+      if (progressPct >= 100) {
+        pctBadge.className = 'badge badge-green font-mono';
+      } else if (progressPct > 0) {
+        pctBadge.className = 'badge badge-cyan font-mono';
+      } else {
+        pctBadge.className = 'badge badge-slate font-mono';
+      }
+    }
+
+    // Update Progress Bar
+    const barWrap = document.getElementById('sp-task-progress-bar-wrap');
+    if (barWrap) {
+      const barColor = progressPct >= 100 ? '#10b981' : (progressPct >= 50 ? '#0ea5e9' : '#f59e0b');
+      barWrap.innerHTML = `
+        <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px;">
+          <div style="display: flex; justify-content: space-between; font-size: 0.72rem; margin-bottom: 6px;">
+            <span style="color: #94a3b8;">Realisasi Fisik: <strong style="color: #38bdf8; font-family: monospace;">${currentProgressM.toLocaleString('id-ID')} m</strong></span>
+            <span style="color: #94a3b8;">Sisa Target: <strong style="color: ${remainingM > 0 ? '#fbbf24' : '#34d399'}; font-family: monospace;">${remainingM.toLocaleString('id-ID')} m</strong></span>
+          </div>
+          <div style="height: 8px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; position: relative;">
+            <div style="height: 100%; width: ${progressPct}%; background: linear-gradient(90deg, ${barColor}, #34d399); border-radius: 999px; transition: width 0.4s ease;"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; font-size: 0.65rem; color: #64748b; margin-top: 5px; font-family: monospace;">
+            <span>Target: ${targetLengthM.toLocaleString('id-ID')} m</span>
+            <span>${taskWorkLogs.length} Laporan Lapangan (${validatedLogs.length} Tervalidasi QA/QC)</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Update Timeline List
+    const timeline = document.getElementById('sp-task-worklogs-timeline');
+    if (timeline) {
+      if (taskWorkLogs.length === 0) {
+        timeline.innerHTML = `
+          <div style="text-align: center; padding: 22px 14px; background: rgba(15, 23, 42, 0.4); border-radius: 8px; border: 1px dashed rgba(255,255,255,0.1);">
+            <div style="font-size: 1.5rem; margin-bottom: 4px;">📋</div>
+            <div style="color: #f1f5f9; font-size: 0.8rem; font-weight: 700; margin-bottom: 2px;">Belum Ada Progres Harian</div>
+            <div style="color: #94a3b8; font-size: 0.70rem;">Pengawas lapangan belum mengirimkan log progres untuk penugasan SPK ini.</div>
+          </div>
+        `;
+      } else {
+        timeline.innerHTML = taskWorkLogs.map((log, idx) => {
+          const isApproved = log.status === 'approved';
+          const isPending = log.status === 'pending_approval';
+          const isDaily = log.submissionType === 'daily_progress';
+          const isFinal = log.submissionType === 'final_completion';
+
+          const typeBadge = isDaily
+            ? `<span class="badge" style="background: rgba(14, 165, 233, 0.15); border: 1px solid rgba(14, 165, 233, 0.4); color: #38bdf8; font-size: 0.64rem;">⚡ Progres Harian</span>`
+            : (isFinal
+              ? `<span class="badge" style="background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; font-size: 0.64rem;">🏆 Serah Terima Akhir</span>`
+              : `<span class="badge badge-slate" style="font-size: 0.64rem;">Laporan Kerja</span>`);
+
+          const statusBadge = isApproved
+            ? `<span class="badge badge-green font-mono" style="font-size: 0.64rem;">✅ Tervalidasi QA/QC</span>`
+            : (isPending
+              ? `<span class="badge badge-yellow blink font-mono" style="font-size: 0.64rem;">⏳ Menunggu QA/QC</span>`
+              : `<span class="badge badge-red font-mono" style="font-size: 0.64rem;">❌ Ditolak / Revisi</span>`);
+
+          const borderColor = isApproved ? '#10b981' : (isPending ? '#f59e0b' : '#64748b');
+          const distM = Number(log.distanceMeters) || 0;
+          const dateStr = log.timestamp ? log.timestamp.split(' ')[0] : (log.date || log.startTime?.split(' ')[0] || `Hari #${idx + 1}`);
+
+          const bPhoto = log.beforePhoto;
+          const aPhoto = log.afterPhoto;
+
+          return `
+            <div class="road-log-card" style="background: rgba(15, 23, 42, 0.75); border-radius: 8px; padding: 10px 12px; border: 1px solid rgba(255,255,255,0.06); border-left: 4px solid ${borderColor};">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 4px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span class="font-mono text-cyan font-bold" style="font-size: 0.76rem;">📅 Hari ke-${idx + 1}</span>
+                  <span class="text-slate-400 font-mono" style="font-size: 0.68rem;">(${dateStr})</span>
+                  ${typeBadge}
+                </div>
+                <div>${statusBadge}</div>
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 0.72rem; margin-bottom: 6px; background: rgba(0,0,0,0.25); padding: 6px 8px; border-radius: 6px;">
+                <div><span style="color: #94a3b8;">Jarak Hari Ini:</span> <strong style="color: #34d399; font-family: monospace;">+${distM.toLocaleString('id-ID')} m</strong></div>
+                <div><span style="color: #94a3b8;">Klaim STA:</span> <span class="font-mono text-slate-200">${log.staClaim || '-'}</span></div>
+                <div style="grid-column: span 2;"><span style="color: #94a3b8;">Pengawas/Regu:</span> <span class="text-slate-200">${log.inspectorName || log.teamName || task.teamName || '-'}</span></div>
+                ${log.verifiedBy ? `<div style="grid-column: span 2;"><span style="color: #94a3b8;">Diverifikasi oleh:</span> <span class="text-emerald-400 font-semibold">${log.verifiedBy}</span> <span class="font-mono text-slate-400" style="font-size: 0.64rem;">(${log.verifiedAt || '-'})</span></div>` : ''}
+                ${log.remarks ? `<div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 3px; color: #cbd5e1; font-style: italic;">"${log.remarks}"</div>` : ''}
+              </div>
+
+              ${(bPhoto || aPhoto) ? `
+                <div style="display: flex; gap: 6px; margin-top: 6px;">
+                  ${bPhoto ? `
+                    <div style="flex: 1; height: 50px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); position: relative; background: #0f172a; cursor: pointer;" onclick="window.open('${bPhoto}', '_blank')">
+                      <img src="${bPhoto}" alt="Before" style="width: 100%; height: 100%; object-fit: cover;">
+                      <span style="position: absolute; bottom: 2px; left: 4px; font-size: 7px; background: rgba(0,0,0,0.7); color: #f87171; padding: 1px 3px; border-radius: 2px;">BEFORE</span>
+                    </div>
+                  ` : ''}
+                  ${aPhoto ? `
+                    <div style="flex: 1; height: 50px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); position: relative; background: #0f172a; cursor: pointer;" onclick="window.open('${aPhoto}', '_blank')">
+                      <img src="${aPhoto}" alt="After" style="width: 100%; height: 100%; object-fit: cover;">
+                      <span style="position: absolute; bottom: 2px; left: 4px; font-size: 7px; background: rgba(0,0,0,0.7); color: #34d399; padding: 1px 3px; border-radius: 2px;">AFTER</span>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              <div style="margin-top: 6px; display: flex; justify-content: flex-end;">
+                <button type="button" class="btn-action-neutral" style="padding: 3px 8px; font-size: 0.68rem;" onclick="window.beremApp.openLogDetailModal('${log.id}')">
+                  🔍 Detail Log Lapangan
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
       }
     }
   }
@@ -2199,6 +2360,15 @@ export class BeremUI {
     container.innerHTML = paginatedLogs.map(log => {
       const isPending = log.status === 'pending_approval';
       const isApproved = log.status === 'approved';
+      const isDailyProgress = log.submissionType === 'daily_progress';
+      const isFinalCompletion = log.submissionType === 'final_completion';
+      const distM = Number(log.distanceMeters) || 0;
+
+      const typeBadge = isDailyProgress
+        ? `<span class="badge" style="background: rgba(14, 165, 233, 0.2); border: 1px solid #38bdf8; color: #38bdf8; font-size: 0.68rem; font-weight: 700;">⚡ Progres Harian (+${distM.toLocaleString('id-ID')} m)</span>`
+        : (isFinalCompletion
+          ? `<span class="badge" style="background: rgba(245, 158, 11, 0.2); border: 1px solid #f59e0b; color: #fbbf24; font-size: 0.68rem; font-weight: 700;">🏆 Serah Terima Akhir (100%)</span>`
+          : '');
 
       const statusBadge = isPending 
         ? `<span class="badge badge-yellow blink">⏳ Menunggu Validasi QA/QC</span>`
@@ -2211,16 +2381,21 @@ export class BeremUI {
           <div>
             <div class="approval-card-header" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px;">
               <div>
-                <span class="font-mono text-cyan font-bold" style="font-size: 0.82rem;">${log.id}</span>
-                <h4 class="approval-title" style="margin: 2px 0 0 0; font-size: 0.95rem; font-weight: 700; color: #f8fafc;">${log.segmentName || 'Ruas Jalan'}</h4>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <span class="font-mono text-cyan font-bold" style="font-size: 0.82rem;">${log.id}</span>
+                  ${typeBadge}
+                  ${log.taskId ? `<span class="badge badge-slate font-mono" style="font-size: 0.65rem;">SPK: ${log.taskId}</span>` : ''}
+                </div>
+                <h4 class="approval-title" style="margin: 3px 0 0 0; font-size: 0.95rem; font-weight: 700; color: #f8fafc;">${log.segmentName || 'Ruas Jalan'}</h4>
               </div>
-              ${statusBadge}
+              <div>${statusBadge}</div>
             </div>
 
             <div class="approval-meta-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.74rem; background: rgba(0,0,0,0.3); padding: 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06); margin-bottom: 10px;">
               <div><strong style="color: #94a3b8;">👥 Regu:</strong> <span style="color: #fff; font-weight: 600;">${log.teamName || '-'}</span></div>
               <div><strong style="color: #94a3b8;">🏷️ Kategori:</strong> <span style="color: var(--accent-cyan); font-weight: 600;">${log.category || '-'}</span></div>
-              <div><strong style="color: #94a3b8;">📏 Realisasi:</strong> <span style="color: #34d399; font-weight: 700;">${(log.distanceMeters || 0).toLocaleString('id-ID')} m</span> <span style="font-size: 0.68rem; color: #94a3b8;">(${log.staClaim || '-'})</span></div>
+              <div><strong style="color: #94a3b8;">📏 Realisasi:</strong> <span style="color: #34d399; font-weight: 700;">${distM.toLocaleString('id-ID')} m</span> <span style="font-size: 0.68rem; color: #94a3b8;">(${log.staClaim || '-'})</span></div>
+              <div><strong style="color: #94a3b8;">📑 Jenis:</strong> <span style="color: ${isDailyProgress ? '#38bdf8' : '#fbbf24'}; font-weight: 700;">${isDailyProgress ? '⚡ Progres Harian (Lanjut)' : (isFinalCompletion ? '🏆 Serah Terima Akhir' : 'Laporan Lapangan')}</span></div>
               <div style="grid-column: span 2;">
                 <strong style="color: #94a3b8;">📍 Lintasan Telemetri:</strong> 
                 <span class="font-mono" style="color: #38bdf8;">
@@ -2245,11 +2420,11 @@ export class BeremUI {
               <button class="btn-reject" onclick="window.beremApp.handleRejectLog('${log.id}')" style="flex: 1; padding: 8px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
                 ✕ Tolak / Minta Revisi
               </button>
-              <button class="btn-approve" onclick="window.beremApp.handleApproveLog('${log.id}')" style="flex: 1.2; padding: 8px 14px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #34d399; color: #fff; box-shadow: 0 0 12px rgba(16, 185, 129, 0.35); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
-                ✓ Setujui (Approve)
+              <button class="btn-approve" onclick="window.beremApp.handleApproveLog('${log.id}')" style="flex: 1.3; padding: 8px 14px; font-size: 0.78rem; font-weight: 700; border-radius: 6px; background: ${isDailyProgress ? 'linear-gradient(135deg, #0284c7, #0ea5e9)' : 'linear-gradient(135deg, #059669, #10b981)'}; border: 1px solid ${isDailyProgress ? '#38bdf8' : '#34d399'}; color: #fff; box-shadow: 0 0 12px ${isDailyProgress ? 'rgba(14, 165, 233, 0.35)' : 'rgba(16, 185, 129, 0.35)'}; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                ${isDailyProgress ? `✓ Setujui Progres (+${distM.toLocaleString('id-ID')}m)` : `🏆 Setujui Tuntas 100% (Final)`}
               </button>
             ` : `
-              <button class="btn-action-neutral" onclick="window.beremApp.openWorkLogDetailModal('${log.id}')" style="flex: 1; padding: 8px 12px; font-size: 0.78rem;">
+              <button class="btn-action-neutral" onclick="window.beremApp.openLogDetailModal('${log.id}')" style="flex: 1; padding: 8px 12px; font-size: 0.78rem;">
                 🔍 Lihat Detail Lengkap
               </button>
             `}

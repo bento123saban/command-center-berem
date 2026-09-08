@@ -2550,6 +2550,47 @@
                 <!-- Populated dynamically by JS -->
               </select>
             </div>
+
+            <!-- Mode Pelaporan: Progres Harian vs Tuntas Final -->
+            <div id="worklog-submission-type-wrap" style="margin-top: 8px; margin-bottom: 8px;">
+              <div style="font-size: 0.67rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between;">
+                <span>Jenis Pelaporan Fisik:</span>
+                <span id="label-submission-type-status" class="badge badge-cyan font-mono" style="font-size: 0.62rem;">⚡ Progres Harian</span>
+              </div>
+              <div class="worklog-segmented-tabs" style="grid-template-columns: 1fr 1fr; margin-bottom: 6px;">
+                <button type="button" class="btn-segmented-source active" id="btn-type-daily"
+                  onclick="window.pengawasApp.setWorklogSubmissionType('daily_progress')">
+                  <span>⚡</span> Progres Harian (Lanjut Besok)
+                </button>
+                <button type="button" class="btn-segmented-source" id="btn-type-final"
+                  onclick="window.pengawasApp.setWorklogSubmissionType('final_completion')">
+                  <span>🏁</span> Laporan Tuntas (100% Final)
+                </button>
+              </div>
+            </div>
+
+            <!-- Dynamic Cumulative Progress HUD -->
+            <div id="worklog-progress-hud" style="margin-top: 8px; margin-bottom: 10px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 9px; padding: 10px 12px; display: none;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                <div style="font-size: 0.68rem; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 5px;">
+                  <span>📊</span> Akumulasi Progres Penugasan
+                </div>
+                <div id="progress-hud-pct" class="font-mono text-cyan" style="font-size: 0.74rem; font-weight: 800;">
+                  0%
+                </div>
+              </div>
+              <!-- Progress Bar Bar -->
+              <div style="width: 100%; height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 7px;">
+                <div id="progress-hud-bar-previous" style="width: 0%; background: #0284c7; transition: width 0.3s ease;" title="Capaian Kemarin"></div>
+                <div id="progress-hud-bar-current" style="width: 0%; background: #34d399; transition: width 0.3s ease;" title="Realisasi Hari Ini"></div>
+              </div>
+              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.65rem; color: #94a3b8; font-family: monospace;">
+                <span>Target: <strong class="text-white" id="progress-hud-target">1.000m</strong></span>
+                <span>Kemarin: <strong style="color: #38bdf8;" id="progress-hud-prev">0m</strong></span>
+                <span>Hari ini: <strong style="color: #34d399;" id="progress-hud-today">+0m</strong></span>
+                <span>Sisa: <strong style="color: #f59e0b;" id="progress-hud-rem">1.000m</strong></span>
+              </div>
+            </div>
           </div>
 
           <!-- 2. Interactive Map (Visualisasi Real-time Bentuk Jalan) -->
@@ -4144,6 +4185,10 @@
           const deadline = this.getTaskDeadlineInfo(task);
 
           const targetKm = ((task.targetLengthMeter || 500) / 1000).toFixed(2);
+          const currentProgressM = Number(task.progressLengthMeter) || 0;
+          const targetM = Number(task.targetLengthMeter) || 500;
+          const progressPct = Math.min(100, Math.round((currentProgressM / targetM) * 100));
+          const remainingM = Math.max(0, targetM - currentProgressM);
           const staRangeText = (task.staStart || task.staEnd)
             ? `STA ${task.staStart || '0'} – STA ${task.staEnd || (task.targetLengthMeter || 500) + 'm'}`
             : '';
@@ -4171,7 +4216,7 @@
                 <span style="font-size: 0.67rem; color: #94a3b8; font-family: monospace;">Mulai: ${this.formatTaskStartTime(task)}</span>
               </div>
               <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; justify-content: center; padding: 11px 14px; font-size: 0.84rem; font-weight: 800; border-radius: 9px; box-sizing: border-box;" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
-                <span>📸</span> Ambil Foto &amp; Lapor Selesai (QA/QC)
+                <span>📸</span> Lapor Pengerjaan Fisik (QA/QC)
               </button>
             `;
           } else {
@@ -4214,6 +4259,27 @@
                   </span>
                   ${staRangeText ? `<span style="color: #475569;">•</span><span class="font-mono text-cyan" style="font-weight: 600;">${staRangeText}</span>` : ''}
                 </div>
+              </div>
+
+              <!-- Progress Bar Akumulasi Fisik Multi-Hari -->
+              <div style="margin-bottom: 12px; background: rgba(2, 6, 23, 0.5); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 8px 11px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.68rem; margin-bottom: 5px;">
+                  <span style="color: #94a3b8; font-weight: 700; display: flex; align-items: center; gap: 4px;">
+                    <span>📊</span> Akumulasi Progres Fisik:
+                  </span>
+                  <span class="font-mono" style="font-weight: 800; color: ${progressPct >= 100 ? '#34d399' : '#38bdf8'};">
+                    ${currentProgressM.toLocaleString('id-ID')} m / ${targetM.toLocaleString('id-ID')} m (${progressPct}%)
+                  </span>
+                </div>
+                <div style="width: 100%; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden;">
+                  <div style="width: ${progressPct}%; height: 100%; background: ${progressPct >= 100 ? 'linear-gradient(90deg, #059669, #10b981)' : 'linear-gradient(90deg, #0284c7, #38bdf8)'}; border-radius: 999px; transition: width 0.3s ease;"></div>
+                </div>
+                ${progressPct > 0 && progressPct < 100 ? `
+                  <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px; font-size: 0.63rem; font-family: monospace;">
+                    <span style="color: #64748b;">${task.logs?.length ? `${task.logs.length} Laporan Harian` : 'Pengerjaan Bertahap'}</span>
+                    <span style="color: #f59e0b; font-weight: 700;">⏳ Sisa ${remainingM.toLocaleString('id-ID')} m</span>
+                  </div>
+                ` : ''}
               </div>
 
               <!-- 3. Metrik Operasional Rapi (2 Kolom Target & Tenggat, Tanpa Pengulangan Teks) -->
@@ -4861,6 +4927,12 @@
           btnSpk?.classList.remove('active');
         }
 
+        const typeWrap = document.getElementById('worklog-submission-type-wrap');
+        if (typeWrap) {
+          typeWrap.style.display = sourceType === 'spk' ? 'block' : 'none';
+        }
+        this.setWorklogSubmissionType(sourceType === 'spk' ? 'daily_progress' : 'final_completion');
+
         const select = document.getElementById('log-task-select');
         if (!select) return;
 
@@ -4903,6 +4975,106 @@
         this.onLogTaskChanged();
       }
 
+      setWorklogSubmissionType(type) {
+        this.worklogSubmissionType = type;
+        const btnDaily = document.getElementById('btn-type-daily');
+        const btnFinal = document.getElementById('btn-type-final');
+        const badgeStatus = document.getElementById('label-submission-type-status');
+        const submitBtn = document.getElementById('btn-submit-log');
+
+        if (type === 'final_completion') {
+          btnFinal?.classList.add('active');
+          btnDaily?.classList.remove('active');
+          if (badgeStatus) {
+            badgeStatus.textContent = '🏁 Tuntas Final 100%';
+            badgeStatus.className = 'badge badge-green font-mono';
+          }
+          if (submitBtn) {
+            submitBtn.innerHTML = '<span>🏆</span> Kirim Laporan Tuntas Final (QA/QC)';
+          }
+        } else {
+          btnDaily?.classList.add('active');
+          btnFinal?.classList.remove('active');
+          if (badgeStatus) {
+            badgeStatus.textContent = '⚡ Progres Harian';
+            badgeStatus.className = 'badge badge-cyan font-mono';
+          }
+          if (submitBtn) {
+            submitBtn.innerHTML = '<span>⚡</span> Kirim Progres Harian (Lanjut Besok)';
+          }
+        }
+        this.updateWorklogProgressHUD();
+      }
+
+      updateWorklogProgressHUD() {
+        const hud = document.getElementById('worklog-progress-hud');
+        if (!hud) return;
+
+        const target = this.activeSelectedTarget;
+        const task = target?.task;
+
+        if (this.worklogSourceType !== 'spk' || !task) {
+          hud.style.display = 'none';
+          return;
+        }
+
+        hud.style.display = 'block';
+
+        const targetLen = Math.max(1, Number(task.targetLengthMeter) || (Number(target?.targetLength) || 500));
+        const prevProgress = Number(task.progressLengthMeter) || 0;
+        const todayDist = Math.max(0, Math.round(this.calculatedDistanceMeters || 0));
+        const totalAccum = Math.min(targetLen, prevProgress + todayDist);
+        const totalPct = Math.min(100, Math.round((totalAccum / targetLen) * 100));
+        const prevPct = Math.min(100, Math.round((prevProgress / targetLen) * 100));
+        const todayPct = Math.min(Math.max(0, 100 - prevPct), Math.round((todayDist / targetLen) * 100));
+        const remaining = Math.max(0, targetLen - totalAccum);
+
+        const pctEl = document.getElementById('progress-hud-pct');
+        const barPrev = document.getElementById('progress-hud-bar-previous');
+        const barCurr = document.getElementById('progress-hud-bar-current');
+        const targetEl = document.getElementById('progress-hud-target');
+        const prevEl = document.getElementById('progress-hud-prev');
+        const todayEl = document.getElementById('progress-hud-today');
+        const remEl = document.getElementById('progress-hud-rem');
+
+        if (pctEl) pctEl.textContent = `${totalPct}% (${totalAccum.toLocaleString('id-ID')}m / ${targetLen.toLocaleString('id-ID')}m)`;
+        if (barPrev) barPrev.style.width = `${prevPct}%`;
+        if (barCurr) barCurr.style.width = `${todayPct}%`;
+        if (targetEl) targetEl.textContent = `${targetLen.toLocaleString('id-ID')}m`;
+        if (prevEl) prevEl.textContent = `${prevProgress.toLocaleString('id-ID')}m`;
+        if (todayEl) todayEl.textContent = `+${todayDist.toLocaleString('id-ID')}m`;
+        if (remEl) remEl.textContent = `${remaining.toLocaleString('id-ID')}m`;
+      }
+
+      resumeFromPreviousFinishPoint() {
+        const task = this.activeSelectedTarget?.task;
+        const lastPt = task?.lastFinishedPoint;
+        if (!lastPt || lastPt.lat == null || lastPt.lng == null) {
+          this.showToast('Belum ada data titik akhir kemarin untuk penugasan ini', 'warning');
+          return;
+        }
+
+        if (!this.worklogWaypoints || this.worklogWaypoints.length < 1) {
+          this.initDefaultWaypoints();
+        }
+
+        this.worklogWaypoints[0].lat = Number(lastPt.lat);
+        this.worklogWaypoints[0].lng = Number(lastPt.lng);
+        this.worklogWaypoints[0].accuracy = lastPt.accuracy || 5;
+        this.worklogWaypoints[0].desc = `Melanjutkan titik finish kemarin (${lastPt.sta || 'STA'})`;
+
+        const latInput = document.getElementById('wp-lat-0');
+        const lngInput = document.getElementById('wp-lng-0');
+        const descInput = document.getElementById('wp-desc-0');
+        if (latInput) latInput.value = lastPt.lat;
+        if (lngInput) lngInput.value = lastPt.lng;
+        if (descInput) descInput.value = this.worklogWaypoints[0].desc;
+
+        this.updateModalMapTrajectory();
+        this.recalculateTrajectoryDistance();
+        this.showToast(`📍 Titik Awal otomatis disambung dari selesai kemarin (${lastPt.lat}, ${lastPt.lng})`, 'success');
+      }
+
       onLogTaskChanged() {
         const select = document.getElementById('log-task-select');
         if (!select) return;
@@ -4942,6 +5114,9 @@
         }
 
         this.activeSelectedTarget = { seg, task, teamName, category, targetLength, segName };
+
+        // Update Cumulative Progress HUD
+        this.updateWorklogProgressHUD();
 
         // Secara default titik kerja harus kosong (tidak terisi otomatis)
         this.initDefaultWaypoints();
@@ -5040,9 +5215,17 @@
 
           let badgeClass = 'point-interim';
           let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🔵 Titik #${idx + 1}</span>`;
+          let resumeBtnHtml = '';
           if (isStart) {
             badgeClass = 'point-start';
             badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🟢 Titik Awal (#1)</span>`;
+            if (this.activeSelectedTarget?.task?.lastFinishedPoint) {
+              resumeBtnHtml = `
+                <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="padding: 2px 8px; font-size: 0.62rem; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); color: #38bdf8; border-radius: 5px; flex: none; font-weight: 700;" onclick="window.pengawasApp.resumeFromPreviousFinishPoint()" title="Sambung titik koordinat selesai kemarin">
+                  <span>📍</span> Sambung Titik Kemarin
+                </button>
+              `;
+            }
           } else if (isFinish) {
             badgeClass = 'point-finish';
             badgeHtml = `<span class="badge badge-amber font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🏁 Titik Akhir (#${idx + 1})</span>`;
@@ -5068,9 +5251,10 @@
             <div class="trajectory-waypoint-item ${badgeClass}">
               <!-- Baris 1: Nama/Nomor Titik di kiri, Bin di kanan -->
               <div class="wp-card-header">
-                <div class="wp-card-title-group">
+                <div class="wp-card-title-group" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                   ${badgeHtml}
                   ${accLabel}
+                  ${resumeBtnHtml}
                 </div>
                 ${deleteBtnHtml}
               </div>
@@ -5371,6 +5555,9 @@
             geofenceStatus.textContent = validPoints.length >= 2 ? `Lintasan Terkalibrasi (Toleransi: ±${tol}m)` : 'Minimal 2 Titik';
           }
         }
+
+        // Sinkronisasi realtime ke Progress HUD
+        this.updateWorklogProgressHUD();
       }
 
       calculateDistanceMeters(lat1, lon1, lat2, lon2) {
@@ -6010,10 +6197,12 @@
 
         const photoList = (this.worklogPhotos || []).map(p => p.base64);
         const defaultFallbackPhoto = "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80";
+        const submissionType = isRoutine ? 'final_completion' : (this.worklogSubmissionType || 'daily_progress');
 
         const newLog = {
           taskId: isRoutine ? `RUTIN-${segId}` : selectedVal,
           sourceType: this.worklogSourceType,
+          submissionType: submissionType,
           segmentId: segId,
           segmentName: target?.segName || 'Ruas Jalan Kota',
           teamId: activeTeam.id,
@@ -6059,14 +6248,18 @@
           }
 
           await api.addWorkLog(newLog);
-          if (navigator.onLine) {
-            this.showToast('🚀 Laporan fisik berhasil dikirim ke Meja QA/QC Pusat!', 'success');
+          if (submissionType === 'daily_progress') {
+            this.showToast(`⚡ Progres harian (+${distanceMeters}m) berhasil dikirim! Status tugas tetap aktif untuk pengerjaan besok.`, 'success');
           } else {
-            this.showToast('💾 Laporan fisik tersimpan di IndexedDB lokal (Offline) & siap sinkronisasi!', 'success');
+            this.showToast(`🏆 Laporan tuntas pengerjaan fisik berhasil diajukan ke Verifikator QA/QC Pusat!`, 'success');
           }
           this.closeWorkLogModal();
           await this.refreshData();
-          this.switchTab('kinerja');
+          if (submissionType === 'daily_progress') {
+            this.switchTab('tasks');
+          } else {
+            this.switchTab('kinerja');
+          }
         } catch (err) {
           console.error('Gagal kirim log:', err);
           this.showToast('Gagal mengirim laporan: ' + err.message, 'error');

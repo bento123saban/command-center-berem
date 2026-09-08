@@ -2219,9 +2219,23 @@ class BeremEnterpriseApp {
   async handleApproveLog(logId, notes = null) {
     try {
       const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
-      await api.approveWorkLog(logId, approverName, notes || 'Hasil inspeksi lapangan memenuhi standar teknis.');
-      this.ui.showToast(`Laporan ${logId} Disetujui! Segmen jalan berubah menjadi Hijau (Selesai).`, 'success');
+      const approvedLog = await api.approveWorkLog(logId, approverName, notes || 'Hasil inspeksi lapangan memenuhi standar teknis.');
+      if (approvedLog?.submissionType === 'daily_progress') {
+        const dist = Number(approvedLog.distanceMeters) || 0;
+        this.ui.showToast(`Progres Harian [${logId}] Disetujui (+${dist.toLocaleString('id-ID')} m)! Status SPK tetap Berjalan.`, 'success');
+      } else {
+        this.ui.showToast(`Laporan ${logId} Disetujui! Segmen jalan & SPK tervalidasi tuntas 100%.`, 'success');
+      }
       await this.refreshData();
+
+      // Auto-refresh task detail drawer if currently viewing this SPK
+      if (this.ui.currentSelectedDetailTask && approvedLog?.taskId && String(this.ui.currentSelectedDetailTask.id).toLowerCase() === String(approvedLog.taskId).toLowerCase()) {
+        const refreshedTasks = await api.getTasks();
+        const updatedTask = refreshedTasks.find(t => String(t.id).toLowerCase() === String(approvedLog.taskId).toLowerCase());
+        if (updatedTask) {
+          this.ui.openTaskDetailSidePanel(updatedTask, this.activeTeams, this.activeSegments);
+        }
+      }
     } catch (err) {
       console.error("Gagal menyetujui log:", err);
       this.ui.showToast(`Gagal menyetujui laporan: ${err.message}`, 'error');
@@ -2788,6 +2802,10 @@ class BeremEnterpriseApp {
       this.pagination[scope].page = 1; // Reset to first page
       this.applyFiltersAndRefresh();
     }
+  }
+
+  async openWorkLogDetailModal(logId) {
+    return this.openLogDetailModal(logId);
   }
 
   async openLogDetailModal(logId) {

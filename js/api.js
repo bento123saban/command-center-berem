@@ -1875,11 +1875,15 @@ class BeremEnterpriseAPI {
     const firstWp = waypoints.length > 0 ? waypoints[0] : null;
     const lastWp = waypoints.length > 1 ? waypoints[waypoints.length - 1] : firstWp;
 
+    const submissionType = logData.submissionType || (logData.isFinal === true || logData.status === 'completed' ? 'final_completion' : (logData.sourceType === 'routine' ? 'final_completion' : 'daily_progress'));
+    const isFinal = submissionType === 'final_completion';
+
     const newLog = {
       ...logData,
       id: newId,
       taskId: logData.taskId || `TSK-${newId.replace('LOG-', '')}`,
       sourceType: logData.sourceType || (logData.taskId && logData.taskId.startsWith('RUTIN-') ? 'routine' : 'spk'),
+      submissionType: submissionType,
       segmentId: logData.segmentId,
       teamId: logData.teamId || 'TEAM-001',
       teamName: teamName,
@@ -1900,7 +1904,7 @@ class BeremEnterpriseAPI {
       timestamp: this.getTimestamp(),
       verifiedBy: logData.verifiedBy || '-',
       verifiedAt: logData.verifiedAt || null,
-      remarks: logData.remarks || 'Laporan hasil pengerjaan pemeliharaan rutin di lapangan.',
+      remarks: logData.remarks || 'Laporan hasil pengerjaan pemeliharaan di lapangan.',
       beforePhoto: beforePhotoUrl,
       afterPhoto: afterPhotoUrl,
       photoBefore: beforePhotoUrl,
@@ -1909,24 +1913,53 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'workLogs', newLog);
 
-    // 1. Update segment status to waiting_approval
+    // 1. Update segment status (hanya waiting_approval jika final, tetap in_progress jika harian)
     if (newLog.segmentId) {
       await this.updateSegment(newLog.segmentId, {
-        status: 'waiting_approval',
+        status: isFinal ? 'waiting_approval' : 'in_progress',
         lastUpdate: this.getTimestamp()
       });
     }
 
-    // 2. Update associated task status to waiting_approval
-    if (newLog.taskId) {
+    // 2. Update associated task (akumulasi progres, riwayat log, titik sambung besok)
+    if (newLog.taskId && !newLog.taskId.startsWith('RUTIN-')) {
       const task = await this.getFromStore(db, 'tasks', newLog.taskId);
       if (task) {
-        task.status = 'waiting_approval';
+        if (!Array.isArray(task.logs)) task.logs = [];
+        if (!task.logs.includes(newLog.id)) task.logs.push(newLog.id);
+
+        const currentProgress = Number(task.progressLengthMeter) || 0;
+        const addedDist = Number(newLog.distanceMeters) || 0;
+        const targetLen = Number(task.targetLengthMeter) || (currentProgress + addedDist);
+        task.progressLengthMeter = Math.min(targetLen, currentProgress + addedDist);
+
+        // Simpan koordinat titik akhir pengerjaan hari ini (untuk 1-Click Auto Resume besok)
+        if (lastWp && lastWp.lat !== null && lastWp.lng !== null) {
+          task.lastFinishedPoint = {
+            lat: Number(lastWp.lat),
+            lng: Number(lastWp.lng),
+            accuracy: lastWp.accuracy || null,
+            sta: newLog.staClaim || null,
+            timestamp: this.getTimestamp(),
+            logId: newLog.id
+          };
+        }
+
+        if (isFinal) {
+          task.status = 'waiting_approval';
+          task.progressLengthMeter = Math.max(task.progressLengthMeter, targetLen);
+        } else {
+          // Laporan harian: Tugas TETAP in_progress agar pengawas bisa lanjut kerja besok
+          task.status = 'in_progress';
+          task.lastDailyReportDate = this.getTimestamp().split(' ')[0];
+        }
+
         await this.putToStore(db, 'tasks', task);
       }
     }
 
-    await this.addAuditLog("Submit Log Lapangan", `Laporan pengerjaan [${newId}] disubmit oleh ${teamName}`, null, "QA_QC");
+    const auditAction = isFinal ? "Submit Log Tuntas (Final)" : "Submit Log Progres Harian";
+    await this.addAuditLog(auditAction, `Laporan [${newId}] (${isFinal ? 'Final 100%' : `+${newLog.distanceMeters}m Harian`}) disubmit oleh ${teamName}`, null, "QA_QC");
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_SUBMITTED', newLog);
     }
@@ -1947,6 +1980,8 @@ class BeremEnterpriseAPI {
     const activeUser = this.getCurrentUser();
     const verifierName = verifiedBy || (activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || 'Verifikator'})` : "Admin Operasional");
 
+    const isFinal = log.submissionType === 'final_completion' || log.sourceType === 'routine' || !log.submissionType;
+
     log.status = 'approved';
     log.verifiedBy = verifierName;
     log.verifiedAt = this.getTimestamp();
@@ -1956,25 +1991,38 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'workLogs', log);
 
-    // 1. Update segment status, photos, and lastWorkDate (reset degradation cycle)
+    // 1. Update segment status, photos, and lastWorkDate (reset degradation cycle hanya jika final)
     if (log.segmentId) {
       const completionTime = log.verifiedAt || log.timestamp || this.getTimestamp();
-      await this.updateSegment(log.segmentId, {
-        status: 'approved',
-        beforePhoto: log.beforePhoto,
-        afterPhoto: log.afterPhoto,
-        lastWorkDate: completionTime,
-        lastWork: completionTime,
-        lastUpdate: this.getTimestamp()
-      });
+      if (isFinal) {
+        await this.updateSegment(log.segmentId, {
+          status: 'approved',
+          beforePhoto: log.beforePhoto,
+          afterPhoto: log.afterPhoto,
+          lastWorkDate: completionTime,
+          lastWork: completionTime,
+          lastUpdate: this.getTimestamp()
+        });
+      } else {
+        await this.updateSegment(log.segmentId, {
+          status: 'in_progress',
+          lastUpdate: this.getTimestamp()
+        });
+      }
     }
 
-    // 2. Update associated task status to approved
-    if (log.taskId) {
+    // 2. Update associated task status (jika harian, tugas TETAP in_progress)
+    if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
       const task = await this.getFromStore(db, 'tasks', log.taskId);
       if (task) {
-        task.status = 'approved';
-        task.completedDate = this.getTimestamp().split(' ')[0];
+        if (isFinal) {
+          task.status = 'approved';
+          task.completedDate = this.getTimestamp().split(' ')[0];
+          task.progressLengthMeter = Math.max(task.progressLengthMeter || 0, Number(task.targetLengthMeter) || 0);
+        } else {
+          // Validasi Harian: Tugas TETAP in_progress!
+          task.status = 'in_progress';
+        }
         await this.putToStore(db, 'tasks', task);
       }
     }
@@ -1989,9 +2037,9 @@ class BeremEnterpriseAPI {
       }
     }
 
-    const auditDetail = notes
-      ? `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC (${notes})`
-      : `Menyetujui log pekerjaan [${id}] - Tervalidasi QA/QC`;
+    const auditDetail = isFinal
+      ? `Menyetujui pengerjaan tuntas final [${id}] - Tervalidasi QA/QC (${notes || 'Selesai 100%'})`
+      : `Menyetujui progres harian [${id}] (+${Number(log.distanceMeters) || 0}m) - Terverifikasi QA/QC (${notes || 'Milestone Harian'})`;
 
     await this.addAuditLog("Validasi QA/QC", auditDetail, verifierName, "QA_QC");
     if (this.syncStream) {
