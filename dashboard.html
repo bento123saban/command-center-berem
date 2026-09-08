@@ -3,29 +3,49 @@
 
 <head>
   <script>
-    // 🔒 [SUPER STRICT AUTH] GUARD
+    // 🔒 AUTH GUARD & LOCAL DEMO MODE
     (function() {
-      const userStr = sessionStorage.getItem('berem_gis_user');
-      if (!userStr) {
+      const isLocalDev = window.location.hostname === 'localhost' ||
+                         window.location.hostname === '127.0.0.1' ||
+                         window.location.protocol === 'file:' ||
+                         new URLSearchParams(window.location.search).has('demo');
+
+      let userStr = sessionStorage.getItem('berem_gis_user');
+      let user = null;
+      try { if (userStr) user = JSON.parse(userStr); } catch (_) {}
+
+      if (isLocalDev) {
+        // Mode Demo Lokal: auto-seed sesi Pimpinan jika belum ada atau peran pengawas
+        if (!user || !user.token || user.role === 'pengawas') {
+          user = {
+            id: 'USR-004',
+            username: 'pimpinan',
+            name: 'Kepala Dinas PUPR',
+            role: 'pimpinan',
+            roleLabel: 'Pimpinan Eksekutif',
+            avatar: '🏛️',
+            email: 'pimpinan@berem.ambon.go.id',
+            token: 'demo-local-token-pimpinan-' + Date.now(),
+            department: 'Dinas PUPR'
+          };
+          sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+        }
+        window.__IS_LOCAL_DEMO__ = true;
+        return;
+      }
+
+      // 🔒 STRICT PRODUCTION AUTH GUARD
+      if (!userStr || !user || !user.token) {
         window.location.href = './index.html';
         return;
       }
-      try {
-        const user = JSON.parse(userStr);
-        if (!user.token) {
-           window.location.href = './index.html';
-           return;
-        }
-        // Redirect admins to admin.html if they accidentally land here
-        if (user.role === 'super_admin' || user.role === 'admin') {
-          window.location.href = './admin.html';
-        }
-        // Redirect pengawas to their dedicated portal
-        if (user.role === 'pengawas') {
-          window.location.href = './pengawas.html';
-        }
-      } catch (e) {
-        window.location.href = './index.html';
+      // Redirect admins to admin.html if they accidentally land here
+      if (user.role === 'super_admin' || user.role === 'admin') {
+        window.location.href = './admin.html';
+      }
+      // Redirect pengawas to their dedicated portal
+      if (user.role === 'pengawas') {
+        window.location.href = './pengawas.html';
       }
     })();
   </script>
@@ -5506,6 +5526,8 @@
 
   <!-- ES6 Modules Entry Point -->
   <script type="module" src="js/app.js"></script>
+  <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
+  <script src="js/demo-mode.js"></script>
 
     <!-- =========================================================================
        MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)

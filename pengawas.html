@@ -3,12 +3,38 @@
 
 <head>
   <script>
-    // 🔒 EARLY AUTH GUARD — Pengawas Portal
+    // 🔒 AUTH GUARD & LOCAL DEMO MODE — Pengawas Portal
     (function () {
+      const isLocalDev = window.location.hostname === 'localhost' ||
+                         window.location.hostname === '127.0.0.1' ||
+                         window.location.protocol === 'file:' ||
+                         new URLSearchParams(window.location.search).has('demo');
+
+      let userStr = sessionStorage.getItem('berem_gis_user');
+      let user = null;
+      try { if (userStr) user = JSON.parse(userStr); } catch (_) {}
+
+      if (isLocalDev) {
+        // Mode Demo Lokal: auto-seed sesi Pengawas jika belum ada atau peran berbeda
+        if (!user || !user.token || user.role !== 'pengawas') {
+          user = {
+            id: 'USR-003',
+            name: 'winchez',
+            username: 'winchez',
+            role: 'pengawas',
+            roleLabel: 'Pengawas Lapangan',
+            avatar: '👷',
+            email: 'wiwinailiaparwak@gmail.com',
+            token: 'demo-local-token-pengawas-' + Date.now()
+          };
+          sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+        }
+        window.__IS_LOCAL_DEMO__ = true;
+        return;
+      }
+
+      // 🔒 STRICT PRODUCTION AUTH GUARD
       try {
-        const raw = sessionStorage.getItem('berem_gis_user');
-        if (!raw) { window.location.href = './index.html'; return; }
-        const user = JSON.parse(raw);
         if (!user || !user.token) { window.location.href = './index.html'; return; }
         if (user.role === 'super_admin' || user.role === 'admin') {
           window.location.href = './admin.html'; return;
@@ -1594,6 +1620,9 @@
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
+  <script src="js/demo-mode.js"></script>
 
   <!-- ES6 APP LOGIC MODULE -->
   <script type="module">

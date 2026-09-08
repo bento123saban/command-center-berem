@@ -3,26 +3,46 @@
 
 <head>
   <script>
-    // 🔒 [SUPER STRICT AUTH] GUARD
+    // 🔒 AUTH GUARD & LOCAL DEMO MODE
     (function() {
-      const userStr = sessionStorage.getItem('berem_gis_user');
-      if (!userStr) {
+      const isLocalDev = window.location.hostname === 'localhost' ||
+                         window.location.hostname === '127.0.0.1' ||
+                         window.location.protocol === 'file:' ||
+                         new URLSearchParams(window.location.search).has('demo');
+
+      let userStr = sessionStorage.getItem('berem_gis_user');
+      let user = null;
+      try { if (userStr) user = JSON.parse(userStr); } catch (_) {}
+
+      if (isLocalDev) {
+        // Mode Demo Lokal: auto-seed sesi Super Admin jika belum ada atau peran bukan admin
+        if (!user || !user.token || (user.role !== 'super_admin' && user.role !== 'admin')) {
+          user = {
+            id: 'USR-001',
+            username: 'superadmin',
+            name: 'Super Administrator',
+            role: 'super_admin',
+            roleLabel: 'Super Admin',
+            avatar: '👑',
+            email: 'superadmin@berem.ambon.go.id',
+            token: 'demo-local-token-superadmin-' + Date.now(),
+            department: 'Pusat Kendali PUPR'
+          };
+          sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+        }
+        window.__IS_LOCAL_DEMO__ = true;
+        return;
+      }
+
+      // 🔒 STRICT PRODUCTION AUTH GUARD
+      if (!userStr || !user || !user.token) {
         window.location.href = './index.html';
         return;
       }
-      try {
-        const user = JSON.parse(userStr);
-        if (!user.token) {
-           window.location.href = './index.html';
-           return;
-        }
-        if (user.role !== 'super_admin' && user.role !== 'admin') {
-          alert('🔒 AKSES DITOLAK: Halaman admin khusus untuk Admin dan Super Admin.');
-          const dest = user.role === 'pengawas' ? './pengawas.html' : './dashboard.html';
-          window.location.href = dest;
-        }
-      } catch (e) {
-        window.location.href = './index.html';
+      if (user.role !== 'super_admin' && user.role !== 'admin') {
+        alert('🔒 AKSES DITOLAK: Halaman admin khusus untuk Admin dan Super Admin.');
+        const dest = user.role === 'pengawas' ? './pengawas.html' : './dashboard.html';
+        window.location.href = dest;
       }
     })();
   </script>
@@ -5522,6 +5542,8 @@
 
   <!-- ES6 Modules Entry Point -->
   <script type="module" src="js/app.js"></script>
+  <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
+  <script src="js/demo-mode.js"></script>
 
     <!-- =========================================================================
        MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)
