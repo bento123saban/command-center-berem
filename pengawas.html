@@ -2169,40 +2169,32 @@
             </div>
           </div>
 
-          <!-- 2. Interactive Map (Dominan & Ukuran Besar) -->
+          <!-- 2. Interactive Map (Visualisasi Real-time Bentuk Jalan) -->
           <div>
             <div class="modal-section-title">
-              <span>2. Peta Geometri &amp; Penyesuaian Titik</span>
-              <span style="font-size: 0.65rem; color: #38bdf8; font-weight: 600;">Tap peta / geser pin ↔</span>
+              <span>2. Peta Geometri &amp; Visualisasi Jalur</span>
+              <span style="font-size: 0.65rem; color: #38bdf8; font-weight: 600;">Visualisasi Geometri Jalan</span>
             </div>
             <div class="mini-map-picker-container">
               <div class="mini-map-floating-bar">
                 <div class="mini-map-pill">
                   <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-                  <span>Mengikuti Lengkungan Jalan</span>
+                  <span>Mengikuti Lekukan Fisik Ruas Jalan</span>
                 </div>
-                <button type="button" class="mini-map-pill" style="cursor: pointer;" onclick="window.pengawasApp.autoSetSegmentWaypoints()" title="Otomatis penuhi seluruh ruas jalan">
-                  <span>⚡ Ujung Ruas</span>
-                </button>
               </div>
               <div id="modal-worklog-map"></div>
             </div>
           </div>
 
-          <!-- 3. Sederhanakan Input Lintasan Koordinat -->
+          <!-- 3. Sederhanakan Input Lintasan Koordinat (Hanya GPS HP) -->
           <div>
             <div class="modal-section-title">
-              <span>3. Titik Koordinat Pengerjaan</span>
+              <span>3. Titik Koordinat Pengerjaan (GPS HP)</span>
               <div style="display: flex; gap: 6px;">
-                <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
-                  style="padding: 3px 8px; font-size: 0.68rem; flex: none; color: #34d399; border-color: rgba(52, 211, 153, 0.4);"
-                  onclick="window.pengawasApp.autoSetSegmentWaypoints()" title="Isi titik awal dan akhir dari batas ruas">
-                  <span>⚡</span> Ujung Ruas
-                </button>
                 <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
                   style="padding: 3px 8px; font-size: 0.68rem; flex: none;"
                   onclick="window.pengawasApp.addInterimWaypoint()">
-                  <span>➕</span> Titik Antara
+                  <span>➕</span> Tambah Titik
                 </button>
               </div>
             </div>
@@ -4006,14 +3998,8 @@
         if (catEl) catEl.textContent = category;
         if (targetLenEl) targetLenEl.textContent = `${Number(targetLength).toLocaleString('id-ID')} m`;
 
-        // Auto-populate default coordinates from segment coordinates if available
-        if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2) {
-          const firstCoord = seg.coordinates[0];
-          const lastCoord = seg.coordinates[seg.coordinates.length - 1];
-          this.initDefaultWaypoints(firstCoord, lastCoord);
-        } else {
-          this.initDefaultWaypoints(null, null);
-        }
+        // Secara default titik kerja harus kosong (tidak terisi otomatis)
+        this.initDefaultWaypoints();
 
         this.renderTrajectoryWaypoints();
         this.updateModalMapTrajectory();
@@ -4023,53 +4009,23 @@
         }
       }
 
-      initDefaultWaypoints(startCoords = null, finishCoords = null) {
-        let sLat = null, sLng = null, fLat = null, fLng = null;
-        if (startCoords) {
-          sLat = Array.isArray(startCoords) ? Number(startCoords[0]) : Number(startCoords.lat);
-          sLng = Array.isArray(startCoords) ? Number(startCoords[1]) : Number(startCoords.lng);
-        }
-        if (finishCoords) {
-          fLat = Array.isArray(finishCoords) ? Number(finishCoords[0]) : Number(finishCoords.lat);
-          fLng = Array.isArray(finishCoords) ? Number(finishCoords[1]) : Number(finishCoords.lng);
-        }
-
+      initDefaultWaypoints() {
         this.worklogWaypoints = [
           {
             type: 'start',
             label: 'Titik Awal (Start)',
-            lat: sLat !== null && !isNaN(sLat) ? Number(sLat.toFixed(6)) : null,
-            lng: sLng !== null && !isNaN(sLng) ? Number(sLng.toFixed(6)) : null,
+            lat: null,
+            lng: null,
             accuracy: null
           },
           {
             type: 'finish',
             label: 'Titik Akhir (Finish)',
-            lat: fLat !== null && !isNaN(fLat) ? Number(fLat.toFixed(6)) : null,
-            lng: fLng !== null && !isNaN(fLng) ? Number(fLng.toFixed(6)) : null,
+            lat: null,
+            lng: null,
             accuracy: null
           }
         ];
-      }
-
-      autoSetSegmentWaypoints() {
-        const seg = this.activeSelectedTarget?.seg;
-        if (!seg || !Array.isArray(seg.coordinates) || seg.coordinates.length < 2) {
-          this.showToast('Ruas jalan belum memiliki data koordinat geometri', 'warning');
-          return;
-        }
-        const firstCoord = seg.coordinates[0];
-        const lastCoord = seg.coordinates[seg.coordinates.length - 1];
-        const sLat = Array.isArray(firstCoord) ? Number(firstCoord[0]) : Number(firstCoord.lat);
-        const sLng = Array.isArray(firstCoord) ? Number(firstCoord[1]) : Number(firstCoord.lng);
-        const fLat = Array.isArray(lastCoord) ? Number(lastCoord[0]) : Number(lastCoord.lat);
-        const fLng = Array.isArray(lastCoord) ? Number(lastCoord[1]) : Number(lastCoord.lng);
-
-        this.initDefaultWaypoints([sLat, sLng], [fLat, fLng]);
-        this.renderTrajectoryWaypoints();
-        this.updateModalMapTrajectory();
-        this.recalculateTrajectoryDistance();
-        this.showToast('⚡ Lintasan diisi otomatis sesuai batas fisik ruas jalan!', 'success');
       }
 
       getMeterPositionOnRoad(point, roadCoords, totalLen) {
@@ -4262,36 +4218,11 @@
         const total = this.worklogWaypoints.length;
         const insertIdx = total - 1;
 
-        let interpLat = null;
-        let interpLng = null;
-        const prevWp = this.worklogWaypoints[insertIdx - 1];
-        const finishWp = this.worklogWaypoints[insertIdx];
-        const seg = this.activeSelectedTarget?.seg;
-
-        if (prevWp?.lat && finishWp?.lat) {
-          if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2) {
-            const roadCoords = seg.coordinates.map(p => Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [Number(p.lat), Number(p.lng)]).filter(p => !isNaN(p[0]) && !isNaN(p[1]));
-            const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
-            const mA = this.getMeterPositionOnRoad([prevWp.lat, prevWp.lng], roadCoords, totalLen);
-            const mB = this.getMeterPositionOnRoad([finishWp.lat, finishWp.lng], roadCoords, totalLen);
-            const midM = (mA + mB) / 2;
-            const sub = this.sliceCoordinatesByMeters(roadCoords, midM, midM + 0.1, totalLen);
-            if (sub && sub.length > 0) {
-              interpLat = Number(sub[0][0].toFixed(6));
-              interpLng = Number(sub[0][1].toFixed(6));
-            }
-          }
-          if (interpLat === null) {
-            interpLat = Number(((prevWp.lat + finishWp.lat) / 2).toFixed(6));
-            interpLng = Number(((prevWp.lng + finishWp.lng) / 2).toFixed(6));
-          }
-        }
-
         this.worklogWaypoints.splice(insertIdx, 0, {
           type: 'interim',
           label: `Titik #${insertIdx}`,
-          lat: interpLat,
-          lng: interpLng,
+          lat: null,
+          lng: null,
           accuracy: null
         });
 
@@ -4552,7 +4483,6 @@
           }).addTo(this.modalMap);
 
           this.modalSegmentLayersGroup = L.featureGroup().addTo(this.modalMap);
-          this.modalMap.on('click', (e) => this.handleModalMapClick(e));
         }
 
         setTimeout(() => {
@@ -4563,37 +4493,6 @@
             }
           }
         }, 200);
-      }
-
-      handleModalMapClick(e) {
-        const { lat, lng } = e.latlng;
-        const clickLat = Number(lat.toFixed(6));
-        const clickLng = Number(lng.toFixed(6));
-
-        // Validasi toleransi 10 meter terhadap ruas jalan aktif
-        const isValid = this.checkAndEnforcePointTolerance(clickLat, clickLng, 'Titik Peta yang Anda Klik');
-        if (!isValid) return;
-
-        const emptyIdx = this.worklogWaypoints.findIndex(w => w.lat === null || w.lng === null || isNaN(w.lat) || isNaN(w.lng));
-        if (emptyIdx !== -1) {
-          this.worklogWaypoints[emptyIdx].lat = clickLat;
-          this.worklogWaypoints[emptyIdx].lng = clickLng;
-          const latInput = document.getElementById(`wp-lat-${emptyIdx}`);
-          const lngInput = document.getElementById(`wp-lng-${emptyIdx}`);
-          if (latInput) latInput.value = clickLat;
-          if (lngInput) lngInput.value = clickLng;
-        } else {
-          const finishIdx = this.worklogWaypoints.length - 1;
-          this.worklogWaypoints[finishIdx].lat = clickLat;
-          this.worklogWaypoints[finishIdx].lng = clickLng;
-          const latInput = document.getElementById(`wp-lat-${finishIdx}`);
-          const lngInput = document.getElementById(`wp-lng-${finishIdx}`);
-          if (latInput) latInput.value = clickLat;
-          if (lngInput) lngInput.value = clickLng;
-        }
-
-        this.updateModalMapTrajectory();
-        this.recalculateTrajectoryDistance();
       }
 
       createWaypointMarkerIcon(label, color, bg) {
@@ -4648,58 +4547,9 @@
             const icon = this.createWaypointMarkerIcon(pinLabel, pinColor, pinBg);
             const marker = L.marker([wp.lat, wp.lng], {
               icon: icon,
-              draggable: true,
-              title: `${wp.label} (Geser untuk ubah titik)`
+              draggable: false,
+              title: `${wp.label} (GPS: ${wp.lat}, ${wp.lng})`
             }).addTo(this.modalMap);
-
-            marker.on('dragstart', (e) => {
-              marker._origLatLng = e.target.getLatLng();
-            });
-
-            marker.on('drag', (e) => {
-              const pos = e.target.getLatLng();
-              const latInput = document.getElementById(`wp-lat-${idx}`);
-              const lngInput = document.getElementById(`wp-lng-${idx}`);
-              if (latInput) latInput.value = Number(pos.lat.toFixed(6));
-              if (lngInput) lngInput.value = Number(pos.lng.toFixed(6));
-            });
-
-            marker.on('dragend', (e) => {
-              const pos = e.target.getLatLng();
-              const dragLat = Number(pos.lat.toFixed(6));
-              const dragLng = Number(pos.lng.toFixed(6));
-
-              // Validasi toleransi 10 meter saat pin digeser
-              const isValid = this.checkAndEnforcePointTolerance(dragLat, dragLng, wp.label || `Pin Titik #${idx + 1}`);
-              if (!isValid) {
-                if (marker._origLatLng) {
-                  marker.setLatLng(marker._origLatLng);
-                  wp.lat = Number(marker._origLatLng.lat.toFixed(6));
-                  wp.lng = Number(marker._origLatLng.lng.toFixed(6));
-                } else {
-                  wp.lat = null;
-                  wp.lng = null;
-                }
-                const latInput = document.getElementById(`wp-lat-${idx}`);
-                const lngInput = document.getElementById(`wp-lng-${idx}`);
-                if (latInput) latInput.value = wp.lat !== null ? wp.lat : '';
-                if (lngInput) lngInput.value = wp.lng !== null ? wp.lng : '';
-
-                this.redrawTrajectoryPolylineOnly();
-                this.recalculateTrajectoryDistance();
-                return;
-              }
-
-              wp.lat = dragLat;
-              wp.lng = dragLng;
-              const latInput = document.getElementById(`wp-lat-${idx}`);
-              const lngInput = document.getElementById(`wp-lng-${idx}`);
-              if (latInput) latInput.value = wp.lat;
-              if (lngInput) lngInput.value = wp.lng;
-
-              this.redrawTrajectoryPolylineOnly();
-              this.recalculateTrajectoryDistance();
-            });
 
             this.modalMapMarkers.push(marker);
           }
