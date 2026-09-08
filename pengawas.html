@@ -2603,10 +2603,10 @@
           <div class="worklog-card-section">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
               <span class="modal-section-title" style="margin: 0;">1. Target Ruas</span>
-              <button type="button" id="btn-toggle-task-picker" class="btn-pengawas-action btn-pengawas-secondary"
-                style="padding: 2px 7px; font-size: 0.58rem; height: 21px; border-radius: 5px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px;"
+              <button type="button" id="btn-toggle-task-picker"
+                style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); color: #38bdf8; padding: 1px 6px; font-size: 0.54rem; height: 18px; min-height: 18px; border-radius: 4px; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; flex: none !important; cursor: pointer; font-weight: 700; transition: all 0.15s ease;"
                 onclick="window.pengawasApp.toggleWorklogTaskPicker()" title="Ganti Ruas atau Tugas">
-                <span>⇄</span> Ganti
+                <span style="font-size: 0.62rem;">⇄</span> Ganti
               </button>
             </div>
 
@@ -5043,7 +5043,7 @@
         const willShow = forceState !== null ? forceState : (drawer.style.display === 'none');
         drawer.style.display = willShow ? 'block' : 'none';
         if (btn) {
-          btn.innerHTML = willShow ? '<span>▲</span> Tutup' : '<span>⇄</span> Ganti';
+          btn.innerHTML = willShow ? '<span style="font-size: 0.58rem;">▲</span> Tutup' : '<span style="font-size: 0.62rem;">⇄</span> Ganti';
         }
       }
 
