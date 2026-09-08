@@ -1768,7 +1768,7 @@
       font-weight: 800;
       color: #34d399;
       font-family: monospace;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
     }
 
     .photo-card-del-btn {
@@ -2318,7 +2318,8 @@
         <div class="map-floating-top-left" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
           <button type="button" class="btn-map-fab"
             onclick="event.stopPropagation(); window.pengawasApp.openWorkLogModal()"
-            title="Lapor Pengerjaan Fisik Lapangan" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.9)); border-color: #34d399; color: #fff;">
+            title="Lapor Pengerjaan Fisik Lapangan"
+            style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.9), rgba(5, 150, 105, 0.9)); border-color: #34d399; color: #fff;">
             📸
           </button>
           <button type="button" class="btn-map-fab"
@@ -2483,7 +2484,8 @@
       </div>
 
       <!-- Form (Body + Footer) -->
-      <form id="form-submit-worklog" onsubmit="window.pengawasApp.handleSubmitWorkLog(event)" style="display: flex; flex-direction: column; flex: 1; overflow: hidden; margin: 0;">
+      <form id="form-submit-worklog" onsubmit="window.pengawasApp.handleSubmitWorkLog(event)"
+        style="display: flex; flex-direction: column; flex: 1; overflow: hidden; margin: 0;">
         <div class="modal-advance-body">
           <!-- 1. Pilihan Sumber Tugas / Ruas Jalan -->
           <div>
@@ -2515,15 +2517,8 @@
           <div>
             <div class="modal-section-title">
               <span>2. Peta Geometri &amp; Visualisasi Jalur</span>
-              <span style="font-size: 0.65rem; color: #38bdf8; font-weight: 600;">Visualisasi Geometri Jalan</span>
             </div>
             <div class="mini-map-picker-container">
-              <div class="mini-map-floating-bar">
-                <div class="mini-map-pill">
-                  <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:#10b981;"></span>
-                  <span>Mengikuti Lekukan Fisik Ruas Jalan</span>
-                </div>
-              </div>
               <div id="modal-worklog-map"></div>
             </div>
           </div>
@@ -2536,7 +2531,7 @@
                 <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
                   style="padding: 3px 8px; font-size: 0.68rem; flex: none;"
                   onclick="window.pengawasApp.addInterimWaypoint()">
-                  <span>➕</span> Tambah Titik
+                  <span>➕</span>
                 </button>
               </div>
             </div>
@@ -2550,16 +2545,21 @@
           <!-- Real-Time Computed Distance HUD -->
           <div class="realtime-metric-hud">
             <div>
-              <div style="font-size: 0.64rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Realisasi Panjang Pengerjaan</div>
-              <div style="font-size: 1.18rem; font-weight: 800; color: #34d399; font-family: 'JetBrains Mono', monospace;"
+              <div style="font-size: 0.64rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Realisasi
+                Panjang Pengerjaan</div>
+              <div
+                style="font-size: 1.18rem; font-weight: 800; color: #34d399; font-family: 'JetBrains Mono', monospace;"
                 id="calculated-distance-label">
                 0.00 m
               </div>
-              <div style="font-size: 0.64rem; color: #64748b;" id="calculated-distance-sub">Mengikuti Lekukan Geometri Jalan</div>
+              <div style="font-size: 0.64rem; color: #64748b;" id="calculated-distance-sub">Mengikuti Lekukan Geometri
+                Jalan</div>
             </div>
             <div style="text-align: right;">
-              <span class="badge badge-cyan font-mono" id="hud-waypoint-count" style="font-size: 0.68rem;">2 Titik</span>
-              <div style="font-size: 0.65rem; color: #38bdf8; margin-top: 3px;" id="hud-geofence-status">Geofence Siap</div>
+              <span class="badge badge-cyan font-mono" id="hud-waypoint-count" style="font-size: 0.68rem;">2
+                Titik</span>
+              <div style="font-size: 0.65rem; color: #38bdf8; margin-top: 3px;" id="hud-geofence-status">Geofence Siap
+              </div>
             </div>
           </div>
 
@@ -2567,12 +2567,13 @@
           <div>
             <div class="modal-section-title">
               <span>4. Foto Dokumentasi Lapangan</span>
-              <span id="photo-count-badge" class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 7px;">0 / 4 Foto</span>
+              <span id="photo-count-badge" class="badge badge-cyan font-mono"
+                style="font-size: 0.65rem; padding: 2px 7px;">0 / 4 Foto</span>
             </div>
 
             <!-- Direct Native Camera Input (Capture Single or Multiple) -->
-            <input type="file" id="camera-capture-input" accept="image/*" capture="environment" multiple style="display: none;"
-              onchange="window.pengawasApp.handleCameraPhotoCaptured(event)">
+            <input type="file" id="camera-capture-input" accept="image/*" capture="environment" multiple
+              style="display: none;" onchange="window.pengawasApp.handleCameraPhotoCaptured(event)">
 
             <!-- Dynamic Photo Grid (Max 4 Photos) -->
             <div id="worklog-photo-grid" class="worklog-photo-grid">
@@ -2582,7 +2583,8 @@
             <!-- Auto-Compression Status Bar -->
             <div id="photo-compression-status"
               style="display: none; margin-top: 6px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 6px 10px; font-size: 0.68rem; color: #94a3b8; align-items: center; gap: 8px;">
-              <span id="photo-compress-summary" style="color: #34d399; font-weight: 700; font-family: monospace;"></span>
+              <span id="photo-compress-summary"
+                style="color: #34d399; font-weight: 700; font-family: monospace;"></span>
               <span style="margin-left: auto; color: #38bdf8; font-weight: 700; font-size: 0.65rem;"
                 id="photo-compress-note">⚡ Terkompresi otomatis</span>
             </div>
@@ -2624,13 +2626,15 @@
       <div class="custom-alert-content">
         <div class="custom-alert-header">
           <h4 id="custom-alert-title" class="custom-alert-title">Pemberitahuan Sistem</h4>
-          <span id="custom-alert-badge" class="badge badge-amber font-mono" style="font-size: 0.62rem;">PERINGATAN</span>
+          <span id="custom-alert-badge" class="badge badge-amber font-mono"
+            style="font-size: 0.62rem;">PERINGATAN</span>
         </div>
         <p id="custom-alert-message" class="custom-alert-message"></p>
         <div id="custom-alert-details-box" class="custom-alert-details-box" style="display: none;"></div>
       </div>
       <div class="custom-alert-footer">
-        <button type="button" id="btn-custom-alert-confirm" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; padding: 9px 16px; font-size: 0.82rem;" onclick="window.pengawasApp.closeCustomAlert()">
+        <button type="button" id="btn-custom-alert-confirm" class="btn-pengawas-action btn-pengawas-primary"
+          style="width: 100%; padding: 9px 16px; font-size: 0.82rem;" onclick="window.pengawasApp.closeCustomAlert()">
           Mengerti
         </button>
       </div>
@@ -2638,13 +2642,21 @@
   </div>
 
   <!-- Photo Preview Lightbox Modal -->
-  <div id="pengawas-photo-lightbox-modal" class="modal-backdrop" style="display: none; z-index: 210000; align-items: center; justify-content: center; background: rgba(2, 6, 23, 0.94); backdrop-filter: blur(12px);" onclick="window.pengawasApp.closePhotoLightbox()">
-    <div style="position: relative; max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column; align-items: center;" onclick="event.stopPropagation()">
-      <div style="width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 0 4px;">
-        <span id="lightbox-title" style="color: #f8fafc; font-size: 0.85rem; font-weight: 700;">Foto Dokumentasi Lapangan</span>
-        <button type="button" onclick="window.pengawasApp.closePhotoLightbox()" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; width: 30px; height: 30px; font-size: 0.85rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center;">✕</button>
+  <div id="pengawas-photo-lightbox-modal" class="modal-backdrop"
+    style="display: none; z-index: 210000; align-items: center; justify-content: center; background: rgba(2, 6, 23, 0.94); backdrop-filter: blur(12px);"
+    onclick="window.pengawasApp.closePhotoLightbox()">
+    <div
+      style="position: relative; max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column; align-items: center;"
+      onclick="event.stopPropagation()">
+      <div
+        style="width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 0 4px;">
+        <span id="lightbox-title" style="color: #f8fafc; font-size: 0.85rem; font-weight: 700;">Foto Dokumentasi
+          Lapangan</span>
+        <button type="button" onclick="window.pengawasApp.closePhotoLightbox()"
+          style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; width: 30px; height: 30px; font-size: 0.85rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center;">✕</button>
       </div>
-      <img id="lightbox-img" src="" alt="Preview Foto" style="max-width: 100%; max-height: 75vh; object-fit: contain; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 12px 36px rgba(0,0,0,0.85);">
+      <img id="lightbox-img" src="" alt="Preview Foto"
+        style="max-width: 100%; max-height: 75vh; object-fit: contain; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 12px 36px rgba(0,0,0,0.85);">
     </div>
   </div>
 
