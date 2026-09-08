@@ -1811,8 +1811,8 @@ class BeremEnterpriseApp {
 
         // Custom cycle configuration override per segment
         const isCustomCycle = customCycleCheckbox ? customCycleCheckbox.checked : false;
-        const cycleFresh = parseInt(document.getElementById('adv-cycle-fresh')?.value) || 5;
-        const cycleTotal = parseInt(document.getElementById('adv-cycle-total')?.value) || 15;
+        const cycleFresh = parseInt(document.getElementById('adv-cycle-fresh')?.value) || 7;
+        const cycleTotal = parseInt(document.getElementById('adv-cycle-total')?.value) || 30;
         const cycleConfig = {
           isCustom: isCustomCycle,
           freshDays: cycleFresh,
@@ -1920,10 +1920,10 @@ class BeremEnterpriseApp {
     if (formSettings) {
       formSettings.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const freshDays = parseInt(document.getElementById('setting-fresh-days').value) || 5;
-        const growthDays = parseInt(document.getElementById('setting-growth-days').value) || 9;
-        const warningDays = parseInt(document.getElementById('setting-warning-days').value) || 14;
-        const cycleDays = parseInt(document.getElementById('setting-cycle-days').value) || 15;
+        const freshDays = parseInt(document.getElementById('setting-fresh-days').value) || 7;
+        const growthDays = parseInt(document.getElementById('setting-growth-days').value) || 15;
+        const warningDays = parseInt(document.getElementById('setting-warning-days').value) || 25;
+        const cycleDays = parseInt(document.getElementById('setting-cycle-days').value) || 30;
 
         if (freshDays >= growthDays || growthDays >= warningDays || warningDays > cycleDays) {
           this.ui.showToast('Validasi Gagal: Batas hari harus berurutan (Bersih < Menurun < Atensi <= Kritis)!', 'warning');
@@ -2832,13 +2832,13 @@ class BeremEnterpriseApp {
       if (el) el.value = val;
     };
 
-    let name = 'Standar Kota (15 Hari)';
+    let name = 'Standar Kota (30 Hari)';
     if (preset === 'standard') {
-      setVal('setting-fresh-days', 5);
-      setVal('setting-growth-days', 9);
-      setVal('setting-warning-days', 14);
-      setVal('setting-cycle-days', 15);
-      name = 'Standar Kota (15 Hari)';
+      setVal('setting-fresh-days', 7);
+      setVal('setting-growth-days', 15);
+      setVal('setting-warning-days', 25);
+      setVal('setting-cycle-days', 30);
+      name = 'Standar Kota (30 Hari)';
     } else if (preset === 'rainy') {
       setVal('setting-fresh-days', 3);
       setVal('setting-growth-days', 6);

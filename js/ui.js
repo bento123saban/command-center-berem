@@ -126,7 +126,7 @@ export class BeremUI {
     this.systemSettings = settings;
     if (!settings) return;
 
-    const dc = settings.degradationCycles || settings.cycles || { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 };
+    const dc = settings.degradationCycles || settings.cycles || { freshDays: 7, growthDays: 15, warningDays: 25, cycleDays: 30 };
     const colors = settings.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444', hotspot: '#ec4899' };
 
     // 1. Update Map Legend Popup text & color lines
@@ -827,9 +827,9 @@ export class BeremUI {
       } else {
         // Fallback: tanpa map engine — hitung dari lastWorkDate dan gunakan systemSettings sebagai acuan
         const dc = (this.systemSettings && this.systemSettings.degradationCycles) || {};
-        const cycleDays    = dc.cycleDays    || 15;
-        const warningDays  = dc.warningDays  || 14;
-        const growthDays   = dc.growthDays   || 9;
+        const cycleDays    = dc.cycleDays    || 30;
+        const warningDays  = dc.warningDays  || 25;
+        const growthDays   = dc.growthDays   || 15;
         // freshDays tidak perlu cek — jika < growthDays maka fresh
         const sc = (this.systemSettings && this.systemSettings.colors) || {};
         const colOverdue  = sc.overdue  || '#ef4444';
@@ -984,7 +984,7 @@ export class BeremUI {
 
     container.innerHTML = paginatedItems.map(({ segment, intervals, totalLen, oldestDays, worstStatus, cleanedMeters, cleanedPct }) => {
       const isCustomCycle = segment.cycleConfig && segment.cycleConfig.isCustom;
-      const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 15;
+      const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 30;
       const cycleLimit = isCustomCycle ? segment.cycleConfig.cycleDays : globalCycleDays;
       
       const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
@@ -1848,7 +1848,7 @@ export class BeremUI {
 
     if (statusBadge) {
       const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
-      const dc = this.systemSettings?.degradationCycles || { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 };
+      const dc = this.systemSettings?.degradationCycles || { freshDays: 7, growthDays: 15, warningDays: 25, cycleDays: 30 };
       if (oldestDays >= dc.cycleDays) {
         statusBadge.className = 'badge font-mono';
         statusBadge.style.background = `${colors.overdue}22`;
@@ -3134,7 +3134,7 @@ export class BeremUI {
       segmentList = [...segmentList].sort((a, b) => {
         let valA, valB;
         if (col === 'cycleDays') {
-          const globalDays = this.systemSettings?.degradationCycles?.cycleDays || 15;
+          const globalDays = this.systemSettings?.degradationCycles?.cycleDays || 30;
           valA = (a.cycleConfig && a.cycleConfig.isCustom) ? Number(a.cycleConfig.cycleDays) : globalDays;
           valB = (b.cycleConfig && b.cycleConfig.isCustom) ? Number(b.cycleConfig.cycleDays) : globalDays;
         } else if (col === 'lengthMeter') {
@@ -3198,7 +3198,7 @@ export class BeremUI {
       const statusBadge = this.getLogStatusBadge(seg.status);
       const catBadge = this.getCategoryBadge(seg.category);
       const isCustomCycle = seg.cycleConfig && seg.cycleConfig.isCustom;
-      const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 15;
+      const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 30;
       const cycleBadge = isCustomCycle
         ? `<span class="badge badge-purple" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 700;" title="Siklus Khusus Ruas Ini: ${seg.cycleConfig.cycleDays} Hari">⚡ Khusus (${seg.cycleConfig.cycleDays}h)</span>`
         : `<span class="badge badge-cyan" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 600;" title="Mengikuti Siklus Standar Global Kota (${globalCycleDays} Hari)">🌐 Global (${globalCycleDays}h)</span>`;
@@ -4425,7 +4425,7 @@ export class BeremUI {
 
     if (statusBadge) {
       const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
-      const dc = this.systemSettings?.degradationCycles || { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 };
+      const dc = this.systemSettings?.degradationCycles || { freshDays: 7, growthDays: 15, warningDays: 25, cycleDays: 30 };
       if (oldestDays >= dc.cycleDays) {
         statusBadge.className = 'badge font-mono';
         statusBadge.style.background = `${colors.overdue}22`;
@@ -6488,13 +6488,13 @@ export class BeremUI {
     if (seg.cycleConfig && seg.cycleConfig.isCustom) {
       if (cycleCheckbox) cycleCheckbox.checked = true;
       if (cycleFields) cycleFields.style.display = 'block';
-      if (freshInput) freshInput.value = seg.cycleConfig.freshDays || 5;
-      if (totalInput) totalInput.value = seg.cycleConfig.cycleDays || 15;
+      if (freshInput) freshInput.value = seg.cycleConfig.freshDays || 7;
+      if (totalInput) totalInput.value = seg.cycleConfig.cycleDays || 30;
     } else {
       if (cycleCheckbox) cycleCheckbox.checked = false;
       if (cycleFields) cycleFields.style.display = 'none';
-      if (freshInput) freshInput.value = 5;
-      if (totalInput) totalInput.value = 15;
+      if (freshInput) freshInput.value = 7;
+      if (totalInput) totalInput.value = 30;
     }
 
     // 3. Mini-GIS Map Setup with Existing Coordinates
@@ -7003,10 +7003,10 @@ export class BeremUI {
     };
 
     // Tab 1: Cycles & Colors
-    setVal('setting-fresh-days', cycles.freshDays || 5);
-    setVal('setting-growth-days', cycles.growthDays || 9);
-    setVal('setting-warning-days', cycles.warningDays || 14);
-    setVal('setting-cycle-days', cycles.cycleDays || 15);
+    setVal('setting-fresh-days', cycles.freshDays || 7);
+    setVal('setting-growth-days', cycles.growthDays || 15);
+    setVal('setting-warning-days', cycles.warningDays || 25);
+    setVal('setting-cycle-days', cycles.cycleDays || 30);
 
     setVal('setting-color-fresh', colors.fresh || '#10b981');
     setVal('setting-color-growth', colors.growth || '#eab308');
@@ -7050,10 +7050,10 @@ export class BeremUI {
   }
 
   updateSettingsPreview() {
-    const freshDays = parseInt(document.getElementById('setting-fresh-days')?.value) || 5;
-    const growthDays = parseInt(document.getElementById('setting-growth-days')?.value) || 9;
-    const warningDays = parseInt(document.getElementById('setting-warning-days')?.value) || 14;
-    const cycleDays = parseInt(document.getElementById('setting-cycle-days')?.value) || 15;
+    const freshDays = parseInt(document.getElementById('setting-fresh-days')?.value) || 7;
+    const growthDays = parseInt(document.getElementById('setting-growth-days')?.value) || 15;
+    const warningDays = parseInt(document.getElementById('setting-warning-days')?.value) || 25;
+    const cycleDays = parseInt(document.getElementById('setting-cycle-days')?.value) || 30;
 
     const colorFresh = document.getElementById('setting-color-fresh')?.value || '#10b981';
     const colorGrowth = document.getElementById('setting-color-growth')?.value || '#eab308';

@@ -9,11 +9,11 @@
 
 export class BeremAnalyticsEngine {
   constructor(options = {}) {
-    this.freshDays = 5;
-    this.growthDays = 9;
-    this.warningDays = 14;
-    this.cycleDays = 15;
-    this.defaultCycleDays = 15;
+    this.freshDays = 7;
+    this.growthDays = 15;
+    this.warningDays = 25;
+    this.cycleDays = 30;
+    this.defaultCycleDays = 30;
     this.defaultToleranceMeters = 10;
     
     // Status color palette (consistent across maps, charts, and SLDs)

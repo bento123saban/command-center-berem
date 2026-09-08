@@ -337,22 +337,22 @@ export class BeremMap {
     const d = Math.max(0, daysElapsed);
 
     // 1. Resolve Thresholds: Priority given to Segment's custom cycleConfig, then Global Settings, then Default
-    let freshDays = 5;
-    let growthDays = 9;
-    let warningDays = 14;
-    let cycleDays = 15;
+    let freshDays = 7;
+    let growthDays = 15;
+    let warningDays = 25;
+    let cycleDays = 30;
 
     if (cycleConfig && cycleConfig.isCustom) {
-      freshDays = Number(cycleConfig.freshDays) || 5;
-      cycleDays = Number(cycleConfig.cycleDays) || 15;
+      freshDays = Number(cycleConfig.freshDays) || 7;
+      cycleDays = Number(cycleConfig.cycleDays) || 30;
       growthDays = Number(cycleConfig.growthDays) || Math.round(freshDays + (cycleDays - freshDays) * 0.4);
       warningDays = Number(cycleConfig.warningDays) || Math.round(freshDays + (cycleDays - freshDays) * 0.85);
     } else if (this.systemSettings && this.systemSettings.degradationCycles) {
       const g = this.systemSettings.degradationCycles;
-      freshDays = Number(g.freshDays) || 5;
-      growthDays = Number(g.growthDays) || 9;
-      warningDays = Number(g.warningDays) || 14;
-      cycleDays = Number(g.cycleDays) || 15;
+      freshDays = Number(g.freshDays) || 7;
+      growthDays = Number(g.growthDays) || 15;
+      warningDays = Number(g.warningDays) || 25;
+      cycleDays = Number(g.cycleDays) || 30;
     }
 
     // 2. Resolve Palette Colors

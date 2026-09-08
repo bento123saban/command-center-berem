@@ -13,10 +13,10 @@ const DEFAULT_INITIAL_DATA = {
   "settings": {
     "id": "system_settings",
     "degradationCycles": {
-      "freshDays": 5,
-      "growthDays": 9,
-      "warningDays": 14,
-      "cycleDays": 15
+      "freshDays": 7,
+      "growthDays": 15,
+      "warningDays": 25,
+      "cycleDays": 30
     },
     "colors": {
       "fresh": "#10b981",
@@ -563,6 +563,9 @@ class BeremEnterpriseAPI {
                   tx.oncomplete = () => resolve();
                   tx.onerror = () => reject(tx.error);
                 });
+                try {
+                  localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(cloudData));
+                } catch (e) { /* ignore storage quota */ }
               }
             }
 
@@ -614,6 +617,9 @@ class BeremEnterpriseAPI {
               };
               tx.onerror = () => reject(tx.error);
             });
+            try {
+              localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(cloudData));
+            } catch (e) { /* ignore storage quota */ }
           }
         }
       }
@@ -667,6 +673,9 @@ class BeremEnterpriseAPI {
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
           });
+          try {
+            localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(cloudData));
+          } catch (e) { /* ignore storage quota */ }
           this.notifyChange();
           return true;
         }
@@ -960,6 +969,16 @@ class BeremEnterpriseAPI {
       const db = await this.getDB();
       let settings = await this.getFromStore(db, 'settings', 'system_settings');
       if (settings && settings.degradationCycles) {
+        // Auto-migration: Selaraskan legacy cycleDays: 15 ke standar Admin 30 Hari
+        if (Number(settings.degradationCycles.cycleDays) === 15) {
+          settings.degradationCycles.cycleDays = 30;
+          settings.degradationCycles.freshDays = 7;
+          settings.degradationCycles.growthDays = 15;
+          settings.degradationCycles.warningDays = 25;
+          try {
+            await this.putToStore(db, 'settings', settings);
+          } catch (e) { /* ignore */ }
+        }
         // Cache to localStorage for instantaneous synchronous access & cross-session safety
         try {
           localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(settings));
@@ -975,7 +994,20 @@ class BeremEnterpriseAPI {
       const cached = localStorage.getItem('BEREM_ENTERPRISE_SETTINGS_CACHE');
       if (cached) {
         const parsed = JSON.parse(cached);
-        if (parsed && parsed.degradationCycles) return parsed;
+        if (parsed && parsed.degradationCycles) {
+          if (Number(parsed.degradationCycles.cycleDays) === 15) {
+            parsed.degradationCycles.cycleDays = 30;
+            parsed.degradationCycles.freshDays = 7;
+            parsed.degradationCycles.growthDays = 15;
+            parsed.degradationCycles.warningDays = 25;
+            try {
+              localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(parsed));
+              const db = await this.getDB();
+              await this.putToStore(db, 'settings', parsed);
+            } catch (e) { /* ignore */ }
+          }
+          return parsed;
+        }
       }
     } catch (e) { /* ignore parse error */ }
 
@@ -1033,12 +1065,16 @@ class BeremEnterpriseAPI {
     const auditDetail = `Siklus: Bersih (0-${dc.freshDays}h) → Menurun (${dc.freshDays + 1}-${dc.growthDays}h) → Atensi (${dc.growthDays + 1}-${dc.warningDays}h) → Kritis (≥${dc.cycleDays}h) | Garis GIS: ${merged.gis?.lineWeight || 6}px`;
     await this.addAuditLog("Update Pengaturan Sistem", auditDetail, null, "SISTEM");
 
-    // 4. Real-Time Multi-Tab Broadcast Synchronization
+    // 4. Sinkronisasi Instan ke Cloudflare KV & Broadcast Real-Time SSE ke Seluruh Perangkat Klien (Pengawas & Dashboard)
+    await this.pushToCloudflare('settings');
+    await this.notifyCloudflare('SETTINGS_UPDATED', merged);
+
+    // 5. Real-Time Multi-Tab Broadcast Synchronization
     if (this.syncStream) {
       this.syncStream.broadcast('SETTINGS_UPDATED', merged);
     }
 
-    // 5. Reactive DOM Custom Events for Instant View Engine Refresh
+    // 6. Reactive DOM Custom Events for Instant View Engine Refresh
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('berem:settings-updated', { detail: merged }));
       window.dispatchEvent(new CustomEvent('berem:settings-changed', { detail: merged }));
@@ -1476,10 +1512,10 @@ class BeremEnterpriseAPI {
       subDistrict: segmentData.subDistrict || '-',
       cycleConfig: segmentData.cycleConfig || {
         isCustom: false,
-        freshDays: 5,
-        growthDays: 9,
-        warningDays: 14,
-        cycleDays: 15
+        freshDays: 7,
+        growthDays: 15,
+        warningDays: 25,
+        cycleDays: 30
       },
       coordinates: segmentData.coordinates || [],
       waypoints: segmentData.waypoints || [],

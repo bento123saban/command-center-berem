@@ -1143,19 +1143,19 @@
                   <div style="font-size: 0.65rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Kondisi & Siklus Hari</div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-fresh" style="background:#10B981;"></span>
-                    <span id="legend-label-fresh">Bersih (0–5 Hari)</span>
+                    <span id="legend-label-fresh">Bersih (0–7 Hari)</span>
                   </div>
                   <div class="legend-item">
-                    <span class="legend-line" id="legend-line-growth" style="background:#EAB308;"></span>
-                    <span id="legend-label-growth">Menurun (6–9 Hari)</span>
+                    <span class="legend-line" id="legend-line-growth" style="background:#F59E0B;"></span>
+                    <span id="legend-label-growth">Menurun (8–15 Hari)</span>
                   </div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-warning" style="background:#F97316;"></span>
-                    <span id="legend-label-warning">Atensi (10–14 Hari)</span>
+                    <span id="legend-label-warning">Atensi (16–25 Hari)</span>
                   </div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-overdue" style="background:#EF4444;"></span>
-                    <span id="legend-label-overdue">Kritis (≥15 Hari)</span>
+                    <span id="legend-label-overdue">Kritis (≥30 Hari)</span>
                   </div>
                   <div style="border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 6px; margin-top: 6px;">
                     <div style="font-size: 0.65rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Peruntukan & Gaya Garis</div>
@@ -2971,7 +2971,7 @@
                   <div class="settings-presets-wrap" style="margin-bottom: 14px;">
                     <span class="settings-presets-label">⚡ Preset Musiman:</span>
                     <button type="button" class="btn-preset-pill"
-                      onclick="window.beremApp.applyCyclesPreset('standard')">Standar (15h)</button>
+                      onclick="window.beremApp.applyCyclesPreset('standard')">Standar (30h)</button>
                     <button type="button" class="btn-preset-pill"
                       onclick="window.beremApp.applyCyclesPreset('rainy')">🌧️ Hujan (10h)</button>
                     <button type="button" class="btn-preset-pill" onclick="window.beremApp.applyCyclesPreset('dry')">☀️
@@ -2989,28 +2989,28 @@
                         style="font-size: 0.72rem; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px;">🔍
                         Pratinjau Spektrum Degradasi Linier:</span>
                       <span id="settings-preview-total-days" class="font-mono text-cyan font-bold"
-                        style="font-size: 0.8rem;">Siklus: 15 Hari</span>
+                        style="font-size: 0.8rem;">Siklus: 30 Hari</span>
                     </div>
                     <div id="settings-cycle-preview-track"
                       style="display: flex; width: 100%; height: 28px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: inset 0 2px 6px rgba(0,0,0,0.7);">
                       <div id="preview-slice-fresh"
-                        style="flex: 5; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
-                        title="Bersih">0–5h</div>
+                        style="flex: 7; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
+                        title="Bersih">0–7h</div>
                       <div id="preview-slice-growth"
-                        style="flex: 4; background: #eab308; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
-                        title="Menurun">6–9h</div>
+                        style="flex: 8; background: #eab308; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
+                        title="Menurun">8–15h</div>
                       <div id="preview-slice-warning"
-                        style="flex: 5; background: #f97316; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
-                        title="Atensi">10–14h</div>
+                        style="flex: 10; background: #f97316; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
+                        title="Atensi">16–25h</div>
                       <div id="preview-slice-overdue"
-                        style="flex: 6; background: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #ffffff;"
-                        title="Kritis">≥15h</div>
+                        style="flex: 5; background: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #ffffff;"
+                        title="Kritis">≥30h</div>
                     </div>
                     <div
                       style="display: flex; justify-content: space-between; font-size: 0.65rem; font-family: 'JetBrains Mono', monospace; color: #94a3b8; margin-top: 6px;">
                       <span>Hari 0</span>
-                      <span id="preview-scale-mid">Hari 10</span>
-                      <span id="preview-scale-end">Hari ≥15 (Kritis)</span>
+                      <span id="preview-scale-mid">Hari 15</span>
+                      <span id="preview-scale-end">Hari ≥30 (Kritis)</span>
                     </div>
                   </div>
 
@@ -3030,7 +3030,7 @@
                         <button type="button" class="btn-stepper-action"
                           onclick="window.beremApp.stepSetting('setting-fresh-days', -1, 1, 30)">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-fresh-days" min="1" max="30" value="5"
+                          <input type="number" id="setting-fresh-days" min="1" max="30" value="7"
                             class="deluxe-stepper-input" required>
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
@@ -3051,14 +3051,14 @@
                       <div class="deluxe-stepper-sub">Kebersihan mulai berkurang / lumut tipis</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-growth-days', -1, 2, 45)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-growth-days', -1, 2, 60)">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-growth-days" min="2" max="45" value="9"
+                          <input type="number" id="setting-growth-days" min="2" max="60" value="15"
                             class="deluxe-stepper-input" required>
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-growth-days', 1, 2, 45)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-growth-days', 1, 2, 60)">+</button>
                       </div>
                     </div>
 
@@ -3074,14 +3074,14 @@
                       <div class="deluxe-stepper-sub">Perhatian khusus pra-batas siklus</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-warning-days', -1, 3, 55)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-warning-days', -1, 3, 75)">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-warning-days" min="3" max="55" value="14"
+                          <input type="number" id="setting-warning-days" min="3" max="75" value="25"
                             class="deluxe-stepper-input" required>
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-warning-days', 1, 3, 55)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-warning-days', 1, 3, 75)">+</button>
                       </div>
                     </div>
 
@@ -3097,14 +3097,14 @@
                       <div class="deluxe-stepper-sub">Batas kritis wajib penanganan ulang</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-cycle-days', -1, 5, 90)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-cycle-days', -1, 5, 180)">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-cycle-days" min="5" max="90" value="15"
+                          <input type="number" id="setting-cycle-days" min="5" max="180" value="30"
                             class="deluxe-stepper-input" required>
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-cycle-days', 1, 5, 90)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-cycle-days', 1, 5, 180)">+</button>
                       </div>
                     </div>
                   </div>
