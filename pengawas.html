@@ -3135,7 +3135,7 @@
         const isCompleted = task.status === 'completed' || task.status === 'approved';
         if (isCompleted) {
           return {
-            badgeHtml: `<span class="badge font-mono" style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.38); font-size: 0.62rem; font-weight: 700; padding: 2px 6px;">✅ Tuntas</span>`,
+            badgeHtml: `<span class="badge font-mono" style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.38); font-size: 0.68rem; font-weight: 800; padding: 2.5px 8px; border-radius: 6px;">✅ Tuntas</span>`,
             labelText: 'Selesai',
             subText: 'Tuntas',
             statusKey: 'completed',
@@ -3176,7 +3176,7 @@
         if (diffDays < 0) {
           const overdueCount = Math.abs(diffDays);
           return {
-            badgeHtml: `<span class="badge font-mono" style="background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid ${overdueColor}88; font-size: 0.62rem; font-weight: 800; padding: 2px 7px; box-shadow: 0 0 6px rgba(239,68,68,0.3);">🚨 Overdue ${overdueCount} Hari</span>`,
+            badgeHtml: `<span class="badge font-mono" style="background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid ${overdueColor}88; font-size: 0.68rem; font-weight: 800; padding: 2.5px 8px; border-radius: 6px; box-shadow: 0 0 6px rgba(239,68,68,0.3);">🚨 Overdue ${overdueCount} Hari</span>`,
             labelText: `Terlambat ${overdueCount} Hari`,
             subText: `+${overdueCount} Hari Lewat`,
             statusKey: 'overdue',
@@ -3185,7 +3185,7 @@
           };
         } else if (diffDays === 0) {
           return {
-            badgeHtml: `<span class="badge font-mono" style="background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid ${warningColor}88; font-size: 0.62rem; font-weight: 800; padding: 2px 7px;">⚠️ Jatuh Tempo Hari Ini</span>`,
+            badgeHtml: `<span class="badge font-mono" style="background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid ${warningColor}88; font-size: 0.68rem; font-weight: 800; padding: 2.5px 8px; border-radius: 6px;">⚠️ Jatuh Tempo Hari Ini</span>`,
             labelText: 'Jatuh Tempo Hari Ini',
             subText: 'Hari Ini',
             statusKey: 'due_today',
@@ -3198,7 +3198,7 @@
           const bg = isUrgent ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.15)';
           const bdr = isUrgent ? `${warningColor}66` : `${freshColor}66`;
           return {
-            badgeHtml: `<span class="badge font-mono" style="background: ${bg}; color: ${clr}; border: 1px solid ${bdr}; font-size: 0.62rem; font-weight: 700; padding: 2px 7px;">⏳ Sisa ${diffDays} Hari</span>`,
+            badgeHtml: `<span class="badge font-mono" style="background: ${bg}; color: ${clr}; border: 1px solid ${bdr}; font-size: 0.68rem; font-weight: 800; padding: 2.5px 8px; border-radius: 6px;">⏳ Sisa ${diffDays} Hari</span>`,
             labelText: `Sisa ${diffDays} Hari`,
             subText: `${diffDays} Hari Tersisa`,
             statusKey: 'remaining',
@@ -4186,70 +4186,55 @@
           return `
             <div class="pengawas-card" style="border-left: 5px solid ${urgency.color}; padding: 14px 16px; background: rgba(15, 23, 42, 0.85); border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); margin-bottom: 12px;">
               
-              <!-- 1. Top Bar: SPK ID & Category + Deadline/Overdue Pill -->
+              <!-- 1. Top Bar: Status Urgensi (Kiri) & Status Batas Waktu / Sisa Hari (Kanan) -->
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span class="font-mono text-cyan font-bold" style="font-size: 0.74rem; background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(56, 189, 248, 0.3);">
-                    ${task.id}
-                  </span>
-                  <span style="font-size: 0.68rem; color: #94a3b8; font-weight: 600;">
-                    ${task.category || 'Potong Rumput'}
-                  </span>
-                </div>
+                <span class="badge" style="background: ${urgency.bg}; color: ${urgency.color}; border: 1px solid ${urgency.border}; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; padding: 2.5px 8px; border-radius: 6px; display: inline-flex; align-items: center; gap: 5px; box-shadow: ${urgency.glow};">
+                  <span>${urgency.icon}</span> ${urgency.label}
+                </span>
                 ${deadline.badgeHtml}
               </div>
 
-              <!-- 2. Header Utama: Badge Status Urgensi Dominan + Teks Nama Jalur Besar & Dominan -->
+              <!-- 2. Header Utama: Teks Nama Jalur Besar & Dominan -->
               <div style="margin-bottom: 12px;">
-                <!-- Status Urgensi Dominan -->
-                <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                  <span class="badge" style="background: ${urgency.bg}; color: ${urgency.color}; border: 1px solid ${urgency.border}; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 5px; display: inline-flex; align-items: center; gap: 5px; box-shadow: ${urgency.glow};">
-                    <span>${urgency.icon}</span> ${urgency.label}
-                  </span>
-                </div>
-
-                <!-- Teks Nama Jalur: BESAR & DOMINAN -->
-                <h3 style="margin: 0 0 5px 0; font-size: 1.15rem; font-weight: 800; color: #ffffff; letter-spacing: -0.015em; line-height: 1.35; display: flex; align-items: flex-start; gap: 6px;">
-                  <span style="color: #38bdf8; flex-shrink: 0; font-size: 1.18rem;">📍</span>
+                <h3 style="margin: 0 0 6px 0; font-size: 1.18rem; font-weight: 800; color: #ffffff; letter-spacing: -0.015em; line-height: 1.35; display: flex; align-items: flex-start; gap: 6px;">
+                  <span style="color: #38bdf8; flex-shrink: 0; font-size: 1.2rem;">📍</span>
                   <span>${task.segmentName || 'Ruas Jalan Kota'}</span>
                 </h3>
 
-                <!-- Subtitle Info: Regu Pelaksana & STA Range -->
-                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.74rem; color: #94a3b8;">
-                  <span style="display: inline-flex; align-items: center; gap: 4px;">
+                <!-- Bawah Nama Jalur: Kode SPK, Jenis Tugas/Pekerjaan, Regu Pelaksana, & STA -->
+                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 0.74rem;">
+                  <span class="font-mono text-cyan font-bold" style="font-size: 0.74rem; background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(56, 189, 248, 0.3);">
+                    ${task.id}
+                  </span>
+                  <span style="color: #f1f5f9; font-weight: 700; background: rgba(255, 255, 255, 0.08); padding: 2px 8px; border-radius: 5px; border: 1px solid rgba(255, 255, 255, 0.12); display: inline-flex; align-items: center; gap: 4px;">
+                    <span>🌱</span> ${task.category || 'Potong Rumput'}
+                  </span>
+                  <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px; margin-left: 2px;">
                     <span>👥</span> Regu: <strong class="text-white">${task.teamName || 'Regu Alpha'}</strong>
                   </span>
                   ${staRangeText ? `<span style="color: #475569;">•</span><span class="font-mono text-cyan" style="font-weight: 600;">${staRangeText}</span>` : ''}
                 </div>
               </div>
 
-              <!-- 3. Grid Metrik Operasional Rapi (2 Kolom Target & Tenggat + 1 Kolom Full Masa Kerja) -->
+              <!-- 3. Metrik Operasional Rapi (2 Kolom Target & Tenggat, Tanpa Pengulangan Teks) -->
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
                 <!-- Kotak Target Panjang -->
-                <div style="padding: 8px 10px; background: rgba(2, 6, 23, 0.45); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px;">
-                  <div style="font-size: 0.65rem; color: #94a3b8; margin-bottom: 2px;">🎯 Target Panjang</div>
-                  <div style="font-size: 0.84rem; font-weight: 800; color: #f8fafc; font-family: monospace;">
-                    ${(task.targetLengthMeter || 500).toLocaleString('id-ID')} m <span style="font-size: 0.65rem; color: #64748b; font-weight: normal;">(${targetKm} km)</span>
+                <div style="padding: 9px 11px; background: rgba(2, 6, 23, 0.45); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px;">
+                  <div style="font-size: 0.65rem; color: #94a3b8; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+                    <span>🎯</span> Target Panjang
+                  </div>
+                  <div style="font-size: 0.86rem; font-weight: 800; color: #f8fafc; font-family: monospace;">
+                    ${(task.targetLengthMeter || 500).toLocaleString('id-ID')} m <span style="font-size: 0.67rem; color: #64748b; font-weight: normal;">(${targetKm} km)</span>
                   </div>
                 </div>
 
                 <!-- Kotak Batas Tenggat -->
-                <div style="padding: 8px 10px; background: rgba(2, 6, 23, 0.45); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px;">
-                  <div style="font-size: 0.65rem; color: #94a3b8; margin-bottom: 2px;">📅 Batas Tenggat</div>
-                  <div style="font-size: 0.82rem; font-weight: 800; color: #f8fafc; font-family: monospace;">
+                <div style="padding: 9px 11px; background: rgba(2, 6, 23, 0.45); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px;">
+                  <div style="font-size: 0.65rem; color: #94a3b8; margin-bottom: 3px; display: flex; align-items: center; gap: 4px;">
+                    <span>📅</span> Batas Tenggat
+                  </div>
+                  <div style="font-size: 0.84rem; font-weight: 800; color: #f8fafc; font-family: monospace;">
                     ${task.dueDate || task.assignedDate || '-'}
-                  </div>
-                </div>
-
-                <!-- Kotak Masa Kerja / Overdue (Full Width) -->
-                <div style="grid-column: span 2; display: flex; align-items: center; justify-content: space-between; padding: 7px 11px; background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;">
-                  <div style="display: flex; align-items: center; gap: 6px;">
-                    <span style="font-size: 0.82rem;">⏱️</span>
-                    <span style="font-size: 0.70rem; color: #94a3b8;">Masa Kerja:</span>
-                    <strong style="font-size: 0.75rem; font-weight: 800; color: ${deadline.color};">${deadline.labelText}</strong>
-                  </div>
-                  <div class="font-mono" style="font-size: 0.68rem; font-weight: 800; color: ${deadline.color};">
-                    ${deadline.subText || '-'}
                   </div>
                 </div>
               </div>
