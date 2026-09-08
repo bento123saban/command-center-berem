@@ -3010,6 +3010,72 @@ class BeremEnterpriseApp {
     }
   }
 
+  /**
+   * On-Demand Kanban Photo Loader:
+   * Mengunduh foto saat diklik atau mengambil dari IndexedDB (maks 100MB),
+   * lalu mengganti slot ikon placeholder dengan thumbnail foto aktif.
+   */
+  async loadAndShowKanbanPhoto(slotId, photoUrl, photoIdx, totalCount) {
+    const slot = document.getElementById(slotId);
+    if (!slot) return;
+
+    // Tampilkan status memuat
+    slot.style.borderStyle = 'solid';
+    slot.style.borderColor = '#38bdf8';
+    slot.style.background = 'rgba(15, 23, 42, 0.9)';
+    slot.innerHTML = `
+      <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #38bdf8; font-size: 0.62rem; gap: 3px;">
+        <span style="font-size: 0.9rem; animation: spin 1s linear infinite;">⏳</span>
+        <span>Memuat...</span>
+      </div>
+    `;
+
+    try {
+      const res = await api.getOrFetchPhoto(photoUrl);
+      const imgData = res && res.data ? res.data : photoUrl;
+      const fromCache = res ? res.fromCache : false;
+      const safeData = typeof imgData === 'string' ? imgData.replace(/'/g, "\\'") : imgData;
+
+      slot.innerHTML = `
+        <div style="position: relative; width: 100%; height: 100%; cursor: pointer;"
+             onclick="event.stopPropagation(); window.beremApp.previewPhotoModal('${safeData}', ${photoIdx}, ${totalCount})"
+             title="Foto #${photoIdx} (${fromCache ? 'Dimuat dari IndexedDB lokal' : 'Diunduh dari Server & Tersimpan di IndexedDB'}). Klik untuk zoom.">
+          <img src="${imgData}" alt="Foto #${photoIdx}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'100\\' height=\\'60\\' fill=\\'%231e293b\\'><rect width=\\'100\\' height=\\'60\\'/><text x=\\'20\\' y=\\'35\\' fill=\\'%2394a3b8\\' font-size=\\'11\\'>Foto #${photoIdx}</text></svg>'">
+          <span style="position: absolute; bottom: 2px; left: 3px; font-size: 0.52rem; font-family: monospace; background: rgba(0,0,0,0.8); color: #38bdf8; padding: 1px 4px; border-radius: 2px; font-weight: 700;">#${photoIdx}</span>
+          <span style="position: absolute; top: 2px; right: 2px; font-size: 0.50rem; background: ${fromCache ? 'rgba(16,185,129,0.85)' : 'rgba(14,165,233,0.85)'}; color: #fff; padding: 1px 3px; border-radius: 2px; font-weight: 600;">
+            ${fromCache ? '💾 IDB' : '☁️ R2'}
+          </span>
+          <span style="position: absolute; top: 2px; left: 2px; font-size: 0.50rem; background: rgba(0,0,0,0.6); color: #fff; padding: 1px 3px; border-radius: 2px; opacity: 0.8;">🔍</span>
+        </div>
+      `;
+      slot.style.borderStyle = 'solid';
+      slot.style.borderColor = fromCache ? 'rgba(16,185,129,0.45)' : 'rgba(14,165,233,0.45)';
+    } catch (err) {
+      console.warn('Gagal memuat foto on-demand:', err);
+      slot.innerHTML = `
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; color: #f87171; font-size: 0.58rem; text-align: center; padding: 2px;">
+          <span>❌ Gagal</span>
+          <span style="font-size: 0.50rem; color: #94a3b8; margin-top: 1px;">Klik ulang</span>
+        </div>
+      `;
+      slot.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+    }
+  }
+
+  async loadAllLogPhotos(cleanLogId, encodedPhotos) {
+    try {
+      const photos = JSON.parse(decodeURIComponent(encodedPhotos));
+      if (!Array.isArray(photos)) return;
+
+      for (let i = 0; i < photos.length; i++) {
+        const slotId = `kphoto-slot-${cleanLogId}-${i}`;
+        await this.loadAndShowKanbanPhoto(slotId, photos[i], i + 1, photos.length);
+      }
+    } catch (e) {
+      console.warn('Error loadAllLogPhotos:', e);
+    }
+  }
+
   focusTaskOnMap() {
     const task = this.ui.currentSelectedDetailTask;
     if (!task) return;

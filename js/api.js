@@ -177,6 +177,201 @@ const DEFAULT_INITIAL_DATA = {
 };
 
 
+const PHOTO_CACHE_DB_NAME = 'BEREM_PHOTO_CACHE_DB';
+const PHOTO_CACHE_DB_VERSION = 1;
+const PHOTO_CACHE_STORE = 'photos';
+const MAX_PHOTO_CACHE_BYTES = 100 * 1024 * 1024; // 100 MB
+
+/**
+ * BeremPhotoCache - Dedicated IndexedDB Storage Engine for Photo Caching
+ * Enforces maximum 100MB capacity with Least Recently Used (LRU) automatic eviction.
+ */
+export class BeremPhotoCache {
+  constructor(maxBytes = MAX_PHOTO_CACHE_BYTES) {
+    this.maxBytes = maxBytes;
+    this.db = null;
+    this.dbReady = this.initDB();
+  }
+
+  async initDB() {
+    if (typeof indexedDB === 'undefined') return null;
+    return new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(PHOTO_CACHE_DB_NAME, PHOTO_CACHE_DB_VERSION);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(PHOTO_CACHE_STORE)) {
+            const store = db.createObjectStore(PHOTO_CACHE_STORE, { keyPath: 'url' });
+            store.createIndex('timestamp', 'timestamp', { unique: false });
+            store.createIndex('size', 'size', { unique: false });
+          }
+        };
+        req.onsuccess = (e) => {
+          this.db = e.target.result;
+          resolve(this.db);
+        };
+        req.onerror = (err) => {
+          console.warn('⚠️ [PhotoCache] IndexedDB photo cache unavailable:', err);
+          resolve(null);
+        };
+      } catch (err) {
+        console.warn('⚠️ [PhotoCache] Error opening IndexedDB:', err);
+        resolve(null);
+      }
+    });
+  }
+
+  async get(url) {
+    if (!url) return null;
+    await this.dbReady;
+    if (!this.db) return null;
+
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction(PHOTO_CACHE_STORE, 'readwrite');
+        const store = tx.objectStore(PHOTO_CACHE_STORE);
+        const req = store.get(url);
+        req.onsuccess = () => {
+          const record = req.result;
+          if (record && record.data) {
+            record.timestamp = Date.now();
+            store.put(record);
+            resolve(record.data);
+          } else {
+            resolve(null);
+          }
+        };
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async put(url, dataUrl, sizeBytes) {
+    if (!url || !dataUrl) return;
+    await this.dbReady;
+    if (!this.db) return;
+
+    await this.enforceQuota(sizeBytes);
+
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction(PHOTO_CACHE_STORE, 'readwrite');
+        const store = tx.objectStore(PHOTO_CACHE_STORE);
+        store.put({
+          url,
+          data: dataUrl,
+          size: sizeBytes,
+          timestamp: Date.now()
+        });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
+  async enforceQuota(incomingBytes) {
+    if (!this.db) return;
+    try {
+      const stats = await this.getStats();
+      let currentTotal = stats.totalBytes;
+      if (currentTotal + incomingBytes <= this.maxBytes) return;
+
+      const tx = this.db.transaction(PHOTO_CACHE_STORE, 'readwrite');
+      const store = tx.objectStore(PHOTO_CACHE_STORE);
+      const index = store.index('timestamp');
+      const req = index.openCursor();
+
+      await new Promise((resolve) => {
+        req.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor && (currentTotal + incomingBytes > this.maxBytes)) {
+            const itemSize = cursor.value.size || 0;
+            cursor.delete();
+            currentTotal -= itemSize;
+            cursor.continue();
+          } else {
+            resolve();
+          }
+        };
+        req.onerror = () => resolve();
+      });
+    } catch (e) {
+      console.warn('⚠️ [PhotoCache] Enforce quota warning:', e);
+    }
+  }
+
+  async getStats() {
+    await this.dbReady;
+    if (!this.db) return { totalBytes: 0, count: 0, maxBytes: this.maxBytes, percentUsed: 0 };
+
+    return new Promise((resolve) => {
+      try {
+        const tx = this.db.transaction(PHOTO_CACHE_STORE, 'readonly');
+        const store = tx.objectStore(PHOTO_CACHE_STORE);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const items = req.result || [];
+          let totalBytes = 0;
+          items.forEach(i => totalBytes += (i.size || 0));
+          resolve({
+            totalBytes,
+            count: items.length,
+            maxBytes: this.maxBytes,
+            percentUsed: ((totalBytes / this.maxBytes) * 100).toFixed(1)
+          });
+        };
+        req.onerror = () => resolve({ totalBytes: 0, count: 0, maxBytes: this.maxBytes, percentUsed: 0 });
+      } catch (e) {
+        resolve({ totalBytes: 0, count: 0, maxBytes: this.maxBytes, percentUsed: 0 });
+      }
+    });
+  }
+
+  async getOrFetch(url) {
+    if (!url) return null;
+
+    if (url.startsWith('data:')) {
+      return { data: url, fromCache: false, size: url.length };
+    }
+
+    // 1. Cek IndexedDB cache
+    const cachedData = await this.get(url);
+    if (cachedData) {
+      return { data: cachedData, fromCache: true };
+    }
+
+    // 2. Request ke server on-demand
+    try {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const blob = await response.blob();
+      const sizeBytes = blob.size;
+
+      // Konversi ke Base64 data URL untuk persistensi IndexedDB
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+
+      // 3. Simpan ke IndexedDB (kuota max 100MB)
+      await this.put(url, dataUrl, sizeBytes);
+
+      return { data: dataUrl, fromCache: false, size: sizeBytes };
+    } catch (fetchErr) {
+      console.warn('⚠️ [PhotoCache] Gagal mengunduh foto dari server:', fetchErr);
+      throw fetchErr;
+    }
+  }
+}
+
 import { BeremSyncStream } from './sync-stream.js';
 
 class BeremEnterpriseAPI {
@@ -184,6 +379,23 @@ class BeremEnterpriseAPI {
     this.dbPromise = this.initDB();
     this.syncStream = new BeremSyncStream();
     this.syncStream.connect();
+    this.photoCache = new BeremPhotoCache(MAX_PHOTO_CACHE_BYTES);
+    if (typeof window !== 'undefined') {
+      window.beremAPI = this;
+      window.beremPhotoCache = this.photoCache;
+    }
+  }
+
+  /**
+   * Helper On-Demand Photo Cache: memeriksa IndexedDB terlebih dahulu,
+   * jika belum ada baru fetch ke server dan simpan ke IndexedDB (maks 100MB)
+   */
+  async getOrFetchPhoto(url) {
+    return this.photoCache.getOrFetch(url);
+  }
+
+  async getPhotoCacheStats() {
+    return this.photoCache.getStats();
   }
 
   /**

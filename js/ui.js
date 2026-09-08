@@ -636,6 +636,55 @@ export class BeremUI {
     `;
   }
 
+  // Render on-demand photo slots untuk detail Kanban (default hanya icon, klik baru request & simpan ke IndexedDB)
+  renderKanbanOnDemandPhotoSlots(log, logPhotos = []) {
+    if (!logPhotos || logPhotos.length === 0) {
+      return `
+        <div style="margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255,255,255,0.08); text-align: center; color: #64748b; font-size: 0.68rem; font-style: italic;">
+          📷 Tidak ada foto dokumentasi untuk log ini
+        </div>
+      `;
+    }
+
+    const total = logPhotos.length;
+    const encodedPhotos = encodeURIComponent(JSON.stringify(logPhotos));
+    const cleanLogId = (log.id || 'LOG').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    return `
+      <div class="kanban-ondemand-container" style="margin-top: 8px; background: rgba(0,0,0,0.22); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.06);">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 0.68rem;">
+          <span style="color: #94a3b8; font-weight: 600; display: flex; align-items: center; gap: 4px;">
+            📸 <strong style="color: #f1f5f9;">${total} Foto Lapangan</strong> 
+            <span style="font-size: 0.58rem; background: rgba(56,189,248,0.15); color: #38bdf8; padding: 1px 5px; border-radius: 3px; font-family: monospace;">On-Demand (IDB Cache)</span>
+          </span>
+          <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.62rem; color: #38bdf8; border-color: rgba(56,189,248,0.3);" 
+                  onclick="window.beremApp ? window.beremApp.loadAllLogPhotos('${cleanLogId}', '${encodedPhotos}') : null" 
+                  title="Muat dan simpan semua foto ke IndexedDB">
+            ⚡ Muat Semua
+          </button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(${Math.min(95, Math.max(70, Math.floor(280 / Math.min(total, 4))))}px, 1fr)); gap: 6px;">
+          ${logPhotos.map((url, pIdx) => {
+            const slotId = `kphoto-slot-${cleanLogId}-${pIdx}`;
+            const safeUrl = encodeURIComponent(url);
+            return `
+              <div id="${slotId}" class="kanban-photo-slot" 
+                   style="position: relative; height: 60px; border-radius: 6px; overflow: hidden; border: 1.5px dashed rgba(255,255,255,0.18); background: #0b1121; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: all 0.2s; user-select: none;"
+                   onmouseover="this.style.borderColor='#38bdf8'; this.style.background='rgba(56,189,248,0.08)';"
+                   onmouseout="this.style.borderColor='rgba(255,255,255,0.18)'; this.style.background='#0b1121';"
+                   onclick="window.beremApp ? window.beremApp.loadAndShowKanbanPhoto('${slotId}', decodeURIComponent('${safeUrl}'), ${pIdx + 1}, ${total}) : null"
+                   title="Klik untuk request & simpan Foto #${pIdx + 1} ke IndexedDB">
+                <span style="font-size: 1.15rem; line-height: 1; margin-bottom: 2px;">📷</span>
+                <span style="font-size: 0.60rem; font-weight: 700; color: #cbd5e1;">Foto #${pIdx + 1}</span>
+                <span style="font-size: 0.52rem; color: #38bdf8; margin-top: 1px;">Klik muat</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
   // Enterprise Lightbox Modal untuk pratinjau foto resolusi penuh
   previewPhotoModal(imgSrc, photoIdx = 1, totalCount = 1) {
     let modal = document.getElementById('berem-photo-lightbox-modal');
@@ -1892,9 +1941,7 @@ export class BeremUI {
                 ${log.remarks ? `<div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 3px; color: #cbd5e1; font-style: italic;">"${log.remarks}"</div>` : ''}
               </div>
 
-              <div style="margin-top: 8px;">
-                ${this.renderPhotoGalleryHTML(logPhotos, { maxThumbHeight: 60, showCount: true, emptyText: 'Tidak ada foto dokumentasi untuk log ini' })}
-              </div>
+              ${this.renderKanbanOnDemandPhotoSlots(log, logPhotos)}
 
               <div style="margin-top: 6px; display: flex; justify-content: flex-end;">
                 <button type="button" class="btn-action-neutral" style="padding: 3px 8px; font-size: 0.68rem;" onclick="window.beremApp.openLogDetailModal('${log.id}')">
