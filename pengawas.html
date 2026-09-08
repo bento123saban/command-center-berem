@@ -3124,7 +3124,12 @@
             this.broadcastBus = new BroadcastChannel('berem-enterprise-bus');
             this.broadcastBus.onmessage = (e) => {
               if (e.data && e.data.type) {
-                this.handleRealtimeEvent(e.data.type, e.data.payload);
+                const type = e.data.type;
+                // Abaikan sinyal internal cluster sync-stream (LEADER_HEARTBEAT, LEADER_PING, LEADER_PONG, LEADER_RESIGN, SSE_RELAY)
+                if (type.startsWith('LEADER_') || type === 'PING' || type === 'PONG' || type === 'SSE_RELAY') {
+                  return;
+                }
+                this.handleRealtimeEvent(type, e.data.payload);
               }
             };
           } catch (err) {
@@ -3173,7 +3178,12 @@
       }
 
       handleRealtimeEvent(eventType, payload) {
-        // console.log(`📡 [PengawasSync] Event diterima: ${eventType}`, payload);
+        if (!eventType || typeof eventType !== 'string') return;
+
+        // Abaikan sinyal internal cluster sync-stream
+        if (eventType.startsWith('LEADER_') || eventType === 'PING' || eventType === 'PONG' || eventType === 'SSE_RELAY') {
+          return;
+        }
 
         // 1. Proaktif tarik data cloud berdasarkan tipe mutasi
         if (eventType === 'TASK_DELETED') {
@@ -3188,7 +3198,7 @@
           api.pullStoreFromCloudflare('tasks').then(() => {
             this.debouncedRefreshData({ silent: true });
           }).catch(() => { });
-        } else if (eventType === 'TASK_ASSIGNED' || eventType === 'TASK_UPDATED') {
+        } else if (eventType === 'TASK_ASSIGNED' || eventType === 'TASK_UPDATED' || eventType.startsWith('TASK_')) {
           api.pullStoreFromCloudflare('tasks').then(() => {
             this.debouncedRefreshData({ silent: true });
           }).catch(() => { });
@@ -3211,11 +3221,15 @@
           api.pullStoreFromCloudflare('teams').then(() => {
             this.debouncedRefreshData({ silent: true });
           }).catch(() => { });
+        } else if (eventType.startsWith('WORKLOG_') || eventType.startsWith('LOG_')) {
+          api.pullStoreFromCloudflare('worklogs').then(() => {
+            this.debouncedRefreshData({ silent: true });
+          }).catch(() => { });
         } else if (eventType.startsWith('SETTINGS_')) {
           api.pullStoreFromCloudflare('settings').then(() => {
             this.debouncedRefreshData({ silent: true });
           }).catch(() => { });
-        } else {
+        } else if (eventType === 'SYNC_BATCH' || eventType === 'URGENT_HOTSPOT') {
           this.debouncedRefreshData({ silent: true });
         }
 
@@ -3279,21 +3293,31 @@
           this.renderMapSegments();
           this.updateDockBadges();
 
-          // Live update modal pelaporan jika sedang aktif terbuka
+          // Live update modal pelaporan jika sedang aktif terbuka (HANYA update metadata progress, JANGAN PERNAH reset input/waypoints aktif!)
           const worklogModal = document.getElementById('modal-submit-worklog');
           if (worklogModal && (worklogModal.classList.contains('active') || worklogModal.style.display === 'flex')) {
             const select = document.getElementById('log-task-select');
             const currentVal = select ? select.value : null;
-            if (this.worklogSourceType === 'spk') {
+            if (this.worklogSourceType === 'spk' && currentVal) {
               const stillExists = (this.activeTasks || []).some(t => String(t.id) === String(currentVal));
-              if (currentVal && !stillExists) {
+              if (!stillExists) {
                 this.closeWorkLogModal();
                 this.showToast(`⚠️ SPK [${currentVal}] telah dihapus oleh Admin. Form pelaporan ditutup.`, 'warning');
+                return;
               } else {
-                this.setWorklogSourceType('spk', currentVal);
+                // Update referensi task secara aman tanpa me-reset form / waypoints user
+                const updatedTask = (this.activeTasks || []).find(t => String(t.id) === String(currentVal));
+                if (updatedTask && this.activeSelectedTarget) {
+                  this.activeSelectedTarget.task = updatedTask;
+                  this.updateWorklogProgressHUD();
+                }
               }
-            } else if (this.worklogSourceType === 'routine') {
-              this.setWorklogSourceType('routine', currentVal);
+            } else if (this.worklogSourceType === 'routine' && currentVal) {
+              const updatedSeg = (this.activeSegments || []).find(s => String(s.id) === String(currentVal));
+              if (updatedSeg && this.activeSelectedTarget) {
+                this.activeSelectedTarget.seg = updatedSeg;
+                this.updateWorklogProgressHUD();
+              }
             }
           }
 
