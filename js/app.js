@@ -643,6 +643,9 @@ class BeremEnterpriseApp {
       }
       this.ui.showToast(`Sukses menyetujui ${pendingLogs.length} berkas laporan kerja!`, 'success');
       await this.refreshData();
+      if (this.ui?.currentSelectedDetailTask) {
+        await this.refreshOpenTaskDrawerIfMatches(this.ui.currentSelectedDetailTask.id);
+      }
     } catch (err) {
       console.error("Gagal batch approve:", err);
       this.ui.showToast('Gagal memproses persetujuan berkas massal', 'error');
@@ -699,23 +702,56 @@ class BeremEnterpriseApp {
       // Jika event berasal dari tab lokal saat ini, abaikan toast (karena handler lokal sudah menampilkan konfirmasi)
       if (source !== 'local') {
         if (type === 'URGENT_HOTSPOT') {
-          this.ui.showToast(`🔥 [Instruksi Pimpinan] Hotspot Urgensi baru diterbitkan untuk ${payload.segmentName || payload.segmentId || 'Ruas Prioritas'}!`, 'warning');
+          this.ui.showToast(`🔥 [Instruksi Pimpinan] Hotspot Urgensi baru diterbitkan untuk ${payload?.segmentName || payload?.segmentId || 'Ruas Prioritas'}!`, 'warning');
         } else if (type === 'LOG_SUBMITTED') {
-          this.ui.showToast(`📝 [Laporan Baru] Log pengerjaan masuk dari ${payload.teamName || 'Regu'}`, 'info');
+          this.ui.showToast(`📝 [Laporan Baru] Log pengerjaan masuk dari ${payload?.teamName || 'Regu'}`, 'info');
+          Promise.all([
+            api.pullStoreFromCloudflare('workLogs'),
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('segments')
+          ]).then(() => {
+            this.debouncedRefreshData(50);
+            if (payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.taskId);
+          }).catch(() => {});
         } else if (type === 'LOG_APPROVED') {
-          this.ui.showToast(`✅ [QA/QC Approved] Log ${payload.id || ''} telah divalidasi!`, 'success');
+          this.ui.showToast(`✅ [QA/QC Approved] Log ${payload?.id || ''} telah divalidasi!`, 'success');
+          Promise.all([
+            api.pullStoreFromCloudflare('workLogs'),
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('segments')
+          ]).then(() => {
+            this.debouncedRefreshData(50);
+            if (payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.taskId);
+          }).catch(() => {});
+        } else if (type === 'LOG_REJECTED') {
+          this.ui.showToast(`❌ [QA/QC Ditolak] Log ${payload?.id || ''} ditolak untuk revisi`, 'warning');
+          Promise.all([
+            api.pullStoreFromCloudflare('workLogs'),
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('segments')
+          ]).then(() => {
+            this.debouncedRefreshData(50);
+            if (payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.taskId);
+          }).catch(() => {});
         } else if (type === 'TASK_DELETED') {
           const deletedTaskId = payload?.id || payload?.taskId;
           if (deletedTaskId) {
             api.deleteTaskLocally(deletedTaskId).catch(() => {});
             this.activeTasks = (this.activeTasks || []).filter(t => String(t.id) !== String(deletedTaskId));
+            if (this.ui?.currentSelectedDetailTask && String(this.ui.currentSelectedDetailTask.id) === String(deletedTaskId)) {
+              this.closeTaskDetailSidePanel();
+            }
           }
           api.pullStoreFromCloudflare('tasks').then(() => {
             this.debouncedRefreshData(50);
           }).catch(() => {});
         } else if (type === 'TASK_ASSIGNED' || type === 'TASK_UPDATED') {
-          api.pullStoreFromCloudflare('tasks').then(() => {
+          Promise.all([
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('segments')
+          ]).then(() => {
             this.debouncedRefreshData(50);
+            if (payload?.id || payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.id || payload.taskId);
           }).catch(() => {});
         } else if (type === 'DATA_UPDATED' || type === 'DATA_MUTATED') {
           const store = payload?.store || payload?.key;
@@ -2298,12 +2334,8 @@ class BeremEnterpriseApp {
       await this.refreshData();
 
       // Auto-refresh task detail drawer if currently viewing this SPK
-      if (this.ui.currentSelectedDetailTask && approvedLog?.taskId && String(this.ui.currentSelectedDetailTask.id).toLowerCase() === String(approvedLog.taskId).toLowerCase()) {
-        const refreshedTasks = await api.getTasks();
-        const updatedTask = refreshedTasks.find(t => String(t.id).toLowerCase() === String(approvedLog.taskId).toLowerCase());
-        if (updatedTask) {
-          this.ui.openTaskDetailSidePanel(updatedTask, this.activeTeams, this.activeSegments);
-        }
+      if (approvedLog?.taskId) {
+        await this.refreshOpenTaskDrawerIfMatches(approvedLog.taskId);
       }
     } catch (err) {
       console.error("Gagal menyetujui log:", err);
@@ -2323,10 +2355,14 @@ class BeremEnterpriseApp {
 
     if (reason) {
       try {
+        const targetLog = (this.activeLogs || []).find(l => String(l.id) === String(logId));
         const verifierName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
         await api.rejectWorkLog(logId, reason, verifierName);
         this.ui.showToast(`Laporan ${logId} Ditolak untuk revisi regu.`, 'warning');
         await this.refreshData();
+        if (targetLog?.taskId) {
+          await this.refreshOpenTaskDrawerIfMatches(targetLog.taskId);
+        }
       } catch (err) {
         console.error("Gagal menolak log:", err);
         this.ui.showToast(`Gagal menolak laporan: ${err.message}`, 'error');
@@ -3035,6 +3071,23 @@ class BeremEnterpriseApp {
 
   closeTaskDetailSidePanel() {
     this.ui.closeTaskDetailSidePanel();
+  }
+
+  async refreshOpenTaskDrawerIfMatches(taskId) {
+    if (!taskId || !this.ui?.currentSelectedDetailTask) return;
+    const currentId = String(this.ui.currentSelectedDetailTask.id || '').trim().toLowerCase();
+    const targetId = String(taskId).trim().toLowerCase();
+    if (currentId === targetId) {
+      try {
+        const refreshedTasks = await api.getTasks();
+        const updatedTask = refreshedTasks.find(t => String(t.id).trim().toLowerCase() === targetId);
+        if (updatedTask) {
+          this.ui.openTaskDetailSidePanel(updatedTask, this.activeTeams || [], this.activeSegments || []);
+        }
+      } catch (e) {
+        console.warn('Gagal merefresh drawer detail penugasan:', e);
+      }
+    }
   }
 
   previewPhotoModal(imgSrc, photoIdx = 1, totalCount = 1) {

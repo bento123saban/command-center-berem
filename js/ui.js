@@ -1368,6 +1368,40 @@ export class BeremUI {
       const taskDueDate = task.dueDate || (task.assignedDate || '');
       const isOverdue = (st === 'overdue') || ((st === 'scheduled' || st === 'in_progress' || st === 'pending') && taskDueDate && taskDueDate < todayStr);
 
+      // 6. Canonical Progress Calculation for this task
+      const allLogs = Array.isArray(window.beremApp?.activeLogs) ? window.beremApp.activeLogs : [];
+      const calc = (window.beremCalculateTaskProgress || window.beremAPI?.calculateTaskProgress)
+        ? (window.beremCalculateTaskProgress || window.beremAPI?.calculateTaskProgress)(task, allLogs)
+        : { progressM: Number(task.progressLengthMeter) || 0, targetM: Number(task.targetLengthMeter || task.lengthMeter) || 100, pct: 0, logsCount: 0 };
+
+      const progressM = calc.progressM;
+      const targetLengthM = calc.targetM;
+      const progressPct = calc.pct;
+      const logsCount = calc.logsCount;
+
+      // Determine progress bar styling & badge
+      let barGradient = 'linear-gradient(90deg, #0ea5e9, #38bdf8)';
+      let pctBadgeClass = 'badge badge-cyan font-mono';
+      let progressStatusText = '⚡ Pengerjaan Berjalan';
+
+      if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
+        barGradient = 'linear-gradient(90deg, #f59e0b, #d97706)';
+        pctBadgeClass = 'badge badge-amber font-mono';
+        progressStatusText = '⏳ Menunggu Validasi QA/QC';
+      } else if (isOverdue) {
+        barGradient = 'linear-gradient(90deg, #ef4444, #f97316)';
+        pctBadgeClass = 'badge badge-red font-mono';
+        progressStatusText = '🚨 Melewati Tenggat SLA';
+      } else if (progressPct >= 100) {
+        barGradient = 'linear-gradient(90deg, #10b981, #34d399)';
+        pctBadgeClass = 'badge badge-green font-mono';
+        progressStatusText = '🏆 Target Tercapai (100%)';
+      } else if (progressM === 0 && (st === 'scheduled' || st === 'pending')) {
+        barGradient = 'linear-gradient(90deg, #475569, #64748b)';
+        pctBadgeClass = 'badge badge-slate font-mono';
+        progressStatusText = '📅 Belum Ada Progres';
+      }
+
       const cardHTML = `
         <div class="kanban-task-card" onclick="window.beremApp.openTaskDetailModal('${task.id}')" style="cursor: pointer; border-left: 3.5px solid ${urgencyColor}; padding: 10px 12px;" title="Klik untuk melihat detail penugasan">
           <!-- 1. Header: Logo Urgensi (Square) + Nama Ruas Jalan (Warna Urgensi) -->
@@ -1398,13 +1432,13 @@ export class BeremUI {
             </div>
           </div>
 
-          <!-- 2. Sumber & Jarak -->
+          <!-- 2. Sumber & Jarak Target -->
           <div class="kanban-card-row-source-dist" style="display: flex; justify-content: space-between; align-items: center; font-size: 0.70rem; margin-bottom: 5px;">
             <span style="color: #38bdf8; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%;" title="${sourceName}">
               ${sourceName}
             </span>
             <span class="font-mono font-bold text-green" style="flex-shrink: 0; font-size: 0.68rem;">
-              📏 ${distM.toLocaleString('id-ID')} m
+              📏 Target ${distM.toLocaleString('id-ID')} m
             </span>
           </div>
 
@@ -1416,6 +1450,28 @@ export class BeremUI {
             <span class="font-mono" style="color: #cbd5e1; flex-shrink: 0;">
               📅 ${dateFormatted}
             </span>
+          </div>
+
+          <!-- 4. Progress Gauge: Realisasi Fisik (Meter & Persen) + Visual Mini Bar -->
+          <div class="kanban-card-progress-section" style="margin-top: 7px; padding-top: 6px; border-top: 1px dashed rgba(255, 255, 255, 0.08);">
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.68rem; margin-bottom: 4px;">
+              <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px;">
+                <span>⚡ Realisasi:</span>
+                <strong class="font-mono" style="color: ${progressM > 0 ? '#38bdf8' : '#64748b'};">${progressM.toLocaleString('id-ID')} / ${targetLengthM.toLocaleString('id-ID')} m</strong>
+              </span>
+              <span class="${pctBadgeClass}" style="font-size: 0.62rem; padding: 1px 6px;">
+                ${progressPct}%
+              </span>
+            </div>
+            <!-- Progress Bar Track -->
+            <div style="height: 4.5px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; position: relative;">
+              <div style="height: 100%; width: ${progressPct}%; background: ${barGradient}; border-radius: 999px; transition: width 0.3s ease;"></div>
+            </div>
+            <!-- Sub Meta: Status & Laporan Count -->
+            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.64rem; color: #64748b; margin-top: 4px;">
+              <span style="font-size: 0.63rem;">${progressStatusText}</span>
+              ${logsCount > 0 ? `<span class="font-mono" style="color: #cbd5e1;">📋 ${logsCount} Log</span>` : '<span style="color: #475569;">0 Log</span>'}
+            </div>
           </div>
         </div>
       `;
@@ -1431,7 +1487,7 @@ export class BeremUI {
         if (!overdueGroups[dateKey]) overdueGroups[dateKey] = [];
         overdueGroups[dateKey].push(cardHTML);
         countOverdue++;
-      } else if (st === 'in_progress' || st === 'progress' || st === 'sedang_dikerjakan') {
+      } else if (st === 'in_progress' || st === 'progress' || st === 'sedang_dikerjakan' || progressM > 0) {
         if (!progressGroups[dateKey]) progressGroups[dateKey] = [];
         progressGroups[dateKey].push(cardHTML);
         countProgress++;
@@ -1827,12 +1883,21 @@ export class BeremUI {
       }
     });
 
-    // 2. Kumpulkan log embedded jika ada pada task
+    // 2. Kumpulkan log embedded jika ada pada task (tangani string ID maupun objek)
     if (Array.isArray(task.logs)) {
       task.logs.forEach((tl, idx) => {
-        const id = tl.id || tl.logId || `${task.id}-LOG-${idx + 1}`;
-        if (!logMap.has(id)) {
-          logMap.set(id, { ...tl, id, taskId: task.id });
+        if (typeof tl === 'string') {
+          const matched = allLogs.find(l => l && String(l.id).trim().toLowerCase() === tl.trim().toLowerCase());
+          if (matched) {
+            logMap.set(matched.id, matched);
+          } else if (!logMap.has(tl)) {
+            logMap.set(tl, { id: tl, taskId: task.id, status: 'approved', distanceMeters: 0 });
+          }
+        } else if (tl && typeof tl === 'object') {
+          const id = tl.id || tl.logId || `${task.id}-LOG-${idx + 1}`;
+          if (!logMap.has(id)) {
+            logMap.set(id, { ...tl, id, taskId: task.id });
+          }
         }
       });
     }
@@ -1845,12 +1910,23 @@ export class BeremUI {
       return ta - tb;
     });
 
-    const targetLengthM = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
+    // Gunakan fungsi kalkulasi kanonikal agar akurat dan konsisten dengan kartu kanban
+    const calc = (window.beremCalculateTaskProgress || window.beremAPI?.calculateTaskProgress)
+      ? (window.beremCalculateTaskProgress || window.beremAPI?.calculateTaskProgress)(task, taskWorkLogs)
+      : {
+          progressM: Number(task.progressLengthMeter) || 0,
+          targetM: Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100),
+          pct: 0,
+          remainingM: 100
+        };
+
+    const targetLengthM = calc.targetM;
+    const currentProgressM = calc.progressM;
+    const progressPct = calc.pct;
+    const remainingM = calc.remainingM;
+
     const validatedLogs = taskWorkLogs.filter(l => l.status === 'approved');
-    const logsSumM = taskWorkLogs.reduce((sum, l) => sum + (Number(l.distanceMeters) || 0), 0);
-    const currentProgressM = Math.min(targetLengthM, Math.max(Number(task.progressLengthMeter) || 0, logsSumM));
-    const progressPct = Math.min(100, Math.round((currentProgressM / targetLengthM) * 100));
-    const remainingM = Math.max(0, targetLengthM - currentProgressM);
+    const validNonRejectedLogs = taskWorkLogs.filter(l => l.status !== 'rejected');
 
     // Update Percentage Badge di header Section 5
     const pctBadge = document.getElementById('sp-task-progress-pct-badge');
@@ -4420,7 +4496,11 @@ export class BeremUI {
       }
       if (noticeBanner) noticeBanner.style.display = 'flex';
       if (noticeText) {
-        const prog = Number(taskToEdit.progressLengthMeter) || 0;
+        const allLogs = Array.isArray(window.beremApp?.activeLogs) ? window.beremApp.activeLogs : [];
+        const calc = (window.beremCalculateTaskProgress || window.beremAPI?.calculateTaskProgress)
+          ? (window.beremCalculateTaskProgress || window.beremAPI?.calculateTaskProgress)(taskToEdit, allLogs)
+          : { progressM: Number(taskToEdit.progressLengthMeter) || 0 };
+        const prog = calc.progressM;
         const stLabel = taskToEdit.status ? taskToEdit.status.toUpperCase() : 'SCHEDULED';
         noticeText.textContent = `Memperbarui penugasan #${taskToEdit.id} (${stLabel}). Data riil lapangan (realisasi ${prog.toLocaleString('id-ID')} m, foto dokumentasi, GPS, & verifikasi) dikunci aman dan tidak dapat diubah oleh form admin.`;
       }

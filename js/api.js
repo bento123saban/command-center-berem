@@ -376,9 +376,11 @@ import { BeremSyncStream } from './sync-stream.js';
 
 class BeremEnterpriseAPI {
   constructor() {
-    this.dbPromise = this.initDB();
+    this.dbPromise = (typeof indexedDB !== 'undefined') ? this.initDB() : Promise.resolve(null);
     this.syncStream = new BeremSyncStream();
-    this.syncStream.connect();
+    if (typeof window !== 'undefined') {
+      this.syncStream.connect();
+    }
     this.photoCache = new BeremPhotoCache(MAX_PHOTO_CACHE_BYTES);
     if (typeof window !== 'undefined') {
       window.beremAPI = this;
@@ -2281,10 +2283,18 @@ class BeremEnterpriseAPI {
         if (!Array.isArray(task.logs)) task.logs = [];
         if (!task.logs.includes(newLog.id)) task.logs.push(newLog.id);
 
-        const currentProgress = Number(task.progressLengthMeter) || 0;
-        const addedDist = Number(newLog.distanceMeters) || 0;
-        const targetLen = Number(task.targetLengthMeter) || (currentProgress + addedDist);
-        task.progressLengthMeter = Math.min(targetLen, currentProgress + addedDist);
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const validTaskLogs = allLogs.filter(l => 
+          l.id !== newLog.id &&
+          l.status !== 'rejected' && 
+          String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
+        );
+        if (!validTaskLogs.some(l => l.id === newLog.id)) {
+          validTaskLogs.push(newLog);
+        }
+        const distSum = validTaskLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+        const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || distSum);
+        task.progressLengthMeter = Math.min(targetLen, Math.max(Number(task.progressLengthMeter) || 0, distSum));
 
         // Simpan koordinat titik akhir pengerjaan hari ini (untuk 1-Click Auto Resume besok)
         if (lastWp && lastWp.lat !== null && lastWp.lng !== null) {
@@ -2313,6 +2323,13 @@ class BeremEnterpriseAPI {
 
     const auditAction = isFinal ? "Submit Log Tuntas (Final)" : "Submit Log Progres Harian";
     await this.addAuditLog(auditAction, `Laporan [${newId}] (${isFinal ? 'Final 100%' : `+${newLog.distanceMeters}m Harian`}) disubmit oleh ${teamName}`, null, "QA_QC");
+    this.pushToCloudflare('workLogs');
+    if (newLog.taskId && !newLog.taskId.startsWith('RUTIN-')) {
+      this.pushToCloudflare('tasks');
+    }
+    if (newLog.segmentId) {
+      this.pushToCloudflare('segments');
+    }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_SUBMITTED', newLog);
     }
@@ -2368,13 +2385,22 @@ class BeremEnterpriseAPI {
     if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
       const task = await this.getFromStore(db, 'tasks', log.taskId);
       if (task) {
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const validLogs = allLogs.filter(l => 
+          l.status !== 'rejected' && 
+          String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
+        );
+        const distSum = validLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+        const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
+
         if (isFinal) {
           task.status = 'approved';
           task.completedDate = this.getTimestamp().split(' ')[0];
-          task.progressLengthMeter = Math.max(task.progressLengthMeter || 0, Number(task.targetLengthMeter) || 0);
+          task.progressLengthMeter = Math.max(task.progressLengthMeter || 0, targetLen);
         } else {
           // Validasi Harian: Tugas TETAP in_progress!
           task.status = 'in_progress';
+          task.progressLengthMeter = Math.min(targetLen, Math.max(Number(task.progressLengthMeter) || 0, distSum));
         }
         await this.putToStore(db, 'tasks', task);
       }
@@ -2395,6 +2421,13 @@ class BeremEnterpriseAPI {
       : `Menyetujui progres harian [${id}] (+${Number(log.distanceMeters) || 0}m) - Terverifikasi QA/QC (${notes || 'Milestone Harian'})`;
 
     await this.addAuditLog("Validasi QA/QC", auditDetail, verifierName, "QA_QC");
+    this.pushToCloudflare('workLogs');
+    if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
+      this.pushToCloudflare('tasks');
+    }
+    if (log.segmentId) {
+      this.pushToCloudflare('segments');
+    }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_APPROVED', log);
     }
@@ -2425,16 +2458,32 @@ class BeremEnterpriseAPI {
       });
     }
 
-    // 2. Return associated task to in_progress
+    // 2. Return associated task to in_progress and RECALCULATE PROGRESS
     if (log.taskId) {
       const task = await this.getFromStore(db, 'tasks', log.taskId);
       if (task) {
         task.status = 'in_progress';
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const remainingValidLogs = allLogs.filter(l => 
+          l.id !== id && 
+          l.status !== 'rejected' && 
+          String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
+        );
+        const validDistSum = remainingValidLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+        const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
+        task.progressLengthMeter = Math.min(targetLen, validDistSum);
         await this.putToStore(db, 'tasks', task);
       }
     }
 
     await this.addAuditLog("Tolak Log Lapangan", `Menolak log [${id}]: ${reason}`, verifierName, "QA_QC");
+    this.pushToCloudflare('workLogs');
+    if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
+      this.pushToCloudflare('tasks');
+    }
+    if (log.segmentId) {
+      this.pushToCloudflare('segments');
+    }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_REJECTED', log);
     }
@@ -2675,6 +2724,79 @@ class BeremEnterpriseAPI {
     }
   }
 
+  calculateTaskProgress(task, allLogs = []) {
+    return calculateTaskProgress(task, allLogs);
+  }
+}
+
+/**
+ * Kanonikal: Menghitung progres fisik tugas penugasan (SPK) secara akurat & terstandarisasi.
+ * @param {Object} task Objek tugas
+ * @param {Array} allLogs Kumpulan log kerja (workLogs)
+ * @returns {Object} { progressM, targetM, pct, remainingM, isCompleted, logsCount }
+ */
+export function calculateTaskProgress(task, allLogs = []) {
+  if (!task) {
+    return { progressM: 0, targetM: 100, pct: 0, remainingM: 100, isCompleted: false, logsCount: 0 };
+  }
+
+  const targetM = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
+  const st = (task.status || 'scheduled').toLowerCase();
+
+  // Status tuntas yang telah divalidasi QA/QC
+  if (st === 'approved' || st === 'completed' || st === 'selesai' || st === 'valid') {
+    return {
+      progressM: targetM,
+      targetM: targetM,
+      pct: 100,
+      remainingM: 0,
+      isCompleted: true,
+      logsCount: Array.isArray(task.logs) ? task.logs.length : 0
+    };
+  }
+
+  // Cari seluruh log kerja valid (tidak berstatus rejected) yang terikat dengan tugas ini
+  const taskLogs = (Array.isArray(allLogs) ? allLogs : []).filter(l => {
+    if (!l || l.status === 'rejected') return false;
+    if (l.taskId && String(l.taskId).trim().toLowerCase() === String(task.id).trim().toLowerCase()) return true;
+    if (task.segmentId && l.segmentId === task.segmentId && l.teamId === task.teamId) return true;
+    return false;
+  });
+
+  const logsSumM = taskLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+  const storedProgressM = Number(task.progressLengthMeter) || 0;
+  const hasFinalSubmitted = taskLogs.some(l => l.submissionType === 'final_completion');
+
+  let progressM = Math.max(storedProgressM, logsSumM);
+
+  // Jika berstatus waiting_approval (Menunggu Validasi) dengan laporan final atau log telah memenuhi target
+  if (st === 'waiting_approval' || st === 'submitted' || st === 'menunggu_validasi') {
+    if (hasFinalSubmitted || progressM >= targetM) {
+      progressM = targetM;
+    }
+  }
+
+  // Jika tugas scheduled/pending tanpa log valid, progres pasti 0m
+  if ((st === 'scheduled' || st === 'pending') && taskLogs.length === 0) {
+    progressM = 0;
+  }
+
+  progressM = Math.min(targetM, Math.max(0, Math.round(progressM)));
+  const pct = Math.min(100, Math.max(0, Math.round((progressM / targetM) * 100)));
+  const remainingM = Math.max(0, targetM - progressM);
+
+  return {
+    progressM,
+    targetM,
+    pct,
+    remainingM,
+    isCompleted: pct >= 100,
+    logsCount: taskLogs.length
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.beremCalculateTaskProgress = calculateTaskProgress;
 }
 
 export const api = new BeremEnterpriseAPI();
