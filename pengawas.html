@@ -3533,12 +3533,6 @@
         // Re-render map polylines & update legend modal info
         this.renderMapSegments();
         this.renderMapLegend();
-
-        if (this.timeTravelOffsetDays > 0) {
-          this.showToast(`Simulasi: Proyeksi kondisi +${this.timeTravelOffsetDays} hari ke depan`, 'info');
-        } else {
-          this.showToast('Simulasi dinonaktifkan (Kondisi Hari Ini)', 'info');
-        }
       }
 
       renderMapLegend() {
