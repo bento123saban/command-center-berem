@@ -1742,6 +1742,47 @@
       justify-content: space-between;
     }
 
+    .worklog-hud-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      font-size: 0.65rem;
+      color: #94a3b8;
+      font-family: monospace;
+      text-align: center;
+    }
+
+    @media (max-width: 420px) {
+      .modal-advance-header {
+        padding: 10px 12px;
+      }
+      .modal-advance-body {
+        padding: 10px 10px 18px 10px;
+        gap: 10px;
+      }
+      .worklog-card-section {
+        padding: 10px 10px;
+        gap: 6px;
+      }
+      .btn-submission-card {
+        padding: 8px 6px;
+      }
+      .worklog-hud-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        row-gap: 5px;
+        column-gap: 8px;
+        text-align: left;
+        font-size: 0.62rem;
+      }
+      .modal-advance-footer {
+        padding: 8px 10px;
+        gap: 8px;
+      }
+      .realtime-metric-hud {
+        padding: 7px 9px;
+      }
+    }
+
     /* Enterprise Photo Capture Gallery (Max 4 Photos via Direct Camera / Add Button) */
     .worklog-photo-grid {
       display: grid;
@@ -2038,9 +2079,12 @@
     </div>
 
     <div class="header-right" style="display: flex !important; align-items: center; gap: 8px;">
-      <div id="pengawas-offline-badge" class="header-live-badge" title="Status Jaringan &amp; Penyimpanan Offline" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 3px 9px; display: flex; align-items: center; gap: 5px;">
-        <span id="pengawas-offline-dot" class="header-live-dot" style="background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
-        <span id="pengawas-offline-text" class="font-mono" style="font-size: 0.65rem; font-weight: 700; color: #34d399;">ONLINE</span>
+      <div id="pengawas-offline-badge" class="header-live-badge" title="Status Jaringan &amp; Penyimpanan Offline"
+        style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 3px 9px; display: flex; align-items: center; gap: 5px;">
+        <span id="pengawas-offline-dot" class="header-live-dot"
+          style="background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
+        <span id="pengawas-offline-text" class="font-mono"
+          style="font-size: 0.65rem; font-weight: 700; color: #34d399;">ONLINE</span>
       </div>
     </div>
   </header>
@@ -2339,7 +2383,8 @@
           <h2 class="pengawas-view-title">Riwayat Laporan Fisik</h2>
           <p class="pengawas-view-desc">Status verifikasi QA/QC lapangan, persetujuan pusat &amp; perbaikan revisi</p>
         </div>
-        <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="padding: 7px 12px; font-size: 0.75rem; white-space: nowrap;"
+        <button type="button" class="btn-pengawas-action btn-pengawas-primary"
+          style="padding: 7px 12px; font-size: 0.75rem; white-space: nowrap;"
           onclick="window.pengawasApp.openWorkLogModal()">
           <span>📸</span> Lapor Baru
         </button>
@@ -2348,13 +2393,17 @@
       <!-- Filter Pills -->
       <div class="pengawas-filter-pills" style="margin-bottom: 12px;">
         <button type="button" class="pengawas-pill-btn active" data-laporan-filter="all"
-          onclick="window.pengawasApp.setLaporanFilter('all', this)">Semua (<span id="count-laporan-all">0</span>)</button>
+          onclick="window.pengawasApp.setLaporanFilter('all', this)">Semua (<span
+            id="count-laporan-all">0</span>)</button>
         <button type="button" class="pengawas-pill-btn" data-laporan-filter="pending_approval"
-          onclick="window.pengawasApp.setLaporanFilter('pending_approval', this)">⏳ Menunggu QA (<span id="count-laporan-pending">0</span>)</button>
+          onclick="window.pengawasApp.setLaporanFilter('pending_approval', this)">⏳ Menunggu QA (<span
+            id="count-laporan-pending">0</span>)</button>
         <button type="button" class="pengawas-pill-btn" data-laporan-filter="approved"
-          onclick="window.pengawasApp.setLaporanFilter('approved', this)">✅ Disetujui (<span id="count-laporan-approved">0</span>)</button>
+          onclick="window.pengawasApp.setLaporanFilter('approved', this)">✅ Disetujui (<span
+            id="count-laporan-approved">0</span>)</button>
         <button type="button" class="pengawas-pill-btn" data-laporan-filter="rejected"
-          onclick="window.pengawasApp.setLaporanFilter('rejected', this)">❌ Ditolak / Revisi (<span id="count-laporan-rejected">0</span>)</button>
+          onclick="window.pengawasApp.setLaporanFilter('rejected', this)">❌ Ditolak / Revisi (<span
+            id="count-laporan-rejected">0</span>)</button>
       </div>
 
       <!-- Laporan Cards Container -->
@@ -2529,20 +2578,20 @@
     <div class="modal-card modal-card-advance">
       <!-- Modal Header (Fixed Top) -->
       <div class="modal-advance-header">
-        <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
           <div
-            style="width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.25)); border: 1px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex: none;">
+            style="width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.25)); border: 1px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex: none;">
             📋
           </div>
-          <div>
-            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #fff; letter-spacing: -0.01em;">
+          <div style="min-width: 0;">
+            <h3 style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #fff; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               Lapor Pengerjaan Fisik
             </h3>
-            <span style="font-size: 0.68rem; color: #94a3b8;">Verifikasi QA/QC Lapangan Berbasis GPS & Foto</span>
+            <span style="font-size: 0.66rem; color: #94a3b8; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Verifikasi GPS & Foto Lapangan</span>
           </div>
         </div>
         <button type="button" onclick="window.pengawasApp.closeWorkLogModal()"
-          style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); width: 32px; height: 32px; border-radius: 8px; color: #cbd5e1; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+          style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); width: 32px; height: 32px; border-radius: 8px; color: #cbd5e1; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease; flex: none;">✕</button>
       </div>
 
       <!-- Form (Body + Footer) -->
@@ -2552,36 +2601,40 @@
 
           <!-- KARTU 1: TARGET PENUGASAN & MODE PELAPORAN -->
           <div class="worklog-card-section">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-              <span class="modal-section-title" style="margin: 0;">1. Target Penugasan &amp; Ruas</span>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span class="modal-section-title" style="margin: 0;">1. Target Ruas</span>
               <button type="button" id="btn-toggle-task-picker" class="btn-pengawas-action btn-pengawas-secondary"
-                style="padding: 3px 8px; font-size: 0.65rem; border-radius: 6px;"
+                style="padding: 3px 8px; font-size: 0.65rem; border-radius: 6px; white-space: nowrap;"
                 onclick="window.pengawasApp.toggleWorklogTaskPicker()">
-                <span>⇄</span> Ganti Tugas / Ruas
+                <span>⇄</span> Ganti Ruas
               </button>
             </div>
 
             <!-- Target Summary Card (Dominant, Clean, Clear) -->
             <div id="worklog-target-summary-card"
-              style="background: rgba(2, 6, 23, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 10px 12px;">
-              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span style="font-size: 1.05rem;">📍</span>
-                  <h4 id="worklog-selected-road-name" style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #f8fafc;">
-                    Pilih Penugasan Lapangan
+              style="background: rgba(2, 6, 23, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 9px 11px;">
+              <div
+                style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px;">
+                <div style="display: flex; align-items: center; gap: 5px; min-width: 0;">
+                  <span style="font-size: 1rem; flex: none;">📍</span>
+                  <h4 id="worklog-selected-road-name"
+                    style="margin: 0; font-size: 0.92rem; font-weight: 800; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    Pilih Penugasan
                   </h4>
                 </div>
-                <span id="worklog-source-badge" class="badge badge-cyan font-mono" style="font-size: 0.62rem; flex: none;">
-                  📋 SPK KHUSUS
+                <span id="worklog-source-badge" class="badge badge-cyan font-mono"
+                  style="font-size: 0.60rem; flex: none;">
+                  📋 SPK
                 </span>
               </div>
-              <div id="worklog-selected-task-meta" style="font-size: 0.72rem; color: #94a3b8; line-height: 1.4;">
+              <div id="worklog-selected-task-meta" style="font-size: 0.70rem; color: #94a3b8; line-height: 1.35;">
                 Memuat data ruas jalan...
               </div>
             </div>
 
             <!-- Collapsible Task/Ruas Selector (Only shown if toggled or needed) -->
-            <div id="worklog-task-picker-drawer" style="display: none; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px;">
+            <div id="worklog-task-picker-drawer"
+              style="display: none; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 8px;">
               <div class="worklog-segmented-tabs" style="margin-bottom: 6px;">
                 <button type="button" class="btn-segmented-source active" id="btn-source-spk"
                   onclick="window.pengawasApp.setWorklogSourceType('spk')">
@@ -2593,7 +2646,7 @@
                 </button>
               </div>
               <select id="log-task-select" class="pengawas-search-input font-semibold"
-                style="padding-left: 10px; font-size: 0.78rem; height: 38px; width: 100%;" required
+                style="padding-left: 10px; font-size: 0.78rem; height: 36px; width: 100%;" required
                 onchange="window.pengawasApp.onLogTaskChanged()">
                 <!-- Populated dynamically by JS -->
               </select>
@@ -2601,57 +2654,63 @@
 
             <!-- Mode Pelaporan: 2 Large Tactile Cards (Progres Harian vs Selesai 100%) -->
             <div id="worklog-submission-type-wrap" style="margin-top: 4px;">
-              <div style="font-size: 0.67rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
-                <span>Pilih Mode Laporan Hari Ini:</span>
-                <span id="label-submission-type-status" class="badge badge-cyan font-mono" style="font-size: 0.62rem;">⚡ Progres Harian</span>
+              <div
+                style="font-size: 0.66rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 4px;">
+                <span>Pilih Mode Laporan:</span>
+                <span id="label-submission-type-status" class="badge badge-cyan font-mono" style="font-size: 0.60rem;">⚡ Harian</span>
               </div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                 <button type="button" class="btn-submission-card active" id="btn-type-daily"
                   onclick="window.pengawasApp.setWorklogSubmissionType('daily_progress')">
-                  <div style="font-size: 1.15rem; margin-bottom: 2px;">⚡</div>
-                  <div style="font-weight: 800; font-size: 0.82rem; color: #38bdf8;">Progres Harian</div>
-                  <div style="font-size: 0.63rem; color: #94a3b8; margin-top: 2px;">Pekerjaan lanjut besok</div>
+                  <div style="font-size: 1.1rem; margin-bottom: 2px;">⚡</div>
+                  <div style="font-weight: 800; font-size: 0.80rem; color: #38bdf8;">Progres Harian</div>
+                  <div style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Lanjut besok</div>
                 </button>
                 <button type="button" class="btn-submission-card" id="btn-type-final"
                   onclick="window.pengawasApp.setWorklogSubmissionType('final_completion')">
-                  <div style="font-size: 1.15rem; margin-bottom: 2px;">🏁</div>
-                  <div style="font-weight: 800; font-size: 0.82rem; color: #fbbf24;">Selesai Tuntas</div>
-                  <div style="font-size: 0.63rem; color: #94a3b8; margin-top: 2px;">100% tuntas serah terima</div>
+                  <div style="font-size: 1.1rem; margin-bottom: 2px;">🏁</div>
+                  <div style="font-weight: 800; font-size: 0.80rem; color: #fbbf24;">Selesai 100%</div>
+                  <div style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Serah terima akhir</div>
                 </button>
               </div>
             </div>
 
             <!-- Dynamic Cumulative Progress HUD -->
-            <div id="worklog-progress-hud" style="margin-top: 4px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 9px; padding: 8px 12px; display: none;">
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
-                <div style="font-size: 0.68rem; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 5px;">
-                  <span>📊</span> Capaian Fisik Penugasan
+            <div id="worklog-progress-hud"
+              style="margin-top: 4px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 9px; padding: 7px 10px; display: none;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <div
+                  style="font-size: 0.66rem; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
+                  <span>📊</span> Capaian Fisik
                 </div>
-                <div id="progress-hud-pct" class="font-mono text-cyan" style="font-size: 0.74rem; font-weight: 800;">
+                <div id="progress-hud-pct" class="font-mono text-cyan" style="font-size: 0.72rem; font-weight: 800;">
                   0%
                 </div>
               </div>
-              <div style="width: 100%; height: 7px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 6px;">
-                <div id="progress-hud-bar-previous" style="width: 0%; background: #0284c7; transition: width 0.3s ease;" title="Capaian Kemarin"></div>
-                <div id="progress-hud-bar-current" style="width: 0%; background: #34d399; transition: width 0.3s ease;" title="Realisasi Hari Ini"></div>
+              <div
+                style="width: 100%; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 5px;">
+                <div id="progress-hud-bar-previous" style="width: 0%; background: #0284c7; transition: width 0.3s ease;"
+                  title="Capaian Kemarin"></div>
+                <div id="progress-hud-bar-current" style="width: 0%; background: #34d399; transition: width 0.3s ease;"
+                  title="Realisasi Hari Ini"></div>
               </div>
-              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.65rem; color: #94a3b8; font-family: monospace;">
-                <span>Target: <strong class="text-white" id="progress-hud-target">1.000m</strong></span>
-                <span>Kemarin: <strong style="color: #38bdf8;" id="progress-hud-prev">0m</strong></span>
-                <span>Hari ini: <strong style="color: #34d399;" id="progress-hud-today">+0m</strong></span>
-                <span>Sisa: <strong style="color: #f59e0b;" id="progress-hud-rem">1.000m</strong></span>
+              <div class="worklog-hud-stats-grid">
+                <div>Target: <strong class="text-white" id="progress-hud-target">1.000m</strong></div>
+                <div>Kemarin: <strong style="color: #38bdf8;" id="progress-hud-prev">0m</strong></div>
+                <div>Hari ini: <strong style="color: #34d399;" id="progress-hud-today">+0m</strong></div>
+                <div>Sisa: <strong style="color: #f59e0b;" id="progress-hud-rem">1.000m</strong></div>
               </div>
             </div>
           </div>
 
           <!-- KARTU 2: TITIK LINTASAN KOORDINAT & JARAK (GPS HP) -->
           <div class="worklog-card-section">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-              <span class="modal-section-title" style="margin: 0;">2. Titik Lintasan &amp; Jarak (GPS HP)</span>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span class="modal-section-title" style="margin: 0;">2. Titik Lintasan (GPS)</span>
               <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
                 style="padding: 3px 8px; font-size: 0.65rem; border-radius: 6px;"
                 onclick="window.pengawasApp.addInterimWaypoint()" title="Tambah titik belokan jika jalan berbelok">
-                <span>➕</span> Tambah Belokan
+                <span>➕</span>
               </button>
             </div>
 
@@ -2663,22 +2722,23 @@
             <!-- Real-Time Computed Distance HUD -->
             <div class="realtime-metric-hud" style="margin-top: 4px; margin-bottom: 4px;">
               <div>
-                <div style="font-size: 0.64rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">
-                  Jarak Realisasi Hari Ini:
+                <div style="font-size: 0.62rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">
+                  Jarak Hari Ini:
                 </div>
-                <div style="font-size: 1.25rem; font-weight: 800; color: #34d399; font-family: 'JetBrains Mono', monospace;"
+                <div
+                  style="font-size: 1.2rem; font-weight: 800; color: #34d399; font-family: 'JetBrains Mono', monospace;"
                   id="calculated-distance-label">
                   0.00 m
                 </div>
-                <div style="font-size: 0.64rem; color: #64748b;" id="calculated-distance-sub">
-                  Mengikuti lekukan geometri fisik jalan
+                <div style="font-size: 0.62rem; color: #64748b;" id="calculated-distance-sub">
+                  Sesuai geometri jalan
                 </div>
               </div>
               <div style="text-align: right;">
-                <span class="badge badge-cyan font-mono" id="hud-waypoint-count" style="font-size: 0.68rem;">
+                <span class="badge badge-cyan font-mono" id="hud-waypoint-count" style="font-size: 0.65rem;">
                   2 Titik
                 </span>
-                <div style="font-size: 0.65rem; color: #38bdf8; margin-top: 3px;" id="hud-geofence-status">
+                <div style="font-size: 0.63rem; color: #38bdf8; margin-top: 2px;" id="hud-geofence-status">
                   Geofence Siap
                 </div>
               </div>
@@ -2689,10 +2749,11 @@
               <div id="modal-worklog-map"></div>
               <div class="mini-map-floating-bar">
                 <span class="mini-map-pill">
-                  <span>🗺️</span> Peta Jalur Geodesik
+                  <span>🗺️</span> Peta Lintasan
                 </span>
-                <button type="button" class="mini-map-pill" style="cursor: pointer;" onclick="window.pengawasApp.toggleWorklogMapSize()">
-                  <span id="map-size-toggle-icon">⛶</span> <span id="map-size-toggle-label">Perbesar Peta</span>
+                <button type="button" class="mini-map-pill" style="cursor: pointer;"
+                  onclick="window.pengawasApp.toggleWorklogMapSize()">
+                  <span id="map-size-toggle-icon">⛶</span> <span id="map-size-toggle-label">Perbesar</span>
                 </button>
               </div>
             </div>
@@ -2700,13 +2761,13 @@
 
           <!-- KARTU 3: FOTO DOKUMENTASI LAPANGAN -->
           <div class="worklog-card-section">
-            <div style="display: flex; align-items: center; justify-content: space-between;">
-              <span class="modal-section-title" style="margin: 0;">3. Foto Dokumentasi (Min. 2 Foto)</span>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+              <span class="modal-section-title" style="margin: 0;">3. Foto Dokumentasi</span>
               <span id="photo-count-badge" class="badge badge-amber font-mono"
-                style="font-size: 0.65rem; padding: 2px 7px;">0 / 4 Foto (Min 2)</span>
+                style="font-size: 0.63rem; padding: 2px 6px;">0/4 (Min 2)</span>
             </div>
-            <p style="font-size: 0.68rem; color: #94a3b8; margin: 0 0 6px 0;">
-              Ambil foto sebelum pengerjaan (Before) dan sesudah pengerjaan (After) langsung dari kamera HP.
+            <p style="font-size: 0.66rem; color: #94a3b8; margin: 0 0 5px 0;">
+              Foto Before & After langsung dari kamera HP.
             </p>
 
             <!-- Direct Native Camera Input -->
@@ -2720,20 +2781,20 @@
 
             <!-- Auto-Compression Status Bar -->
             <div id="photo-compression-status"
-              style="display: none; margin-top: 6px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 6px 10px; font-size: 0.68rem; color: #94a3b8; align-items: center; gap: 8px;">
+              style="display: none; margin-top: 5px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 5px 8px; font-size: 0.66rem; color: #94a3b8; align-items: center; gap: 6px;">
               <span id="photo-compress-summary"
                 style="color: #34d399; font-weight: 700; font-family: monospace;"></span>
-              <span style="margin-left: auto; color: #38bdf8; font-weight: 700; font-size: 0.65rem;"
-                id="photo-compress-note">⚡ Terkompresi otomatis</span>
+              <span style="margin-left: auto; color: #38bdf8; font-weight: 700; font-size: 0.62rem;"
+                id="photo-compress-note">⚡ Terkompresi</span>
             </div>
           </div>
 
           <!-- KARTU 4: CATATAN LAPANGAN -->
           <div class="worklog-card-section">
-            <span class="modal-section-title" style="margin-bottom: 6px;">4. Catatan Lapangan (Opsional)</span>
+            <span class="modal-section-title" style="margin-bottom: 5px;">4. Catatan Lapangan (Opsional)</span>
             <textarea id="log-remarks" rows="2" class="pengawas-search-input"
-              style="padding: 8px 10px; font-size: 0.75rem; resize: none; width: 100%; box-sizing: border-box;"
-              placeholder="Kondisi rumput, kendala fisik, patokan lokasi (opsional)..."></textarea>
+              style="padding: 7px 9px; font-size: 0.74rem; resize: none; width: 100%; box-sizing: border-box;"
+              placeholder="Catatan kondisi lapangan atau kendala (opsional)..."></textarea>
           </div>
 
         </div>
@@ -2741,13 +2802,13 @@
         <!-- Fixed Bottom Footer Action Bar -->
         <div class="modal-advance-footer">
           <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
-            style="flex: none; width: 90px; padding: 9px 12px; font-size: 0.78rem;"
+            style="flex: none; width: 75px; padding: 9px 8px; font-size: 0.78rem;"
             onclick="window.pengawasApp.closeWorkLogModal()">
             Batal
           </button>
           <button type="submit" id="btn-submit-log" class="btn-pengawas-action btn-pengawas-primary"
-            style="padding: 9px 22px; font-size: 0.82rem; font-weight: 800;">
-            <span>🚀</span> Kirim Laporan ke QA/QC
+            style="flex: 1; padding: 9px 12px; font-size: 0.82rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <span>🚀</span> Kirim Laporan
           </button>
         </div>
       </form>
@@ -2937,7 +2998,7 @@
           updateUI();
           this.showToast('📡 Koneksi internet pulih. Memulai sinkronisasi data cloud...', 'info');
           if (typeof navigator !== 'undefined' && navigator.vibrate) {
-            try { navigator.vibrate([80, 40, 80]); } catch (_) {}
+            try { navigator.vibrate([80, 40, 80]); } catch (_) { }
           }
           try {
             if (typeof api.syncAllPendingStores === 'function') {
@@ -3168,7 +3229,7 @@
               : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
             return `${timeStr} ${tzAbbr}`;
           }
-        } catch (_) {}
+        } catch (_) { }
         return String(dateInput);
       }
 
@@ -4381,7 +4442,7 @@
             await api.updateTask(taskId, { status: 'in_progress' });
           }
           if (typeof navigator !== 'undefined' && navigator.vibrate) {
-            try { navigator.vibrate([70, 40, 70]); } catch (_) {}
+            try { navigator.vibrate([70, 40, 70]); } catch (_) { }
           }
           this.showToast('🚀 Regu resmi mulai bekerja di lapangan! Status SPK: Sedang Berjalan', 'success');
           await this.refreshData();
@@ -4982,7 +5043,7 @@
         const willShow = forceState !== null ? forceState : (drawer.style.display === 'none');
         drawer.style.display = willShow ? 'block' : 'none';
         if (btn) {
-          btn.innerHTML = willShow ? '<span>▲</span> Sembunyikan' : '<span>⇄</span> Ganti Tugas / Ruas';
+          btn.innerHTML = willShow ? '<span>▲</span> Tutup' : '<span>⇄</span> Ganti Ruas';
         }
       }
 
@@ -4994,7 +5055,7 @@
         const isEnlarged = wrap.style.height === '360px';
         wrap.style.height = isEnlarged ? '200px' : '360px';
         if (icon) icon.textContent = isEnlarged ? '⛶' : '🗗';
-        if (label) label.textContent = isEnlarged ? 'Perbesar Peta' : 'Perkecil Peta';
+        if (label) label.textContent = isEnlarged ? 'Perbesar' : 'Perkecil';
         setTimeout(() => {
           if (this.modalMap) this.modalMap.invalidateSize();
         }, 150);
@@ -5025,9 +5086,9 @@
         if (sourceType === 'spk') {
           const tasks = this.getAssignedTasks();
           if (tasks.length === 0) {
-            select.innerHTML = '<option value="">-- Tidak ada SPK Khusus yang aktif untuk Regu Anda --</option>';
+            select.innerHTML = '<option value="">-- Tidak ada SPK Khusus aktif --</option>';
           } else {
-            select.innerHTML = '<option value="">-- Pilih Penugasan SPK Khusus Lapangan --</option>' +
+            select.innerHTML = '<option value="">-- Pilih Tugas SPK --</option>' +
               tasks.map(t => `<option value="${t.id}" data-type="spk" data-segment="${t.segmentId}">[SPK] ${t.id} - ${t.segmentName || 'Ruas'} (${t.priority || 'Normal'})</option>`).join('');
           }
         } else {
@@ -5035,7 +5096,7 @@
           if (segments.length === 0) {
             select.innerHTML = '<option value="">-- Tidak ada ruas jalan rutin binaan --</option>';
           } else {
-            select.innerHTML = '<option value="">-- Pilih Ruas Jalan Rutin Binaan Lapangan --</option>' +
+            select.innerHTML = '<option value="">-- Pilih Ruas Rutin --</option>' +
               segments.map(s => `<option value="${s.id}" data-type="routine" data-segment="${s.id}">[RUTIN] ${s.id} - ${s.name || s.roadName} (${((s.lengthMeter || 0) / 1000).toFixed(2)} km)</option>`).join('');
           }
         }
@@ -5072,21 +5133,21 @@
           btnFinal?.classList.add('active');
           btnDaily?.classList.remove('active');
           if (badgeStatus) {
-            badgeStatus.textContent = '🏁 Tuntas Final 100%';
+            badgeStatus.textContent = '🏁 Tuntas';
             badgeStatus.className = 'badge badge-green font-mono';
           }
           if (submitBtn) {
-            submitBtn.innerHTML = '<span>🏆</span> Kirim Laporan Tuntas Final (QA/QC)';
+            submitBtn.innerHTML = '<span>🏆</span> Kirim Laporan Tuntas';
           }
         } else {
           btnDaily?.classList.add('active');
           btnFinal?.classList.remove('active');
           if (badgeStatus) {
-            badgeStatus.textContent = '⚡ Progres Harian';
+            badgeStatus.textContent = '⚡ Harian';
             badgeStatus.className = 'badge badge-cyan font-mono';
           }
           if (submitBtn) {
-            submitBtn.innerHTML = '<span>⚡</span> Kirim Progres Harian (Lanjut Besok)';
+            submitBtn.innerHTML = '<span>⚡</span> Kirim Progres Harian';
           }
         }
         this.updateWorklogProgressHUD();
@@ -5147,7 +5208,7 @@
         this.worklogWaypoints[0].lat = Number(lastPt.lat);
         this.worklogWaypoints[0].lng = Number(lastPt.lng);
         this.worklogWaypoints[0].accuracy = lastPt.accuracy || 5;
-        this.worklogWaypoints[0].desc = `Melanjutkan titik finish kemarin (${lastPt.sta || 'STA'})`;
+        this.worklogWaypoints[0].desc = `Lanjut titik kemarin (${lastPt.sta || 'STA'})`;
 
         const latInput = document.getElementById('wp-lat-0');
         const lngInput = document.getElementById('wp-lng-0');
@@ -5158,7 +5219,7 @@
 
         this.updateModalMapTrajectory();
         this.recalculateTrajectoryDistance();
-        this.showToast(`📍 Titik Awal otomatis disambung dari selesai kemarin (${lastPt.lat}, ${lastPt.lng})`, 'success');
+        this.showToast(`📍 Titik Awal disambung dari kemarin`, 'success');
       }
 
       onLogTaskChanged() {
@@ -5209,14 +5270,14 @@
         if (roadNameEl) roadNameEl.textContent = segName;
         if (taskMetaEl) {
           if (this.worklogSourceType === 'spk' && task) {
-            taskMetaEl.innerHTML = `<strong>${task.id}</strong> • Target: <span class="text-cyan font-mono">${(targetLength || 0).toLocaleString('id-ID')} m</span> • ${category} • 👥 ${teamName}`;
+            taskMetaEl.innerHTML = `<strong>${task.id}</strong> • Target: <span class="text-cyan font-mono">${(targetLength || 0).toLocaleString('id-ID')}m</span> • 👥 ${teamName}`;
           } else {
-            taskMetaEl.innerHTML = `Ruas Rutin • Panjang: <span class="text-cyan font-mono">${(targetLength || 0).toLocaleString('id-ID')} m</span> • 👥 ${teamName}`;
+            taskMetaEl.innerHTML = `Rutin • Target: <span class="text-cyan font-mono">${(targetLength || 0).toLocaleString('id-ID')}m</span> • 👥 ${teamName}`;
           }
         }
         if (sourceBadgeEl) {
           sourceBadgeEl.className = this.worklogSourceType === 'spk' ? 'badge badge-cyan font-mono' : 'badge badge-amber font-mono';
-          sourceBadgeEl.textContent = this.worklogSourceType === 'spk' ? '📋 SPK KHUSUS' : '🔄 RUAS RUTIN';
+          sourceBadgeEl.textContent = this.worklogSourceType === 'spk' ? '📋 SPK' : '🔄 RUTIN';
         }
 
         // Update Cumulative Progress HUD
@@ -5319,23 +5380,23 @@
           const hasCoords = wp.lat !== null && wp.lng !== null && !isNaN(wp.lat) && !isNaN(wp.lng) && !(wp.lat === 0 && wp.lng === 0);
 
           let badgeClass = 'point-interim';
-          let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.68rem; padding: 2px 7px;">🔵 Titik Belokan #${idx}</span>`;
+          let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🔵 Belokan #${idx}</span>`;
           let resumeBtnHtml = '';
 
           if (isStart) {
             badgeClass = 'point-start';
-            badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.68rem; padding: 2px 7px;">🟢 Titik Awal (Start)</span>`;
+            badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🟢 Titik Awal</span>`;
             if (this.activeSelectedTarget?.task?.lastFinishedPoint) {
               const lastPt = this.activeSelectedTarget.task.lastFinishedPoint;
               resumeBtnHtml = `
-                <button type="button" class="btn-pengawas-action" style="padding: 3px 9px; font-size: 0.65rem; background: rgba(56, 189, 248, 0.18); border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;" onclick="window.pengawasApp.resumeFromPreviousFinishPoint()" title="Sambung titik selesai kemarin">
-                  <span>📍</span> Sambung Selesai Kemarin
+                <button type="button" class="btn-pengawas-action" style="padding: 2px 7px; font-size: 0.63rem; background: rgba(56, 189, 248, 0.18); border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px; font-weight: 800; display: inline-flex; align-items: center; gap: 3px;" onclick="window.pengawasApp.resumeFromPreviousFinishPoint()" title="Sambung titik kemarin">
+                  <span>📍</span> Sambung Kemarin
                 </button>
               `;
             }
           } else if (isFinish) {
             badgeClass = 'point-finish';
-            badgeHtml = `<span class="badge badge-amber font-mono" style="font-size: 0.68rem; padding: 2px 7px;">🏁 Titik Akhir (Finish)</span>`;
+            badgeHtml = `<span class="badge badge-amber font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🏁 Titik Akhir</span>`;
           }
 
           const deleteBtnHtml = isInterim ? `
@@ -5354,13 +5415,13 @@
           const accLabel = wp.accuracy ? `<span class="wp-acc-badge">±${wp.accuracy}m</span>` : '';
           const descVal = (wp.desc || '').replace(/"/g, '&quot;');
 
-          const gpsActionBtnText = isStart ? '📡 Kunci GPS Titik Awal' : (isFinish ? '📡 Kunci GPS Titik Akhir' : '📡 Kunci GPS Belokan');
+          const gpsActionBtnText = isStart ? '📡 Kunci GPS Awal' : (isFinish ? '📡 Kunci GPS Akhir' : '📡 Kunci GPS');
 
           return `
             <div class="trajectory-waypoint-item ${badgeClass}">
               <!-- Baris 1: Label Titik & Aksi Tambahan -->
-              <div class="wp-card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <div class="wp-card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                   ${badgeHtml}
                   ${accLabel}
                   ${resumeBtnHtml}
@@ -5369,41 +5430,41 @@
               </div>
 
               <!-- Baris 2: Status Koordinat & Tombol Kunci GPS -->
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(0,0,0,0.3); padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; background: rgba(0,0,0,0.3); padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
                 <div>
                   ${hasCoords ? `
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                      <span style="color: #34d399; font-size: 0.9rem;">✅</span>
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                      <span style="color: #34d399; font-size: 0.88rem;">✅</span>
                       <div>
-                        <div style="color: #f1f5f9; font-size: 0.76rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
+                        <div style="color: #f1f5f9; font-size: 0.74rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
                           ${Number(wp.lat).toFixed(6)}, ${Number(wp.lng).toFixed(6)}
                         </div>
-                        <div style="font-size: 0.63rem; color: #94a3b8;">
-                          Sinyal GPS Terkunci Akurat (${wp.accuracy ? `Akurasi ±${wp.accuracy}m` : 'Geodesik Valid'})
+                        <div style="font-size: 0.62rem; color: #94a3b8;">
+                          GPS Terkunci (${wp.accuracy ? `±${wp.accuracy}m` : 'Akurat'})
                         </div>
                       </div>
                     </div>
                   ` : `
-                    <div style="display: flex; align-items: center; gap: 6px;">
+                    <div style="display: flex; align-items: center; gap: 5px;">
                       <span style="color: #f59e0b; font-size: 0.85rem;">⏳</span>
-                      <div style="font-size: 0.74rem; color: #cbd5e1; font-weight: 600;">
-                        Koordinat belum dikunci
+                      <div style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600;">
+                        Belum dikunci
                       </div>
                     </div>
                   `}
                 </div>
                 <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action btn-pengawas-primary"
-                  style="padding: 7px 12px; font-size: 0.74rem; font-weight: 700; border-radius: 7px; flex: none;"
+                  style="padding: 6px 10px; font-size: 0.72rem; font-weight: 700; border-radius: 7px; flex: none;"
                   onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="Ambil posisi GPS satelit di lokasi fisik">
-                  ${hasCoords ? '🔄 Ambil Ulang GPS' : gpsActionBtnText}
+                  ${hasCoords ? '🔄 Update GPS' : gpsActionBtnText}
                 </button>
               </div>
 
               <!-- Baris 3: Patokan / Detail Lokasi Fisik (Opsional) -->
               <div style="display: flex; gap: 6px; align-items: center;">
                 <input type="text" id="wp-desc-${idx}" class="pengawas-search-input wp-desc-sm"
-                  style="font-size: 0.72rem; padding: 6px 10px; border-radius: 6px; width: 100%; box-sizing: border-box;"
-                  placeholder="📍 Patokan lokasi fisik (opsional: KM 2+100 / Seberang Puskesmas)..."
+                  style="font-size: 0.72rem; padding: 5px 8px; border-radius: 6px; width: 100%; box-sizing: border-box;"
+                  placeholder="📍 Patokan fisik (opsional: KM 2+100)..."
                   value="${descVal}" oninput="window.pengawasApp.onWaypointDescInput(${idx}, this.value)">
               </div>
 
@@ -6133,7 +6194,7 @@
         const count = this.worklogPhotos.length;
 
         if (countBadge) {
-          countBadge.textContent = `${count} / 4 Foto (Min 2)`;
+          countBadge.textContent = `${count}/4 (Min 2)`;
           countBadge.className = count >= 2 ? 'badge badge-green font-mono' : 'badge badge-amber font-mono';
         }
 
