@@ -3273,32 +3273,6 @@
 
             this.segmentLayersGroup.addLayer(polyline);
           });
-
-          // Start & End reference markers
-          const startPt = coords[0];
-          const endPt = coords[coords.length - 1];
-          if (startPt) {
-            bounds.extend(startPt);
-            const startMarker = L.circleMarker(startPt, {
-              radius: 4,
-              fillColor: '#10b981',
-              color: '#ffffff',
-              weight: 1.5,
-              fillOpacity: 1
-            }).bindTooltip(`STA Awal: ${seg.name}`, { direction: 'top' });
-            this.segmentLayersGroup.addLayer(startMarker);
-          }
-          if (endPt) {
-            bounds.extend(endPt);
-            const endMarker = L.circleMarker(endPt, {
-              radius: 4,
-              fillColor: '#ef4444',
-              color: '#ffffff',
-              weight: 1.5,
-              fillOpacity: 1
-            }).bindTooltip(`STA Akhir: ${seg.name}`, { direction: 'top' });
-            this.segmentLayersGroup.addLayer(endMarker);
-          }
         });
 
         // Dynamic Map Legend
