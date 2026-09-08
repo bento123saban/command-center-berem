@@ -1064,6 +1064,15 @@
       border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
+    .btn-pengawas-action:disabled,
+    .btn-pengawas-action.disabled {
+      opacity: 0.42 !important;
+      cursor: not-allowed !important;
+      pointer-events: none !important;
+      box-shadow: none !important;
+      filter: grayscale(0.6) !important;
+    }
+
     /* ── Peta GIS Fullscreen (Full Viewport: Header to Nav Dock Bleed) ── */
     #pane-peta.active {
       display: block;
@@ -2665,56 +2674,6 @@
                 <!-- Populated dynamically by JS -->
               </select>
             </div>
-
-            <!-- Mode Pelaporan: 2 Large Tactile Cards (Progres Harian vs Selesai 100%) -->
-            <div id="worklog-submission-type-wrap" style="margin-top: 4px;">
-              <div
-                style="font-size: 0.66rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between; gap: 4px;">
-                <span>Pilih Mode Laporan:</span>
-                <span id="label-submission-type-status" class="badge badge-cyan font-mono" style="font-size: 0.60rem;">⚡ Harian</span>
-              </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <button type="button" class="btn-submission-card active" id="btn-type-daily"
-                  onclick="window.pengawasApp.setWorklogSubmissionType('daily_progress')">
-                  <div style="font-size: 1.1rem; margin-bottom: 2px;">⚡</div>
-                  <div style="font-weight: 800; font-size: 0.80rem; color: #38bdf8;">Progres Harian</div>
-                  <div style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Lanjut besok</div>
-                </button>
-                <button type="button" class="btn-submission-card" id="btn-type-final"
-                  onclick="window.pengawasApp.setWorklogSubmissionType('final_completion')">
-                  <div style="font-size: 1.1rem; margin-bottom: 2px;">🏁</div>
-                  <div style="font-weight: 800; font-size: 0.80rem; color: #fbbf24;">Selesai 100%</div>
-                  <div id="btn-type-final-sub" style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Serah terima akhir</div>
-                </button>
-              </div>
-            </div>
-
-            <!-- Dynamic Cumulative Progress HUD -->
-            <div id="worklog-progress-hud"
-              style="margin-top: 4px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 9px; padding: 7px 10px; display: none;">
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
-                <div
-                  style="font-size: 0.66rem; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
-                  <span>📊</span> Capaian Fisik
-                </div>
-                <div id="progress-hud-pct" class="font-mono text-cyan" style="font-size: 0.72rem; font-weight: 800;">
-                  0%
-                </div>
-              </div>
-              <div
-                style="width: 100%; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 5px;">
-                <div id="progress-hud-bar-previous" style="width: 0%; background: #0284c7; transition: width 0.3s ease;"
-                  title="Capaian Kemarin"></div>
-                <div id="progress-hud-bar-current" style="width: 0%; background: #34d399; transition: width 0.3s ease;"
-                  title="Realisasi Hari Ini"></div>
-              </div>
-              <div class="worklog-hud-stats-grid">
-                <div>Target: <strong class="text-white" id="progress-hud-target">1.000m</strong></div>
-                <div>Kemarin: <strong style="color: #38bdf8;" id="progress-hud-prev">0m</strong></div>
-                <div>Hari ini: <strong style="color: #34d399;" id="progress-hud-today">+0m</strong></div>
-                <div>Sisa: <strong style="color: #f59e0b;" id="progress-hud-rem">1.000m</strong></div>
-              </div>
-            </div>
           </div>
 
           <!-- KARTU 2: TITIK LINTASAN KOORDINAT & JARAK (GPS HP) -->
@@ -2811,6 +2770,67 @@
               placeholder="Catatan kondisi lapangan atau kendala (opsional)..."></textarea>
           </div>
 
+          <!-- KARTU 5: MODE PELAPORAN & KONTROL AKHIR -->
+          <div class="worklog-card-section" id="worklog-final-mode-section">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
+              <span class="modal-section-title" style="margin: 0;">5. Mode Laporan (Wajib Pilih)</span>
+              <span id="label-submission-type-status" class="badge font-mono"
+                style="font-size: 0.60rem; background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3);">⚠️ Belum Dipilih</span>
+            </div>
+
+            <!-- Dynamic Cumulative Progress HUD -->
+            <div id="worklog-progress-hud"
+              style="margin-top: 4px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 9px; padding: 7px 10px; display: none;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <div
+                  style="font-size: 0.66rem; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 4px;">
+                  <span>📊</span> Capaian Fisik
+                </div>
+                <div id="progress-hud-pct" class="font-mono text-cyan" style="font-size: 0.72rem; font-weight: 800;">
+                  0%
+                </div>
+              </div>
+              <div
+                style="width: 100%; height: 6px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 5px;">
+                <div id="progress-hud-bar-previous" style="width: 0%; background: #0284c7; transition: width 0.3s ease;"
+                  title="Capaian Kemarin"></div>
+                <div id="progress-hud-bar-current" style="width: 0%; background: #34d399; transition: width 0.3s ease;"
+                  title="Realisasi Hari Ini"></div>
+              </div>
+              <div class="worklog-hud-stats-grid">
+                <div>Target: <strong class="text-white" id="progress-hud-target">1.000m</strong></div>
+                <div>Kemarin: <strong style="color: #38bdf8;" id="progress-hud-prev">0m</strong></div>
+                <div>Hari ini: <strong style="color: #34d399;" id="progress-hud-today">+0m</strong></div>
+                <div>Sisa: <strong style="color: #f59e0b;" id="progress-hud-rem">1.000m</strong></div>
+              </div>
+            </div>
+
+            <!-- Mode Pelaporan: 2 Large Tactile Cards (Unchecked by default) -->
+            <div id="worklog-submission-type-wrap" style="margin-top: 6px;">
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button type="button" class="btn-submission-card" id="btn-type-daily"
+                  onclick="window.pengawasApp.setWorklogSubmissionType('daily_progress')">
+                  <div style="font-size: 1.1rem; margin-bottom: 2px;">⚡</div>
+                  <div style="font-weight: 800; font-size: 0.80rem; color: #38bdf8;">Progres Harian</div>
+                  <div style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Lanjut besok</div>
+                </button>
+                <button type="button" class="btn-submission-card" id="btn-type-final"
+                  onclick="window.pengawasApp.setWorklogSubmissionType('final_completion')">
+                  <div style="font-size: 1.1rem; margin-bottom: 2px;">🏁</div>
+                  <div style="font-weight: 800; font-size: 0.80rem; color: #fbbf24;">Selesai 100%</div>
+                  <div id="btn-type-final-sub" style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Serah terima akhir</div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Pre-Submit Live Validation Status Bar -->
+            <div id="worklog-submit-status-hint"
+              style="margin-top: 8px; font-size: 0.65rem; padding: 6px 9px; border-radius: 7px; display: flex; align-items: center; gap: 6px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.25); color: #fca5a5;">
+              <span id="worklog-submit-hint-icon">🔒</span>
+              <span id="worklog-submit-hint-text">Lengkapi koordinat GPS, minimal 2 foto, dan pilih mode laporan.</span>
+            </div>
+          </div>
+
         </div>
 
         <!-- Fixed Bottom Footer Action Bar -->
@@ -2820,9 +2840,9 @@
             onclick="window.pengawasApp.closeWorkLogModal()">
             Batal
           </button>
-          <button type="submit" id="btn-submit-log" class="btn-pengawas-action btn-pengawas-primary"
-            style="flex: 1; padding: 9px 12px; font-size: 0.82rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-            <span>🚀</span> Kirim Laporan
+          <button type="submit" id="btn-submit-log" class="btn-pengawas-action btn-pengawas-primary disabled" disabled
+            style="flex: 1; padding: 9px 12px; font-size: 0.82rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0.45; cursor: not-allowed;">
+            <span>🔒</span> Lengkapi Data Wajib
           </button>
         </div>
       </form>
@@ -5003,6 +5023,9 @@
         this.worklogPhotos = [];
         this.renderWorklogPhotosGrid();
 
+        // Reset pilihan mode laporan (biarkan uncheck keduanya secara default)
+        this.worklogSubmissionType = null;
+
         const remarksEl = document.getElementById('log-remarks');
         if (remarksEl) remarksEl.value = '';
 
@@ -5037,6 +5060,10 @@
         // Sembunyikan picker drawer jika dibuka untuk tugas spesifik agar form ringkas & rapi
         const hasSpecificTarget = Boolean(defaultTaskId || defaultSegmentId || forcedSourceType);
         this.toggleWorklogTaskPicker(!hasSpecificTarget);
+
+        // Pastikan kedua mode uncheck & tombol kirim disabled
+        this.setWorklogSubmissionType(null);
+        this.updateSubmitButtonState();
       }
 
       closeWorkLogModal() {
@@ -5092,7 +5119,7 @@
         if (typeWrap) {
           typeWrap.style.display = 'block';
         }
-        this.setWorklogSubmissionType(this.worklogSubmissionType || 'daily_progress');
+        this.setWorklogSubmissionType(this.worklogSubmissionType || null);
 
         const select = document.getElementById('log-task-select');
         if (!select) return;
@@ -5137,6 +5164,11 @@
       }
 
       setWorklogSubmissionType(type) {
+        // Toggle: Jika mengklik tipe yang sedang aktif, ubah menjadi uncheck (null)
+        if (this.worklogSubmissionType === type) {
+          type = null;
+        }
+
         if (type === 'final_completion') {
           const target = this.activeSelectedTarget;
           const task = target?.task;
@@ -5150,7 +5182,7 @@
           if (!isFullyCovered) {
             const remaining = Math.max(0, targetLen - totalAccum);
             this.showToast(`⚠️ Selesai 100% hanya dapat dipilih jika seluruh jalur sudah tercover penuh! (Kurang ${remaining.toLocaleString('id-ID')}m)`, 'warning');
-            type = 'daily_progress';
+            type = null;
           }
         }
 
@@ -5158,7 +5190,6 @@
         const btnDaily = document.getElementById('btn-type-daily');
         const btnFinal = document.getElementById('btn-type-final');
         const badgeStatus = document.getElementById('label-submission-type-status');
-        const submitBtn = document.getElementById('btn-submit-log');
 
         if (type === 'final_completion') {
           btnFinal?.classList.add('active');
@@ -5166,22 +5197,35 @@
           if (badgeStatus) {
             badgeStatus.textContent = '🏁 Tuntas';
             badgeStatus.className = 'badge badge-green font-mono';
+            badgeStatus.style.background = '';
+            badgeStatus.style.color = '';
+            badgeStatus.style.border = '';
           }
-          if (submitBtn) {
-            submitBtn.innerHTML = '<span>🏆</span> Kirim Laporan Tuntas';
-          }
-        } else {
+        } else if (type === 'daily_progress') {
           btnDaily?.classList.add('active');
           btnFinal?.classList.remove('active');
           if (badgeStatus) {
             badgeStatus.textContent = '⚡ Harian';
             badgeStatus.className = 'badge badge-cyan font-mono';
+            badgeStatus.style.background = '';
+            badgeStatus.style.color = '';
+            badgeStatus.style.border = '';
           }
-          if (submitBtn) {
-            submitBtn.innerHTML = '<span>⚡</span> Kirim Progres Harian';
+        } else {
+          // Unchecked keduanya (null)
+          btnDaily?.classList.remove('active');
+          btnFinal?.classList.remove('active');
+          if (badgeStatus) {
+            badgeStatus.textContent = '⚠️ Belum Dipilih';
+            badgeStatus.className = 'badge font-mono';
+            badgeStatus.style.background = 'rgba(148, 163, 184, 0.15)';
+            badgeStatus.style.color = '#94a3b8';
+            badgeStatus.style.border = '1px solid rgba(148, 163, 184, 0.3)';
           }
         }
+
         this.updateWorklogProgressHUD();
+        this.updateSubmitButtonState();
       }
 
       updateWorklogProgressHUD() {
@@ -5194,6 +5238,7 @@
 
         if (!task && !seg) {
           hud.style.display = 'none';
+          this.updateSubmitButtonState();
           return;
         }
 
@@ -5237,7 +5282,7 @@
               btnFinalSub.style.color = '#f87171';
             }
             if (this.worklogSubmissionType === 'final_completion') {
-              this.setWorklogSubmissionType('daily_progress');
+              this.setWorklogSubmissionType(null);
               return;
             }
           } else {
@@ -5246,6 +5291,124 @@
               btnFinalSub.innerHTML = `🏁 100% Tercover`;
               btnFinalSub.style.color = '#34d399';
             }
+          }
+        }
+
+        this.updateSubmitButtonState();
+      }
+
+      checkWorkLogFormCompleteness() {
+        const target = this.activeSelectedTarget;
+        const task = target?.task;
+        const seg = target?.seg;
+
+        // 1. Cek penugasan / ruas jalan
+        const select = document.getElementById('log-task-select');
+        const selectedVal = select ? select.value : '';
+        if (!selectedVal || !seg) {
+          return { isComplete: false, reason: 'Pilih tugas atau ruas jalan yang dikerjakan', step: 'task' };
+        }
+
+        // 2. Cek koordinat GPS (Minimal 2 titik: start & finish terisi valid)
+        if (!this.worklogWaypoints || this.worklogWaypoints.length < 2) {
+          return { isComplete: false, reason: 'Kunci minimal 2 titik koordinat GPS (Awal & Akhir)', step: 'gps' };
+        }
+        for (let i = 0; i < this.worklogWaypoints.length; i++) {
+          const wp = this.worklogWaypoints[i];
+          if (wp.lat === null || wp.lng === null || isNaN(wp.lat) || isNaN(wp.lng) || (wp.lat === 0 && wp.lng === 0)) {
+            const label = wp.label || `Titik #${i + 1}`;
+            return { isComplete: false, reason: `Kunci koordinat GPS untuk ${label}`, step: 'gps' };
+          }
+        }
+
+        // 3. Jarak terhitung harus > 0
+        const distanceMeters = Math.max(0, Math.round(this.calculatedDistanceMeters || 0));
+        if (distanceMeters <= 0) {
+          return { isComplete: false, reason: 'Jarak fisik terukur harus lebih dari 0 meter', step: 'distance' };
+        }
+
+        // 4. Foto dokumentasi minimal 2 foto
+        const photoCount = (this.worklogPhotos || []).length;
+        if (photoCount < 2) {
+          return { isComplete: false, reason: `Ambil minimal 2 foto dokumentasi kamera (${photoCount}/2)`, step: 'photo' };
+        }
+
+        // 5. Mode pelaporan harus dipilih
+        if (!this.worklogSubmissionType) {
+          return { isComplete: false, reason: 'Pilih Mode Laporan (Progres Harian atau Selesai 100%)', step: 'mode' };
+        }
+
+        // 6. Jika memilih selesai 100%, harus sudah tercover penuh
+        if (this.worklogSubmissionType === 'final_completion') {
+          const targetLen = Math.max(1, Number(task?.targetLengthMeter) || (Number(seg?.lengthMeter) || (Number(target?.targetLength) || 500)));
+          const prevProgress = Number(task?.progressLengthMeter) || 0;
+          const totalAccum = prevProgress + distanceMeters;
+          if (totalAccum < targetLen) {
+            const remaining = Math.max(0, targetLen - totalAccum);
+            return { isComplete: false, reason: `Selesai 100% terkunci: sisa ${remaining.toLocaleString('id-ID')}m belum tertangani`, step: 'coverage' };
+          }
+        }
+
+        return { isComplete: true, reason: 'Semua data wajib telah lengkap. Siap dikirim ke QA/QC Pusat.', step: 'ready' };
+      }
+
+      updateSubmitButtonState() {
+        const submitBtn = document.getElementById('btn-submit-log');
+        const hintBox = document.getElementById('worklog-submit-status-hint');
+        const hintText = document.getElementById('worklog-submit-hint-text');
+        const hintIcon = document.getElementById('worklog-submit-hint-icon');
+        if (!submitBtn) return;
+
+        const chk = this.checkWorkLogFormCompleteness();
+
+        if (chk.isComplete) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('disabled');
+          submitBtn.style.opacity = '1';
+          submitBtn.style.cursor = 'pointer';
+          submitBtn.style.pointerEvents = 'auto';
+
+          if (this.worklogSubmissionType === 'final_completion') {
+            submitBtn.innerHTML = '<span>🏆</span> Kirim Laporan Tuntas';
+            submitBtn.style.background = 'linear-gradient(135deg, #d97706, #f59e0b)';
+          } else {
+            submitBtn.innerHTML = '<span>⚡</span> Kirim Progres Harian';
+            submitBtn.style.background = 'linear-gradient(135deg, #059669, #10b981)';
+          }
+
+          if (hintBox) {
+            hintBox.style.background = 'rgba(16, 185, 129, 0.12)';
+            hintBox.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+            hintBox.style.color = '#34d399';
+            if (hintIcon) hintIcon.textContent = '✓';
+            if (hintText) hintText.textContent = chk.reason;
+          }
+        } else {
+          submitBtn.disabled = true;
+          submitBtn.classList.add('disabled');
+          submitBtn.style.opacity = '0.45';
+          submitBtn.style.cursor = 'not-allowed';
+          submitBtn.style.pointerEvents = 'none';
+          submitBtn.style.background = '';
+
+          if (!this.worklogSubmissionType) {
+            submitBtn.innerHTML = '<span>🔒</span> Pilih Mode Laporan Dahulu';
+          } else if (chk.step === 'photo') {
+            submitBtn.innerHTML = `<span>📷</span> Lengkapi Foto (${(this.worklogPhotos || []).length}/2)`;
+          } else if (chk.step === 'gps') {
+            submitBtn.innerHTML = '<span>📍</span> Kunci Koordinat GPS';
+          } else if (chk.step === 'coverage') {
+            submitBtn.innerHTML = '<span>🔒</span> Belum 100% Tercover';
+          } else {
+            submitBtn.innerHTML = '<span>🔒</span> Lengkapi Data Wajib';
+          }
+
+          if (hintBox) {
+            hintBox.style.background = 'rgba(239, 68, 68, 0.1)';
+            hintBox.style.borderColor = 'rgba(239, 68, 68, 0.25)';
+            hintBox.style.color = '#fca5a5';
+            if (hintIcon) hintIcon.textContent = '⚠️';
+            if (hintText) hintText.textContent = chk.reason;
           }
         }
       }
@@ -6306,6 +6469,8 @@
             statusEl.style.display = 'none';
           }
         }
+
+        this.updateSubmitButtonState();
       }
 
       /**
@@ -6430,7 +6595,22 @@
         const myTeams = this.getMyTeams();
         const activeTeam = myTeams.length > 0 ? myTeams[0] : (task?.teamId ? { id: task.teamId, name: task.teamName } : { id: 'TM-001', name: 'Regu Lapangan' });
 
-        // 5. Validasi Pilihan Selesai 100% (Harus Tercover Penuh)
+        // 5. Validasi Pemilihan Mode Laporan (Wajib Dipilih)
+        if (!this.worklogSubmissionType) {
+          this.showCustomAlert({
+            title: 'Mode Laporan Belum Dipilih',
+            message: 'Silakan pilih salah satu Mode Laporan di bagian bawah formulir: "Progres Harian" (pengerjaan lanjut besok) atau "Selesai 100%" (serah terima tuntas).',
+            type: 'warning',
+            badge: 'MODE BELUM DIPILIH',
+            details: [
+              { label: 'Status Pilihan', value: 'Belum Ada Mode Yang Dipilih' },
+              { label: 'Instruksi', value: 'Pilih Progres Harian atau Selesai 100%' }
+            ]
+          });
+          return { valid: false };
+        }
+
+        // 6. Validasi Pilihan Selesai 100% (Harus Tercover Penuh)
         if (this.worklogSubmissionType === 'final_completion') {
           const targetLen = Math.max(1, Number(task?.targetLengthMeter) || (Number(seg?.lengthMeter) || (Number(target?.targetLength) || 500)));
           const prevProgress = Number(task?.progressLengthMeter) || 0;
@@ -6552,11 +6732,7 @@
           console.error('Gagal kirim log:', err);
           this.showToast('Gagal mengirim laporan: ' + err.message, 'error');
         } finally {
-          const btn = document.getElementById('btn-submit-log');
-          if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<span>🚀</span> Kirim Laporan ke Pusat';
-          }
+          this.updateSubmitButtonState();
         }
       }
 
