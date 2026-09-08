@@ -1210,13 +1210,24 @@ export class BeremUI {
             <div class="kanban-task-title" style="font-size: 0.84rem; font-weight: 700; color: ${urgencyColor}; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;" title="${roadName}">
               ${roadName}
             </div>
-            <button type="button" class="btn-kanban-card-edit" title="Edit Konfigurasi SPK (Admin)" onclick="event.stopPropagation(); window.beremApp.openEditTaskModal('${task.id}')">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 3px;">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-              </svg>
-              <span>Edit</span>
-            </button>
+            <div class="kanban-card-actions" style="display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;">
+              <button type="button" class="btn-kanban-card-edit" title="Edit Konfigurasi SPK (Admin)" onclick="event.stopPropagation(); window.beremApp.openEditTaskModal('${task.id}')">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 3px;">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+                <span>Edit</span>
+              </button>
+              <button type="button" class="btn-kanban-card-delete" title="Hapus Penugasan SPK (Admin)" onclick="event.stopPropagation(); window.beremApp.handleDeleteTask('${task.id}')">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="margin-right: 2px;">
+                  <polyline points="3 6 5 6 21 6" />
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                  <line x1="10" y1="11" x2="10" y2="17" />
+                  <line x1="14" y1="11" x2="14" y2="17" />
+                </svg>
+                <span>Hapus</span>
+              </button>
+            </div>
           </div>
 
           <!-- 2. Sumber & Jarak -->
@@ -4237,6 +4248,10 @@ export class BeremUI {
       if (submitBtn) {
         submitBtn.innerHTML = `<span id="btn-submit-task-assign-icon">💾</span> <span id="btn-submit-task-assign-text">Simpan Perubahan SPK</span>`;
       }
+      const deleteBtn = document.getElementById('btn-delete-task-assign');
+      if (deleteBtn) {
+        deleteBtn.style.display = 'inline-flex';
+      }
     } else {
       if (modalTitle) modalTitle.textContent = 'Penerbitan SPK Penugasan Lapangan';
       if (modalBadge) {
@@ -4252,6 +4267,10 @@ export class BeremUI {
       if (noticeBanner) noticeBanner.style.display = 'none';
       if (submitBtn) {
         submitBtn.innerHTML = `<span id="btn-submit-task-assign-icon">🚀</span> <span id="btn-submit-task-assign-text">Terbitkan SPK Penugasan</span>`;
+      }
+      const deleteBtn = document.getElementById('btn-delete-task-assign');
+      if (deleteBtn) {
+        deleteBtn.style.display = 'none';
       }
     }
 

@@ -3029,6 +3029,48 @@ class BeremEnterpriseApp {
     }
   }
 
+  async handleDeleteTask(taskId) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menghapus penugasan SPK!', 'error');
+      return;
+    }
+
+    if (!taskId) {
+      this.ui.showToast('ID Penugasan tidak valid!', 'error');
+      return;
+    }
+
+    const task = (this.activeTasks || []).find(t => String(t.id) === String(taskId)) || (await api.getTaskById(taskId));
+    if (!task) {
+      this.ui.showToast('Data penugasan tidak ditemukan!', 'error');
+      return;
+    }
+
+    const taskLabel = `${task.id} (${task.segmentName || task.segmentId || 'Ruas Jalan'})`;
+    const confirmed = await this.ui.showConfirmModal({
+      title: 'Hapus Penugasan SPK',
+      message: `Apakah Anda yakin ingin menghapus penugasan [${taskLabel}]? Tindakan ini akan menghapus data penugasan dari papan Kanban dan sistem secara permanen.`,
+      confirmText: 'Hapus Penugasan',
+      confirmColor: '#ef4444',
+      icon: '🗑️'
+    });
+
+    if (confirmed) {
+      try {
+        await api.deleteTask(task.id);
+        this.closeTaskDetailSidePanel();
+        const assignModal = document.getElementById('modal-task-assign');
+        if (assignModal) assignModal.classList.remove('active', 'open');
+        this.ui.currentEditingTaskId = null;
+        this.ui.showToast(`Penugasan [${task.id}] berhasil dihapus.`, 'success');
+        await this.refreshData();
+      } catch (err) {
+        console.error("[App] Gagal menghapus penugasan:", err);
+        this.ui.showToast(`Gagal menghapus penugasan: ${err.message}`, 'error');
+      }
+    }
+  }
+
   openAssignModal(segmentId = null) {
     this.ui.openAssignModal(segmentId);
   }

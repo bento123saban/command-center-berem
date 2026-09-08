@@ -4295,10 +4295,23 @@
         <!-- FOOTER ACTIONS -->
         <div class="modal-footer"
           style="padding: 12px 20px; border-top: 1px solid var(--border-color); background: rgba(15, 23, 42, 0.95); flex-shrink: 0; display: flex; justify-content: space-between; align-items: center;">
-          <button type="button" class="btn-clear-all-chips" data-close-modal="modal-task-assign"
-            style="padding: 8px 16px;">
-            ✕ Batal
-          </button>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <button type="button" class="btn-clear-all-chips" data-close-modal="modal-task-assign"
+              style="padding: 8px 16px;">
+              ✕ Batal
+            </button>
+            <button type="button" id="btn-delete-task-assign" class="btn-delete-spk"
+              style="display: none; padding: 8px 14px; font-size: 0.78rem;"
+              onclick="window.beremApp.handleDeleteTask(window.beremApp.ui.currentEditingTaskId)" title="Hapus SPK Penugasan (Admin)">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+                <line x1="10" y1="11" x2="10" y2="17" />
+                <line x1="14" y1="11" x2="14" y2="17" />
+              </svg>
+              <span>Hapus SPK</span>
+            </button>
+          </div>
           <button type="submit" class="btn-action-primary" id="btn-submit-task-assign"
             style="padding: 9px 20px; font-size: 0.82rem; display: flex; align-items: center; gap: 8px;">
             <span id="btn-submit-task-assign-icon">🚀</span>
@@ -5326,6 +5339,15 @@
           </svg>
           <span>Edit SPK</span>
         </button>
+        <button type="button" class="btn-delete-spk btn-delete-spk-header" onclick="window.beremApp.handleDeleteTask(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Hapus SPK (Admin)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6" />
+            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+            <line x1="10" y1="11" x2="10" y2="17" />
+            <line x1="14" y1="11" x2="14" y2="17" />
+          </svg>
+          <span>Hapus SPK</span>
+        </button>
         <button type="button" class="side-panel-close-btn" onclick="window.beremApp.closeTaskDetailSidePanel()" title="Tutup Panel (Esc)">
           ✕
         </button>
@@ -5487,6 +5509,15 @@
 
     <!-- Drawer Footer Actions -->
     <div class="side-panel-footer" style="display: flex; gap: 8px;">
+      <button type="button" class="btn-delete-spk btn-delete-spk-footer" onclick="window.beremApp.handleDeleteTask(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Hapus SPK (Admin)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="3 6 5 6 21 6" />
+          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+          <line x1="10" y1="11" x2="10" y2="17" />
+          <line x1="14" y1="11" x2="14" y2="17" />
+        </svg>
+        <span>Hapus SPK</span>
+      </button>
       <button type="button" class="btn-edit-spk btn-edit-spk-footer" onclick="window.beremApp.closeTaskDetailSidePanel(); window.beremApp.openEditTaskModal(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Edit SPK (Admin)">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
