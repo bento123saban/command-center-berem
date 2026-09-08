@@ -1197,6 +1197,31 @@
       padding: 6px 10px !important;
     }
 
+    /* ── Zero-Outline & Borderless on Clicked/Focused Map Vector Paths & Popups ── */
+    #pane-peta path,
+    #pane-peta svg,
+    #pane-peta .leaflet-interactive,
+    #pane-peta .leaflet-container path,
+    #pane-peta .leaflet-container svg,
+    #pengawas-gis-map path,
+    #pengawas-gis-map svg,
+    #pengawas-gis-map .leaflet-interactive,
+    .berem-clean-polyline,
+    .leaflet-interactive,
+    .leaflet-interactive:focus,
+    .leaflet-interactive:active,
+    .leaflet-interactive:hover,
+    .leaflet-container path:focus,
+    .leaflet-container svg:focus,
+    .leaflet-container:focus,
+    .leaflet-popup:focus,
+    .leaflet-popup-content-wrapper:focus,
+    .leaflet-popup-content:focus {
+      outline: none !important;
+      -webkit-tap-highlight-color: transparent !important;
+      box-shadow: none !important;
+    }
+
     /* ── Geofence Radar Box ── */
     .geofence-radar-box {
       border: 1px solid rgba(255, 255, 255, 0.1);
@@ -3224,7 +3249,8 @@
               opacity: 0.95,
               lineCap: 'round',
               lineJoin: 'round',
-              dashArray: !isRoutine ? '6, 6' : undefined
+              dashArray: !isRoutine ? '6, 6' : undefined,
+              className: 'berem-clean-polyline'
             });
 
             // Hover tooltip telemetry

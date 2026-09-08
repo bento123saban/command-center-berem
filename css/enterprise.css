@@ -9771,3 +9771,33 @@ body.role-admin .rbac-disable-admin {
   gap: 12px;
 }
 
+/* ── Global Zero-Outline & Borderless on Clicked/Focused Map Vector Paths & Popups ── */
+path.leaflet-interactive,
+path.leaflet-interactive:focus,
+path.leaflet-interactive:active,
+path.leaflet-interactive:hover,
+.leaflet-interactive,
+.leaflet-interactive:focus,
+.leaflet-interactive:active,
+.leaflet-interactive:hover,
+.berem-clean-polyline,
+.berem-clean-polyline:focus,
+.berem-clean-polyline:active,
+.berem-clean-polyline:hover,
+.leaflet-container path,
+.leaflet-container path:focus,
+.leaflet-container path:active,
+.leaflet-container svg,
+.leaflet-container svg:focus,
+.leaflet-container:focus,
+.leaflet-popup,
+.leaflet-popup:focus,
+.leaflet-popup-content-wrapper,
+.leaflet-popup-content-wrapper:focus,
+.leaflet-popup-content,
+.leaflet-popup-content:focus {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+  box-shadow: none !important;
+}
+
