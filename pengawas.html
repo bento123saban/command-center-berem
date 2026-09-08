@@ -2014,10 +2014,10 @@
       <span class="header-brand-title">COMMAND CENTER BEREM</span>
     </div>
 
-    <div class="header-right" style="display: none !important;">
-      <div class="header-live-badge" title="Sistem Aktif & Terhubung">
-        <span class="header-live-dot"></span>
-        <span class="header-user-name font-mono" id="header-user-name">winchez</span>
+    <div class="header-right" style="display: flex !important; align-items: center; gap: 8px;">
+      <div id="pengawas-offline-badge" class="header-live-badge" title="Status Jaringan &amp; Penyimpanan Offline" style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 3px 9px; display: flex; align-items: center; gap: 5px;">
+        <span id="pengawas-offline-dot" class="header-live-dot" style="background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
+        <span id="pengawas-offline-text" class="font-mono" style="font-size: 0.65rem; font-weight: 700; color: #34d399;">ONLINE</span>
       </div>
     </div>
   </header>
@@ -2673,6 +2673,7 @@
   <script type="module">
     import { api } from './js/api.js';
     import { analyticsEngine } from './js/analytics-engine.js';
+    import { createBasemapPair, createCachedTileLayer } from './js/tile-cache.js';
 
     class BeremPengawasApp {
       constructor() {
@@ -2720,6 +2721,16 @@
       }
 
       async init() {
+        // 0. Register Service Worker for Offline PWA Support
+        if ('serviceWorker' in navigator) {
+          try {
+            await navigator.serviceWorker.register('./sw.js');
+            console.log('✅ [PWA] Service Worker terdaftar untuk Portal Pengawas.');
+          } catch (swErr) {
+            console.warn('⚠️ [PWA] Service Worker gagal didaftarkan:', swErr);
+          }
+        }
+
         // 1. Authenticate user & RBAC Verification
         let user = api.getCurrentUser();
         const isLocalDev = (
@@ -2761,16 +2772,76 @@
         const heroUserId = document.getElementById('hero-user-id');
         if (heroUserId) heroUserId.textContent = user.id || 'USR-003';
 
-        // 2. Setup Real-time Event Stream Listener (BroadcastChannel & SSE)
+        // 2. Setup Offline Detection & Sync Listeners
+        this.initOfflineDetection();
+
+        // 3. Setup Real-time Event Stream Listener (BroadcastChannel & SSE)
         this.setupRealtimeSync();
 
-        // 3. Init GIS Map first so layers and map container are ready
+        // 4. Init GIS Map with Cached Tile Layers
         this.initGisMap();
 
-        // 4. Fetch fresh data from primary store and render all views
+        // 5. Fetch fresh data from primary store (IndexedDB backed) and render all views
         await this.refreshData({ silent: true });
 
-        console.log('✅ Portal Pengawas Lapangan Berem Siap & Tersinkronisasi!');
+        console.log('✅ Portal Pengawas Lapangan Berem Siap & Tersinkronisasi (Offline-Ready)!');
+      }
+
+      /**
+       * Offline State Detection & Automatic Resync Engine
+       */
+      initOfflineDetection() {
+        const updateUI = () => {
+          const isOnline = navigator.onLine;
+          this.updateOfflineBadge(isOnline);
+        };
+
+        window.addEventListener('online', async () => {
+          updateUI();
+          this.showToast('📡 Koneksi internet pulih. Sinkronisasi data cloud aktif...', 'info');
+          try {
+            if (typeof api.pushToCloudflare === 'function') {
+              await api.pushToCloudflare();
+            }
+            await this.refreshData({ silent: true });
+          } catch (syncErr) {
+            console.warn('[Sync] Auto-sync online error:', syncErr);
+          }
+        });
+
+        window.addEventListener('offline', () => {
+          updateUI();
+          this.showToast('📴 Anda beralih ke Mode Offline. Seluruh data & peta tersimpan di IndexedDB.', 'warning');
+        });
+
+        // Initial sync state check
+        updateUI();
+      }
+
+      updateOfflineBadge(isOnline) {
+        const badge = document.getElementById('pengawas-offline-badge');
+        const dot = document.getElementById('pengawas-offline-dot');
+        const text = document.getElementById('pengawas-offline-text');
+
+        if (!badge || !dot || !text) return;
+
+        if (isOnline) {
+          badge.style.background = 'rgba(16, 185, 129, 0.12)';
+          badge.style.borderColor = 'rgba(16, 185, 129, 0.3)';
+          badge.title = 'Terhubung ke Jaringan (Online Cloud Sync Aktif)';
+          dot.style.background = '#10b981';
+          dot.style.boxShadow = '0 0 8px #10b981';
+          text.style.color = '#34d399';
+          text.textContent = 'ONLINE';
+        } else {
+          badge.style.background = 'rgba(239, 68, 68, 0.16)';
+          badge.style.borderColor = 'rgba(239, 68, 68, 0.4)';
+          badge.title = 'Mode Offline (Menyimpan lokal ke IndexedDB)';
+          dot.style.background = '#ef4444';
+          dot.style.boxShadow = '0 0 8px #ef4444';
+          text.style.color = '#f87171';
+          text.textContent = 'OFFLINE (IndexedDB)';
+        }
       }
 
       /**
@@ -3805,13 +3876,9 @@
           attributionControl: false
         }).setView([-3.695, 128.181], 13);
 
-        this.baseSatelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          maxZoom: 19
-        });
-
-        this.baseOsmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19
-        });
+        const { satellite, osm } = createBasemapPair();
+        this.baseSatelliteLayer = satellite;
+        this.baseOsmLayer = osm;
 
         this.baseSatelliteLayer.addTo(this.map);
         this.segmentLayersGroup = L.featureGroup().addTo(this.map);
@@ -4772,9 +4839,11 @@
             attributionControl: false
           }).setView([-3.695, 128.181], 14);
 
-          L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            maxZoom: 19
-          }).addTo(this.modalMap);
+          const cachedModalSatellite = createCachedTileLayer(
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            { maxZoom: 19 }
+          );
+          cachedModalSatellite.addTo(this.modalMap);
 
           this.modalSegmentLayersGroup = L.featureGroup().addTo(this.modalMap);
         }
@@ -5247,11 +5316,15 @@
           const btn = document.getElementById('btn-submit-log');
           if (btn) {
             btn.disabled = true;
-            btn.innerHTML = '<span>⏳</span> Mengirim Laporan...';
+            btn.innerHTML = '<span>⏳</span> Menyimpan Laporan...';
           }
 
           await api.addWorkLog(newLog);
-          this.showToast('🚀 Laporan fisik berhasil dikirim ke Meja QA/QC Pusat!', 'success');
+          if (navigator.onLine) {
+            this.showToast('🚀 Laporan fisik berhasil dikirim ke Meja QA/QC Pusat!', 'success');
+          } else {
+            this.showToast('💾 Laporan fisik tersimpan di IndexedDB lokal (Offline) & siap sinkronisasi!', 'success');
+          }
           this.closeWorkLogModal();
           await this.refreshData();
           this.switchTab('kinerja');
