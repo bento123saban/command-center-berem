@@ -9,8 +9,8 @@
 
 export class BeremAnalyticsEngine {
   constructor(options = {}) {
-    this.freshDays = 7;
-    this.growthDays = 15;
+    this.freshDays = 15;
+    this.growthDays = 20;
     this.warningDays = 25;
     this.cycleDays = 30;
     this.defaultCycleDays = 30;

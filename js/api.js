@@ -13,8 +13,8 @@ const DEFAULT_INITIAL_DATA = {
   "settings": {
     "id": "system_settings",
     "degradationCycles": {
-      "freshDays": 7,
-      "growthDays": 15,
+      "freshDays": 15,
+      "growthDays": 20,
       "warningDays": 25,
       "cycleDays": 30
     },
@@ -969,12 +969,13 @@ class BeremEnterpriseAPI {
       const db = await this.getDB();
       let settings = await this.getFromStore(db, 'settings', 'system_settings');
       if (settings && settings.degradationCycles) {
-        // Auto-migration: Selaraskan legacy cycleDays: 15 ke standar Admin 30 Hari
-        if (Number(settings.degradationCycles.cycleDays) === 15) {
-          settings.degradationCycles.cycleDays = 30;
-          settings.degradationCycles.freshDays = 7;
-          settings.degradationCycles.growthDays = 15;
-          settings.degradationCycles.warningDays = 25;
+        // Auto-migration: Selaraskan legacy/salah data ke standar Admin yang benar (15, 20, 25, 30)
+        const dc = settings.degradationCycles;
+        if (Number(dc.cycleDays) === 15 || Number(dc.freshDays) === 5 || Number(dc.freshDays) === 7) {
+          dc.freshDays = 15;
+          dc.growthDays = 20;
+          dc.warningDays = 25;
+          dc.cycleDays = 30;
           try {
             await this.putToStore(db, 'settings', settings);
           } catch (e) { /* ignore */ }
@@ -995,11 +996,12 @@ class BeremEnterpriseAPI {
       if (cached) {
         const parsed = JSON.parse(cached);
         if (parsed && parsed.degradationCycles) {
-          if (Number(parsed.degradationCycles.cycleDays) === 15) {
-            parsed.degradationCycles.cycleDays = 30;
-            parsed.degradationCycles.freshDays = 7;
-            parsed.degradationCycles.growthDays = 15;
-            parsed.degradationCycles.warningDays = 25;
+          const dc = parsed.degradationCycles;
+          if (Number(dc.cycleDays) === 15 || Number(dc.freshDays) === 5 || Number(dc.freshDays) === 7) {
+            dc.freshDays = 15;
+            dc.growthDays = 20;
+            dc.warningDays = 25;
+            dc.cycleDays = 30;
             try {
               localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(parsed));
               const db = await this.getDB();
@@ -1512,8 +1514,8 @@ class BeremEnterpriseAPI {
       subDistrict: segmentData.subDistrict || '-',
       cycleConfig: segmentData.cycleConfig || {
         isCustom: false,
-        freshDays: 7,
-        growthDays: 15,
+        freshDays: 15,
+        growthDays: 20,
         warningDays: 25,
         cycleDays: 30
       },

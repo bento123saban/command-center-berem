@@ -3155,20 +3155,53 @@
 
         // 4. Cross-tab storage synchronization
         window.addEventListener('storage', (e) => {
-          if (e.key && (e.key.includes('BEREM_') || e.key === 'berem_gis_user')) {
+          if (e.key === 'BEREM_ENTERPRISE_SETTINGS_CACHE' && e.newValue) {
+            try {
+              const parsed = JSON.parse(e.newValue);
+              if (parsed && parsed.degradationCycles) {
+                console.log('⚙️ [PengawasSync] Cross-tab storage event: pengaturan diperbarui oleh tab Admin');
+                this.handleRealtimeEvent('SETTINGS_UPDATED', parsed);
+              }
+            } catch (_) {}
+          } else if (e.key && (e.key.includes('BEREM_') || e.key === 'berem_gis_user')) {
             this.debouncedRefreshData({ silent: true });
           }
         });
 
-        window.addEventListener('berem:settings-updated', () => {
+        window.addEventListener('berem:settings-updated', (e) => {
           console.log('⚙️ [PengawasSync] Event window berem:settings-updated terdeteksi');
-          this.debouncedRefreshData({ silent: true });
+          if (e.detail) {
+            this.handleRealtimeEvent('SETTINGS_UPDATED', e.detail);
+          } else {
+            this.debouncedRefreshData({ silent: true });
+          }
         });
 
-        window.addEventListener('berem:settings-changed', () => {
+        window.addEventListener('berem:settings-changed', (e) => {
           console.log('⚙️ [PengawasSync] Event window berem:settings-changed terdeteksi');
-          this.debouncedRefreshData({ silent: true });
+          if (e.detail) {
+            this.handleRealtimeEvent('SETTINGS_UPDATED', e.detail);
+          } else {
+            this.debouncedRefreshData({ silent: true });
+          }
         });
+
+        // 5. AutoSync Heartbeat: Cek pembaruan settings di latar belakang setiap 30 detik
+        if (!this._autoSyncSettingsInterval) {
+          this._autoSyncSettingsInterval = setInterval(async () => {
+            if (navigator.onLine) {
+              const freshSettings = await api.getSettings().catch(() => null);
+              if (freshSettings && freshSettings.degradationCycles) {
+                const currentStr = JSON.stringify(this.systemSettings?.degradationCycles || {});
+                const freshStr = JSON.stringify(freshSettings.degradationCycles);
+                if (currentStr !== freshStr) {
+                  console.log('🔄 [PengawasSync] AutoSync periodik mendeteksi perubahan konfigurasi Admin:', freshSettings.degradationCycles);
+                  this.handleRealtimeEvent('SETTINGS_UPDATED', freshSettings);
+                }
+              }
+            }
+          }, 30000);
+        }
       }
 
       debouncedRefreshData(options = {}) {
@@ -4238,14 +4271,15 @@
 
       // ─── DIAGRAM SLD & SIKLUS DEGRADASI SISTEM (GROUNDED KE PENGATURAN ADMIN) ───
       getDegradationConfig(seg) {
+        // ALWAYS use dynamic systemSettings from Admin as Single Source of Truth
         const globalDc = this.systemSettings?.degradationCycles || {};
         const isCustom = seg?.cycleConfig?.isCustom;
         const segDc = seg?.cycleConfig || {};
 
-        const freshDays = Number(isCustom ? segDc.freshDays : (segDc.freshDays || globalDc.freshDays)) || 7;
-        const cycleDays = Number(isCustom ? segDc.cycleDays : (segDc.cycleDays || globalDc.cycleDays)) || 30;
-        const growthDays = Number(isCustom ? segDc.growthDays : (segDc.growthDays || globalDc.growthDays)) || Math.round(freshDays + (cycleDays - freshDays) * 0.4);
-        const warningDays = Number(isCustom ? segDc.warningDays : (segDc.warningDays || globalDc.warningDays)) || Math.round(freshDays + (cycleDays - freshDays) * 0.85);
+        const freshDays = Number(isCustom ? segDc.freshDays : (globalDc.freshDays || segDc.freshDays)) || 15;
+        const cycleDays = Number(isCustom ? segDc.cycleDays : (globalDc.cycleDays || segDc.cycleDays)) || 30;
+        const growthDays = Number(isCustom ? segDc.growthDays : (globalDc.growthDays || segDc.growthDays)) || 20;
+        const warningDays = Number(isCustom ? segDc.warningDays : (globalDc.warningDays || segDc.warningDays)) || 25;
 
         const globalColors = this.systemSettings?.colors || {};
         const colors = {
@@ -4259,7 +4293,7 @@
       }
 
       getColorInfo(days, seg) {
-        const { freshDays, growthDays, cycleDays, colors } = this.getDegradationConfig(seg);
+        const { freshDays, growthDays, warningDays, cycleDays, colors } = this.getDegradationConfig(seg);
         const d = Math.max(0, Number(days) || 0);
 
         if (d <= freshDays) {
@@ -4268,8 +4302,8 @@
         if (d <= growthDays) {
           return { color: colors.growth, label: `Menurun (${freshDays + 1}–${growthDays}h)`, statusKey: 'growth' };
         }
-        if (d < cycleDays) {
-          return { color: colors.warning, label: `Atensi (${growthDays + 1}–${cycleDays - 1}h)`, statusKey: 'warning' };
+        if (d <= warningDays) {
+          return { color: colors.warning, label: `Atensi (${growthDays + 1}–${warningDays}h)`, statusKey: 'warning' };
         }
         return { color: colors.overdue, label: `Kritis (≥${cycleDays}h)`, statusKey: 'overdue' };
       }
@@ -4288,7 +4322,8 @@
         const effectiveNow = Date.now() + (timeTravelOffset * 86400000);
 
         // Baseline usia kondisi ruas: gunakan lastWorkDate sebagai acuan tunggal pengerjaan terakhir
-        let baselineDays = 20 + timeTravelOffset; // Default 20 hari lalu (Kritis) untuk data baru + simulasi
+        const { cycleDays } = this.getDegradationConfig(seg);
+        let baselineDays = (cycleDays + 5) + timeTravelOffset; // Untouched baseline is Overdue (> cycleDays)
         const workDateStr = seg.lastWorkDate || seg.lastWork;
         if (workDateStr) {
           const parsedTime = new Date(workDateStr).getTime();
@@ -5128,8 +5163,8 @@
         if (!legendContainer) return;
 
         const dc = this.systemSettings?.degradationCycles || {
-          freshDays: 7,
-          growthDays: 15,
+          freshDays: 15,
+          growthDays: 20,
           warningDays: 25,
           cycleDays: 30
         };
@@ -5139,8 +5174,8 @@
           warning: '#f97316',
           overdue: '#ef4444'
         };
-        const freshDays = Number(dc.freshDays) || 7;
-        const growthDays = Number(dc.growthDays) || 15;
+        const freshDays = Number(dc.freshDays) || 15;
+        const growthDays = Number(dc.growthDays) || 20;
         const warningDays = Number(dc.warningDays) || 25;
         const cycleDays = Number(dc.cycleDays) || 30;
 

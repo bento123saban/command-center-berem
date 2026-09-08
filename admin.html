@@ -1154,15 +1154,15 @@
                   <div style="font-size: 0.65rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Kondisi & Siklus Hari</div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-fresh" style="background:#10B981;"></span>
-                    <span id="legend-label-fresh">Bersih (0–7 Hari)</span>
+                    <span id="legend-label-fresh">Bersih (0–15 Hari)</span>
                   </div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-growth" style="background:#F59E0B;"></span>
-                    <span id="legend-label-growth">Menurun (8–15 Hari)</span>
+                    <span id="legend-label-growth">Menurun (16–20 Hari)</span>
                   </div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-warning" style="background:#F97316;"></span>
-                    <span id="legend-label-warning">Atensi (16–25 Hari)</span>
+                    <span id="legend-label-warning">Atensi (21–25 Hari)</span>
                   </div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-overdue" style="background:#EF4444;"></span>
@@ -1552,7 +1552,7 @@
                   style="background: #10b981; box-shadow: 0 0 8px #10b981;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-fresh" style="color: #34d399;">🟢 Bersih (0–5h)</span>
+                    <span class="cycles-card-title" id="barometer-title-fresh" style="color: #34d399;">🟢 Bersih (0–15h)</span>
                     <span class="badge-emerald-subtle font-mono" id="cycles-kpi-fresh-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" id="cycles-kpi-fresh-val">0 m (0,00 km)</div>
@@ -1567,7 +1567,7 @@
                   style="background: #eab308; box-shadow: 0 0 8px #eab308;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-growth" style="color: #fde047;">🟡 Menurun (6–9h)</span>
+                    <span class="cycles-card-title" id="barometer-title-growth" style="color: #fde047;">🟡 Menurun (16–20h)</span>
                     <span class="badge-amber-subtle font-mono" id="cycles-kpi-growth-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" id="cycles-kpi-growth-val">0 m (0,00 km)</div>
@@ -1582,7 +1582,7 @@
                   style="background: #f97316; box-shadow: 0 0 8px #f97316;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-warning" style="color: #fb923c;">🟠 Atensi (10–14h)</span>
+                    <span class="cycles-card-title" id="barometer-title-warning" style="color: #fb923c;">🟠 Atensi (21–25h)</span>
                     <span class="badge-orange-subtle font-mono" id="cycles-kpi-warning-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" id="cycles-kpi-warning-val">0 m (0,00 km)</div>
@@ -1597,7 +1597,7 @@
                   style="background: #ef4444; box-shadow: 0 0 8px #ef4444;"></div>
                 <div class="cycles-card-content">
                   <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-overdue" style="color: #f87171;">🔴 Kritis (≥15h)</span>
+                    <span class="cycles-card-title" id="barometer-title-overdue" style="color: #f87171;">🔴 Kritis (≥30h)</span>
                     <span class="badge-red-subtle font-mono" id="cycles-kpi-overdue-count">0 Ruas</span>
                   </div>
                   <div class="cycles-card-main-val font-mono" style="color: #f87171;" id="cycles-kpi-overdue-val">0 m (0,00 km)</div>
@@ -3005,14 +3005,14 @@
                     <div id="settings-cycle-preview-track"
                       style="display: flex; width: 100%; height: 28px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.15); box-shadow: inset 0 2px 6px rgba(0,0,0,0.7);">
                       <div id="preview-slice-fresh"
-                        style="flex: 7; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
-                        title="Bersih">0–7h</div>
+                        style="flex: 15; background: #10b981; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
+                        title="Bersih">0–15h</div>
                       <div id="preview-slice-growth"
-                        style="flex: 8; background: #eab308; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
-                        title="Menurun">8–15h</div>
+                        style="flex: 5; background: #eab308; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
+                        title="Menurun">16–20h</div>
                       <div id="preview-slice-warning"
-                        style="flex: 10; background: #f97316; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
-                        title="Atensi">16–25h</div>
+                        style="flex: 5; background: #f97316; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #0b1121;"
+                        title="Atensi">21–25h</div>
                       <div id="preview-slice-overdue"
                         style="flex: 5; background: #ef4444; display: flex; align-items: center; justify-content: center; font-size: 0.68rem; font-weight: 800; color: #ffffff;"
                         title="Kritis">≥30h</div>
@@ -3020,8 +3020,8 @@
                     <div
                       style="display: flex; justify-content: space-between; font-size: 0.65rem; font-family: 'JetBrains Mono', monospace; color: #94a3b8; margin-top: 6px;">
                       <span>Hari 0</span>
-                      <span id="preview-scale-mid">Hari 15</span>
-                      <span id="preview-scale-end">Hari ≥30 (Kritis)</span>
+                      <span id="preview-scale-mid">Hari 20</span>
+                      <span id="preview-scale-end">Hari ≥30 (Overdue)</span>
                     </div>
                   </div>
 
@@ -3041,7 +3041,7 @@
                         <button type="button" class="btn-stepper-action"
                           onclick="window.beremApp.stepSetting('setting-fresh-days', -1, 1, 30)">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-fresh-days" min="1" max="30" value="7"
+                          <input type="number" id="setting-fresh-days" min="1" max="30" value="15"
                             class="deluxe-stepper-input" required>
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
@@ -3064,7 +3064,7 @@
                         <button type="button" class="btn-stepper-action"
                           onclick="window.beremApp.stepSetting('setting-growth-days', -1, 2, 60)">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-growth-days" min="2" max="60" value="15"
+                          <input type="number" id="setting-growth-days" min="2" max="60" value="20"
                             class="deluxe-stepper-input" required>
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
@@ -3153,25 +3153,25 @@
                     <div
                       style="background: #060b18; border-radius: 6px; padding: 12px; border: 1px solid rgba(255,255,255,0.08); display: flex; flex-direction: column; gap: 8px;">
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Bersih (0-5h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Bersih (0–15h)</span>
                         <div
                           style="flex: 1; height: 6px; background: #10b981; border-radius: 3px; box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);"
                           id="sim-road-fresh"></div>
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Menurun (6-9h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Menurun (16–20h)</span>
                         <div
                           style="flex: 1; height: 6px; background: #eab308; border-radius: 3px; box-shadow: 0 0 8px rgba(234, 179, 8, 0.6);"
                           id="sim-road-growth"></div>
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Atensi (10-14h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Atensi (21–25h)</span>
                         <div
                           style="flex: 1; height: 6px; background: #f97316; border-radius: 3px; box-shadow: 0 0 8px rgba(249, 115, 22, 0.6);"
                           id="sim-road-warning"></div>
                       </div>
                       <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
-                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Kritis (≥15h)</span>
+                        <span style="font-size: 0.68rem; color: #94a3b8; width: 90px;">Kritis (≥30h)</span>
                         <div
                           style="flex: 1; height: 6px; background: #ef4444; border-radius: 3px; box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);"
                           id="sim-road-overdue"></div>

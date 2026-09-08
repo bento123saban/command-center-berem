@@ -337,20 +337,20 @@ export class BeremMap {
     const d = Math.max(0, daysElapsed);
 
     // 1. Resolve Thresholds: Priority given to Segment's custom cycleConfig, then Global Settings, then Default
-    let freshDays = 7;
-    let growthDays = 15;
+    let freshDays = 15;
+    let growthDays = 20;
     let warningDays = 25;
     let cycleDays = 30;
 
     if (cycleConfig && cycleConfig.isCustom) {
-      freshDays = Number(cycleConfig.freshDays) || 7;
+      freshDays = Number(cycleConfig.freshDays) || 15;
       cycleDays = Number(cycleConfig.cycleDays) || 30;
-      growthDays = Number(cycleConfig.growthDays) || Math.round(freshDays + (cycleDays - freshDays) * 0.4);
-      warningDays = Number(cycleConfig.warningDays) || Math.round(freshDays + (cycleDays - freshDays) * 0.85);
+      growthDays = Number(cycleConfig.growthDays) || 20;
+      warningDays = Number(cycleConfig.warningDays) || 25;
     } else if (this.systemSettings && this.systemSettings.degradationCycles) {
       const g = this.systemSettings.degradationCycles;
-      freshDays = Number(g.freshDays) || 7;
-      growthDays = Number(g.growthDays) || 15;
+      freshDays = Number(g.freshDays) || 15;
+      growthDays = Number(g.growthDays) || 20;
       warningDays = Number(g.warningDays) || 25;
       cycleDays = Number(g.cycleDays) || 30;
     }
@@ -379,11 +379,11 @@ export class BeremMap {
         statusKey: 'growing'
       };
     }
-    if (d < cycleDays) {
+    if (d <= warningDays) {
       return {
         color: colors.warning || '#f97316',
         glow: 'rgba(249, 115, 22, 0.45)',
-        label: `Atensi (${growthDays + 1}–${cycleDays - 1} Hari)`,
+        label: `Atensi (${growthDays + 1}–${warningDays} Hari)`,
         statusKey: 'warning'
       };
     }

@@ -1811,13 +1811,13 @@ class BeremEnterpriseApp {
 
         // Custom cycle configuration override per segment
         const isCustomCycle = customCycleCheckbox ? customCycleCheckbox.checked : false;
-        const cycleFresh = parseInt(document.getElementById('adv-cycle-fresh')?.value) || 7;
+        const cycleFresh = parseInt(document.getElementById('adv-cycle-fresh')?.value) || 15;
         const cycleTotal = parseInt(document.getElementById('adv-cycle-total')?.value) || 30;
         const cycleConfig = {
           isCustom: isCustomCycle,
           freshDays: cycleFresh,
-          growthDays: Math.round(cycleFresh + (cycleTotal - cycleFresh) * 0.4),
-          warningDays: Math.round(cycleFresh + (cycleTotal - cycleFresh) * 0.85),
+          growthDays: isCustomCycle ? Math.round(cycleFresh + (cycleTotal - cycleFresh) * 0.33) : 20,
+          warningDays: isCustomCycle ? Math.round(cycleFresh + (cycleTotal - cycleFresh) * 0.67) : 25,
           cycleDays: cycleTotal
         };
 
@@ -1920,8 +1920,8 @@ class BeremEnterpriseApp {
     if (formSettings) {
       formSettings.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const freshDays = parseInt(document.getElementById('setting-fresh-days').value) || 7;
-        const growthDays = parseInt(document.getElementById('setting-growth-days').value) || 15;
+        const freshDays = parseInt(document.getElementById('setting-fresh-days').value) || 15;
+        const growthDays = parseInt(document.getElementById('setting-growth-days').value) || 20;
         const warningDays = parseInt(document.getElementById('setting-warning-days').value) || 25;
         const cycleDays = parseInt(document.getElementById('setting-cycle-days').value) || 30;
 
@@ -2834,8 +2834,8 @@ class BeremEnterpriseApp {
 
     let name = 'Standar Kota (30 Hari)';
     if (preset === 'standard') {
-      setVal('setting-fresh-days', 7);
-      setVal('setting-growth-days', 15);
+      setVal('setting-fresh-days', 15);
+      setVal('setting-growth-days', 20);
       setVal('setting-warning-days', 25);
       setVal('setting-cycle-days', 30);
       name = 'Standar Kota (30 Hari)';
