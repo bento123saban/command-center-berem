@@ -1139,53 +1139,122 @@
       box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
     }
 
-    /* ── Floating Map Legend ── */
-    .map-floating-legend {
+    /* ── Floating Map Top-Left FAB & Simulation Badge ── */
+    .map-floating-top-left {
       position: absolute;
       top: 14px;
       left: 14px;
       z-index: 500;
-      background: rgba(15, 23, 42, 0.90);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 12px;
-      padding: 8px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 0.70rem;
-      color: #cbd5e1;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-      pointer-events: auto;
-      max-width: 220px;
-    }
-
-    .map-floating-legend-title {
-      font-size: 0.65rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: #94a3b8;
-      margin-bottom: 2px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 8px;
     }
 
-    .map-legend-item {
-      display: flex;
+    .map-simulation-active-badge {
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: rgba(245, 158, 11, 0.92);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #0f172a;
+      font-size: 0.74rem;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      display: inline-flex;
       align-items: center;
-      gap: 7px;
-      white-space: nowrap;
+      gap: 5px;
+      cursor: pointer;
+      animation: pulseSim 2s infinite ease-in-out;
     }
 
-    .map-legend-color {
+    @keyframes pulseSim {
+      0%, 100% { transform: scale(1); box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4); }
+      50% { transform: scale(1.04); box-shadow: 0 4px 20px rgba(245, 158, 11, 0.7); }
+    }
+
+    /* ── Modal Legend & Simulation Styling ── */
+    .modal-card-legend-sim {
+      width: 92%;
+      max-width: 440px;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.65);
+    }
+
+    .legend-items-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .legend-card-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .legend-color-dot {
       width: 12px;
-      height: 6px;
-      border-radius: 2px;
+      height: 12px;
+      border-radius: 3px;
       flex-shrink: 0;
+    }
+
+    .legend-text-col {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .legend-name {
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .legend-range {
+      font-size: 0.68rem;
+      color: #94a3b8;
+      font-family: monospace;
+    }
+
+    .simulation-pill-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .btn-sim-pill {
+      padding: 7px 4px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      font-size: 0.72rem;
+      font-weight: 700;
+      font-family: monospace;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s ease;
+    }
+
+    .btn-sim-pill:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+
+    .btn-sim-pill.active {
+      background: #f59e0b;
+      color: #0f172a;
+      border-color: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+      font-weight: 800;
     }
 
     .pengawas-map-tooltip {
@@ -1731,12 +1800,32 @@
     <section id="pane-peta" class="pengawas-tab-pane">
       <div class="pengawas-map-wrapper">
         <div id="pengawas-gis-map"></div>
-        <!-- Floating Degradation & Hygiene Status Legend -->
-        <div class="map-floating-legend" id="pengawas-map-legend"></div>
+        
+        <!-- Floating Top Left Legend Info FAB & Active Simulation Tag -->
+        <div class="map-floating-top-left">
+          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.toggleLegendModal(true)"
+            title="Info Legenda Status &amp; Simulasi Hari">
+            ℹ️
+          </button>
+          <div id="map-simulation-active-badge" class="map-simulation-active-badge" style="display: none;"
+            onclick="window.pengawasApp.toggleLegendModal(true)" title="Klik untuk mengubah simulasi hari">
+            ⏳ +0 Hari
+          </div>
+        </div>
+
+        <!-- Floating Controls Right (GPS, Zoom In, Zoom Out, Satelit, Pusatkan) -->
         <div class="map-floating-controls">
           <button type="button" class="btn-map-fab" onclick="window.pengawasApp.locateSupervisorGPS()"
             title="Deteksi Lokasi GPS Saya">
             📍
+          </button>
+          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.zoomIn()"
+            title="Perbesar Peta (Zoom In)">
+            ➕
+          </button>
+          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.zoomOut()"
+            title="Perkecil Peta (Zoom Out)">
+            ➖
           </button>
           <button type="button" class="btn-map-fab" onclick="window.pengawasApp.toggleBasemap()"
             title="Ganti Tampilan Satelit / Peta">
@@ -1747,6 +1836,7 @@
             🎯
           </button>
         </div>
+
         <!-- Floating Telemetry HUD Capsule -->
         <div class="map-floating-hud">
           <div style="display: flex; align-items: center; gap: 6px;">
@@ -1785,6 +1875,62 @@
       <span class="dock-label">Peta</span>
     </button>
   </nav>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: INFO LEGENDA & SIMULASI PROYEKSI KEBERSIHAN -->
+  <!-- ========================================================================= -->
+  <div id="modal-map-legend" class="modal-backdrop" style="display: none; z-index: 100050;" onclick="if(event.target === this) window.pengawasApp.toggleLegendModal(false)">
+    <div class="modal-card modal-card-legend-sim" onclick="event.stopPropagation()">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.2rem;">ℹ️</span>
+          <div>
+            <h3 style="font-size: 0.95rem; font-weight: 700; color: #fff; margin: 0;">Legenda &amp; Simulasi Waktu</h3>
+            <span style="font-size: 0.72rem; color: #94a3b8;">Status Kebersihan &amp; Proyeksi Masa Depan</span>
+          </div>
+        </div>
+        <button type="button" class="btn-pengawas-icon" onclick="window.pengawasApp.toggleLegendModal(false)" style="font-size: 1.1rem; color: #94a3b8; background: transparent; border: none; cursor: pointer;">✕</button>
+      </div>
+
+      <!-- Section 1: Dynamic Hygiene Status Legend -->
+      <div style="margin-bottom: 16px;">
+        <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #38bdf8; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+          <span>STATUS KEBERSIHAN RUAS</span>
+          <span style="font-size: 0.65rem; color: #94a3b8;">⚙️ Sync Pengaturan</span>
+        </div>
+        <div id="modal-legend-items-container" class="legend-items-grid">
+          <!-- Populated by renderMapLegend() -->
+        </div>
+      </div>
+
+      <!-- Section 2: Time Travel Simulation -->
+      <div>
+        <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #f59e0b; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+          <span>SIMULASI PROYEKSI HARI</span>
+          <span class="font-mono text-cyan" id="sim-current-offset-label" style="font-size: 0.72rem;">Hari Ini (0h)</span>
+        </div>
+        <p style="font-size: 0.72rem; color: #94a3b8; margin: 0 0 10px 0; line-height: 1.35;">
+          Pilih pergeseran hari untuk memproyeksikan laju pertumbuhan rumput &amp; penurunan status kebersihan ruas jalan secara spasial:
+        </p>
+        <div class="simulation-pill-grid">
+          <button type="button" class="btn-sim-pill active" data-offset="0" onclick="window.pengawasApp.setTimeTravelOffset(0)">0h (Hari Ini)</button>
+          <button type="button" class="btn-sim-pill" data-offset="5" onclick="window.pengawasApp.setTimeTravelOffset(5)">+5 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="10" onclick="window.pengawasApp.setTimeTravelOffset(10)">+10 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="15" onclick="window.pengawasApp.setTimeTravelOffset(15)">+15 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="20" onclick="window.pengawasApp.setTimeTravelOffset(20)">+20 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="25" onclick="window.pengawasApp.setTimeTravelOffset(25)">+25 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="30" onclick="window.pengawasApp.setTimeTravelOffset(30)">+30 Hari</button>
+        </div>
+      </div>
+
+      <!-- Close Button -->
+      <div style="margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end;">
+        <button type="button" class="btn-pengawas-action" style="padding: 6px 14px; font-size: 0.78rem; background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);" onclick="window.pengawasApp.toggleLegendModal(false)">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- ========================================================================= -->
   <!-- MODAL: LAPOR PENGERJAAN KERJA LAPANGAN (SUPER ADVANCE & GEODESIC TRACKING) -->
@@ -1996,6 +2142,7 @@
         this.currentBasemap = 'satellite';
         this.baseOsmLayer = null;
         this.baseSatelliteLayer = null;
+        this.timeTravelOffsetDays = 0;
 
         // Worklog & Geodesic Trajectory Builder State
         this.logPhotoBefore = null;
@@ -2828,21 +2975,22 @@
         return 'fresh';
       }
 
-      getIntervalsForSegment(seg) {
+      getIntervalsForSegment(seg, timeTravelOffset = (this.timeTravelOffsetDays || 0)) {
         const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
+        const effectiveNow = Date.now() + (timeTravelOffset * 86400000);
 
         // Baseline usia kondisi ruas: gunakan lastWorkDate sebagai acuan tunggal pengerjaan terakhir
-        let baselineDays = 20; // Default 20 hari lalu (Kritis) untuk data baru
+        let baselineDays = 20 + timeTravelOffset; // Default 20 hari lalu (Kritis) untuk data baru + simulasi
         const workDateStr = seg.lastWorkDate || seg.lastWork;
         if (workDateStr) {
           const parsedTime = new Date(workDateStr).getTime();
           if (!isNaN(parsedTime)) {
-            baselineDays = Math.max(0, Math.floor((Date.now() - parsedTime) / 86400000));
+            baselineDays = Math.max(0, Math.floor((effectiveNow - parsedTime) / 86400000));
           }
         } else if (seg.lastUpdate && seg.lastUpdate !== '-') {
           const parsedDate = new Date(seg.lastUpdate).getTime();
           if (!isNaN(parsedDate)) {
-            baselineDays = Math.max(0, Math.floor((Date.now() - parsedDate) / 86400000));
+            baselineDays = Math.max(0, Math.floor((effectiveNow - parsedDate) / 86400000));
           }
         }
 
@@ -2889,7 +3037,7 @@
           lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
 
           const logTime = new Date(log.timestamp || log.startTime || Date.now()).getTime();
-          const elapsed = isNaN(logTime) ? 1 : Math.max(0, Math.floor((Date.now() - logTime) / 86400000));
+          const elapsed = isNaN(logTime) ? (1 + timeTravelOffset) : Math.max(0, Math.floor((effectiveNow - logTime) / 86400000));
 
           const newIntervals = [];
           intervals.forEach(inv => {
@@ -3305,9 +3453,66 @@
         this.renderMapLegend();
       }
 
+      zoomIn() {
+        if (this.map) this.map.zoomIn();
+      }
+
+      zoomOut() {
+        if (this.map) this.map.zoomOut();
+      }
+
+      toggleLegendModal(show) {
+        const modal = document.getElementById('modal-map-legend');
+        if (!modal) return;
+        if (show === undefined) {
+          const isShown = modal.style.display !== 'none';
+          modal.style.display = isShown ? 'none' : 'flex';
+        } else {
+          modal.style.display = show ? 'flex' : 'none';
+        }
+        if (modal.style.display !== 'none') {
+          this.renderMapLegend();
+        }
+      }
+
+      setTimeTravelOffset(offsetDays) {
+        this.timeTravelOffsetDays = Number(offsetDays) || 0;
+
+        // Update active class on sim pill buttons
+        document.querySelectorAll('.btn-sim-pill').forEach(btn => {
+          const val = Number(btn.getAttribute('data-offset')) || 0;
+          if (val === this.timeTravelOffsetDays) {
+            btn.classList.add('active');
+          } else {
+            btn.classList.remove('active');
+          }
+        });
+
+        // Update floating badge on map top-left
+        const badgeEl = document.getElementById('map-simulation-active-badge');
+        if (badgeEl) {
+          if (this.timeTravelOffsetDays > 0) {
+            badgeEl.style.display = 'inline-flex';
+            badgeEl.innerHTML = `⏳ +${this.timeTravelOffsetDays} Hari`;
+          } else {
+            badgeEl.style.display = 'none';
+          }
+        }
+
+        // Re-render map polylines & update legend modal info
+        this.renderMapSegments();
+        this.renderMapLegend();
+
+        if (this.timeTravelOffsetDays > 0) {
+          this.showToast(`Simulasi: Proyeksi kondisi +${this.timeTravelOffsetDays} hari ke depan`, 'info');
+        } else {
+          this.showToast('Simulasi dinonaktifkan (Kondisi Hari Ini)', 'info');
+        }
+      }
+
       renderMapLegend() {
-        const legendEl = document.getElementById('pengawas-map-legend');
-        if (!legendEl) return;
+        const legendContainer = document.getElementById('modal-legend-items-container');
+        if (!legendContainer) return;
 
         const dc = this.systemSettings?.degradationCycles || {
           freshDays: 5,
@@ -3325,28 +3530,41 @@
         const growthDays = Number(dc.growthDays) || 9;
         const cycleDays = Number(dc.cycleDays) || 15;
 
-        legendEl.innerHTML = `
-          <div class="map-floating-legend-title">
-            <span>Status Kebersihan</span>
-            <span style="font-size: 0.6rem; color: #38bdf8;">⚙️ Sync</span>
+        legendContainer.innerHTML = `
+          <div class="legend-card-item">
+            <span class="legend-color-dot" style="background: ${colors.fresh || '#10b981'}; box-shadow: 0 0 6px ${colors.fresh || '#10b981'}88;"></span>
+            <div class="legend-text-col">
+              <span class="legend-name" style="color: ${colors.fresh || '#10b981'};">Bersih</span>
+              <span class="legend-range">0–${freshDays} Hari</span>
+            </div>
           </div>
-          <div class="map-legend-item">
-            <span class="map-legend-color" style="background: ${colors.fresh || '#10b981'};"></span>
-            <span>Bersih (0–${freshDays}h)</span>
+          <div class="legend-card-item">
+            <span class="legend-color-dot" style="background: ${colors.growth || colors.growing || '#eab308'}; box-shadow: 0 0 6px ${colors.growth || colors.growing || '#eab308'}88;"></span>
+            <div class="legend-text-col">
+              <span class="legend-name" style="color: ${colors.growth || colors.growing || '#eab308'};">Menurun</span>
+              <span class="legend-range">${freshDays + 1}–${growthDays} Hari</span>
+            </div>
           </div>
-          <div class="map-legend-item">
-            <span class="map-legend-color" style="background: ${colors.growth || colors.growing || '#eab308'};"></span>
-            <span>Menurun (${freshDays + 1}–${growthDays}h)</span>
+          <div class="legend-card-item">
+            <span class="legend-color-dot" style="background: ${colors.warning || '#f97316'}; box-shadow: 0 0 6px ${colors.warning || '#f97316'}88;"></span>
+            <div class="legend-text-col">
+              <span class="legend-name" style="color: ${colors.warning || '#f97316'};">Atensi</span>
+              <span class="legend-range">${growthDays + 1}–${cycleDays - 1} Hari</span>
+            </div>
           </div>
-          <div class="map-legend-item">
-            <span class="map-legend-color" style="background: ${colors.warning || '#f97316'};"></span>
-            <span>Atensi (${growthDays + 1}–${cycleDays - 1}h)</span>
-          </div>
-          <div class="map-legend-item">
-            <span class="map-legend-color" style="background: ${colors.overdue || '#ef4444'};"></span>
-            <span>Kritis (≥${cycleDays}h)</span>
+          <div class="legend-card-item">
+            <span class="legend-color-dot" style="background: ${colors.overdue || '#ef4444'}; box-shadow: 0 0 6px ${colors.overdue || '#ef4444'}88;"></span>
+            <div class="legend-text-col">
+              <span class="legend-name" style="color: ${colors.overdue || '#ef4444'};">Kritis</span>
+              <span class="legend-range">≥${cycleDays} Hari</span>
+            </div>
           </div>
         `;
+
+        const simLabel = document.getElementById('sim-current-offset-label');
+        if (simLabel) {
+          simLabel.innerText = this.timeTravelOffsetDays > 0 ? `+${this.timeTravelOffsetDays} Hari` : 'Hari Ini (0h)';
+        }
       }
 
       toggleBasemap() {
