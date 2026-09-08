@@ -38,6 +38,9 @@
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/enterprise.css?v=3.0">
 
+  <!-- Chart.js Engine for Field Analytics -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
   <style>
     /* ─── PUSH / MOBILE-FIRST OVERRIDES FOR PENGAWAS DASHBOARD ─── */
     :root {
@@ -215,30 +218,76 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* ── Hero Profile Banner ── */
+    /* ── Hero Profile Banner (Premium Enterprise Layout) ── */
     .pengawas-profile-hero {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(6, 182, 212, 0.08));
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 18px;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.88), rgba(2, 6, 23, 0.96));
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .pengawas-profile-hero::before {
+      content: '';
+      position: absolute;
+      top: -30px;
+      right: -30px;
+      width: 130px;
+      height: 130px;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.15), transparent 70%);
+      pointer-events: none;
+    }
+
+    .pengawas-hero-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pengawas-hero-identity {
       display: flex;
       align-items: center;
       gap: 14px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .pengawas-hero-avatar-wrap {
+      position: relative;
+      flex-shrink: 0;
     }
 
     .pengawas-hero-avatar {
-      width: 52px;
-      height: 52px;
-      border-radius: 12px;
-      background: rgba(16, 185, 129, 0.2);
-      border: 1px solid #10b981;
+      width: 50px;
+      height: 50px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.15));
+      border: 1.5px solid rgba(16, 185, 129, 0.4);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.7rem;
-      flex-shrink: 0;
+      font-size: 1.65rem;
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.2);
+    }
+
+    .pengawas-hero-online-dot {
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 12px;
+      height: 12px;
+      background: #10b981;
+      border: 2px solid #0f172a;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #10b981;
     }
 
     .pengawas-hero-info {
@@ -246,23 +295,135 @@
       min-width: 0;
     }
 
+    .pengawas-hero-tag-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+    }
+
+    .pengawas-role-pill {
+      font-size: 0.64rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 1px 7px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
     .pengawas-hero-title {
-      font-size: 1.05rem;
+      font-size: 1.12rem;
       font-weight: 800;
-      color: #fff;
-      margin: 0 0 4px 0;
+      color: #f8fafc;
+      margin: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      letter-spacing: -0.01em;
     }
 
-    .pengawas-hero-sub {
-      font-size: 0.74rem;
-      color: #94a3b8;
+    .pengawas-hero-meta-bar {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .pengawas-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: #cbd5e1;
+    }
+
+    .pengawas-meta-pill strong {
+      color: #f8fafc;
+      font-weight: 600;
+    }
+
+    /* ── Pengawas BI / Analytics Charts Grid ── */
+    .pengawas-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    @media (max-width: 640px) {
+      .pengawas-charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .pengawas-chart-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.8), rgba(2, 6, 23, 0.9));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .pengawas-chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .pengawas-chart-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+    }
+
+    .pengawas-chart-badge {
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 6px;
+      padding: 2px 6px;
+    }
+
+    .pengawas-chart-canvas-wrap {
+      position: relative;
+      height: 180px;
+      width: 100%;
+      margin: 4px 0 10px 0;
+    }
+
+    .pengawas-chart-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.70rem;
+      color: #94a3b8;
     }
 
     /* ── Scorecard KPI Grid (Fluid Responsive) ── */
@@ -775,31 +936,62 @@
   <!-- MAIN VIEW CONTAINER (100% Fullscreen, Zero Header) -->
   <main class="pengawas-content-wrapper">
 
-    <!-- HERO PROFILE CARD (WITH QUICK ACTIONS) -->
-    <div class="pengawas-profile-hero">
-      <div class="pengawas-hero-avatar" id="hero-avatar">👷</div>
-      <div class="pengawas-hero-info">
-        <h2 class="pengawas-hero-title" id="hero-name">Bpk. Dominggus Tahitu</h2>
-        <div class="pengawas-hero-sub">
-          <span style="color: #38bdf8; font-weight: 700;">Wilayah Binaan: Kota Ambon</span>
-          <span>•</span>
-          <span id="hero-team-count">2 Regu Lapangan</span>
-        </div>
-      </div>
-      <div class="pengawas-hero-actions">
-        <button type="button" class="btn-hero-action" onclick="window.pengawasApp.refreshData()" title="Segarkan Data Operasional">
-          🔄
-        </button>
-        <button type="button" class="btn-hero-action btn-logout" onclick="window.pengawasApp.showLogoutConfirm()" title="Keluar Sesi">
-          🚪 <span>Keluar</span>
-        </button>
-      </div>
-    </div>
-
     <!-- ========================================================================= -->
-    <!-- TAB 1: KINERJA PENGAWAS (SCORECARD & TELEMETRI) -->
+    <!-- TAB 1: HOME / DASHBOARD KINERJA PENGAWAS (SCORECARD & TELEMETRI) -->
     <!-- ========================================================================= -->
     <section id="pane-kinerja" class="pengawas-tab-pane active">
+
+      <!-- HERO PROFILE CARD (ENTERPRISE GRADE & HANYA MUNCUL DI DASHBOARD/HOME) -->
+      <div class="pengawas-profile-hero">
+        <!-- Top Row: Identity & Quick Action Controls -->
+        <div class="pengawas-hero-top-row">
+          <div class="pengawas-hero-identity">
+            <div class="pengawas-hero-avatar-wrap">
+              <div class="pengawas-hero-avatar" id="hero-avatar">👷</div>
+              <div class="pengawas-hero-online-dot" title="Sistem Aktif &amp; Terhubung"></div>
+            </div>
+            <div class="pengawas-hero-info">
+              <div class="pengawas-hero-tag-row">
+                <span class="pengawas-role-pill">Pengawas Lapangan</span>
+                <span class="badge badge-cyan font-mono" id="hero-user-id" style="font-size: 0.65rem; padding: 1px 6px;">USR-003</span>
+              </div>
+              <h2 class="pengawas-hero-title" id="hero-name">Bpk. Dominggus Tahitu</h2>
+              <div class="pengawas-hero-email" id="hero-email" style="font-size: 0.72rem; color: #94a3b8; font-family: 'JetBrains Mono', monospace; margin-top: 1px;">dominggus.pengawas@berem.ambon.go.id</div>
+            </div>
+          </div>
+
+          <div class="pengawas-hero-actions">
+            <button type="button" class="btn-hero-action" onclick="window.pengawasApp.refreshData()" title="Segarkan Data Operasional">
+              🔄
+            </button>
+            <button type="button" class="btn-hero-action btn-logout" onclick="window.pengawasApp.showLogoutConfirm()" title="Keluar Sesi">
+              🚪 <span>Keluar</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Meta & Operational Telemetry Barometer -->
+        <div class="pengawas-hero-meta-bar">
+          <div class="pengawas-meta-pill">
+            <span>📍</span>
+            <span>Wilayah: <strong id="hero-wilayah-label" style="color: #38bdf8;">Kota Ambon</strong></span>
+          </div>
+          <div class="pengawas-meta-pill">
+            <span>👥</span>
+            <span id="hero-team-count">2 Regu Lapangan</span>
+          </div>
+          <div class="pengawas-meta-pill">
+            <span>🛣️</span>
+            <span>Ruas Terpantau: <strong id="hero-ruas-count" class="font-mono text-green">0 Ruas</strong></span>
+          </div>
+          <div class="pengawas-meta-pill" style="margin-left: auto;">
+            <span>⚡</span>
+            <span>Koneksi: <strong class="text-green font-mono">Real-Time</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Scorecard Grid -->
       <div class="pengawas-kpi-grid">
         <div class="pengawas-kpi-card" style="--card-accent: #10b981;">
           <div class="pengawas-kpi-header">
@@ -846,6 +1038,92 @@
         </div>
       </div>
 
+      <!-- ===================================================================== -->
+      <!-- ANALYTICS & VISUALIZATION DIAGRAMS (CHARTS SUITE) -->
+      <!-- ===================================================================== -->
+      <div style="margin-bottom: 22px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+          <h3 style="font-size: 0.92rem; font-weight: 700; color: #f8fafc; margin: 0; display: flex; align-items: center; gap: 6px;">
+            📈 <span>Visualisasi Kinerja &amp; Telemetri Lapangan</span>
+          </h3>
+          <span class="badge badge-purple font-mono" style="font-size: 0.65rem;">Live Analytics</span>
+        </div>
+
+        <div class="pengawas-charts-grid">
+          <!-- Chart 1: Completion vs Target Progress -->
+          <div class="pengawas-chart-card">
+            <div class="pengawas-chart-header">
+              <h4 class="pengawas-chart-title">
+                <span>🎯</span> <span>Capaian Preservasi Bahu Jalan</span>
+              </h4>
+              <span class="pengawas-chart-badge font-mono" id="chart-progress-pct-badge">0%</span>
+            </div>
+            <div class="pengawas-chart-canvas-wrap">
+              <canvas id="chart-pengawas-progress"></canvas>
+            </div>
+            <div class="pengawas-chart-footer">
+              <div><span>Selesai:</span> <strong id="chart-metric-completed" class="text-green font-mono">0.0 km</strong></div>
+              <div><span>Progres:</span> <strong id="chart-metric-inprogress" class="text-cyan font-mono">0.0 km</strong></div>
+              <div><span>Sisa:</span> <strong id="chart-metric-remaining" class="text-amber font-mono">0.0 km</strong></div>
+            </div>
+          </div>
+
+          <!-- Chart 2: Road Health & Preservation Status -->
+          <div class="pengawas-chart-card">
+            <div class="pengawas-chart-header">
+              <h4 class="pengawas-chart-title">
+                <span>🛣️</span> <span>Kondisi Fisik Ruas Binaan</span>
+              </h4>
+              <span class="pengawas-chart-badge font-mono" id="chart-health-total-badge">0 Ruas</span>
+            </div>
+            <div class="pengawas-chart-canvas-wrap">
+              <canvas id="chart-pengawas-health"></canvas>
+            </div>
+            <div class="pengawas-chart-footer">
+              <div><span style="color: #10b981;">●</span> Bersih: <strong id="chart-health-fresh" class="font-mono">0</strong></div>
+              <div><span style="color: #eab308;">●</span> Menurun: <strong id="chart-health-growth" class="font-mono">0</strong></div>
+              <div><span style="color: #f97316;">●</span> Atensi: <strong id="chart-health-warning" class="font-mono">0</strong></div>
+              <div><span style="color: #ef4444;">●</span> Kritis: <strong id="chart-health-overdue" class="font-mono">0</strong></div>
+            </div>
+          </div>
+
+          <!-- Chart 3: SPK Workload & Status Distribution -->
+          <div class="pengawas-chart-card">
+            <div class="pengawas-chart-header">
+              <h4 class="pengawas-chart-title">
+                <span>📋</span> <span>Distribusi Beban Kerja SPK</span>
+              </h4>
+              <span class="pengawas-chart-badge font-mono" id="chart-tasks-total-badge">0 SPK</span>
+            </div>
+            <div class="pengawas-chart-canvas-wrap">
+              <canvas id="chart-pengawas-tasks"></canvas>
+            </div>
+            <div class="pengawas-chart-footer">
+              <div><span>⚡ Berjalan:</span> <strong id="chart-task-inprogress" class="text-cyan font-mono">0</strong></div>
+              <div><span>⏳ Menunggu QA:</span> <strong id="chart-task-waiting" class="text-amber font-mono">0</strong></div>
+              <div><span>✅ Tuntas:</span> <strong id="chart-task-done" class="text-green font-mono">0</strong></div>
+            </div>
+          </div>
+
+          <!-- Chart 4: Team Productivity / Mileage by Crew -->
+          <div class="pengawas-chart-card">
+            <div class="pengawas-chart-header">
+              <h4 class="pengawas-chart-title">
+                <span>👥</span> <span>Produktivitas Regu Lapangan</span>
+              </h4>
+              <span class="pengawas-chart-badge font-mono">Akumulasi Km</span>
+            </div>
+            <div class="pengawas-chart-canvas-wrap">
+              <canvas id="chart-pengawas-crew"></canvas>
+            </div>
+            <div class="pengawas-chart-footer">
+              <div><span>Regu Teratas:</span> <strong id="chart-top-crew" class="text-green font-mono">-</strong></div>
+              <div><span>Total Regu:</span> <strong id="chart-total-crew-count" class="text-cyan font-mono">0</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Regu Binaan Pengawas Section -->
       <div style="margin-bottom: 20px;">
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
@@ -857,13 +1135,6 @@
         <div class="pengawas-card-list" id="pengawas-teams-container">
           <!-- Populated by JS -->
         </div>
-      </div>
-
-      <!-- Quick Action Floating Shortcut -->
-      <div style="text-align: center; margin-top: 10px;">
-        <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; padding: 13px; font-size: 0.88rem;" onclick="window.pengawasApp.openWorkLogModal()">
-          📸 Ambil Foto &amp; Lapor Pengerjaan Lapangan
-        </button>
       </div>
     </section>
 
@@ -942,21 +1213,21 @@
   <!-- MOBILE BOTTOM DOCK (STICKY BAR) -->
   <nav class="mobile-bottom-dock">
     <button type="button" class="dock-tab-btn active" data-tab="kinerja" onclick="window.pengawasApp.switchTab('kinerja')">
-      <span class="dock-icon">📊</span>
-      <span class="dock-label">Kinerja</span>
+      <span class="dock-icon">🏠</span>
+      <span class="dock-label">Home</span>
     </button>
     <button type="button" class="dock-tab-btn" data-tab="jalur" onclick="window.pengawasApp.switchTab('jalur')">
       <span class="dock-icon">🛣️</span>
-      <span class="dock-label">Jalur Saya</span>
+      <span class="dock-label">Jalur</span>
     </button>
     <button type="button" class="dock-tab-btn" data-tab="tugas" onclick="window.pengawasApp.switchTab('tugas')" style="position: relative;">
       <span class="dock-icon">📋</span>
-      <span class="dock-label">Tugas SPK</span>
+      <span class="dock-label">Tugas</span>
       <span class="dock-badge" id="dock-tasks-count" style="display: none;">0</span>
     </button>
     <button type="button" class="dock-tab-btn" data-tab="peta" onclick="window.pengawasApp.switchTab('peta')">
       <span class="dock-icon">🗺️</span>
-      <span class="dock-label">Peta GIS</span>
+      <span class="dock-label">Peta</span>
     </button>
   </nav>
 
@@ -1144,6 +1415,14 @@
         this.modalSegmentGuideline = null;
         this.calculatedDistanceMeters = 0;
         this.activeSelectedTarget = null;
+
+        // Visual Analytics Charts State
+        this.charts = {
+          progress: null,
+          health: null,
+          tasks: null,
+          crew: null
+        };
       }
 
       async init() {
@@ -1163,11 +1442,15 @@
         }
         this.currentUser = user;
 
-        // Update UI headers
+        // Update UI headers & Enterprise Hero Card
         const nameEl = document.getElementById('header-user-name');
         if (nameEl) nameEl.textContent = user.name.split(' ')[0] || 'Pengawas';
         const heroName = document.getElementById('hero-name');
         if (heroName) heroName.textContent = user.name;
+        const heroEmail = document.getElementById('hero-email');
+        if (heroEmail) heroEmail.textContent = user.email || 'dominggus.pengawas@berem.ambon.go.id';
+        const heroUserId = document.getElementById('hero-user-id');
+        if (heroUserId) heroUserId.textContent = user.id || 'USR-003';
 
         // 2. Fetch fresh data
         await this.refreshData();
@@ -1281,10 +1564,16 @@
               this.fitAssignedBounds();
             }
           }, 150);
+        } else if (tabId === 'kinerja') {
+          setTimeout(() => {
+            if (this.charts) {
+              Object.values(this.charts).forEach(c => { if (c) c.resize(); });
+            }
+          }, 100);
         }
       }
 
-      // ─── KINERJA SCORECARD ───
+      // ─── KINERJA SCORECARD & CHARTS ───
       renderKinerja() {
         const segments = this.getAssignedSegments();
         const tasks = this.getAssignedTasks();
@@ -1310,6 +1599,9 @@
         document.getElementById('kpi-total-km').textContent = `${totalKm} km`;
         document.getElementById('kpi-active-tasks').textContent = `${activeTasks.length} SPK`;
         document.getElementById('kpi-urgent-tasks').textContent = `${urgentTasks.length} Kritis`;
+
+        const heroRuas = document.getElementById('hero-ruas-count');
+        if (heroRuas) heroRuas.textContent = `${segments.length} Ruas (${totalKm} km)`;
 
         const badgeDock = document.getElementById('dock-tasks-count');
         if (badgeDock) {
@@ -1347,6 +1639,254 @@
               </div>
             `).join('');
           }
+        }
+
+        // Render Visual Charts
+        this.renderCharts();
+      }
+
+      // ─── VISUAL DATA ANALYTICS & CHARTS SUITE ───
+      renderCharts() {
+        if (typeof Chart === 'undefined') return;
+
+        const segments = this.getAssignedSegments();
+        const tasks = this.getAssignedTasks();
+        const myTeams = this.getMyTeams();
+        const displayTeams = myTeams.length > 0 ? myTeams : this.activeTeams;
+        const logs = this.activeLogs || [];
+
+        // 1. Chart Progress (Preservation Completion)
+        const totalMeter = segments.reduce((sum, s) => sum + (Number(s.lengthMeter) || 0), 0);
+        const totalKm = (totalMeter / 1000);
+        const completedLogs = logs.filter(l => l.status === 'approved');
+        const completedMeter = completedLogs.reduce((sum, l) => sum + (Number(l.distanceMeters) || 0), 0);
+        const completedKm = parseFloat((completedMeter / 1000).toFixed(2));
+
+        const inProgressTasks = tasks.filter(t => t.status === 'in_progress');
+        const inProgressMeter = inProgressTasks.reduce((sum, t) => sum + (Number(t.targetLengthMeter) || 500), 0);
+        const inProgressKm = parseFloat((inProgressMeter / 1000).toFixed(2));
+        const remainingKm = parseFloat(Math.max(0, totalKm - completedKm - inProgressKm).toFixed(2));
+        const completedPct = totalMeter > 0 ? Math.min(100, Math.round((completedMeter / totalMeter) * 100)) : 0;
+
+        const pctBadge = document.getElementById('chart-progress-pct-badge');
+        if (pctBadge) pctBadge.textContent = `${completedPct}% Selesai`;
+        const mComp = document.getElementById('chart-metric-completed');
+        if (mComp) mComp.textContent = `${completedKm} km`;
+        const mInProg = document.getElementById('chart-metric-inprogress');
+        if (mInProg) mInProg.textContent = `${inProgressKm} km`;
+        const mRem = document.getElementById('chart-metric-remaining');
+        if (mRem) mRem.textContent = `${remainingKm} km`;
+
+        const ctxProg = document.getElementById('chart-pengawas-progress');
+        if (ctxProg) {
+          if (this.charts.progress) this.charts.progress.destroy();
+          this.charts.progress = new Chart(ctxProg, {
+            type: 'doughnut',
+            data: {
+              labels: ['Selesai Disetujui', 'Dalam Pengerjaan', 'Belum Dikerjakan'],
+              datasets: [{
+                data: [completedKm || (totalKm === 0 ? 1 : 0), inProgressKm, remainingKm || (totalKm === 0 ? 0 : 0.01)],
+                backgroundColor: ['#10b981', '#38bdf8', 'rgba(51, 65, 85, 0.6)'],
+                borderColor: ['#059669', '#0284c7', '#1e293b'],
+                borderWidth: 1.5,
+                hoverOffset: 4
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '72%',
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                  titleColor: '#f8fafc',
+                  bodyColor: '#cbd5e1',
+                  borderColor: 'rgba(255, 255, 255, 0.1)',
+                  borderWidth: 1,
+                  padding: 10,
+                  callbacks: {
+                    label: (item) => ` ${item.label}: ${item.raw} km`
+                  }
+                }
+              }
+            }
+          });
+        }
+
+        // 2. Chart Health (Status Ruas Binaan)
+        const freshCount = segments.filter(s => !s.status || s.status === 'fresh').length;
+        const growthCount = segments.filter(s => s.status === 'growth').length;
+        const warningCount = segments.filter(s => s.status === 'warning').length;
+        const overdueCount = segments.filter(s => s.status === 'overdue').length;
+
+        const hTotalBadge = document.getElementById('chart-health-total-badge');
+        if (hTotalBadge) hTotalBadge.textContent = `${segments.length} Ruas`;
+        const hFresh = document.getElementById('chart-health-fresh');
+        if (hFresh) hFresh.textContent = freshCount;
+        const hGrowth = document.getElementById('chart-health-growth');
+        if (hGrowth) hGrowth.textContent = growthCount;
+        const hWarning = document.getElementById('chart-health-warning');
+        if (hWarning) hWarning.textContent = warningCount;
+        const hOverdue = document.getElementById('chart-health-overdue');
+        if (hOverdue) hOverdue.textContent = overdueCount;
+
+        const ctxHealth = document.getElementById('chart-pengawas-health');
+        if (ctxHealth) {
+          if (this.charts.health) this.charts.health.destroy();
+          this.charts.health = new Chart(ctxHealth, {
+            type: 'doughnut',
+            data: {
+              labels: ['Terawat / Bersih', 'Pertumbuhan Ringan', 'Perlu Atensi', 'Kritis / Terlewat'],
+              datasets: [{
+                data: [freshCount, growthCount, warningCount, overdueCount],
+                backgroundColor: ['#10b981', '#eab308', '#f97316', '#ef4444'],
+                borderColor: ['#059669', '#ca8a04', '#c2410c', '#b91c1c'],
+                borderWidth: 1.5,
+                hoverOffset: 4
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '65%',
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                  padding: 10,
+                  callbacks: {
+                    label: (item) => ` ${item.label}: ${item.raw} Ruas`
+                  }
+                }
+              }
+            }
+          });
+        }
+
+        // 3. Chart Tasks (Distribusi Beban Kerja SPK)
+        const tInProg = tasks.filter(t => t.status === 'in_progress').length;
+        const tSched = tasks.filter(t => t.status === 'scheduled').length;
+        const tWait = tasks.filter(t => t.status === 'waiting_approval').length;
+        const tDone = tasks.filter(t => t.status === 'completed' || t.status === 'approved').length;
+
+        const tTotalBadge = document.getElementById('chart-tasks-total-badge');
+        if (tTotalBadge) tTotalBadge.textContent = `${tasks.length} SPK`;
+        const elTInProg = document.getElementById('chart-task-inprogress');
+        if (elTInProg) elTInProg.textContent = tInProg;
+        const elTWait = document.getElementById('chart-task-waiting');
+        if (elTWait) elTWait.textContent = tWait;
+        const elTDone = document.getElementById('chart-task-done');
+        if (elTDone) elTDone.textContent = tDone;
+
+        const ctxTasks = document.getElementById('chart-pengawas-tasks');
+        if (ctxTasks) {
+          if (this.charts.tasks) this.charts.tasks.destroy();
+          this.charts.tasks = new Chart(ctxTasks, {
+            type: 'bar',
+            data: {
+              labels: ['Berjalan', 'Terjadwal', 'Menunggu QA', 'Tuntas'],
+              datasets: [{
+                label: 'Jumlah SPK',
+                data: [tInProg, tSched, tWait, tDone],
+                backgroundColor: [
+                  'rgba(56, 189, 248, 0.75)',
+                  'rgba(129, 140, 248, 0.75)',
+                  'rgba(245, 158, 11, 0.75)',
+                  'rgba(16, 185, 129, 0.75)'
+                ],
+                borderColor: ['#38bdf8', '#818cf8', '#f59e0b', '#10b981'],
+                borderWidth: 1.5,
+                borderRadius: 6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              indexAxis: 'y',
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                  padding: 10
+                }
+              },
+              scales: {
+                x: {
+                  ticks: { color: '#94a3b8', stepSize: 1, font: { size: 10 } },
+                  grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                },
+                y: {
+                  ticks: { color: '#cbd5e1', font: { size: 11, weight: '600' } },
+                  grid: { display: false }
+                }
+              }
+            }
+          });
+        }
+
+        // 4. Chart Crew (Produktivitas Tiap Regu)
+        const teamLabels = displayTeams.map(t => t.name.replace(/^Regu\s+/i, ''));
+        const teamKmData = displayTeams.map(team => {
+          const teamLogs = logs.filter(l => l.teamId === team.id || (l.teamName && l.teamName.toLowerCase() === team.name.toLowerCase()));
+          const totalM = teamLogs.filter(l => l.status === 'approved').reduce((sum, l) => sum + (Number(l.distanceMeters) || 0), 0);
+          return parseFloat((totalM / 1000).toFixed(2));
+        });
+
+        let maxKm = -1;
+        let topTeamName = '-';
+        displayTeams.forEach((t, idx) => {
+          if (teamKmData[idx] > maxKm) {
+            maxKm = teamKmData[idx];
+            topTeamName = t.name;
+          }
+        });
+        const topCrewEl = document.getElementById('chart-top-crew');
+        if (topCrewEl) topCrewEl.textContent = maxKm > 0 ? `${topTeamName} (${maxKm} km)` : (displayTeams[0]?.name || '-');
+        const totalCrewEl = document.getElementById('chart-total-crew-count');
+        if (totalCrewEl) totalCrewEl.textContent = `${displayTeams.length} Regu`;
+
+        const ctxCrew = document.getElementById('chart-pengawas-crew');
+        if (ctxCrew) {
+          if (this.charts.crew) this.charts.crew.destroy();
+          this.charts.crew = new Chart(ctxCrew, {
+            type: 'bar',
+            data: {
+              labels: teamLabels.length > 0 ? teamLabels : ['Regu Lapangan'],
+              datasets: [{
+                label: 'Realisasi (km)',
+                data: teamKmData.length > 0 ? teamKmData : [0],
+                backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                borderColor: '#10b981',
+                borderWidth: 1.5,
+                borderRadius: 6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                  padding: 10,
+                  callbacks: {
+                    label: (item) => ` Realisasi: ${item.raw} km`
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  ticks: { color: '#cbd5e1', font: { size: 10, weight: '600' } },
+                  grid: { display: false }
+                },
+                y: {
+                  ticks: { color: '#94a3b8', font: { size: 10 } },
+                  grid: { color: 'rgba(255, 255, 255, 0.05)' }
+                }
+              }
+            }
+          });
         }
       }
 
