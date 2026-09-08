@@ -290,6 +290,14 @@ export class BeremMap {
     }
   }
 
+  // Inject unified workLogs (from api.getWorkLogs) for unified SLD calculation
+  setWorkLogs(workLogs) {
+    // Only store approved/completed logs — the only ones that should reset SLD
+    this.currentWorkLogs = (workLogs || []).filter(l =>
+      l.status === 'approved' || l.status === 'completed'
+    );
+  }
+
   // Calculate Degradation Color Based on Days Elapsed & Active Segment Cycle or Global Settings Thresholds
   calculateDegradationColor(daysElapsed, cycleConfig = null) {
     const d = Math.max(0, daysElapsed);
@@ -418,10 +426,9 @@ export class BeremMap {
   }
 
   // 1D Interval Partitioning: Slices the road into contiguous intervals with timestamps & degradation colors
-  partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays = 0) {
+  // workLogs: flat approved workLogs array injected from app state — unified source of truth
+  partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays = 0, workLogs = null) {
     const totalLen = Math.max(1, segment.lengthMeter || 100);
-    const segTask = (tasks || []).find(t => t.segmentId === segment.id);
-    const logs = segTask ? (segTask.logs || []) : [];
     const cycleConfig = segment.cycleConfig || null;
 
     // Reference time: waktu sistem saat ini + time travel offset
@@ -441,6 +448,25 @@ export class BeremMap {
       baseDaysElapsed += timeTravelOffsetDays;
     }
 
+    // ── UNIFIED LOG SOURCE ─────────────────────────────────────────────────
+    // Priority 1: flat workLogs array (injected from api.getWorkLogs) — most complete
+    // Priority 2: task.logs[] embedded in task object (legacy / empty in most deployments)
+    // ONLY 'approved' or 'completed' logs reset the SLD degradation slice.
+    let logs = [];
+    if (workLogs && workLogs.length > 0) {
+      logs = workLogs.filter(l => {
+        const matchSegment = l.segmentId === segment.id;
+        const matchTask = l.taskId && (tasks || []).some(t => t.id === l.taskId && t.segmentId === segment.id);
+        const isValid = l.status === 'approved' || l.status === 'completed';
+        return (matchSegment || matchTask) && isValid;
+      });
+    } else {
+      // Fallback: embedded task.logs (always empty in current architecture, kept for safety)
+      const segTask = (tasks || []).find(t => t.segmentId === segment.id);
+      const embedded = segTask ? (segTask.logs || []) : [];
+      logs = embedded.filter(l => !l.status || l.status === 'approved' || l.status === 'completed');
+    }
+
     if (logs.length === 0) {
       const colorInfo = this.calculateDegradationColor(baseDaysElapsed, cycleConfig);
       return [{
@@ -457,7 +483,12 @@ export class BeremMap {
       }];
     }
 
-    const sortedLogs = [...logs].sort((a, b) => new Date(a.timestamp || a.verifiedAt || 0) - new Date(b.timestamp || b.verifiedAt || 0));
+    // Sort chronologically (oldest first) — newer logs overwrite older slice state.
+    // Use verifiedAt (QA approval time) as canonical reference for degradation reset.
+    const sortedLogs = [...logs].sort((a, b) =>
+      new Date(a.verifiedAt || a.timestamp || a.startTime || 0) -
+      new Date(b.verifiedAt || b.timestamp || b.startTime || 0)
+    );
 
     let intervals = [{
       startM: 0,
@@ -478,6 +509,7 @@ export class BeremMap {
       lStart = Math.max(0, Math.min(lStart, totalLen));
       lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
 
+      // Canonical timestamp: verifiedAt (QA approval) > timestamp (submit) > startTime > now
       const logTime = new Date(log.verifiedAt || log.timestamp || log.startTime || log.endTime || now).getTime();
       const elapsed = Math.max(0, Math.floor((now - logTime) / 86400000));
 
@@ -519,10 +551,11 @@ export class BeremMap {
         label: colorInfo.label,
         statusKey: colorInfo.statusKey,
         log: inv.log,
-        teamName: inv.log?.teamName || segTask?.teamName || segment.assignedTo || '-'
+        teamName: inv.log?.teamName || segment.assignedTo || '-'
       };
     });
   }
+
 
   // Main GIS Rendering: Multi-Segment Temporal Degradation Lines + Leadership Hotspots (Clean solid lines, zero borders)
   renderSegments(segments, tasks) {
@@ -555,7 +588,7 @@ export class BeremMap {
       });
 
       // 1. Partition segment into intervals based on supervisor logs & temporal degradation
-      const intervals = this.partitionRoadIntoIntervals(seg, this.currentTasks, this.timeTravelOffsetDays);
+      const intervals = this.partitionRoadIntoIntervals(seg, this.currentTasks, this.timeTravelOffsetDays, this.currentWorkLogs);
       const subPolylines = [];
 
       intervals.forEach((inv) => {

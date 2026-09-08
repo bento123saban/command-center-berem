@@ -3620,8 +3620,12 @@
           }
         }
 
-        // Kumpulkan riwayat pengerjaan terkait ruas ini
+        // Kumpulkan riwayat pengerjaan YANG SUDAH DISETUJUI (approved/completed) saja.
+        // Log pending/rejected TIDAK mengubah baseline SLD — hanya QA/QC approval yang sah.
         const segLogs = (this.activeLogs || []).filter(l => {
+          if (!l) return false;
+          const isApproved = l.status === 'approved' || l.status === 'completed';
+          if (!isApproved) return false;
           if (l.segmentId === seg.id) return true;
           if (l.taskId && (this.activeTasks || []).some(t => t.id === l.taskId && t.segmentId === seg.id)) return true;
           return false;
@@ -3640,9 +3644,11 @@
           }];
         }
 
+        // Urutkan chronological (terlama dulu) — log terbaru menimpa slice lama
+        // Gunakan verifiedAt (waktu approval QA) sebagai acuan waktu reset degradasi
         const sortedLogs = [...segLogs].sort((a, b) => {
-          const tA = new Date(a.timestamp || a.startTime || 0).getTime();
-          const tB = new Date(b.timestamp || b.startTime || 0).getTime();
+          const tA = new Date(a.verifiedAt || a.timestamp || a.startTime || 0).getTime();
+          const tB = new Date(b.verifiedAt || b.timestamp || b.startTime || 0).getTime();
           return tA - tB;
         });
 
@@ -3662,7 +3668,8 @@
           lStart = Math.max(0, Math.min(lStart, totalLen));
           lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
 
-          const logTime = new Date(log.timestamp || log.startTime || Date.now()).getTime();
+          // Canonical timestamp: verifiedAt (QA approval) > timestamp (submit) > startTime > now
+          const logTime = new Date(log.verifiedAt || log.timestamp || log.startTime || log.endTime || Date.now()).getTime();
           const elapsed = isNaN(logTime) ? (1 + timeTravelOffset) : Math.max(0, Math.floor((effectiveNow - logTime) / 86400000));
 
           const newIntervals = [];
@@ -3702,6 +3709,7 @@
           };
         });
       }
+
 
       renderCardSLD(seg) {
         const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);

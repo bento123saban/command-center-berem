@@ -652,8 +652,20 @@ export class BeremUI {
       // Slices calculation via map engine partition or fallback
       let intervals = [];
       if (mapInstance && mapInstance.partitionRoadIntoIntervals) {
-        intervals = mapInstance.partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays);
+        intervals = mapInstance.partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays, mapInstance.currentWorkLogs);
       } else {
+        // Fallback: tanpa map engine — hitung dari lastWorkDate dan gunakan systemSettings sebagai acuan
+        const dc = (this.systemSettings && this.systemSettings.degradationCycles) || {};
+        const cycleDays    = dc.cycleDays    || 15;
+        const warningDays  = dc.warningDays  || 14;
+        const growthDays   = dc.growthDays   || 9;
+        // freshDays tidak perlu cek — jika < growthDays maka fresh
+        const sc = (this.systemSettings && this.systemSettings.colors) || {};
+        const colOverdue  = sc.overdue  || '#ef4444';
+        const colWarning  = sc.warning  || '#f97316';
+        const colGrowth   = sc.growth   || '#eab308';
+        const colFresh    = sc.fresh    || '#10b981';
+
         const workDate = segment.lastWorkDate || segment.lastWork;
         let daysElapsed = 20;
         if (workDate) {
@@ -661,9 +673,14 @@ export class BeremUI {
           if (!isNaN(pt)) daysElapsed = Math.max(0, Math.floor((Date.now() - pt) / 86400000));
         }
         daysElapsed += timeTravelOffsetDays;
-        const isOverdue = daysElapsed >= 15;
-        const isWarning = daysElapsed >= 10;
-        const isGrowing = daysElapsed >= 6;
+        const isOverdue  = daysElapsed >= cycleDays;
+        const isWarning  = daysElapsed >= warningDays;
+        const isGrowing  = daysElapsed >= growthDays;
+        const statusKey  = isOverdue ? 'overdue' : (isWarning ? 'warning' : (isGrowing ? 'growth' : 'fresh'));
+        const color      = isOverdue ? colOverdue : (isWarning ? colWarning : (isGrowing ? colGrowth : colFresh));
+        const label      = isOverdue
+          ? `Kritis (≥${cycleDays} Hari)`
+          : (isWarning ? `Atensi (${daysElapsed} Hari)` : (isGrowing ? `Menurun (${daysElapsed} Hari)` : `Bersih (${daysElapsed} Hari)`));
         intervals = [{
           startM: 0,
           endM: segment.lengthMeter || 100,
@@ -671,9 +688,9 @@ export class BeremUI {
           staEnd: segment.staEnd,
           lengthM: segment.lengthMeter || 100,
           daysElapsed: daysElapsed,
-          color: isOverdue ? '#ef4444' : (isWarning ? '#f97316' : (isGrowing ? '#eab308' : '#10b981')),
-          label: isOverdue ? `Kritis (≥15 Hari)` : (isWarning ? `Atensi (${daysElapsed} Hari)` : (isGrowing ? `Menurun (${daysElapsed} Hari)` : `Bersih (${daysElapsed} Hari)`)),
-          statusKey: isOverdue ? 'overdue' : (isWarning ? 'warning' : (isGrowing ? 'growing' : 'fresh')),
+          color: color,
+          label: label,
+          statusKey: statusKey,
           teamName: segment.assignedTo || '-'
         }];
       }

@@ -251,6 +251,9 @@ class BeremEnterpriseApp {
       if (this.map && this.map.setSettings) {
         this.map.setSettings(this.activeSettings);
       }
+      if (this.map && this.map.setWorkLogs) {
+        this.map.setWorkLogs(this.activeLogs);
+      }
       if (this.ui && this.ui.setSettings) {
         this.ui.setSettings(this.activeSettings);
       }
@@ -269,6 +272,9 @@ class BeremEnterpriseApp {
     const { filteredSegments, filteredLogs } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
 
     // Update GIS Map with complete unified road segments and center marker
+    if (this.map && this.map.setWorkLogs) {
+      this.map.setWorkLogs(this.activeLogs);
+    }
     this.map.renderSegments(filteredSegments, this.activeTasks);
 
     // Update KPIs & Telemetry
