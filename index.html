@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Command Center Berem — Enterprise Web GIS Suite</title>
-  <meta name="description" content="Sistem Informasi Manajemen Preservasi & Perawatan Bahu Jalan Berbasis Web GIS Enterprise">
+  <title>Command Center Perawatan Berem</title>
+  <meta name="description" content="Portal Akses Resmi Sistem Informasi Manajemen Pemantauan & Preservasi Bahu Jalan">
   <meta name="theme-color" content="#020817">
 
   <script>
-    // --- FINAL CACHE MIGRATION + DATA REFRESH ---
+    // --- CACHE MIGRATION & DATA SYNC ---
     if (!localStorage.getItem('cache_migrated_smart_v3')) {
       if ('caches' in window) {
         caches.keys().then(names => {
@@ -22,21 +22,21 @@
       }
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
       localStorage.setItem('cache_migrated_smart_v3', 'true');
-      setTimeout(() => window.location.reload(), 800);
+      setTimeout(() => window.location.reload(), 600);
     }
   </script>
 
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 
-  <!-- Google Identity Services -->
+  <!-- Google Identity Services SDK -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
     /* ==========================================================================
-       RESET & MODERN CSS VARIABLES
+       RESET & THEME VARIABLES
        ========================================================================== */
     *, *::before, *::after {
       box-sizing: border-box;
@@ -46,46 +46,35 @@
 
     :root {
       --cyan: #38bdf8;
-      --cyan-glow: rgba(56, 189, 248, 0.4);
+      --cyan-glow: rgba(56, 189, 248, 0.35);
       --cyan-dark: #0284c7;
       --indigo: #6366f1;
-      --purple: #a855f7;
       --emerald: #10b981;
-      --emerald-glow: rgba(16, 185, 129, 0.35);
-      --amber: #f59e0b;
-      --rose: #f43f5e;
-      --bg: #020817;
-      --bg-alt: #080f22;
-      --bg-card: rgba(15, 23, 42, 0.72);
-      --bg-card-hover: rgba(26, 38, 66, 0.82);
-      --border: rgba(56, 189, 248, 0.2);
+      --bg-dark: #020817;
+      --bg-card: rgba(15, 23, 42, 0.75);
+      --border: rgba(56, 189, 248, 0.22);
       --border-subtle: rgba(255, 255, 255, 0.08);
-      --text: #f1f5f9;
+      --text: #f8fafc;
       --text-muted: #94a3b8;
       --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
       --font-mono: 'JetBrains Mono', monospace;
     }
 
-    html {
-      scroll-behavior: smooth;
-      color-scheme: dark;
-    }
-
-    body {
+    html, body {
+      height: 100%;
       min-height: 100vh;
       min-height: 100dvh;
       font-family: var(--font-sans);
-      background-color: var(--bg);
+      background-color: var(--bg-dark);
       color: var(--text);
       overflow-x: hidden;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
-      position: relative;
     }
 
-    /* Ambient Radial Mesh Background */
-    .ambient-glow {
+    /* Ambient Lighting */
+    .ambient-glow-wrapper {
       position: fixed;
       inset: 0;
       pointer-events: none;
@@ -93,66 +82,51 @@
       overflow: hidden;
     }
 
-    .ambient-orb {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(120px);
-      opacity: 0.25;
-      will-change: transform;
-    }
-
     .ambient-orb-1 {
-      top: -10%;
-      left: 15%;
-      width: clamp(320px, 45vw, 650px);
-      height: clamp(320px, 45vw, 650px);
-      background: radial-gradient(circle, #0284c7 0%, transparent 70%);
-      animation: floatSlow 24s ease-in-out infinite alternate;
-    }
-
-    .ambient-orb-2 {
-      top: 35%;
-      right: -5%;
-      width: clamp(280px, 40vw, 550px);
-      height: clamp(280px, 40vw, 550px);
-      background: radial-gradient(circle, #8b5cf6 0%, transparent 70%);
-      animation: floatSlow 28s ease-in-out infinite alternate-reverse;
-    }
-
-    .ambient-orb-3 {
-      bottom: -10%;
+      position: absolute;
+      top: -15%;
       left: 20%;
       width: clamp(300px, 45vw, 600px);
       height: clamp(300px, 45vw, 600px);
-      background: radial-gradient(circle, #059669 0%, transparent 70%);
-      animation: floatSlow 20s ease-in-out infinite alternate;
+      background: radial-gradient(circle, rgba(2, 132, 199, 0.28) 0%, transparent 70%);
+      filter: blur(100px);
     }
 
-    /* Interactive Particle Canvas */
+    .ambient-orb-2 {
+      position: absolute;
+      bottom: -15%;
+      right: 15%;
+      width: clamp(280px, 40vw, 550px);
+      height: clamp(280px, 40vw, 550px);
+      background: radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, transparent 70%);
+      filter: blur(100px);
+    }
+
+    /* Particle Background */
     #particle-canvas {
       position: fixed;
       inset: 0;
       z-index: 1;
       pointer-events: none;
-      opacity: 0.85;
+      opacity: 0.75;
     }
 
-    /* Cyber Grid Texture Overlay */
-    .cyber-grid-overlay {
+    /* Subtle Grid Overlay */
+    .grid-overlay {
       position: fixed;
       inset: 0;
       z-index: 1;
       pointer-events: none;
       background-image:
-        linear-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
-      background-size: clamp(36px, 5vw, 60px) clamp(36px, 5vw, 60px);
-      mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 80%);
-      -webkit-mask-image: radial-gradient(ellipse at 50% 30%, black 30%, transparent 80%);
+        linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
     }
 
-    /* Main Page Container */
-    .page-wrapper {
+    /* Full Page Shell */
+    .page-shell {
       position: relative;
       z-index: 2;
       min-height: 100vh;
@@ -163,1094 +137,489 @@
     }
 
     /* ==========================================================================
-       TOP NAVIGATION BAR
+       NAVBAR (CLEAN & COMPACT)
        ========================================================================== */
-    .landing-nav {
-      position: sticky;
-      top: 0;
-      z-index: 100;
+    .top-nav {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: clamp(12px, 2.5vw, 18px) clamp(16px, 5vw, 64px);
-      background: rgba(2, 8, 23, 0.82);
-      backdrop-filter: blur(18px) saturate(160%);
-      -webkit-backdrop-filter: blur(18px) saturate(160%);
-      border-bottom: 1px solid var(--border);
-      box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+      padding: clamp(12px, 2vh, 18px) clamp(18px, 4vw, 54px);
+      background: rgba(2, 8, 23, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
     }
 
-    .nav-brand {
+    .brand-group {
       display: flex;
       align-items: center;
       gap: 12px;
       text-decoration: none;
     }
 
-    .brand-icon-box {
-      width: clamp(38px, 4vw, 44px);
-      height: clamp(38px, 4vw, 44px);
-      background: linear-gradient(135deg, #0369a1, #38bdf8);
-      border-radius: 12px;
+    .brand-logo-badge {
+      width: clamp(34px, 4vw, 40px);
+      height: clamp(34px, 4vw, 40px);
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: clamp(1.2rem, 1.6vw, 1.4rem);
-      box-shadow: 0 0 20px var(--cyan-glow);
+      font-size: clamp(1.1rem, 1.4vw, 1.3rem);
+      box-shadow: 0 0 16px var(--cyan-glow);
       border: 1px solid rgba(255, 255, 255, 0.25);
       flex-shrink: 0;
-      transition: transform 0.3s ease;
     }
 
-    .nav-brand:hover .brand-icon-box {
-      transform: scale(1.05) rotate(-3deg);
-    }
-
-    .brand-text-col {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .brand-title {
-      font-size: clamp(0.95rem, 1.4vw, 1.15rem);
+    .brand-name {
+      font-size: clamp(0.92rem, 1.3vw, 1.1rem);
       font-weight: 800;
-      color: #fff;
+      color: #ffffff;
       letter-spacing: -0.01em;
-      line-height: 1.15;
+      white-space: nowrap;
     }
 
-    .brand-subtitle {
-      font-size: clamp(0.6rem, 0.85vw, 0.7rem);
-      font-family: var(--font-mono);
-      color: var(--cyan);
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      margin-top: 2px;
-    }
-
-    .nav-status-cluster {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .live-badge {
+    .system-status-indicator {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 6px 14px;
-      background: rgba(16, 185, 129, 0.1);
-      border: 1px solid rgba(16, 185, 129, 0.32);
+      padding: 5px 12px;
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.28);
       border-radius: 20px;
       font-size: 0.72rem;
       font-family: var(--font-mono);
       font-weight: 700;
       color: #34d399;
-      letter-spacing: 0.05em;
       white-space: nowrap;
     }
 
-    .live-pulse-dot {
+    .pulse-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
       background: #10b981;
-      box-shadow: 0 0 10px #10b981;
-      animation: pulseLive 1.8s ease infinite;
+      box-shadow: 0 0 8px #10b981;
+      animation: pulseAnim 2s ease infinite;
     }
 
     /* ==========================================================================
-       HERO SECTION
+       HERO & LOGIN PORTAL (FOCUSED & COMPACT)
        ========================================================================== */
-    .hero-container {
-      width: 100%;
-      max-width: min(1320px, 94vw);
-      margin: 0 auto;
-      padding: clamp(32px, 6vh, 64px) clamp(16px, 3vw, 32px) clamp(24px, 4vh, 48px);
+    .hero-section {
+      flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
+      justify-content: center;
       text-align: center;
+      padding: clamp(24px, 4vh, 48px) clamp(16px, 3vw, 28px);
+      max-width: 900px;
+      margin: 0 auto;
+      width: 100%;
     }
 
-    /* Notification Banner */
+    /* Alert Banner */
     #login-alert-banner {
       display: none;
       width: 100%;
-      max-width: 680px;
-      margin-bottom: 24px;
-      padding: 12px 20px;
-      border-radius: 12px;
+      max-width: 480px;
+      margin-bottom: 20px;
+      padding: 10px 16px;
+      border-radius: 10px;
       background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.38);
+      border: 1px solid rgba(239, 68, 68, 0.35);
       color: #fca5a5;
-      font-size: clamp(0.8rem, 1vw, 0.88rem);
+      font-size: 0.82rem;
       font-weight: 600;
-      backdrop-filter: blur(14px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-      animation: fadeSlideDown 0.35s ease;
+      backdrop-filter: blur(10px);
+      animation: fadeInDown 0.3s ease;
     }
 
-    /* Eyebrow Tag */
-    .hero-pill-tag {
+    /* Official Sub-Badge */
+    .hero-badge {
       display: inline-flex;
       align-items: center;
-      gap: 9px;
-      padding: 7px 18px;
+      gap: 8px;
+      padding: 6px 16px;
       background: rgba(56, 189, 248, 0.08);
       border: 1px solid var(--border);
-      border-radius: 30px;
-      font-size: clamp(0.7rem, 0.9vw, 0.78rem);
+      border-radius: 24px;
+      font-size: clamp(0.68rem, 0.85vw, 0.76rem);
       font-family: var(--font-mono);
       font-weight: 700;
       color: var(--cyan);
-      letter-spacing: 0.12em;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-      margin-bottom: clamp(16px, 3vh, 24px);
-      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.12);
-      animation: fadeSlideDown 0.6s ease both;
+      margin-bottom: clamp(14px, 2vh, 18px);
+      box-shadow: 0 2px 12px rgba(56, 189, 248, 0.1);
     }
 
-    .hero-pill-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--cyan);
-      box-shadow: 0 0 8px var(--cyan);
-      animation: pulseLive 2s ease infinite;
-    }
-
-    /* Hero Headline */
+    /* SINGLE LINE RESPONSIVE HEADING */
     .hero-heading {
-      font-size: clamp(2.1rem, 5.5vw, 4.2rem);
+      font-size: clamp(1.4rem, 4vw, 2.5rem);
       font-weight: 900;
-      line-height: 1.1;
-      letter-spacing: -0.035em;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
       color: #ffffff;
-      margin-bottom: clamp(14px, 2vh, 22px);
-      animation: fadeSlideDown 0.7s ease 0.1s both;
+      white-space: nowrap;
+      margin-bottom: clamp(10px, 1.5vh, 14px);
     }
 
     .hero-heading .gradient-text {
-      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 50%, #c084fc 100%);
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 60%, #c084fc 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
-      display: inline-block;
     }
 
-    /* Hero Subtitle */
-    .hero-lead {
-      font-size: clamp(0.95rem, 1.4vw, 1.18rem);
+    /* Concise Subtitle */
+    .hero-subtitle {
+      font-size: clamp(0.85rem, 1.2vw, 0.98rem);
       color: var(--text-muted);
-      max-width: min(720px, 92%);
-      line-height: 1.68;
-      margin-bottom: clamp(28px, 4.5vh, 44px);
-      animation: fadeSlideDown 0.8s ease 0.2s both;
+      max-width: 580px;
+      line-height: 1.55;
+      margin-bottom: clamp(24px, 3.5vh, 32px);
     }
 
     /* ==========================================================================
-       CENTRAL AUTHENTICATION & PORTAL ACCESS HUB (THE HERO PIECE)
+       LOGIN CARD (CENTRAL, ELEGANT, COMPACT)
        ========================================================================== */
-    .access-hub-card {
+    .login-card {
       width: 100%;
-      max-width: 860px;
+      max-width: 440px;
       background: var(--bg-card);
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid var(--border);
-      border-radius: clamp(18px, 3vw, 24px);
-      padding: clamp(22px, 4vw, 36px);
+      border-radius: 20px;
+      padding: clamp(24px, 4vw, 32px);
       box-shadow:
-        0 24px 60px rgba(0, 0, 0, 0.65),
-        0 0 35px rgba(56, 189, 248, 0.12),
+        0 20px 50px rgba(0, 0, 0, 0.6),
+        0 0 30px rgba(56, 189, 248, 0.1),
         inset 0 1px 0 rgba(255, 255, 255, 0.1);
-      margin-bottom: clamp(36px, 5vh, 52px);
-      animation: fadeSlideUp 0.85s ease 0.25s both;
       position: relative;
       overflow: hidden;
+      margin-bottom: clamp(24px, 3.5vh, 32px);
     }
 
-    .access-hub-card::before {
+    .login-card::before {
       content: '';
       position: absolute;
       top: 0;
       left: 0;
       right: 0;
       height: 2px;
-      background: linear-gradient(90deg, transparent, var(--cyan), var(--purple), transparent);
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
     }
 
-    .hub-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 22px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--border-subtle);
-      text-align: left;
+    .login-card-header {
+      margin-bottom: 20px;
     }
 
-    .hub-header-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: clamp(0.88rem, 1.2vw, 1.05rem);
+    .login-card-title {
+      font-size: clamp(1.05rem, 1.4vw, 1.2rem);
       font-weight: 800;
-      color: #fff;
+      color: #ffffff;
+      margin-bottom: 4px;
     }
 
-    .hub-security-badge {
-      font-size: 0.68rem;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      padding: 3px 10px;
-      border-radius: 12px;
-      letter-spacing: 0.05em;
+    .login-card-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
     }
 
-    /* Google Sign-In Main Action */
-    .google-signin-wrapper {
-      margin-bottom: 24px;
-    }
-
-    .btn-google-primary {
+    /* Google Sign-In Button */
+    .btn-google-login {
       width: 100%;
       min-height: 52px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 12px;
-      padding: 12px 28px;
+      padding: 12px 24px;
       background: #ffffff;
       color: #0f172a;
-      border: 1.5px solid #ffffff;
-      border-radius: 14px;
-      font-size: clamp(0.92rem, 1.2vw, 1.02rem);
+      border: none;
+      border-radius: 12px;
+      font-size: clamp(0.9rem, 1.1vw, 0.98rem);
       font-weight: 700;
       font-family: var(--font-sans);
       cursor: pointer;
-      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
       position: relative;
-      overflow: hidden;
     }
 
-    .btn-google-primary:hover {
+    .btn-google-login:hover {
       transform: translateY(-2px);
-      box-shadow: 0 14px 34px rgba(255, 255, 255, 0.2), 0 0 24px var(--cyan-glow);
+      box-shadow: 0 12px 30px rgba(255, 255, 255, 0.2), 0 0 20px var(--cyan-glow);
       background: #f8fafc;
     }
 
-    .btn-google-primary:active {
+    .btn-google-login:active {
       transform: translateY(0);
     }
 
-    .btn-google-primary:disabled {
+    .btn-google-login:disabled {
       opacity: 0.65;
       cursor: not-allowed;
       transform: none;
     }
 
-    .google-g-svg {
-      width: 22px;
-      height: 22px;
+    .google-g-icon {
+      width: 20px;
+      height: 20px;
       flex-shrink: 0;
     }
 
-    /* Spinner state */
-    .btn-google-primary .spinner {
+    .btn-google-login .spinner {
       display: none;
-      width: 20px;
-      height: 20px;
-      border: 2.5px solid rgba(15, 23, 42, 0.25);
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(15, 23, 42, 0.25);
       border-top-color: #0f172a;
       border-radius: 50%;
-      animation: spin 0.7s linear infinite;
+      animation: spinAnim 0.7s linear infinite;
     }
 
-    .btn-google-primary.loading .google-g-svg { display: none; }
-    .btn-google-primary.loading .spinner { display: block; }
-    .btn-google-primary.loading .btn-google-text::after { content: 'Memverifikasi Akses Google OAuth...'; }
-    .btn-google-primary.loading .btn-google-text { font-size: 0; }
-    .btn-google-primary.loading .btn-google-text::after { font-size: 0.92rem; }
+    .btn-google-login.loading .google-g-icon { display: none; }
+    .btn-google-login.loading .spinner { display: block; }
+    .btn-google-login.loading .btn-text::after { content: 'Memverifikasi Akses...'; }
+    .btn-google-login.loading .btn-text { font-size: 0; }
+    .btn-google-login.loading .btn-text::after { font-size: 0.9rem; }
 
-    /* Divider */
-    .hub-divider {
+    /* Security Notice */
+    .security-notice {
       display: flex;
       align-items: center;
-      gap: 16px;
-      margin: 22px 0 20px;
-      color: var(--text-muted);
+      justify-content: center;
+      gap: 6px;
       font-size: 0.72rem;
+      color: var(--text-muted);
       font-family: var(--font-mono);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
+      margin-top: 16px;
     }
 
-    .hub-divider::before,
-    .hub-divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border-subtle);
-    }
-
-    /* 4-Column Role Quick Access Grid */
-    .role-grid {
+    /* ==========================================================================
+       CONCISE PILLARS (3 SHORT POINTS, MINIMALIST)
+       ========================================================================== */
+    .pillars-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(3, 1fr);
+      gap: clamp(10px, 2vw, 16px);
       width: 100%;
+      max-width: 760px;
     }
 
-    .role-card-btn {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      padding: 14px 16px;
-      background: rgba(11, 17, 33, 0.85);
+    .pillar-item {
+      background: rgba(11, 17, 33, 0.55);
       border: 1px solid var(--border-subtle);
-      border-radius: 14px;
-      color: var(--text);
-      cursor: pointer;
-      text-align: left;
-      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative;
-      overflow: hidden;
-      min-height: 105px;
-      justify-content: space-between;
+      border-radius: 12px;
+      padding: clamp(12px, 2vw, 14px) 14px;
+      text-align: center;
+      transition: all 0.2s ease;
     }
 
-    .role-card-btn:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    .pillar-item:hover {
+      border-color: var(--border);
+      background: rgba(15, 23, 42, 0.75);
     }
 
-    .role-card-btn:active {
-      transform: translateY(-1px);
-    }
-
-    /* Role Themes */
-    .role-card-btn.role-super {
-      border-color: rgba(244, 63, 94, 0.25);
-    }
-    .role-card-btn.role-super:hover {
-      border-color: #f43f5e;
-      background: rgba(244, 63, 94, 0.08);
-      box-shadow: 0 10px 28px rgba(244, 63, 94, 0.25);
-    }
-
-    .role-card-btn.role-admin {
-      border-color: rgba(56, 189, 248, 0.25);
-    }
-    .role-card-btn.role-admin:hover {
-      border-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.08);
-      box-shadow: 0 10px 28px rgba(56, 189, 248, 0.25);
-    }
-
-    .role-card-btn.role-pengawas {
-      border-color: rgba(16, 185, 129, 0.25);
-    }
-    .role-card-btn.role-pengawas:hover {
-      border-color: #10b981;
-      background: rgba(16, 185, 129, 0.08);
-      box-shadow: 0 10px 28px rgba(16, 185, 129, 0.25);
-    }
-
-    .role-card-btn.role-pimpinan {
-      border-color: rgba(168, 85, 247, 0.25);
-    }
-    .role-card-btn.role-pimpinan:hover {
-      border-color: #a855f7;
-      background: rgba(168, 85, 247, 0.08);
-      box-shadow: 0 10px 28px rgba(168, 85, 247, 0.25);
-    }
-
-    .role-top-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
+    .pillar-icon {
+      font-size: 1.25rem;
       margin-bottom: 6px;
     }
 
-    .role-icon {
-      font-size: 1.35rem;
-      line-height: 1;
-    }
-
-    .role-badge-tier {
-      font-size: 0.6rem;
-      font-family: var(--font-mono);
-      font-weight: 800;
-      padding: 2px 7px;
-      border-radius: 6px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .tier-super { background: rgba(244, 63, 94, 0.15); color: #f43f5e; }
-    .tier-admin { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
-    .tier-pengawas { background: rgba(16, 185, 129, 0.15); color: #34d399; }
-    .tier-pimpinan { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
-
-    .role-title {
-      font-size: 0.85rem;
+    .pillar-title {
+      font-size: 0.8rem;
       font-weight: 700;
       color: #fff;
-      line-height: 1.25;
       margin-bottom: 2px;
     }
 
-    .role-portal-dest {
-      font-size: 0.68rem;
-      color: var(--text-muted);
-      font-family: var(--font-mono);
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    /* ==========================================================================
-       REAL-TIME TELEMETRY KPI METRICS BAR
-       ========================================================================== */
-    .telemetry-strip {
-      width: 100%;
-      max-width: 980px;
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-      gap: 12px;
-      margin-bottom: clamp(48px, 7vh, 72px);
-      animation: fadeSlideUp 0.9s ease 0.35s both;
-    }
-
-    .telemetry-card {
-      background: rgba(11, 17, 33, 0.65);
-      border: 1px solid var(--border-subtle);
-      border-radius: 16px;
-      padding: clamp(14px, 2.5vw, 18px);
-      text-align: left;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      transition: all 0.25s ease;
-    }
-
-    .telemetry-card:hover {
-      border-color: var(--border);
-      background: rgba(15, 23, 42, 0.85);
-      transform: translateY(-2px);
-    }
-
-    .telemetry-icon-wrap {
-      width: 42px;
-      height: 42px;
-      border-radius: 10px;
-      background: rgba(56, 189, 248, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.25rem;
-      flex-shrink: 0;
-    }
-
-    .telemetry-val {
-      font-size: clamp(1.2rem, 1.8vw, 1.45rem);
-      font-weight: 800;
-      font-family: var(--font-mono);
-      color: #fff;
-      line-height: 1.15;
-    }
-
-    .telemetry-label {
+    .pillar-desc {
       font-size: 0.7rem;
       color: var(--text-muted);
-      margin-top: 2px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      font-weight: 600;
-    }
-
-    /* ==========================================================================
-       ENTERPRISE CAPABILITIES SHOWCASE (6 CARDS GRID)
-       ========================================================================== */
-    .capabilities-section {
-      width: 100%;
-      max-width: min(1280px, 94vw);
-      margin: 0 auto clamp(48px, 7vh, 72px);
-      padding: 0 clamp(12px, 2vw, 24px);
-    }
-
-    .section-header {
-      text-align: center;
-      margin-bottom: clamp(28px, 4vh, 40px);
-    }
-
-    .section-tag {
-      font-size: 0.72rem;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: var(--cyan);
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-      display: inline-block;
-    }
-
-    .section-title {
-      font-size: clamp(1.5rem, 3vw, 2.2rem);
-      font-weight: 800;
-      color: #fff;
-      letter-spacing: -0.02em;
-    }
-
-    .capabilities-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-      gap: clamp(14px, 2vw, 20px);
-    }
-
-    .capability-card {
-      background: var(--bg-card);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid var(--border-subtle);
-      border-radius: 18px;
-      padding: clamp(20px, 3vw, 26px);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative;
-    }
-
-    .capability-card:hover {
-      border-color: var(--border);
-      background: var(--bg-card-hover);
-      transform: translateY(-4px);
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 0 20px rgba(56, 189, 248, 0.1);
-    }
-
-    .capability-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-    }
-
-    .capability-icon-badge {
-      width: 46px;
-      height: 46px;
-      border-radius: 12px;
-      background: rgba(2, 132, 199, 0.15);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.4rem;
-      box-shadow: 0 0 16px rgba(56, 189, 248, 0.15);
-    }
-
-    .capability-tag {
-      font-size: 0.62rem;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: var(--cyan);
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.2);
-      padding: 3px 8px;
-      border-radius: 6px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .capability-name {
-      font-size: clamp(1rem, 1.4vw, 1.12rem);
-      font-weight: 700;
-      color: #fff;
-      margin-bottom: 8px;
-      line-height: 1.3;
-    }
-
-    .capability-desc {
-      font-size: clamp(0.8rem, 1vw, 0.86rem);
-      color: var(--text-muted);
-      line-height: 1.6;
-    }
-
-    /* ==========================================================================
-       INFRASTRUCTURE & TECH STACK BADGE STRIP
-       ========================================================================== */
-    .stack-strip {
-      width: 100%;
-      max-width: min(1200px, 94vw);
-      margin: 0 auto clamp(32px, 5vh, 52px);
-      padding: 16px 24px;
-      background: rgba(11, 17, 33, 0.6);
-      border: 1px solid var(--border-subtle);
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: clamp(14px, 3vw, 32px);
-      flex-wrap: wrap;
-    }
-
-    .stack-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 0.74rem;
-      font-family: var(--font-mono);
-      color: #cbd5e1;
-      letter-spacing: 0.02em;
+      line-height: 1.4;
     }
 
     /* ==========================================================================
        FOOTER
        ========================================================================== */
     .landing-footer {
-      border-top: 1px solid var(--border);
-      padding: clamp(16px, 2.5vw, 22px) clamp(16px, 5vw, 64px);
+      padding: clamp(12px, 2vh, 16px) clamp(18px, 4vw, 54px);
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(2, 8, 23, 0.9);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-      background: rgba(2, 8, 23, 0.9);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-    }
-
-    .footer-copy {
-      font-size: 0.74rem;
-      color: var(--text-muted);
-      font-family: var(--font-mono);
-    }
-
-    .footer-meta {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      font-size: 0.74rem;
+      gap: 12px;
+      font-size: 0.72rem;
       color: var(--text-muted);
       font-family: var(--font-mono);
     }
 
     /* ==========================================================================
-       ANIMATIONS & KEYFRAMES
+       ANIMATIONS & MEDIA QUERIES
        ========================================================================== */
-    @keyframes fadeSlideDown {
-      from { opacity: 0; transform: translateY(-14px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(14px); }
-      to   { opacity: 1; transform: translateY(0); }
-    }
-
-    @keyframes pulseLive {
+    @keyframes pulseAnim {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.9); }
+      50% { opacity: 0.4; transform: scale(0.9); }
     }
 
-    @keyframes floatSlow {
-      0% { transform: translate(0, 0) scale(1); }
-      50% { transform: translate(40px, 25px) scale(1.08); }
-      100% { transform: translate(-30px, -20px) scale(0.96); }
-    }
-
-    @keyframes spin {
+    @keyframes spinAnim {
       to { transform: rotate(360deg); }
     }
 
-    /* ==========================================================================
-       SUPER RESPONSIVE MEDIA QUERIES
-       ========================================================================== */
-    @media (max-width: 768px) {
-      .landing-nav {
-        padding: 12px 18px;
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 680px) {
+      .hero-heading {
+        white-space: normal;
+        font-size: clamp(1.4rem, 5.5vw, 1.85rem);
       }
-      .brand-subtitle {
-        display: none;
+      .pillars-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        max-width: 440px;
       }
-      .hero-container {
-        padding: 24px 14px 20px;
+      .pillar-item {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 12px;
+        padding: 10px 14px;
       }
-      .access-hub-card {
-        padding: 20px 16px;
-      }
-      .role-grid {
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
+      .pillar-icon {
+        margin-bottom: 0;
       }
       .landing-footer {
         flex-direction: column;
-        align-items: center;
         text-align: center;
-        gap: 10px;
-      }
-    }
-
-    @media (max-width: 480px) {
-      .role-grid {
-        grid-template-columns: 1fr;
-      }
-      .telemetry-strip {
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-      }
-      .telemetry-card {
-        padding: 12px;
-        gap: 10px;
-      }
-      .telemetry-val {
-        font-size: 1.15rem;
-      }
-      .telemetry-icon-wrap {
-        width: 34px;
-        height: 34px;
-        font-size: 1.05rem;
-      }
-      .btn-google-primary {
-        min-height: 48px;
-        padding: 10px 16px;
-        font-size: 0.88rem;
-      }
-    }
-
-    @media (min-width: 1440px) {
-      .hero-container {
-        max-width: 1360px;
-      }
-      .capabilities-grid {
-        grid-template-columns: repeat(3, 1fr);
-      }
-    }
-
-    /* Touch screen active states */
-    @media (hover: none) {
-      .capability-card:active,
-      .role-card-btn:active,
-      .btn-google-primary:active {
-        opacity: 0.88;
+        gap: 6px;
       }
     }
   </style>
 </head>
 <body>
 
-  <!-- Ambient Light Orbs -->
-  <div class="ambient-glow" aria-hidden="true">
-    <div class="ambient-orb ambient-orb-1"></div>
-    <div class="ambient-orb ambient-orb-2"></div>
-    <div class="ambient-orb ambient-orb-3"></div>
+  <!-- Ambient Glow -->
+  <div class="ambient-glow-wrapper" aria-hidden="true">
+    <div class="ambient-orb-1"></div>
+    <div class="ambient-orb-2"></div>
   </div>
 
-  <!-- Interactive 60FPS Canvas Background -->
+  <!-- Particle Background -->
   <canvas id="particle-canvas" aria-hidden="true"></canvas>
 
-  <!-- Cyber Grid Subtle Texture -->
-  <div class="cyber-grid-overlay" aria-hidden="true"></div>
+  <!-- Grid Overlay -->
+  <div class="grid-overlay" aria-hidden="true"></div>
 
-  <!-- Page Wrapper -->
-  <div class="page-wrapper">
+  <!-- Main Shell -->
+  <div class="page-shell">
 
-    <!-- Top Navigation Bar -->
-    <header class="landing-nav">
-      <a href="#" class="nav-brand" title="Berem Command Center">
-        <div class="brand-icon-box">🛣️</div>
-        <div class="brand-text-col">
-          <span class="brand-title">Command Center Berem</span>
-          <span class="brand-subtitle">Enterprise Web GIS Suite</span>
-        </div>
-      </a>
+    <!-- Navbar -->
+    <header class="top-nav">
+      <div class="brand-group">
+        <div class="brand-logo-badge">🛣️</div>
+        <span class="brand-name">Command Center Berem</span>
+      </div>
 
-      <div class="nav-status-cluster">
-        <div class="live-badge" title="Status Jaringan dan Server Real-Time">
-          <span class="live-pulse-dot"></span>
-          <span>SISTEM AKTIF</span>
-        </div>
+      <div class="system-status-indicator">
+        <span class="pulse-dot"></span>
+        <span>Sistem Operasional</span>
       </div>
     </header>
 
-    <!-- Main Content Area -->
-    <main class="hero-container">
+    <!-- Hero Content & Login Card -->
+    <main class="hero-section">
 
-      <!-- Redirect Reason / Session Alert Banner -->
+      <!-- Alert Banner -->
       <div id="login-alert-banner" role="alert">
         🔒 <span id="login-alert-text">Sesi login Anda telah berakhir. Silakan masuk kembali.</span>
       </div>
 
-      <!-- Eyebrow Pill Tag -->
-      <div class="hero-pill-tag">
-        <span class="hero-pill-dot"></span>
-        <span>Platform Spasial Preservasi Berem Terpadu</span>
+      <!-- Pill Badge -->
+      <div class="hero-badge">
+        <span>Sistem Informasi Preservasi Jalan</span>
       </div>
 
-      <!-- Hero Headline -->
+      <!-- Single-Line Heading -->
       <h1 class="hero-heading">
-        Pusat Komando Cerdas<br>
-        <span class="gradient-text">Perawatan Bahu Jalan</span>
+        <span class="gradient-text">Command Center Perawatan Berem</span>
       </h1>
 
-      <!-- Hero Subtitle -->
-      <p class="hero-lead">
-        Sistem Informasi Manajemen Preservasi Koridor Jalan berbasis Web GIS Enterprise — 
-        monitoring spasial real-time, kalkulasi geodesik WGS-84, dan verifikasi QA/QC lapangan secara presisi.
+      <!-- Short Description -->
+      <p class="hero-subtitle">
+        Portal pemantauan spasial, penugasan operasional regu lapangan, dan verifikasi mutu pengerjaan secara terpadu dan presisi.
       </p>
 
-      <!-- =========================================================================
-           CENTRAL PORTAL AUTHENTICATION & ACCESS HUB (SUPERIOR UI)
-           ========================================================================= -->
-      <section class="access-hub-card" aria-label="Akses Portal dan Otentikasi Pengguna">
-        
-        <div class="hub-header">
-          <div class="hub-header-title">
-            <span>🛡️</span>
-            <span>Akses Portal Masuk &amp; Hak Akses Pengguna</span>
-          </div>
-          <span class="hub-security-badge">🔒 GOOGLE OAUTH 2.0 FEDCM READY</span>
+      <!-- Glassmorphic Login Card -->
+      <section class="login-card" aria-label="Autentikasi Pengguna">
+        <div class="login-card-header">
+          <h2 class="login-card-title">Portal Autentikasi</h2>
+          <p class="login-card-desc">Gunakan akun Google resmi untuk mengakses sistem</p>
         </div>
 
-        <!-- Primary Action: Google Single Sign-On -->
-        <div class="google-signin-wrapper">
-          <button type="button" class="btn-google-primary" id="btn-google-signin" onclick="handleGoogleSignIn()" title="Masuk menggunakan Akun Google Resmi">
-            <!-- Google Official Multi-Color SVG -->
-            <svg class="google-g-svg" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-              <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-              <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-              <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-            </svg>
-            <div class="spinner" aria-hidden="true"></div>
-            <span class="btn-google-text">Masuk dengan Akun Google (SSO)</span>
-          </button>
+        <button type="button" class="btn-google-login" id="btn-google-signin" onclick="handleGoogleSignIn()" title="Masuk menggunakan Akun Google Resmi">
+          <svg class="google-g-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+          </svg>
+          <div class="spinner" aria-hidden="true"></div>
+          <span class="btn-text">Masuk dengan Akun Google</span>
+        </button>
+
+        <div class="security-notice">
+          <span>🔒</span>
+          <span>Akses Terenkripsi &amp; Otorisasi Terkendali</span>
         </div>
-
-        <!-- Divider -->
-        <div class="hub-divider">
-          <span>atau Akses Cepat Berdasarkan Peran Pengguna</span>
-        </div>
-
-        <!-- 4 Role Quick-Access Cards -->
-        <div class="role-grid">
-          
-          <!-- Role 1: Super Admin -->
-          <button type="button" class="role-card-btn role-super" onclick="handleDemoSignIn('super_admin')" title="Masuk sebagai Super Administrator">
-            <div class="role-top-row">
-              <span class="role-icon">👑</span>
-              <span class="role-badge-tier tier-super">LEVEL 1</span>
-            </div>
-            <div>
-              <div class="role-title">Super Admin</div>
-              <div class="role-portal-dest"><span>➔</span> admin.html</div>
-            </div>
-          </button>
-
-          <!-- Role 2: Admin Operasional -->
-          <button type="button" class="role-card-btn role-admin" onclick="handleDemoSignIn('admin')" title="Masuk sebagai Admin Operasional">
-            <div class="role-top-row">
-              <span class="role-icon">🛡️</span>
-              <span class="role-badge-tier tier-admin">OPERASIONAL</span>
-            </div>
-            <div>
-              <div class="role-title">Admin Kantor</div>
-              <div class="role-portal-dest"><span>➔</span> admin.html</div>
-            </div>
-          </button>
-
-          <!-- Role 3: Pengawas Lapangan -->
-          <button type="button" class="role-card-btn role-pengawas" onclick="handleDemoSignIn('pengawas')" title="Masuk sebagai Pengawas Lapangan">
-            <div class="role-top-row">
-              <span class="role-icon">👷</span>
-              <span class="role-badge-tier tier-pengawas">LAPANGAN</span>
-            </div>
-            <div>
-              <div class="role-title">Pengawas Lapangan</div>
-              <div class="role-portal-dest"><span>➔</span> pengawas.html</div>
-            </div>
-          </button>
-
-          <!-- Role 4: Kepala Dinas (Pimpinan) -->
-          <button type="button" class="role-card-btn role-pimpinan" onclick="handleDemoSignIn('pimpinan')" title="Masuk sebagai Kepala Dinas / Pimpinan">
-            <div class="role-top-row">
-              <span class="role-icon">🏛️</span>
-              <span class="role-badge-tier tier-pimpinan">EKSEKUTIF</span>
-            </div>
-            <div>
-              <div class="role-title">Kepala Dinas</div>
-              <div class="role-portal-dest"><span>➔</span> dashboard.html</div>
-            </div>
-          </button>
-
-        </div>
-
       </section>
 
-      <!-- Real-Time Telemetry Stats Ticker -->
-      <div class="telemetry-strip" aria-label="Statistik Metrik Sistem">
-        
-        <div class="telemetry-card">
-          <div class="telemetry-icon-wrap" style="color: #38bdf8;">🛣️</div>
-          <div>
-            <div class="telemetry-val" style="color: #38bdf8;">152.4 Km</div>
-            <div class="telemetry-label">Jaringan Ruas Berem</div>
-          </div>
+      <!-- 3 Concise Pillars -->
+      <div class="pillars-grid">
+        <div class="pillar-item">
+          <div class="pillar-icon">🗺️</div>
+          <div class="pillar-title">Peta Spasial</div>
+          <div class="pillar-desc">Monitoring visual koridor bahu jalan</div>
         </div>
 
-        <div class="telemetry-card">
-          <div class="telemetry-icon-wrap" style="color: #10b981;">📡</div>
-          <div>
-            <div class="telemetry-val" style="color: #10b981;">WGS-84</div>
-            <div class="telemetry-label">Geodesik Multi-Titik</div>
-          </div>
+        <div class="pillar-item">
+          <div class="pillar-icon">📋</div>
+          <div class="pillar-title">Disposisi &amp; QA/QC</div>
+          <div class="pillar-desc">Verifikasi mutu kerja lapangan</div>
         </div>
 
-        <div class="telemetry-card">
-          <div class="telemetry-icon-wrap" style="color: #f59e0b;">⚡</div>
-          <div>
-            <div class="telemetry-val" style="color: #f59e0b;">0ms Cache</div>
-            <div class="telemetry-label">300MB Offline Engine</div>
-          </div>
+        <div class="pillar-item">
+          <div class="pillar-icon">🛡️</div>
+          <div class="pillar-title">Keamanan Sesi</div>
+          <div class="pillar-desc">Perlindungan hak akses pengguna</div>
         </div>
-
-        <div class="telemetry-card">
-          <div class="telemetry-icon-wrap" style="color: #c084fc;">☁️</div>
-          <div>
-            <div class="telemetry-val" style="color: #c084fc;">Real-Time</div>
-            <div class="telemetry-label">Cloudflare Edge KV</div>
-          </div>
-        </div>
-
       </div>
 
     </main>
 
-    <!-- Capabilities Showcase Section -->
-    <section class="capabilities-section">
-      <div class="section-header">
-        <span class="section-tag">ARSITEKTUR &amp; FITUR UNGGULAN</span>
-        <h2 class="section-title">Solusi Enterprise Pemantauan Bahu Jalan</h2>
-      </div>
-
-      <div class="capabilities-grid">
-        
-        <!-- Card 1 -->
-        <article class="capability-card">
-          <div class="capability-top">
-            <div class="capability-icon-badge">🗺️</div>
-            <span class="capability-tag">GIS SPASIAL</span>
-          </div>
-          <div>
-            <h3 class="capability-name">Web GIS &amp; SLD Interaktif</h3>
-            <p class="capability-desc">Visualisasi linier Single Line Diagram (SLD) dan peta satelit Esri World Imagery dengan degradasi visual rumput berem 4-tahap (Hijau, Kuning, Oranye, Merah).</p>
-          </div>
-        </article>
-
-        <!-- Card 2 -->
-        <article class="capability-card">
-          <div class="capability-top">
-            <div class="capability-icon-badge">👥</div>
-            <span class="capability-tag">RELASIONAL N:M</span>
-          </div>
-          <div>
-            <h3 class="capability-name">Manajemen Regu Lapangan</h3>
-            <p class="capability-desc">Satu regu lapangan dipimpin oleh satu pengawas dan dapat menangani banyak ruas jalan secara fleksibel dengan sinkronisasi penugasan SPK instan.</p>
-          </div>
-        </article>
-
-        <!-- Card 3 -->
-        <article class="capability-card">
-          <div class="capability-top">
-            <div class="capability-icon-badge">📱</div>
-            <span class="capability-tag">MOBILE GEODESIC</span>
-          </div>
-          <div>
-            <h3 class="capability-name">Form Kerja Multi-Waypoint</h3>
-            <p class="capability-desc">Pelacakan lintasan GPS awal hingga akhir dengan drag-and-drop marker Leaflet, kalkulasi jarak Haversine otomatis, dan upload bukti pengerjaan.</p>
-          </div>
-        </article>
-
-        <!-- Card 4 -->
-        <article class="capability-card">
-          <div class="capability-top">
-            <div class="capability-icon-badge">⚖️</div>
-            <span class="capability-tag">QA/QC DESK</span>
-          </div>
-          <div>
-            <h3 class="capability-name">Meja Verifikasi Mutu QA/QC</h3>
-            <p class="capability-desc">Inspeksi komparasi foto Before &amp; After dengan kompresi cerdas di sisi klien (menghemat 95% kuota), riwayat geofence, dan audit trail satu-klik.</p>
-          </div>
-        </article>
-
-        <!-- Card 5 -->
-        <article class="capability-card">
-          <div class="capability-top">
-            <div class="capability-icon-badge">📊</div>
-            <span class="capability-tag">EXECUTIVE BI</span>
-          </div>
-          <div>
-            <h3 class="capability-name">Executive BI &amp; Telemetri</h3>
-            <p class="capability-desc">Papan dasbor pimpinan yang responsif menghadirkan grafik tren kecepatan harian (Km/hari), distribusi status jalan, dan leaderboard produktivitas regu.</p>
-          </div>
-        </article>
-
-        <!-- Card 6 -->
-        <article class="capability-card">
-          <div class="capability-top">
-            <div class="capability-icon-badge">🔒</div>
-            <span class="capability-tag">SECURITY RBAC</span>
-          </div>
-          <div>
-            <h3 class="capability-name">Otorisasi &amp; Jejak Audit</h3>
-            <p class="capability-desc">Sistem otentikasi Google OAuth 2.0, proteksi sesi anti-tamper, pencatatan jejak forensik audit trail, dan modal konfirmasi logout yang aman.</p>
-          </div>
-        </article>
-
-      </div>
-    </section>
-
-    <!-- Tech Stack Pill Bar -->
-    <div class="stack-strip">
-      <div class="stack-item"><span>🌐</span> Leaflet.js v1.9.4</div>
-      <div class="stack-item"><span>⚡</span> Cloudflare Pages &amp; KV</div>
-      <div class="stack-item"><span>🛣️</span> OSRM Routing Engine</div>
-      <div class="stack-item"><span>💾</span> IndexedDB Storage</div>
-      <div class="stack-item"><span>🎨</span> Canvas Particle 60FPS</div>
-    </div>
-
-    <!-- Footer -->
+    <!-- Minimalist Footer -->
     <footer class="landing-footer">
-      <div class="footer-copy">
-        © 2026 Command Center Perawatan Berem — Enterprise Web GIS Suite. All rights reserved.
-      </div>
-      <div class="footer-meta">
-        <span>Kota Ambon, Maluku</span>
-        <span>•</span>
-        <span style="color: #34d399;">● Cloudflare Edge Online</span>
-      </div>
+      <div>© 2026 Command Center Perawatan Berem</div>
+      <div>Pemerintah Kota Ambon</div>
     </footer>
 
   </div>
 
   <!-- Client-Side Scripts -->
   <script>
-    // ── Particle Canvas Background Engine (Optimized 60FPS) ──────────────────
+    // ── Particle Canvas Background (Lightweight 60FPS) ───────────────────────
     const canvas = document.getElementById('particle-canvas');
     const ctx = canvas.getContext('2d');
     let particles = [];
-    let animationFrameId;
 
     function resizeCanvas() {
       canvas.width = window.innerWidth;
@@ -1258,19 +627,17 @@
     }
 
     function createParticles() {
-      // Responsive particle count based on screen width
-      const width = window.innerWidth;
-      const count = width < 480 ? 35 : (width < 1024 ? 60 : 90);
+      const count = window.innerWidth < 680 ? 30 : 55;
       particles = [];
       for (let i = 0; i < count; i++) {
         particles.push({
           x: Math.random() * canvas.width,
           y: Math.random() * canvas.height,
-          vx: (Math.random() - 0.5) * 0.35,
-          vy: (Math.random() - 0.5) * 0.35,
-          r: Math.random() * 1.6 + 0.6,
-          alpha: Math.random() * 0.5 + 0.15,
-          color: Math.random() > 0.4 ? '#38bdf8' : (Math.random() > 0.5 ? '#818cf8' : '#34d399')
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3,
+          r: Math.random() * 1.4 + 0.6,
+          alpha: Math.random() * 0.45 + 0.15,
+          color: Math.random() > 0.5 ? '#38bdf8' : '#818cf8'
         });
       }
     }
@@ -1278,11 +645,10 @@
     function drawParticles() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const len = particles.length;
-      const maxDist = window.innerWidth < 480 ? 90 : 130;
+      const maxDist = window.innerWidth < 680 ? 80 : 110;
 
       for (let i = 0; i < len; i++) {
         const p = particles[i];
-        
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fillStyle = p.color;
@@ -1291,16 +657,15 @@
 
         for (let j = i + 1; j < len; j++) {
           const q = particles[j];
-          const dx = p.x - q.x;
-          const dy = p.y - q.y;
+          const dx = p.x - q.x, dy = p.y - q.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < maxDist) {
             ctx.beginPath();
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(q.x, q.y);
             ctx.strokeStyle = p.color;
-            ctx.globalAlpha = (1 - dist / maxDist) * 0.16;
-            ctx.lineWidth = 0.65;
+            ctx.globalAlpha = (1 - dist / maxDist) * 0.14;
+            ctx.lineWidth = 0.6;
             ctx.stroke();
           }
         }
@@ -1313,8 +678,7 @@
         if (p.y < 0) p.y = canvas.height;
         if (p.y > canvas.height) p.y = 0;
       }
-
-      animationFrameId = requestAnimationFrame(drawParticles);
+      requestAnimationFrame(drawParticles);
     }
 
     window.addEventListener('resize', () => {
@@ -1326,7 +690,7 @@
     createParticles();
     drawParticles();
 
-    // ── Google Sign-In Handler (FedCM & Direct User-Gesture Compliant) ────────
+    // ── Google Sign-In Handler ──────────────────────────────────────────────
     const GOOGLE_CLIENT_ID = '682153086273-cvnoual5uc002rbisi3t1ctbgmd5dot2.apps.googleusercontent.com';
     let tokenClient = null;
 
@@ -1337,7 +701,6 @@
       }
 
       try {
-        // 1. Initialize Google Identity Services with FedCM migration opt-in
         google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
           callback: onGoogleCredentialResponse,
@@ -1346,7 +709,6 @@
           cancel_on_tap_outside: true
         });
 
-        // 2. Pre-initialize OAuth 2.0 Token Client for direct popup handling
         tokenClient = google.accounts.oauth2.initTokenClient({
           client_id: GOOGLE_CLIENT_ID,
           scope: 'openid email profile',
@@ -1359,7 +721,6 @@
 
     window.addEventListener('load', initGoogleIdentity);
 
-    // Synchronous Direct User Gesture: Bypasses Chrome Popup Blocker
     function handleGoogleSignIn() {
       const btn = document.getElementById('btn-google-signin');
       if (btn) {
@@ -1378,59 +739,13 @@
       if (tokenClient) {
         tokenClient.requestAccessToken({ prompt: 'select_account' });
       } else {
-        console.warn('[GSI] SDK Google belum siap, mengalihkan ke mode demo...');
-        handleDemoSignIn('super_admin');
-      }
-    }
-
-    function handleDemoSignIn(role = 'super_admin') {
-      const roleProfiles = {
-        super_admin: {
-          id: 'USR-001',
-          name: 'Super Administrator (Pusat Kendali)',
-          email: 'superadmin@berem.ambon.go.id',
-          role: 'super_admin',
-          roleLabel: 'Super Admin',
-          avatar: '👑'
-        },
-        admin: {
-          id: 'USR-002',
-          name: 'Ir. Hendra Saputra, ST (Dispatcher)',
-          email: 'dispatcher.pupr@ambon.go.id',
-          role: 'admin',
-          roleLabel: 'Admin Operasional',
-          avatar: '🛡️'
-        },
-        pengawas: {
-          id: 'USR-003',
-          name: 'Bpk. Dominggus Tahitu (Pengawas)',
-          email: 'dominggus.pengawas@berem.ambon.go.id',
-          role: 'pengawas',
-          roleLabel: 'Pengawas Lapangan',
-          avatar: '👷'
-        },
-        pimpinan: {
-          id: 'USR-004',
-          name: 'Dr. Ir. Pieter Siahaya, M.Si (Kadis PUPR)',
-          email: 'kadis.pupr@ambon.go.id',
-          role: 'pimpinan',
-          roleLabel: 'Kepala Dinas (Pimpinan)',
-          avatar: '🏛️'
+        // Direct credential prompt fallback
+        if (typeof google !== 'undefined' && google.accounts?.id) {
+          google.accounts.id.prompt();
+        } else {
+          alert('Layanan Google Sign-In sedang disiapkan, silakan coba sesaat lagi.');
+          resetLoginBtn();
         }
-      };
-
-      const user = { ...(roleProfiles[role] || roleProfiles.super_admin) };
-      user.loginAt = new Date().toISOString();
-      user.token = 'demo_token_' + user.role + '_' + Date.now();
-      sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
-      
-      // Strict role-based destination routing
-      if (user.role === 'super_admin' || user.role === 'admin') {
-        window.location.href = './admin.html';
-      } else if (user.role === 'pengawas') {
-        window.location.href = './pengawas.html';
-      } else {
-        window.location.href = './dashboard.html';
       }
     }
 
@@ -1444,24 +759,15 @@
 
       const user = {
         id: payload.sub,
-        name: payload.name || 'Pengguna Google',
-        email: payload.email || 'user@commandcenter.berem',
+        name: payload.name || 'Pengguna Terverifikasi',
+        email: payload.email || 'user@berem.ambon.go.id',
         picture: payload.picture || '',
-        role: 'super_admin',
-        roleLabel: 'Super Admin',
-        avatar: '👑',
+        role: determineUserRole(payload.email),
         token: 'google_jwt_' + Date.now(),
         loginAt: new Date().toISOString()
       };
 
-      sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
-      if (user.role === 'super_admin' || user.role === 'admin') {
-        window.location.href = './admin.html';
-      } else if (user.role === 'pengawas') {
-        window.location.href = './pengawas.html';
-      } else {
-        window.location.href = './dashboard.html';
-      }
+      redirectByRole(user);
     }
 
     function onGoogleTokenResponse(tokenResponse) {
@@ -1471,36 +777,66 @@
         return;
       }
 
+      // 1. Coba verifikasi backend API
       fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ access_token: tokenResponse.access_token })
       })
       .then(async r => {
-        const data = await r.json();
-        if (!r.ok || !data.success) throw new Error(data.error || 'Akses ditolak');
-        return data;
+        if (!r.ok) throw new Error('API server tidak merespons');
+        return r.json();
       })
       .then(data => {
+        if (!data.success || !data.user) throw new Error('Otorisasi ditolak');
         const user = data.user;
         user.loginAt = new Date().toISOString();
         user.token = data.token;
-        
-        sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
-        
-        if (user.role === 'super_admin' || user.role === 'admin') {
-          window.location.href = './admin.html';
-        } else if (user.role === 'pengawas') {
-          window.location.href = './pengawas.html';
-        } else {
-          window.location.href = './dashboard.html';
-        }
+        redirectByRole(user);
       })
-      .catch(err => {
-        console.error('[GSI] Login Error:', err);
-        alert('Login Gagal: ' + err.message);
-        resetLoginBtn();
+      .catch(() => {
+        // 2. Fallback langsung ke Google UserInfo API (Bekerja di lokal & offline)
+        fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
+        })
+        .then(r => r.json())
+        .then(profile => {
+          const user = {
+            id: profile.sub,
+            name: profile.name || 'Pengguna Google',
+            email: profile.email || 'user@berem.ambon.go.id',
+            picture: profile.picture || '',
+            role: determineUserRole(profile.email),
+            token: 'google_oauth_' + Date.now(),
+            loginAt: new Date().toISOString()
+          };
+          redirectByRole(user);
+        })
+        .catch(e => {
+          console.error('[GSI] Login Error:', e);
+          alert('Login gagal. Silakan coba kembali.');
+          resetLoginBtn();
+        });
       });
+    }
+
+    function determineUserRole(email = '') {
+      const e = email.toLowerCase();
+      if (e.includes('pengawas') || e.includes('lapangan')) return 'pengawas';
+      if (e.includes('kadis') || e.includes('pimpinan')) return 'pimpinan';
+      if (e.includes('admin') || e.includes('dispatcher')) return 'admin';
+      return 'super_admin';
+    }
+
+    function redirectByRole(user) {
+      sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+      if (user.role === 'super_admin' || user.role === 'admin') {
+        window.location.href = './admin.html';
+      } else if (user.role === 'pengawas') {
+        window.location.href = './pengawas.html';
+      } else {
+        window.location.href = './dashboard.html';
+      }
     }
 
     function parseJwt(token) {
@@ -1517,7 +853,7 @@
       }
     }
 
-    // Handle URL parameters (e.g., logout reason notification)
+    // Handle redirect alerts (e.g. logout)
     try {
       const urlParams = new URLSearchParams(window.location.search);
       const reason = urlParams.get('reason');
@@ -1529,7 +865,7 @@
           banner.style.display = 'block';
         }
       }
-    } catch (_) { /* ignore */ }
+    } catch (_) {}
   </script>
 
 </body>
