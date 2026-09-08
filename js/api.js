@@ -457,6 +457,86 @@ class BeremEnterpriseAPI {
   }
 
   /**
+   * Super Advance Multi-Store Offline Resynchronization Engine
+   * Safely flushes all offline mutations to Cloudflare KV when connection recovers
+   */
+  async syncAllPendingStores() {
+    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') {
+      console.log('🔄 [CloudSync] Lingkungan lokal/static: skip cloud sync.');
+      return { success: true, localOnly: true };
+    }
+
+    if (!navigator.onLine) {
+      console.warn('⚠️ [CloudSync] Perangkat masih offline, pembatalan sinkronisasi cloud.');
+      return { success: false, offline: true };
+    }
+
+    const storesToPush = ['workLogs', 'tasks', 'segments', 'auditLogs'];
+    const results = {};
+    let allOk = true;
+
+    console.log('🚀 [CloudSync] Memulai batch push offline resync ke Cloudflare...');
+    for (const storeName of storesToPush) {
+      try {
+        const ok = await this.pushToCloudflare(storeName);
+        results[storeName] = ok;
+        if (!ok) allOk = false;
+      } catch (err) {
+        console.warn(`⚠️ [CloudSync] Resync store ${storeName} gagal:`, err);
+        results[storeName] = false;
+        allOk = false;
+      }
+    }
+
+    // Pull any newer server state
+    try {
+      await this.pullFromCloudflare();
+    } catch (pullErr) {
+      console.warn('⚠️ [CloudSync] Pull paska resync tertunda:', pullErr);
+    }
+
+    // Deferred photo upload: if any logs have raw base64 photos, attempt background R2 upload
+    try {
+      const db = await this.getDB();
+      const logs = await this.getAllFromStore(db, 'workLogs');
+      let modifiedLogs = false;
+
+      for (const log of logs) {
+        let logChanged = false;
+        if (log.beforePhoto && typeof log.beforePhoto === 'string' && log.beforePhoto.startsWith('data:image/')) {
+          const r2Url = await this.uploadToR2(log.beforePhoto, `deferred-${log.id}-before.jpg`);
+          if (r2Url && !r2Url.startsWith('data:')) {
+            log.beforePhoto = r2Url;
+            log.photoBefore = r2Url;
+            logChanged = true;
+          }
+        }
+        if (log.afterPhoto && typeof log.afterPhoto === 'string' && log.afterPhoto.startsWith('data:image/')) {
+          const r2Url = await this.uploadToR2(log.afterPhoto, `deferred-${log.id}-after.jpg`);
+          if (r2Url && !r2Url.startsWith('data:')) {
+            log.afterPhoto = r2Url;
+            log.photoAfter = r2Url;
+            logChanged = true;
+          }
+        }
+        if (logChanged) {
+          await this.putToStore(db, 'workLogs', log);
+          modifiedLogs = true;
+        }
+      }
+
+      if (modifiedLogs) {
+        await this.pushToCloudflare('workLogs');
+      }
+    } catch (photoSyncErr) {
+      console.warn('⚠️ [CloudSync] Deferred photo sync warning:', photoSyncErr);
+    }
+
+    console.log('✅ [CloudSync] Batch offline resync tuntas:', results);
+    return { success: allOk, results };
+  }
+
+  /**
    * Upload gambar ke Cloudflare R2 via Worker Presigned URL
    * @param {File|Blob|String} image - File obyek atau DataURL Base64
    * @param {String} filename - Nama file
@@ -1626,6 +1706,52 @@ class BeremEnterpriseAPI {
       this.syncStream.broadcast('TASK_UPDATED', updated);
     }
     return updated;
+  }
+
+  /**
+   * Supervisor Action: Transition SPK to 'in_progress' when crew arrives at corridor
+   */
+  async startTaskBySupervisor(taskId) {
+    const db = await this.getDB();
+    const task = await this.getFromStore(db, 'tasks', taskId);
+    if (!task) return null;
+
+    const user = this.getCurrentUser();
+    const timestamp = this.getTimestamp();
+
+    const updates = {
+      status: 'in_progress',
+      actualStartTime: timestamp,
+      lastUpdated: timestamp
+    };
+
+    const updatedTask = { ...task, ...updates };
+    await this.putToStore(db, 'tasks', updatedTask);
+
+    if (task.segmentId) {
+      await this.updateSegment(task.segmentId, {
+        status: 'in_progress',
+        assignedTo: task.teamName || 'Regu Lapangan',
+        lastUpdate: timestamp
+      });
+    }
+
+    if (task.teamId) {
+      await this.syncTeamStatus(task.teamId);
+    }
+
+    const supName = user?.name || task.supervisor || 'Pengawas Lapangan';
+    await this.addAuditLog(
+      "Mulai Kerja Lapangan",
+      `Tugas [${taskId}] (${task.segmentName || task.segmentId}) resmi dimulai di lapangan oleh ${supName}`,
+      supName,
+      "PENUGASAN"
+    );
+
+    if (this.syncStream) {
+      this.syncStream.broadcast('TASK_UPDATED', updatedTask);
+    }
+    return updatedTask;
   }
 
   async deleteTask(taskId) {

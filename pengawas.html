@@ -2308,7 +2308,40 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- TAB 4: PETA GIS SPASIAL (FULLSCREEN HEADER TO DOCK) -->
+    <!-- TAB 4: RIWAYAT LAPORAN & AUDIT VERIFIKASI QA/QC -->
+    <!-- ========================================================================= -->
+    <section id="pane-laporan" class="pengawas-tab-pane">
+      <div class="pengawas-view-header">
+        <div>
+          <h2 class="pengawas-view-title">Riwayat Laporan Fisik</h2>
+          <p class="pengawas-view-desc">Status verifikasi QA/QC lapangan, persetujuan pusat &amp; perbaikan revisi</p>
+        </div>
+        <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="padding: 7px 12px; font-size: 0.75rem; white-space: nowrap;"
+          onclick="window.pengawasApp.openWorkLogModal()">
+          <span>📸</span> Lapor Baru
+        </button>
+      </div>
+
+      <!-- Filter Pills -->
+      <div class="pengawas-filter-pills" style="margin-bottom: 12px;">
+        <button type="button" class="pengawas-pill-btn active" data-laporan-filter="all"
+          onclick="window.pengawasApp.setLaporanFilter('all', this)">Semua (<span id="count-laporan-all">0</span>)</button>
+        <button type="button" class="pengawas-pill-btn" data-laporan-filter="pending_approval"
+          onclick="window.pengawasApp.setLaporanFilter('pending_approval', this)">⏳ Menunggu QA (<span id="count-laporan-pending">0</span>)</button>
+        <button type="button" class="pengawas-pill-btn" data-laporan-filter="approved"
+          onclick="window.pengawasApp.setLaporanFilter('approved', this)">✅ Disetujui (<span id="count-laporan-approved">0</span>)</button>
+        <button type="button" class="pengawas-pill-btn" data-laporan-filter="rejected"
+          onclick="window.pengawasApp.setLaporanFilter('rejected', this)">❌ Ditolak / Revisi (<span id="count-laporan-rejected">0</span>)</button>
+      </div>
+
+      <!-- Laporan Cards Container -->
+      <div class="pengawas-card-list" id="pengawas-laporan-container">
+        <!-- Populated by JS -->
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- TAB 5: PETA GIS SPASIAL (FULLSCREEN HEADER TO DOCK) -->
     <!-- ========================================================================= -->
     <section id="pane-peta" class="pengawas-tab-pane">
       <div class="pengawas-map-wrapper">
@@ -2380,6 +2413,12 @@
       <span class="dock-icon">📋</span>
       <span class="dock-label">Tugas</span>
       <span class="dock-badge" id="dock-tasks-count" style="display: none;">0</span>
+    </button>
+    <button type="button" class="dock-tab-btn" data-tab="laporan" onclick="window.pengawasApp.switchTab('laporan')"
+      style="position: relative;">
+      <span class="dock-icon">📑</span>
+      <span class="dock-label">Laporan</span>
+      <span class="dock-badge" id="dock-laporan-badge" style="display: none; background: #f59e0b;">0</span>
     </button>
     <button type="button" class="dock-tab-btn" data-tab="peta" onclick="window.pengawasApp.switchTab('peta')">
       <span class="dock-icon">🗺️</span>
@@ -2798,10 +2837,18 @@
 
         window.addEventListener('online', async () => {
           updateUI();
-          this.showToast('📡 Koneksi internet pulih. Sinkronisasi data cloud aktif...', 'info');
+          this.showToast('📡 Koneksi internet pulih. Memulai sinkronisasi data cloud...', 'info');
+          if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            try { navigator.vibrate([80, 40, 80]); } catch (_) {}
+          }
           try {
-            if (typeof api.pushToCloudflare === 'function') {
-              await api.pushToCloudflare();
+            if (typeof api.syncAllPendingStores === 'function') {
+              const res = await api.syncAllPendingStores();
+              if (res && res.success) {
+                this.showToast('☁️ Seluruh data offline berhasil tersinkronisasi ke Cloudflare!', 'success');
+              }
+            } else if (typeof api.pushToCloudflare === 'function') {
+              await api.pushToCloudflare('workLogs');
             }
             await this.refreshData({ silent: true });
           } catch (syncErr) {
@@ -2928,7 +2975,9 @@
           this.renderKinerja();
           this.renderSegments();
           this.renderTasks();
+          this.renderLaporan();
           this.renderMapSegments();
+          this.updateDockBadges();
           if (!silent) {
             this.showToast('Data operasional pengawas diperbarui', 'info');
           }
@@ -2936,6 +2985,36 @@
           console.error('Gagal memuat data pengawas:', err);
           if (!silent) {
             this.showToast('Gagal menyinkronkan data: ' + err.message, 'error');
+          }
+        }
+      }
+
+      updateDockBadges() {
+        // 1. Tasks dock badge
+        const tasks = this.getAssignedTasks() || [];
+        const activeTasks = tasks.filter(t => ['scheduled', 'in_progress', 'progress', 'pending'].includes(t.status));
+        const dockTasks = document.getElementById('dock-tasks-count');
+        if (dockTasks) {
+          if (activeTasks.length > 0) {
+            dockTasks.style.display = 'inline-block';
+            dockTasks.textContent = activeTasks.length;
+          } else {
+            dockTasks.style.display = 'none';
+          }
+        }
+
+        // 2. Laporan dock badge
+        const logs = this.getMyLogs() || [];
+        const pendingOrRejected = logs.filter(l => l.status === 'pending_approval' || l.status === 'waiting_approval' || l.status === 'rejected');
+        const dockLaporan = document.getElementById('dock-laporan-badge');
+        if (dockLaporan) {
+          if (pendingOrRejected.length > 0) {
+            dockLaporan.style.display = 'inline-block';
+            dockLaporan.textContent = pendingOrRejected.length;
+            const hasRejected = pendingOrRejected.some(l => l.status === 'rejected');
+            dockLaporan.style.background = hasRejected ? '#ef4444' : '#f59e0b';
+          } else {
+            dockLaporan.style.display = 'none';
           }
         }
       }
@@ -3111,6 +3190,8 @@
               Object.values(this.charts).forEach(c => { if (c) c.resize(); });
             }
           }, 100);
+        } else if (tabId === 'laporan') {
+          this.renderLaporan();
         }
       }
 
@@ -3837,6 +3918,45 @@
         container.innerHTML = list.map(task => {
           const priorityClr = priorityColors[task.priority] || '#38bdf8';
           const isCompleted = task.status === 'completed' || task.status === 'approved';
+          const isWaitingApproval = task.status === 'waiting_approval';
+          const isInProgress = task.status === 'in_progress' || task.status === 'progress';
+          const isScheduled = !isCompleted && !isWaitingApproval && !isInProgress;
+
+          let actionsHtml = '';
+          if (isCompleted) {
+            actionsHtml = `
+              <span class="badge badge-green font-mono" style="width: 100%; justify-content: center; padding: 8px;">
+                ✅ Pengerjaan Tuntas &amp; Disetujui QA/QC
+              </span>
+            `;
+          } else if (isWaitingApproval) {
+            actionsHtml = `
+              <span class="badge badge-amber font-mono" style="width: 100%; justify-content: center; padding: 8px;">
+                ⏳ Laporan Fisik Terkirim — Menunggu Verifikasi QA/QC
+              </span>
+            `;
+          } else if (isInProgress) {
+            actionsHtml = `
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; padding: 6px 10px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); border-radius: 8px;">
+                <span style="font-size: 0.70rem; color: #facc15; font-weight: 700;">⚡ Sedang Dikerjakan di Lapangan</span>
+                <span style="font-size: 0.62rem; color: #94a3b8; font-family: monospace;">Mulai: ${task.actualStartTime ? task.actualStartTime.split(' ')[1] : 'Hari Ini'}</span>
+              </div>
+              <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
+                <span>📸</span> Ambil Foto &amp; Lapor Selesai (QA/QC)
+              </button>
+            `;
+          } else {
+            actionsHtml = `
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button type="button" class="btn-pengawas-action" style="background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);" onclick="window.pengawasApp.handleStartTask('${task.id}')">
+                  <span>▶️</span> Mulai Kerja
+                </button>
+                <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
+                  <span>📸</span> Lapor Hasil
+                </button>
+              </div>
+            `;
+          }
 
           return `
             <div class="pengawas-card" style="border-left: 3.5px solid ${priorityClr};">
@@ -3861,19 +3981,160 @@
               </div>
 
               <div class="pengawas-card-actions">
-                ${isCompleted ? `
-                  <span class="badge badge-green font-mono" style="width: 100%; justify-content: center; padding: 8px;">
-                    ✅ Pengerjaan Tuntas &amp; Disetujui
-                  </span>
-                ` : `
-                  <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
-                    <span>📸</span> Ambil Foto &amp; Lapor Realisasi
-                  </button>
-                `}
+                ${actionsHtml}
               </div>
             </div>
           `;
         }).join('');
+      }
+
+      async handleStartTask(taskId) {
+        try {
+          this.showToast('Memulai pengerjaan di lapangan...', 'info');
+          if (typeof api.startTaskBySupervisor === 'function') {
+            await api.startTaskBySupervisor(taskId);
+          } else {
+            await api.updateTask(taskId, { status: 'in_progress' });
+          }
+          if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            try { navigator.vibrate([70, 40, 70]); } catch (_) {}
+          }
+          this.showToast('🚀 Regu resmi mulai bekerja di lapangan! Status SPK: Sedang Berjalan', 'success');
+          await this.refreshData();
+        } catch (err) {
+          console.error('Gagal memulai tugas:', err);
+          this.showToast('Gagal memulai tugas: ' + err.message, 'error');
+        }
+      }
+
+      // ─── RIWAYAT LAPORAN PENGAWAS & VERIFIKASI QA/QC ───
+      setLaporanFilter(filter, el) {
+        this.currentLaporanFilter = filter;
+        document.querySelectorAll('[data-laporan-filter]').forEach(b => b.classList.remove('active'));
+        if (el) el.classList.add('active');
+        this.renderLaporan();
+      }
+
+      renderLaporan() {
+        const container = document.getElementById('pengawas-laporan-container');
+        if (!container) return;
+
+        const allLogs = this.getMyLogs() || [];
+
+        // Hitung total kategori
+        const pendingCount = allLogs.filter(l => l.status === 'pending_approval' || l.status === 'waiting_approval').length;
+        const approvedCount = allLogs.filter(l => l.status === 'approved' || l.status === 'completed').length;
+        const rejectedCount = allLogs.filter(l => l.status === 'rejected').length;
+
+        const elAll = document.getElementById('count-laporan-all');
+        const elPending = document.getElementById('count-laporan-pending');
+        const elApproved = document.getElementById('count-laporan-approved');
+        const elRejected = document.getElementById('count-laporan-rejected');
+        if (elAll) elAll.textContent = allLogs.length;
+        if (elPending) elPending.textContent = pendingCount;
+        if (elApproved) elApproved.textContent = approvedCount;
+        if (elRejected) elRejected.textContent = rejectedCount;
+
+        let list = [...allLogs];
+        const filter = this.currentLaporanFilter || 'all';
+        if (filter === 'pending_approval') {
+          list = list.filter(l => l.status === 'pending_approval' || l.status === 'waiting_approval');
+        } else if (filter === 'approved') {
+          list = list.filter(l => l.status === 'approved' || l.status === 'completed');
+        } else if (filter === 'rejected') {
+          list = list.filter(l => l.status === 'rejected');
+        }
+
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div style="padding: 36px 16px; text-align: center; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255,255,255,0.1); border-radius: 12px;">
+              <div style="font-size: 1.8rem; margin-bottom: 6px;">📑</div>
+              <div style="font-size: 0.88rem; font-weight: 700; color: #fff; margin-bottom: 4px;">Tidak Ada Laporan Pada Kategori Ini</div>
+              <div style="font-size: 0.72rem; color: #94a3b8;">Laporan pengerjaan fisik yang disubmit oleh pengawas akan ditampilkan di sini lengkap dengan status QA/QC.</div>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = list.map(log => {
+          const isApproved = log.status === 'approved' || log.status === 'completed';
+          const isRejected = log.status === 'rejected';
+          const isPending = !isApproved && !isRejected;
+
+          const borderClr = isApproved ? '#10b981' : (isRejected ? '#ef4444' : '#f59e0b');
+          const badgeHtml = isApproved
+            ? '<span class="badge badge-green font-mono" style="font-size: 0.65rem;">✅ Disetujui QA/QC</span>'
+            : (isRejected
+              ? '<span class="badge badge-red font-mono" style="font-size: 0.65rem;">❌ Ditolak / Perlu Revisi</span>'
+              : '<span class="badge badge-amber font-mono" style="font-size: 0.65rem;">⏳ Menunggu Review QA</span>');
+
+          const photoBefore = log.beforePhoto || log.photoBefore || (log.photos && log.photos[0]) || null;
+          const photoAfter = log.afterPhoto || log.photoAfter || (log.photos && log.photos[1]) || photoBefore;
+
+          return `
+            <div class="pengawas-card" style="border-left: 3.5px solid ${borderClr}; margin-bottom: 12px;">
+              <div class="pengawas-card-head" style="margin-bottom: 8px;">
+                <div style="flex: 1; min-width: 0;">
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px;">
+                    <span class="font-mono text-cyan font-bold" style="font-size: 0.72rem;">${log.id}</span>
+                    ${badgeHtml}
+                  </div>
+                  <h4 class="pengawas-card-title">${log.segmentName || log.segmentId || 'Ruas Jalan Kota'}</h4>
+                  <div class="pengawas-card-subtitle">
+                    <span>STA: <strong class="text-white">${log.staClaim || '-'}</strong> • Regu: <strong class="text-white">${log.teamName || '-'}</strong></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pengawas-card-meta-row" style="margin-bottom: 10px;">
+                <span>📏 Realisasi: <strong class="text-white font-mono">${(Number(log.distanceMeters) || 0).toLocaleString('id-ID')} m</strong></span>
+                <span>⏱️ Waktu: <strong class="text-white font-mono">${(log.timestamp || log.startTime || '-').split(' ')[0]}</strong></span>
+              </div>
+
+              <!-- Photo Thumbnails with Click to Zoom -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
+                <div style="position: relative; border-radius: 6px; overflow: hidden; background: #0b1121; border: 1px solid rgba(255,255,255,0.12); cursor: pointer;"
+                  onclick="window.pengawasApp.previewPhotoModal('${photoBefore}', 1)">
+                  <img src="${photoBefore}" alt="Foto Sebelum" style="width: 100%; height: 78px; object-fit: cover; display: block;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'100\\' height=\\'78\\' fill=\\'%231e293b\\'><rect width=\\'100\\' height=\\'78\\'/><text x=\\'20\\' y=\\'45\\' fill=\\'%23ef4444\\' font-size=\\'11\\'>BEFORE</text></svg>'">
+                  <span style="position: absolute; bottom: 3px; left: 4px; font-size: 0.55rem; background: rgba(0,0,0,0.75); color: #ef4444; padding: 1px 5px; border-radius: 3px; font-weight: 800;">BEFORE</span>
+                </div>
+                <div style="position: relative; border-radius: 6px; overflow: hidden; background: #0b1121; border: 1px solid rgba(255,255,255,0.12); cursor: pointer;"
+                  onclick="window.pengawasApp.previewPhotoModal('${photoAfter}', 2)">
+                  <img src="${photoAfter}" alt="Foto Sesudah" style="width: 100%; height: 78px; object-fit: cover; display: block;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'100\\' height=\\'78\\' fill=\\'%231e293b\\'><rect width=\\'100\\' height=\\'78\\'/><text x=\\'25\\' y=\\'45\\' fill=\\'%2334d399\\' font-size=\\'11\\'>AFTER</text></svg>'">
+                  <span style="position: absolute; bottom: 3px; left: 4px; font-size: 0.55rem; background: rgba(0,0,0,0.75); color: #34d399; padding: 1px 5px; border-radius: 3px; font-weight: 800;">AFTER</span>
+                </div>
+              </div>
+
+              ${isRejected ? `
+                <div style="margin-top: 6px; padding: 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 8px;">
+                  <div style="font-size: 0.70rem; font-weight: 800; color: #f87171; display: flex; align-items: center; gap: 4px; margin-bottom: 4px;">
+                    <span>⚠️</span> CATATAN PENOLAKAN QA/QC PUSAT:
+                  </div>
+                  <div style="font-size: 0.75rem; color: #fff; line-height: 1.35; margin-bottom: 6px;">
+                    ${log.approvalNotes || log.remarks || 'Hasil pengerjaan fisik belum memenuhi standar kerapian QA/QC.'}
+                  </div>
+                  <div style="font-size: 0.62rem; color: #94a3b8;">Ditolak oleh: <span class="text-white">${log.verifiedBy || 'Admin Operasional'}</span></div>
+                  <button type="button" class="btn-pengawas-action" style="margin-top: 8px; width: 100%; background: #ef4444; color: #fff; justify-content: center;"
+                    onclick="window.pengawasApp.reworkRejectedLog('${log.segmentId}', '${log.taskId}')">
+                    <span>🔄</span> Perbaiki &amp; Kirim Laporan Ulang
+                  </button>
+                </div>
+              ` : ''}
+
+              ${isApproved ? `
+                <div style="font-size: 0.65rem; color: #10b981; margin-top: 5px; display: flex; align-items: center; gap: 4px;">
+                  <span>✓</span> Diverifikasi &amp; Disetujui oleh: <strong class="text-white">${log.verifiedBy || 'Admin QA/QC Pusat'}</strong> ${log.verifiedAt ? `(${log.verifiedAt})` : ''}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      reworkRejectedLog(segmentId, taskId) {
+        const isSpk = taskId && !taskId.startsWith('RUTIN-');
+        this.openWorkLogModal(segmentId, taskId, isSpk ? 'spk' : 'routine');
+        this.showToast('Silakan sesuaikan foto/data sesuai instruksi penolakan lalu kirim ulang', 'info');
       }
 
       // ─── MINI GIS MAP SYSTEM ───
@@ -4738,22 +4999,36 @@
        * @param {number} toleranceMeters - Batas toleransi jarak dalam meter (default: 10m)
        * @returns {{ valid: boolean, distance: number, tolerance: number, closestPoint: Array|null, noRoadCoords?: boolean }}
        */
-      validateCoordinateOnSegment(lat, lng, seg = null, toleranceMeters = 10) {
-        const targetSeg = seg || this.activeSelectedTarget?.seg;
-        return analyticsEngine.validateCoordinateOnSegment(lat, lng, targetSeg, toleranceMeters);
+      getGeofenceTolerance() {
+        return Number(this.systemSettings?.operational?.geofenceRadiusMeter) || 10;
       }
 
       /**
-       * Memeriksa toleransi jarak 10 meter. Jika di luar toleransi, tolak input dan tampilkan alert segera.
+       * Memvalidasi apakah koordinat GPS berada dalam koridor toleransi dinamis ruas jalan
+       * @param {number} lat - Latitude
+       * @param {number} lng - Longitude
+       * @param {Object|null} seg - Objek ruas jalan aktif (opsional)
+       * @param {number|null} toleranceMeters - Batas toleransi jarak dalam meter (default: dari Admin SSOT)
+       * @returns {{ valid: boolean, distance: number, tolerance: number, closestPoint: Array|null, noRoadCoords?: boolean }}
+       */
+      validateCoordinateOnSegment(lat, lng, seg = null, toleranceMeters = null) {
+        const targetSeg = seg || this.activeSelectedTarget?.seg;
+        const tol = toleranceMeters !== null ? toleranceMeters : this.getGeofenceTolerance();
+        return analyticsEngine.validateCoordinateOnSegment(lat, lng, targetSeg, tol);
+      }
+
+      /**
+       * Memeriksa toleransi jarak geofence dinamis. Jika di luar toleransi, tolak input dan tampilkan alert segera.
        * @param {number} lat - Latitude
        * @param {number} lng - Longitude
        * @param {string} actionLabel - Label nama titik/aksi
        * @param {Object|null} seg - Objek ruas jalan
-       * @param {number} toleranceMeters - Batas toleransi (10 meter)
-       * @returns {boolean} true jika diterima (<=10m), false jika ditolak (>10m)
+       * @param {number|null} toleranceMeters - Batas toleransi (default: dari Admin SSOT)
+       * @returns {boolean} true jika diterima (<=tol), false jika ditolak (>tol)
        */
-      checkAndEnforcePointTolerance(lat, lng, actionLabel = 'Titik Koordinat', seg = null, toleranceMeters = 10) {
-        const check = this.validateCoordinateOnSegment(lat, lng, seg, toleranceMeters);
+      checkAndEnforcePointTolerance(lat, lng, actionLabel = 'Titik Koordinat', seg = null, toleranceMeters = null) {
+        const tol = toleranceMeters !== null ? toleranceMeters : this.getGeofenceTolerance();
+        const check = this.validateCoordinateOnSegment(lat, lng, seg, tol);
         if (!check.valid) {
           const distStr = check.distance >= 1000
             ? `${(check.distance / 1000).toFixed(2)} km`
@@ -4762,18 +5037,18 @@
 
           this.showCustomAlert({
             title: 'Koordinat di Luar Jalur',
-            message: `${actionLabel} berada ${distStr} di luar trase ruas jalan (${segName}).\n\nSistem menolak input koordinat ini karena melebihi toleransi maksimal ${toleranceMeters} meter. Silakan ambil posisi yang berada tepat di atas ruas jalan!`,
+            message: `${actionLabel} berada ${distStr} di luar trase ruas jalan (${segName}).\n\nSistem menolak input koordinat ini karena melebihi batas toleransi maksimal ${tol} meter (Sesuai Konfigurasi Admin Pusat). Silakan ambil posisi yang berada tepat di atas ruas jalan!`,
             type: 'error',
-            badge: 'TOLERANSI 10M',
+            badge: `TOLERANSI ${tol}M`,
             details: [
               { label: 'Posisi Titik', value: `${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}` },
-              { label: 'Jarak ke Trase', value: `${distStr} (> ${toleranceMeters}m)` },
-              { label: 'Toleransi Maks.', value: `${toleranceMeters} Meter` },
+              { label: 'Jarak ke Trase', value: `${distStr} (> ${tol}m)` },
+              { label: 'Toleransi Maks.', value: `${tol} Meter (Admin SSOT)` },
               { label: 'Ruas Jalan', value: segName }
             ]
           });
 
-          this.showToast(`⛔ ${actionLabel} Ditolak! Jarak ${distStr} > ${toleranceMeters}m dari jalur`, 'error');
+          this.showToast(`⛔ ${actionLabel} Ditolak! Jarak ${distStr} > ${tol}m dari jalur`, 'error');
           return false;
         }
         return true;
@@ -4818,20 +5093,21 @@
         }
 
         if (geofenceStatus) {
+          const tol = this.getGeofenceTolerance();
           if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length > 0 && validPoints.length > 0) {
             let maxDeviation = 0;
             for (const pt of validPoints) {
-              const chk = this.validateCoordinateOnSegment(pt.lat, pt.lng, seg, 10);
+              const chk = this.validateCoordinateOnSegment(pt.lat, pt.lng, seg, tol);
               if (chk.distance > maxDeviation) maxDeviation = chk.distance;
             }
 
-            if (maxDeviation <= 10) {
-              geofenceStatus.innerHTML = `<span style="color: #34d399; font-weight: 700;">✓ Tepat di Jalur (Deviasi: ${maxDeviation.toFixed(1)}m ≤ 10m)</span>`;
+            if (maxDeviation <= tol) {
+              geofenceStatus.innerHTML = `<span style="color: #34d399; font-weight: 700;">✓ Tepat di Jalur (Deviasi: ${maxDeviation.toFixed(1)}m ≤ ${tol}m)</span>`;
             } else {
-              geofenceStatus.innerHTML = `<span style="color: #ef4444; font-weight: 700;">⛔ Di Luar Jalur (${maxDeviation.toFixed(1)}m > 10m)</span>`;
+              geofenceStatus.innerHTML = `<span style="color: #ef4444; font-weight: 700;">⛔ Di Luar Jalur (${maxDeviation.toFixed(1)}m > ${tol}m)</span>`;
             }
           } else {
-            geofenceStatus.textContent = validPoints.length >= 2 ? 'Lintasan Terkalibrasi' : 'Minimal 2 Titik';
+            geofenceStatus.textContent = validPoints.length >= 2 ? `Lintasan Terkalibrasi (Toleransi: ±${tol}m)` : 'Minimal 2 Titik';
           }
         }
       }
@@ -5046,13 +5322,67 @@
 
 
       /**
-       * Kompres gambar via Canvas (WGS client-side, tanpa server).
+       * Membubuhkan watermark kanvas anti-fraud permanen pada foto bukti lapangan
+       */
+      stampPhotoWatermark(ctx, width, height, meta) {
+        if (!meta) return;
+
+        const bannerHeight = Math.max(76, Math.round(height * 0.15));
+        const bannerY = height - bannerHeight;
+
+        ctx.save();
+        // Gradient banner background
+        const grad = ctx.createLinearGradient(0, bannerY - 12, 0, height);
+        grad.addColorStop(0, 'rgba(11, 17, 33, 0)');
+        grad.addColorStop(0.25, 'rgba(11, 17, 33, 0.88)');
+        grad.addColorStop(1, 'rgba(11, 17, 33, 0.98)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, bannerY - 12, width, bannerHeight + 12);
+
+        // Accent top bar
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(0, bannerY - 12, width, 2.5);
+
+        const padX = Math.max(14, Math.round(width * 0.025));
+        const fontSizeTitle = Math.max(12, Math.round(width * 0.022));
+        const fontSizeText = Math.max(10, Math.round(width * 0.017));
+        const lineSpacing = fontSizeText * 1.35;
+
+        // Title Header
+        ctx.font = `bold ${fontSizeTitle}px sans-serif`;
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText('COMMAND CENTER BEREM • PUPR KOTA AMBON', padX, bannerY + fontSizeTitle);
+
+        // Line 1: Ruas & STA
+        ctx.font = `600 ${fontSizeText}px monospace`;
+        ctx.fillStyle = '#ffffff';
+        const line1 = `📍 ${meta.roadName || 'Ruas Jalan Kota'} | STA: ${meta.staClaim || '-'}`;
+        ctx.fillText(line1, padX, bannerY + fontSizeTitle + lineSpacing);
+
+        // Line 2: Waktu & GPS
+        const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19) + ' WIT';
+        const gpsStr = meta.gps ? `GPS: ${meta.gps.lat.toFixed(6)}, ${meta.gps.lng.toFixed(6)} (±${meta.gps.acc || 5}m)` : 'GPS: Sinyal Lapangan';
+        const line2 = `⏱️ ${nowStr} | ${gpsStr}`;
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillText(line2, padX, bannerY + fontSizeTitle + (lineSpacing * 2));
+
+        // Line 3: Petugas & Status
+        const line3 = `👤 Pengawas: ${meta.supervisor || 'Pengawas'} | Regu: ${meta.teamName || 'Regu Lapangan'} [GEOFENCE VALID]`;
+        ctx.fillStyle = '#34d399';
+        ctx.fillText(line3, padX, bannerY + fontSizeTitle + (lineSpacing * 3));
+
+        ctx.restore();
+      }
+
+      /**
+       * Kompres gambar via Canvas (WGS client-side, tanpa server) + Watermark Anti-Fraud.
        * @param {File} file - File gambar dari input
        * @param {number} maxDimension - Max px sisi terpanjang (default 1280)
        * @param {number} quality - Kualitas JPEG 0–1 (default 0.77)
+       * @param {Object|null} watermarkMeta - Data metadata stempel watermark
        * @returns {Promise<{base64: string, originalKB: number, compressedKB: number}>}
        */
-      compressImageFile(file, maxDimension = 1280, quality = 0.77) {
+      compressImageFile(file, maxDimension = 1280, quality = 0.77, watermarkMeta = null) {
         return new Promise((resolve, reject) => {
           const originalKB = Math.round(file.size / 1024);
           const url = URL.createObjectURL(file);
@@ -5080,6 +5410,11 @@
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, width, height);
+
+            // Stempelkan watermark anti-fraud otomatis
+            if (watermarkMeta) {
+              this.stampPhotoWatermark(ctx, width, height, watermarkMeta);
+            }
 
             // WebP jika didukung browser, fallback ke JPEG
             const mimeType = canvas.toDataURL('image/webp').startsWith('data:image/webp')
@@ -5154,13 +5489,27 @@
           });
         }
 
-        this.showToast(`⏳ Mengompresi ${filesToProcess.length} foto kamera...`, 'info');
+        this.showToast(`⏳ Mengompresi & memberi stempel watermark ${filesToProcess.length} foto...`, 'info');
+
+        // Metadata untuk stempel watermark
+        const target = this.activeSelectedTarget;
+        const seg = target?.seg;
+        const firstWp = this.worklogWaypoints?.find(w => w.lat !== null && w.lng !== null);
+        const myTeam = (this.getMyTeams() || [])[0];
+
+        const watermarkMeta = {
+          roadName: seg?.name || target?.segName || 'Ruas Jalan Kota',
+          staClaim: document.getElementById('log-sta-claim')?.value || target?.staClaim || 'STA 00+000',
+          supervisor: this.currentUser?.name || 'winchez',
+          teamName: myTeam?.name || 'Regu Swakelola',
+          gps: firstWp ? { lat: firstWp.lat, lng: firstWp.lng, acc: firstWp.accuracy } : null
+        };
 
         let successCount = 0;
         for (let i = 0; i < filesToProcess.length; i++) {
           const file = filesToProcess[i];
           try {
-            const { base64, originalKB, compressedKB } = await this.compressImageFile(file);
+            const { base64, originalKB, compressedKB } = await this.compressImageFile(file, 1280, 0.77, watermarkMeta);
             const photoObj = {
               id: 'PHOTO-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
               base64: base64,
@@ -5317,10 +5666,11 @@
 
         const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
 
-        // Validasi ketat seluruh titik terhadap batas toleransi 10 meter ruas jalan
+        // Validasi ketat seluruh titik terhadap batas toleransi dinamis ruas jalan (Admin SSOT)
+        const geofenceTol = this.getGeofenceTolerance();
         for (let i = 0; i < validPoints.length; i++) {
           const wp = validPoints[i];
-          const isValid = this.checkAndEnforcePointTolerance(wp.lat, wp.lng, wp.label || `Titik #${i + 1}`, seg, 10);
+          const isValid = this.checkAndEnforcePointTolerance(wp.lat, wp.lng, wp.label || `Titik #${i + 1}`, seg, geofenceTol);
           if (!isValid) {
             return { valid: false };
           }
