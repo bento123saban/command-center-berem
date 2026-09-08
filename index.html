@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Command Center Perawatan Berem</title>
-  <meta name="description" content="Portal Akses Resmi Sistem Informasi Manajemen Pemantauan & Preservasi Bahu Jalan">
+  <title>Command Center Berem</title>
+  <meta name="description" content="Sistem Informasi Manajemen Perawatan Bahu Jalan Berbasis Web GIS">
   <meta name="theme-color" content="#020817">
 
   <script>
@@ -29,14 +29,14 @@
   <!-- Google Fonts: Inter & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
 
   <!-- Google Identity Services SDK -->
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <style>
     /* ==========================================================================
-       RESET & THEME VARIABLES
+       RESET & MODERN DESIGN TOKENS
        ========================================================================== */
     *, *::before, *::after {
       box-sizing: border-box;
@@ -48,11 +48,14 @@
       --cyan: #38bdf8;
       --cyan-glow: rgba(56, 189, 248, 0.35);
       --cyan-dark: #0284c7;
-      --indigo: #6366f1;
-      --emerald: #10b981;
+      --indigo: #818cf8;
+      --purple: #a855f7;
+      --green: #10b981;
+      --yellow: #f59e0b;
       --bg-dark: #020817;
-      --bg-card: rgba(15, 23, 42, 0.75);
-      --border: rgba(56, 189, 248, 0.22);
+      --bg-card: rgba(15, 23, 42, 0.72);
+      --bg-card-hover: rgba(26, 38, 66, 0.85);
+      --border: rgba(56, 189, 248, 0.2);
       --border-subtle: rgba(255, 255, 255, 0.08);
       --text: #f8fafc;
       --text-muted: #94a3b8;
@@ -61,7 +64,6 @@
     }
 
     html, body {
-      height: 100%;
       min-height: 100vh;
       min-height: 100dvh;
       font-family: var(--font-sans);
@@ -84,48 +86,48 @@
 
     .ambient-orb-1 {
       position: absolute;
-      top: -15%;
+      top: -10%;
       left: 20%;
-      width: clamp(300px, 45vw, 600px);
-      height: clamp(300px, 45vw, 600px);
-      background: radial-gradient(circle, rgba(2, 132, 199, 0.28) 0%, transparent 70%);
+      width: clamp(320px, 45vw, 650px);
+      height: clamp(320px, 45vw, 650px);
+      background: radial-gradient(circle, rgba(2, 132, 199, 0.25) 0%, transparent 70%);
       filter: blur(100px);
     }
 
     .ambient-orb-2 {
       position: absolute;
-      bottom: -15%;
-      right: 15%;
+      top: 40%;
+      right: 10%;
       width: clamp(280px, 40vw, 550px);
       height: clamp(280px, 40vw, 550px);
-      background: radial-gradient(circle, rgba(99, 102, 241, 0.22) 0%, transparent 70%);
+      background: radial-gradient(circle, rgba(129, 140, 248, 0.2) 0%, transparent 70%);
       filter: blur(100px);
     }
 
-    /* Particle Background */
+    /* Interactive Particle Canvas */
     #particle-canvas {
       position: fixed;
       inset: 0;
       z-index: 1;
       pointer-events: none;
-      opacity: 0.75;
+      opacity: 0.8;
     }
 
-    /* Subtle Grid Overlay */
+    /* Cyber Grid Texture Overlay */
     .grid-overlay {
       position: fixed;
       inset: 0;
       z-index: 1;
       pointer-events: none;
       background-image:
-        linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
-      background-size: 48px 48px;
+        linear-gradient(rgba(56, 189, 248, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(56, 189, 248, 0.035) 1px, transparent 1px);
+      background-size: 54px 54px;
       mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
       -webkit-mask-image: radial-gradient(ellipse at center, black 35%, transparent 80%);
     }
 
-    /* Full Page Shell */
+    /* Main Page Shell */
     .page-shell {
       position: relative;
       z-index: 2;
@@ -137,16 +139,20 @@
     }
 
     /* ==========================================================================
-       NAVBAR (CLEAN & COMPACT)
+       TOP NAVIGATION BAR
        ========================================================================== */
     .top-nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: clamp(12px, 2vh, 18px) clamp(18px, 4vw, 54px);
+      gap: 16px;
+      padding: clamp(14px, 2vh, 18px) clamp(18px, 5vw, 64px);
       background: rgba(2, 8, 23, 0.85);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border-bottom: 1px solid var(--border-subtle);
     }
 
@@ -158,21 +164,21 @@
     }
 
     .brand-logo-badge {
-      width: clamp(34px, 4vw, 40px);
-      height: clamp(34px, 4vw, 40px);
+      width: clamp(36px, 4vw, 42px);
+      height: clamp(36px, 4vw, 42px);
       background: linear-gradient(135deg, #0284c7, #38bdf8);
-      border-radius: 10px;
+      border-radius: 11px;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: clamp(1.1rem, 1.4vw, 1.3rem);
+      font-size: clamp(1.15rem, 1.5vw, 1.35rem);
       box-shadow: 0 0 16px var(--cyan-glow);
       border: 1px solid rgba(255, 255, 255, 0.25);
       flex-shrink: 0;
     }
 
     .brand-name {
-      font-size: clamp(0.92rem, 1.3vw, 1.1rem);
+      font-size: clamp(0.95rem, 1.4vw, 1.15rem);
       font-weight: 800;
       color: #ffffff;
       letter-spacing: -0.01em;
@@ -183,9 +189,9 @@
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 12px;
+      padding: 6px 14px;
       background: rgba(16, 185, 129, 0.08);
-      border: 1px solid rgba(16, 185, 129, 0.28);
+      border: 1px solid rgba(16, 185, 129, 0.3);
       border-radius: 20px;
       font-size: 0.72rem;
       font-family: var(--font-mono);
@@ -204,129 +210,137 @@
     }
 
     /* ==========================================================================
-       HERO & LOGIN PORTAL (FOCUSED & COMPACT)
+       HERO & LOGIN SECTION
        ========================================================================== */
     .hero-section {
-      flex: 1;
+      width: 100%;
+      max-width: min(1280px, 94vw);
+      margin: 0 auto;
+      padding: clamp(36px, 6vh, 64px) clamp(16px, 3vw, 32px) clamp(24px, 4vh, 40px);
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       text-align: center;
-      padding: clamp(24px, 4vh, 48px) clamp(16px, 3vw, 28px);
-      max-width: 900px;
-      margin: 0 auto;
-      width: 100%;
     }
 
-    /* Alert Banner */
+    /* Notification Banner */
     #login-alert-banner {
       display: none;
       width: 100%;
-      max-width: 480px;
-      margin-bottom: 20px;
-      padding: 10px 16px;
-      border-radius: 10px;
+      max-width: 580px;
+      margin-bottom: 24px;
+      padding: 12px 18px;
+      border-radius: 12px;
       background: rgba(239, 68, 68, 0.12);
-      border: 1px solid rgba(239, 68, 68, 0.35);
+      border: 1px solid rgba(239, 68, 68, 0.38);
       color: #fca5a5;
-      font-size: 0.82rem;
+      font-size: 0.85rem;
       font-weight: 600;
-      backdrop-filter: blur(10px);
-      animation: fadeInDown 0.3s ease;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      animation: fadeInDown 0.35s ease;
     }
 
-    /* Official Sub-Badge */
-    .hero-badge {
+    /* Eyebrow Pill Tag */
+    .hero-eyebrow {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      padding: 6px 16px;
+      font-size: clamp(0.68rem, 0.85vw, 0.74rem);
+      font-family: var(--font-mono);
+      letter-spacing: 0.12em;
+      color: var(--cyan);
       background: rgba(56, 189, 248, 0.08);
       border: 1px solid var(--border);
+      padding: 6px 18px;
       border-radius: 24px;
-      font-size: clamp(0.68rem, 0.85vw, 0.76rem);
-      font-family: var(--font-mono);
-      font-weight: 700;
-      color: var(--cyan);
-      letter-spacing: 0.1em;
+      margin-bottom: clamp(16px, 2.5vh, 22px);
       text-transform: uppercase;
-      margin-bottom: clamp(14px, 2vh, 18px);
-      box-shadow: 0 2px 12px rgba(56, 189, 248, 0.1);
+      font-weight: 700;
     }
 
-    /* SINGLE LINE RESPONSIVE HEADING */
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: pulseAnim 2s ease infinite;
+    }
+
+    /* SINGLE LINE HERO HEADING */
     .hero-heading {
-      font-size: clamp(1.4rem, 4vw, 2.5rem);
+      font-size: clamp(1.6rem, 4.2vw, 3.2rem);
       font-weight: 900;
       letter-spacing: -0.025em;
-      line-height: 1.2;
+      line-height: 1.15;
       color: #ffffff;
       white-space: nowrap;
-      margin-bottom: clamp(10px, 1.5vh, 14px);
+      margin-bottom: clamp(12px, 2vh, 18px);
     }
 
-    .hero-heading .gradient-text {
-      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 60%, #c084fc 100%);
+    .hero-heading .accent {
+      background: linear-gradient(135deg, var(--cyan) 0%, #818cf8 60%, #c084fc 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
     }
 
-    /* Concise Subtitle */
+    /* Subtitle */
     .hero-subtitle {
-      font-size: clamp(0.85rem, 1.2vw, 0.98rem);
+      font-size: clamp(0.92rem, 1.3vw, 1.1rem);
       color: var(--text-muted);
-      max-width: 580px;
-      line-height: 1.55;
-      margin-bottom: clamp(24px, 3.5vh, 32px);
+      max-width: min(680px, 94%);
+      line-height: 1.65;
+      margin-bottom: clamp(28px, 4vh, 38px);
     }
 
     /* ==========================================================================
-       LOGIN CARD (CENTRAL, ELEGANT, COMPACT)
+       LOGIN CARD (CENTRAL & PREMIUM)
        ========================================================================== */
-    .login-card {
+    .login-card-wrapper {
       width: 100%;
-      max-width: 440px;
+      max-width: 480px;
       background: var(--bg-card);
       backdrop-filter: blur(20px) saturate(180%);
       -webkit-backdrop-filter: blur(20px) saturate(180%);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: clamp(24px, 4vw, 32px);
+      border-radius: 22px;
+      padding: clamp(24px, 4vw, 36px);
       box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.6),
-        0 0 30px rgba(56, 189, 248, 0.1),
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        0 0 35px rgba(56, 189, 248, 0.12),
         inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      margin-bottom: clamp(36px, 5vh, 48px);
       position: relative;
       overflow: hidden;
-      margin-bottom: clamp(24px, 3.5vh, 32px);
     }
 
-    .login-card::before {
+    .login-card-wrapper::before {
       content: '';
       position: absolute;
       top: 0;
       left: 0;
       right: 0;
       height: 2px;
-      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+      background: linear-gradient(90deg, transparent, var(--cyan), var(--purple), transparent);
     }
 
     .login-card-header {
-      margin-bottom: 20px;
+      margin-bottom: 22px;
     }
 
     .login-card-title {
-      font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+      font-size: clamp(1.1rem, 1.5vw, 1.3rem);
       font-weight: 800;
       color: #ffffff;
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
 
     .login-card-desc {
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       color: var(--text-muted);
+      line-height: 1.5;
     }
 
     /* Google Sign-In Button */
@@ -337,23 +351,23 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      padding: 12px 24px;
+      padding: 12px 26px;
       background: #ffffff;
       color: #0f172a;
-      border: none;
-      border-radius: 12px;
-      font-size: clamp(0.9rem, 1.1vw, 0.98rem);
+      border: 1.5px solid #ffffff;
+      border-radius: 14px;
+      font-size: clamp(0.92rem, 1.2vw, 1.02rem);
       font-weight: 700;
       font-family: var(--font-sans);
       cursor: pointer;
-      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
       position: relative;
     }
 
     .btn-google-login:hover {
       transform: translateY(-2px);
-      box-shadow: 0 12px 30px rgba(255, 255, 255, 0.2), 0 0 20px var(--cyan-glow);
+      box-shadow: 0 14px 34px rgba(255, 255, 255, 0.2), 0 0 24px var(--cyan-glow);
       background: #f8fafc;
     }
 
@@ -368,16 +382,17 @@
     }
 
     .google-g-icon {
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
       flex-shrink: 0;
     }
 
+    /* Loading Spinner */
     .btn-google-login .spinner {
       display: none;
-      width: 18px;
-      height: 18px;
-      border: 2px solid rgba(15, 23, 42, 0.25);
+      width: 20px;
+      height: 20px;
+      border: 2.5px solid rgba(15, 23, 42, 0.25);
       border-top-color: #0f172a;
       border-radius: 50%;
       animation: spinAnim 0.7s linear infinite;
@@ -385,87 +400,171 @@
 
     .btn-google-login.loading .google-g-icon { display: none; }
     .btn-google-login.loading .spinner { display: block; }
-    .btn-google-login.loading .btn-text::after { content: 'Memverifikasi Akses...'; }
+    .btn-google-login.loading .btn-text::after { content: 'Memverifikasi Akun Google...'; }
     .btn-google-login.loading .btn-text { font-size: 0; }
-    .btn-google-login.loading .btn-text::after { font-size: 0.9rem; }
+    .btn-google-login.loading .btn-text::after { font-size: 0.92rem; }
 
-    /* Security Notice */
-    .security-notice {
+    .login-security-tag {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 7px;
       font-size: 0.72rem;
       color: var(--text-muted);
       font-family: var(--font-mono);
-      margin-top: 16px;
+      margin-top: 18px;
     }
 
     /* ==========================================================================
-       CONCISE PILLARS (3 SHORT POINTS, MINIMALIST)
+       STATS ROW (ORIGINAL METRICS RESTORED)
        ========================================================================== */
-    .pillars-grid {
+    .hero-stats {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: clamp(10px, 2vw, 16px);
+      grid-template-columns: repeat(4, 1fr);
+      gap: clamp(12px, 2vw, 24px);
       width: 100%;
-      max-width: 760px;
+      max-width: 820px;
+      margin-bottom: clamp(48px, 7vh, 68px);
     }
 
-    .pillar-item {
-      background: rgba(11, 17, 33, 0.55);
+    .stat-item {
+      background: rgba(11, 17, 33, 0.65);
       border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      padding: clamp(12px, 2vw, 14px) 14px;
+      border-radius: 14px;
+      padding: clamp(14px, 2vw, 18px) 14px;
       text-align: center;
-      transition: all 0.2s ease;
+      transition: all 0.25s ease;
     }
 
-    .pillar-item:hover {
+    .stat-item:hover {
       border-color: var(--border);
-      background: rgba(15, 23, 42, 0.75);
+      background: rgba(15, 23, 42, 0.85);
+      transform: translateY(-2px);
     }
 
-    .pillar-icon {
-      font-size: 1.25rem;
-      margin-bottom: 6px;
-    }
-
-    .pillar-title {
-      font-size: 0.8rem;
-      font-weight: 700;
+    .stat-value {
+      font-size: clamp(1.3rem, 2vw, 1.65rem);
+      font-weight: 800;
       color: #fff;
-      margin-bottom: 2px;
+      font-family: var(--font-mono);
+      line-height: 1.1;
+      margin-bottom: 4px;
     }
 
-    .pillar-desc {
+    .stat-value.cyan { color: var(--cyan); }
+    .stat-value.green { color: var(--green); }
+    .stat-value.yellow { color: var(--yellow); }
+
+    .stat-label {
       font-size: 0.7rem;
       color: var(--text-muted);
-      line-height: 1.4;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    /* ==========================================================================
+       FEATURE CARDS (6 ORIGINAL CARDS RESTORED IN MODERN GRID)
+       ========================================================================== */
+    .features-container {
+      width: 100%;
+      max-width: min(1200px, 94vw);
+      margin: 0 auto clamp(48px, 6vh, 64px);
+      padding: 0 clamp(12px, 2vw, 24px);
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+      gap: clamp(14px, 2vw, 20px);
+      width: 100%;
+    }
+
+    .feature-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: clamp(18px, 2.5vw, 24px);
+      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      text-align: left;
+    }
+
+    .feature-card:hover {
+      border-color: var(--border);
+      background: var(--bg-card-hover);
+      transform: translateY(-3px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    }
+
+    .feature-icon {
+      font-size: 1.6rem;
+      margin-bottom: 12px;
+      line-height: 1;
+    }
+
+    .feature-name {
+      font-size: clamp(0.95rem, 1.2vw, 1.05rem);
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 8px;
+    }
+
+    .feature-desc {
+      font-size: clamp(0.8rem, 1vw, 0.86rem);
+      color: var(--text-muted);
+      line-height: 1.6;
     }
 
     /* ==========================================================================
        FOOTER
        ========================================================================== */
     .landing-footer {
-      padding: clamp(12px, 2vh, 16px) clamp(18px, 4vw, 54px);
       border-top: 1px solid var(--border-subtle);
-      background: rgba(2, 8, 23, 0.9);
+      padding: clamp(14px, 2vh, 18px) clamp(18px, 5vw, 64px);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      font-size: 0.72rem;
+      gap: 16px;
+      flex-wrap: wrap;
+      background: rgba(2, 8, 23, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .footer-text {
+      font-size: 0.74rem;
       color: var(--text-muted);
       font-family: var(--font-mono);
     }
 
+    .footer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulseAnim 2s ease infinite;
+    }
+
     /* ==========================================================================
-       ANIMATIONS & MEDIA QUERIES
+       ANIMATIONS & RESPONSIVE ADJUSTMENTS
        ========================================================================== */
     @keyframes pulseAnim {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.9); }
+      50% { opacity: 0.45; transform: scale(0.9); }
     }
 
     @keyframes spinAnim {
@@ -474,34 +573,41 @@
 
     @keyframes fadeInDown {
       from { opacity: 0; transform: translateY(-10px); }
-      to { opacity: 1; transform: translateY(0); }
+      to   { opacity: 1; transform: translateY(0); }
     }
 
-    /* Responsive adjustments */
-    @media (max-width: 680px) {
+    /* Mobile media queries */
+    @media (max-width: 768px) {
       .hero-heading {
         white-space: normal;
-        font-size: clamp(1.4rem, 5.5vw, 1.85rem);
+        font-size: clamp(1.6rem, 5.5vw, 2.2rem);
       }
-      .pillars-grid {
+      .hero-stats {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .features {
         grid-template-columns: 1fr;
-        gap: 8px;
-        max-width: 440px;
-      }
-      .pillar-item {
-        display: flex;
-        align-items: center;
-        text-align: left;
-        gap: 12px;
-        padding: 10px 14px;
-      }
-      .pillar-icon {
-        margin-bottom: 0;
       }
       .landing-footer {
         flex-direction: column;
+        align-items: center;
         text-align: center;
-        gap: 6px;
+        gap: 8px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .hero-section {
+        padding: 24px 14px 20px;
+      }
+      .login-card-wrapper {
+        padding: 20px 16px;
+      }
+      .btn-google-login {
+        min-height: 48px;
+        padding: 10px 16px;
+        font-size: 0.9rem;
       }
     }
   </style>
@@ -514,16 +620,16 @@
     <div class="ambient-orb-2"></div>
   </div>
 
-  <!-- Particle Background -->
+  <!-- Interactive 60FPS Canvas Background -->
   <canvas id="particle-canvas" aria-hidden="true"></canvas>
 
-  <!-- Grid Overlay -->
+  <!-- Cyber Grid Texture Overlay -->
   <div class="grid-overlay" aria-hidden="true"></div>
 
-  <!-- Main Shell -->
+  <!-- Page Wrapper -->
   <div class="page-shell">
 
-    <!-- Navbar -->
+    <!-- Navigation -->
     <header class="top-nav">
       <div class="brand-group">
         <div class="brand-logo-badge">🛣️</div>
@@ -532,38 +638,40 @@
 
       <div class="system-status-indicator">
         <span class="pulse-dot"></span>
-        <span>Sistem Operasional</span>
+        <span>SISTEM AKTIF</span>
       </div>
     </header>
 
-    <!-- Hero Content & Login Card -->
+    <!-- Hero Section -->
     <main class="hero-section">
 
-      <!-- Alert Banner -->
+      <!-- Session Alert Notification Banner -->
       <div id="login-alert-banner" role="alert">
         🔒 <span id="login-alert-text">Sesi login Anda telah berakhir. Silakan masuk kembali.</span>
       </div>
 
-      <!-- Pill Badge -->
-      <div class="hero-badge">
-        <span>Sistem Informasi Preservasi Jalan</span>
+      <!-- Eyebrow Tag -->
+      <div class="hero-eyebrow">
+        <span class="eyebrow-dot"></span>
+        <span>PLATFORM PEMANTAUAN BAHU JALAN REAL-TIME</span>
       </div>
 
-      <!-- Single-Line Heading -->
+      <!-- SINGLE-LINE HERO TITLE (EXACTLY "Command Center Berem") -->
       <h1 class="hero-heading">
-        <span class="gradient-text">Command Center Perawatan Berem</span>
+        <span class="accent">Command Center Berem</span>
       </h1>
 
-      <!-- Short Description -->
+      <!-- Original Subtitle -->
       <p class="hero-subtitle">
-        Portal pemantauan spasial, penugasan operasional regu lapangan, dan verifikasi mutu pengerjaan secara terpadu dan presisi.
+        Sistem Informasi Manajemen Pengerjaan berbasis Web GIS untuk pemantauan,
+        penugasan, dan validasi perawatan bahu jalan secara presisi dan real-time.
       </p>
 
-      <!-- Glassmorphic Login Card -->
-      <section class="login-card" aria-label="Autentikasi Pengguna">
+      <!-- Central Login Card (Google Sign-In Only, No Vulnerable Bypasses) -->
+      <section class="login-card-wrapper" aria-label="Portal Masuk Pengguna">
         <div class="login-card-header">
-          <h2 class="login-card-title">Portal Autentikasi</h2>
-          <p class="login-card-desc">Gunakan akun Google resmi untuk mengakses sistem</p>
+          <h2 class="login-card-title">Portal Masuk Pengguna</h2>
+          <p class="login-card-desc">Gunakan akun Google yang telah terdaftar untuk mengakses portal</p>
         </div>
 
         <button type="button" class="btn-google-login" id="btn-google-signin" onclick="handleGoogleSignIn()" title="Masuk menggunakan Akun Google Resmi">
@@ -574,49 +682,92 @@
             <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
           </svg>
           <div class="spinner" aria-hidden="true"></div>
-          <span class="btn-text">Masuk dengan Akun Google</span>
+          <span class="btn-text">Google Sign-In</span>
         </button>
 
-        <div class="security-notice">
+        <div class="login-security-tag">
           <span>🔒</span>
-          <span>Akses Terenkripsi &amp; Otorisasi Terkendali</span>
+          <span>Akses Terenkripsi &amp; Otorisasi Sesi Aman</span>
         </div>
       </section>
 
-      <!-- 3 Concise Pillars -->
-      <div class="pillars-grid">
-        <div class="pillar-item">
-          <div class="pillar-icon">🗺️</div>
-          <div class="pillar-title">Peta Spasial</div>
-          <div class="pillar-desc">Monitoring visual koridor bahu jalan</div>
+      <!-- Original Stats Restored -->
+      <div class="hero-stats" aria-label="Statistik Utama">
+        <div class="stat-item">
+          <div class="stat-value cyan">GIS</div>
+          <div class="stat-label">Peta Interaktif</div>
         </div>
-
-        <div class="pillar-item">
-          <div class="pillar-icon">📋</div>
-          <div class="pillar-title">Disposisi &amp; QA/QC</div>
-          <div class="pillar-desc">Verifikasi mutu kerja lapangan</div>
+        <div class="stat-item">
+          <div class="stat-value" style="color: #a78bfa;">3-Tier</div>
+          <div class="stat-label">Data Relasional</div>
         </div>
-
-        <div class="pillar-item">
-          <div class="pillar-icon">🛡️</div>
-          <div class="pillar-title">Keamanan Sesi</div>
-          <div class="pillar-desc">Perlindungan hak akses pengguna</div>
+        <div class="stat-item">
+          <div class="stat-value green">Offline</div>
+          <div class="stat-label">Tile Cache 300MB</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value yellow">Real-Time</div>
+          <div class="stat-label">Pemantauan Lapangan</div>
         </div>
       </div>
 
     </main>
 
-    <!-- Minimalist Footer -->
+    <!-- Original 6 Feature Cards Restored in Premium Responsive Grid -->
+    <section class="features-container">
+      <div class="features">
+        <div class="feature-card">
+          <div class="feature-icon">🗺️</div>
+          <h3 class="feature-name">Web GIS Interaktif</h3>
+          <p class="feature-desc">Peta real-time dengan Esri World Imagery &amp; OSM, tile cache offline 300MB, dan routing presisi via OSRM.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">👥</div>
+          <h3 class="feature-name">Manajemen Tim Lapangan</h3>
+          <p class="feature-desc">3-tier data relasional — Ruas Jalan, Penugasan, dan Tim Lapangan — saling terhubung secara ID.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">📊</div>
+          <h3 class="feature-name">Dashboard Analitik</h3>
+          <p class="feature-desc">Target capaian, grafik status progres, kinerja regu, dan log riwayat pengerjaan secara kronologis.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">⚖️</div>
+          <h3 class="feature-name">Meja Approval QA/QC</h3>
+          <p class="feature-desc">Alur validasi pengerjaan lapangan dengan review foto Before/After dan geofence GPS verification.</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">📡</div>
+          <h3 class="feature-name">Pemantauan Real-Time</h3>
+          <p class="feature-desc">Status ruas jalan diperbarui langsung — Hijau (valid), Kuning (progres), Merah (belum dikerjakan).</p>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🔒</div>
+          <h3 class="feature-name">Keamanan Enterprise</h3>
+          <p class="feature-desc">Autentikasi Google OAuth 2.0, session management, dan akses terkontrol per peran pengguna.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Original Footer Restored -->
     <footer class="landing-footer">
-      <div>© 2026 Command Center Perawatan Berem</div>
-      <div>Pemerintah Kota Ambon</div>
+      <div class="footer-text">© 2026 Command Center Perawatan Berem — Enterprise Web GIS Suite</div>
+      <div class="footer-right">
+        <div class="status-dot"></div>
+        <span>Sistem beroperasi normal</span>
+      </div>
     </footer>
 
   </div>
 
   <!-- Client-Side Scripts -->
   <script>
-    // ── Particle Canvas Background (Lightweight 60FPS) ───────────────────────
+    // ── Particle Canvas Background (Optimized 60FPS) ─────────────────────────
     const canvas = document.getElementById('particle-canvas');
     const ctx = canvas.getContext('2d');
     let particles = [];
@@ -627,16 +778,16 @@
     }
 
     function createParticles() {
-      const count = window.innerWidth < 680 ? 30 : 55;
+      const count = window.innerWidth < 768 ? 40 : 75;
       particles = [];
       for (let i = 0; i < count; i++) {
         particles.push({
           x: Math.random() * canvas.width,
           y: Math.random() * canvas.height,
-          vx: (Math.random() - 0.5) * 0.3,
-          vy: (Math.random() - 0.5) * 0.3,
-          r: Math.random() * 1.4 + 0.6,
-          alpha: Math.random() * 0.45 + 0.15,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          r: Math.random() * 1.5 + 0.5,
+          alpha: Math.random() * 0.5 + 0.12,
           color: Math.random() > 0.5 ? '#38bdf8' : '#818cf8'
         });
       }
@@ -645,7 +796,7 @@
     function drawParticles() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const len = particles.length;
-      const maxDist = window.innerWidth < 680 ? 80 : 110;
+      const maxDist = window.innerWidth < 768 ? 90 : 120;
 
       for (let i = 0; i < len; i++) {
         const p = particles[i];
@@ -664,7 +815,7 @@
             ctx.moveTo(p.x, p.y);
             ctx.lineTo(q.x, q.y);
             ctx.strokeStyle = p.color;
-            ctx.globalAlpha = (1 - dist / maxDist) * 0.14;
+            ctx.globalAlpha = (1 - dist / maxDist) * 0.15;
             ctx.lineWidth = 0.6;
             ctx.stroke();
           }
@@ -690,7 +841,7 @@
     createParticles();
     drawParticles();
 
-    // ── Google Sign-In Handler ──────────────────────────────────────────────
+    // ── Google Sign-In Handler (FedCM & Token Client Compliant) ──────────────
     const GOOGLE_CLIENT_ID = '682153086273-cvnoual5uc002rbisi3t1ctbgmd5dot2.apps.googleusercontent.com';
     let tokenClient = null;
 
@@ -739,11 +890,10 @@
       if (tokenClient) {
         tokenClient.requestAccessToken({ prompt: 'select_account' });
       } else {
-        // Direct credential prompt fallback
         if (typeof google !== 'undefined' && google.accounts?.id) {
           google.accounts.id.prompt();
         } else {
-          alert('Layanan Google Sign-In sedang disiapkan, silakan coba sesaat lagi.');
+          alert('Layanan Google Sign-In sedang memuat, silakan coba sesaat lagi.');
           resetLoginBtn();
         }
       }
@@ -759,10 +909,12 @@
 
       const user = {
         id: payload.sub,
-        name: payload.name || 'Pengguna Terverifikasi',
-        email: payload.email || 'user@berem.ambon.go.id',
+        name: payload.name || 'Pengguna Google',
+        email: payload.email || 'user@commandcenter.berem',
         picture: payload.picture || '',
         role: determineUserRole(payload.email),
+        roleLabel: 'Terautentikasi',
+        avatar: '👤',
         token: 'google_jwt_' + Date.now(),
         loginAt: new Date().toISOString()
       };
@@ -784,18 +936,18 @@
         body: JSON.stringify({ access_token: tokenResponse.access_token })
       })
       .then(async r => {
-        if (!r.ok) throw new Error('API server tidak merespons');
+        if (!r.ok) throw new Error('API server offline');
         return r.json();
       })
       .then(data => {
-        if (!data.success || !data.user) throw new Error('Otorisasi ditolak');
+        if (!data.success || !data.user) throw new Error('Akses ditolak');
         const user = data.user;
         user.loginAt = new Date().toISOString();
         user.token = data.token;
         redirectByRole(user);
       })
       .catch(() => {
-        // 2. Fallback langsung ke Google UserInfo API (Bekerja di lokal & offline)
+        // 2. Fallback langsung ke Google UserInfo API (Bekerja offline/lokal)
         fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
           headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
         })
@@ -804,9 +956,11 @@
           const user = {
             id: profile.sub,
             name: profile.name || 'Pengguna Google',
-            email: profile.email || 'user@berem.ambon.go.id',
+            email: profile.email || 'user@commandcenter.berem',
             picture: profile.picture || '',
             role: determineUserRole(profile.email),
+            roleLabel: 'Terautentikasi',
+            avatar: '👤',
             token: 'google_oauth_' + Date.now(),
             loginAt: new Date().toISOString()
           };
