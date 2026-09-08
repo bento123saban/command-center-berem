@@ -2807,9 +2807,31 @@ class BeremEnterpriseApp {
 
     const sliderWrap = document.getElementById('modal-log-slider-container');
     if (sliderWrap) {
-      const bPhoto = log.beforePhoto || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%231e293b'/><text x='160' y='160' fill='%2394a3b8' font-size='20' font-weight='bold'>FOTO BEFORE (AWAL)</text></svg>`;
-      const aPhoto = log.afterPhoto || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%2314532d'/><text x='160' y='160' fill='%234ade80' font-size='20' font-weight='bold'>FOTO AFTER (AKHIR)</text></svg>`;
-      sliderWrap.innerHTML = this.ui.createInteractiveSliderHTML(bPhoto, aPhoto, 280);
+      const photos = Array.isArray(log.photos) && log.photos.length > 0 
+        ? log.photos 
+        : (Array.isArray(log.documentationPhotos) && log.documentationPhotos.length > 0 ? log.documentationPhotos : []);
+
+      const bPhoto = log.beforePhoto || photos[0] || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%231e293b'/><text x='160' y='160' fill='%2394a3b8' font-size='20' font-weight='bold'>FOTO BEFORE (AWAL)</text></svg>`;
+      const aPhoto = log.afterPhoto || photos[1] || photos[0] || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%2314532d'/><text x='160' y='160' fill='%234ade80' font-size='20' font-weight='bold'>FOTO AFTER (AKHIR)</text></svg>`;
+      
+      let sliderHtml = this.ui.createInteractiveSliderHTML(bPhoto, aPhoto, 280);
+
+      if (photos.length > 2) {
+        sliderHtml += `
+          <div style="margin-top: 10px;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; margin-bottom: 6px;">Galeri Seluruh Foto Dokumentasi (${photos.length} Foto):</div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px;">
+              ${photos.map((p, idx) => `
+                <div style="border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); height: 60px; background: #0f172a; position: relative;">
+                  <img src="${p}" alt="Foto #${idx+1}" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="window.open('${p}', '_blank')">
+                  <span style="position: absolute; bottom: 2px; left: 4px; font-size: 8px; font-family: monospace; background: rgba(0,0,0,0.7); padding: 1px 4px; border-radius: 4px; color: #38bdf8;">#${idx+1}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      sliderWrap.innerHTML = sliderHtml;
     }
 
     this.ui.openModal('modal-log-detail');

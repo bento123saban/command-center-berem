@@ -273,10 +273,18 @@ export class BeremAnalyticsEngine {
       return true;
     });
     if (matchingLogs.length > 0) {
-      const sorted = matchingLogs.sort((a, b) => new Date(b.createdAt || b.date) - new Date(a.createdAt || a.date));
-      const latestDate = new Date(sorted[0].createdAt || sorted[0].date || Date.now());
-      const now = new Date();
-      return Math.max(0, Math.floor((now - latestDate) / (1000 * 60 * 60 * 24)));
+      const getLogTime = (l) => {
+        const raw = l.verifiedAt || l.timestamp || l.createdAt || l.date || l.startTime;
+        if (!raw) return 0;
+        const t = new Date(raw).getTime();
+        return isNaN(t) ? 0 : t;
+      };
+      const sorted = matchingLogs.sort((a, b) => getLogTime(b) - getLogTime(a));
+      const latestTime = getLogTime(sorted[0]);
+      if (latestTime > 0) {
+        const now = Date.now();
+        return Math.max(0, Math.floor((now - latestTime) / (1000 * 60 * 60 * 24)));
+      }
     }
     if (defaultDateStr) {
       const d = new Date(defaultDateStr);
@@ -327,11 +335,18 @@ export class BeremAnalyticsEngine {
   computeSPKProjection(task, segment = null, workLogs = [], team = null) {
     if (!task) return null;
     const targetMeters = Math.max(1, Number(task.targetLengthMeter) || Number(segment?.lengthMeter) || 500);
-    const matchingLogs = (workLogs || []).filter(l => l.taskId === task.id && l.status !== 'rejected');
+    const matchingLogs = (workLogs || []).filter(l => (l.taskId === task.id || l.segmentId === task.segmentId) && l.status !== 'rejected');
     const completedMeters = matchingLogs.reduce((sum, l) => sum + (Number(l.distanceMeters) || Number(l.calculatedDistanceMeters) || 0), 0);
     const progressPct = Math.min(100, Math.round((completedMeters / targetMeters) * 100));
-    const startDate = new Date(task.startDate || task.createdAt || Date.now());
-    const dueDate = new Date(task.dueDate || task.deadline || new Date(startDate.getTime() + 7 * 24 * 3600 * 1000));
+
+    const parseTaskDate = (raw) => {
+      if (!raw) return null;
+      const d = new Date(raw);
+      return isNaN(d.getTime()) ? null : d;
+    };
+
+    const startDate = parseTaskDate(task.startDate) || parseTaskDate(task.assignedDate) || parseTaskDate(task.createdAt) || new Date();
+    const dueDate = parseTaskDate(task.dueDate) || parseTaskDate(task.targetDate) || parseTaskDate(task.deadline) || new Date(startDate.getTime() + 7 * 24 * 3600 * 1000);
     const now = new Date();
     const totalDaysAllocated = Math.max(1, Math.round((dueDate - startDate) / (1000 * 60 * 60 * 24)));
     const daysElapsed = Math.max(1, Math.round((now - startDate) / (1000 * 60 * 60 * 24)));
@@ -347,10 +362,15 @@ export class BeremAnalyticsEngine {
     }
     const projectedFinishDate = new Date(now.getTime() + projectedDaysNeeded * 24 * 3600 * 1000);
     let status = 'on_track', statusLabel = 'Sesuai Jadwal', statusColor = '#10b981';
-    if (progressPct >= 100) { status = 'completed'; statusLabel = 'Selesai 100%'; statusColor = '#10b981'; }
-    else if (now > dueDate) { status = 'delayed'; statusLabel = 'Terlambat (Overdue)'; statusColor = '#ef4444'; }
-    else if (burnRateMetersPerDay < requiredRateMetersPerDay * 0.75) { status = 'at_risk'; statusLabel = 'Perlu Akselerasi'; statusColor = '#f59e0b'; }
-    else if (burnRateMetersPerDay > requiredRateMetersPerDay * 1.15) { status = 'ahead'; statusLabel = 'Lebih Cepat dari Target'; statusColor = '#38bdf8'; }
+    if (progressPct >= 100 || task.status === 'completed' || task.status === 'approved') { 
+      status = 'completed'; statusLabel = 'Selesai 100%'; statusColor = '#10b981'; 
+    } else if (now > dueDate) { 
+      status = 'delayed'; statusLabel = 'Terlambat (Overdue)'; statusColor = '#ef4444'; 
+    } else if (burnRateMetersPerDay < requiredRateMetersPerDay * 0.75) { 
+      status = 'at_risk'; statusLabel = 'Perlu Akselerasi'; statusColor = '#f59e0b'; 
+    } else if (burnRateMetersPerDay > requiredRateMetersPerDay * 1.15) { 
+      status = 'ahead'; statusLabel = 'Lebih Cepat dari Target'; statusColor = '#38bdf8'; 
+    }
     return {
       taskId: task.id,
       segmentId: task.segmentId,
@@ -405,9 +425,9 @@ export class BeremAnalyticsEngine {
     const validLogs = (workLogs || []).filter(l => l.status !== 'rejected');
     const totalPhysicalMeters = validLogs.reduce((s, l) => s + (Number(l.distanceMeters) || Number(l.calculatedDistanceMeters) || 0), 0);
     const approvedLogs = validLogs.filter(l => l.status === 'approved');
-    const pendingLogs = validLogs.filter(l => l.status === 'pending_approval' || l.status === 'pending');
-    const activeTasks = (tasks || []).filter(t => t.status !== 'completed' && t.status !== 'cancelled');
-    const completedTasks = (tasks || []).filter(t => t.status === 'completed');
+    const pendingLogs = validLogs.filter(l => l.status === 'pending_approval' || l.status === 'pending' || l.status === 'waiting_approval');
+    const activeTasks = (tasks || []).filter(t => t.status !== 'completed' && t.status !== 'approved' && t.status !== 'cancelled');
+    const completedTasks = (tasks || []).filter(t => t.status === 'completed' || t.status === 'approved');
     const teamStats = (teams || []).map(team => {
       const teamLogs = validLogs.filter(l => l.teamId === team.id);
       const teamMeters = teamLogs.reduce((s, l) => s + (Number(l.distanceMeters) || Number(l.calculatedDistanceMeters) || 0), 0);
@@ -470,7 +490,8 @@ export class BeremAnalyticsEngine {
       days.push(dayLabel);
       const dayLogs = (workLogs || []).filter(l => {
         if (l.status === 'rejected') return false;
-        const lDate = (l.createdAt || l.date || '').split('T')[0];
+        const rawDate = l.timestamp || l.createdAt || l.date || l.verifiedAt || l.startTime || '';
+        const lDate = rawDate.split(' ')[0].split('T')[0];
         return lDate === dateStr;
       });
       const totalM = dayLogs.reduce((sum, l) => sum + (Number(l.distanceMeters) || Number(l.calculatedDistanceMeters) || 0), 0);

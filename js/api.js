@@ -1135,6 +1135,9 @@ class BeremEnterpriseAPI {
     const updated = { ...seg, ...updateFields, lastUpdate: this.getTimestamp() };
     await this.putToStore(db, 'segments', updated);
     await this.addAuditLog("Update Ruas", `Memperbarui ruas [${id}] ${updated.name}`, null, "RUAS_JALAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('SEGMENT_UPDATED', updated);
+    }
     return updated;
   }
 
@@ -1145,6 +1148,9 @@ class BeremEnterpriseAPI {
     if (!seg) return false;
     await this.deleteFromStore(db, 'segments', id);
     await this.addAuditLog("Hapus Ruas", `Menghapus ruas [${id}] ${seg.name}`, null, "RUAS_JALAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('SEGMENT_DELETED', { id });
+    }
     return true;
   }
 
@@ -1274,6 +1280,9 @@ class BeremEnterpriseAPI {
     }
 
     await this.addAuditLog("Tambah Tim Lapangan", `Menambahkan regu baru [${newId}] ${newTeam.name} (${newTeam.supervisor})`, null, "TIM_LAPANGAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('TEAM_CREATED', newTeam);
+    }
     return newTeam;
   }
 
@@ -1338,6 +1347,9 @@ class BeremEnterpriseAPI {
     }
 
     await this.addAuditLog("Update Tim Lapangan", `Memperbarui data regu [${id}] ${updatedTeam.name}`, null, "TIM_LAPANGAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('TEAM_UPDATED', updatedTeam);
+    }
     return updatedTeam;
   }
 
@@ -1377,6 +1389,9 @@ class BeremEnterpriseAPI {
 
     await this.deleteFromStore(db, 'teams', id);
     await this.addAuditLog("Hapus Tim Lapangan", `Menghapus regu [${id}] ${existing.name}`, null, "TIM_LAPANGAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('TEAM_DELETED', { id });
+    }
     return true;
   }
 
@@ -1596,6 +1611,19 @@ class BeremEnterpriseAPI {
       this.syncStream.broadcast('TASK_UPDATED', updated);
     }
     return updated;
+  }
+
+  async deleteTask(taskId) {
+    this.assertAdminOrSuperAdmin('menghapus penugasan SPK');
+    const db = await this.getDB();
+    const task = await this.getFromStore(db, 'tasks', taskId);
+    if (!task) return false;
+    await this.deleteFromStore(db, 'tasks', taskId);
+    await this.addAuditLog("Hapus Penugasan", `Menghapus SPK [${taskId}] (${task.segmentName || task.segmentId})`, null, "PENUGASAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('TASK_DELETED', { id: taskId });
+    }
+    return true;
   }
 
   getTaskTypeBadge(taskType) {

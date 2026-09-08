@@ -2884,10 +2884,10 @@
         console.log(`📡 [PengawasSync] Event diterima: ${eventType}`, payload);
 
         const relevantEvents = [
-          'TASK_ASSIGNED', 'URGENT_HOTSPOT', 'TASK_UPDATED',
-          'SEGMENT_CREATED', 'SEGMENT_UPDATED',
+          'TASK_ASSIGNED', 'URGENT_HOTSPOT', 'TASK_UPDATED', 'TASK_DELETED',
+          'SEGMENT_CREATED', 'SEGMENT_UPDATED', 'SEGMENT_DELETED',
           'LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED',
-          'TEAM_CREATED', 'TEAM_UPDATED',
+          'TEAM_CREATED', 'TEAM_UPDATED', 'TEAM_DELETED',
           'SETTINGS_UPDATED', 'SETTINGS_CHANGED',
           'DATA_MUTATED', 'DATA_UPDATED'
         ];
