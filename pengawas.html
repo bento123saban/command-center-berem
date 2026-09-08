@@ -6979,7 +6979,7 @@
       }
 
       async handleSubmitWorkLog(e) {
-        e.preventDefault();
+        if (e && typeof e.preventDefault === 'function') e.preventDefault();
 
         // Jalankan seluruh rangkaian kontrol validasi data esensial
         const validation = this.validateWorkLogForm();
