@@ -1119,15 +1119,44 @@
       transform: scale(0.95);
     }
 
+    /* ── Modal Backdrop Overrides for Pengawas Portal ── */
+    .modal-backdrop {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      background: rgba(0, 0, 0, 0.75) !important;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 100050 !important;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    .modal-backdrop.active,
+    .modal-backdrop[style*="display: flex"] {
+      display: flex !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+
     /* ── Floating Map Top-Left FAB & Simulation Badge ── */
     .map-floating-top-left {
       position: absolute;
       top: 14px;
       left: 14px;
-      z-index: 500;
+      z-index: 600;
       display: flex;
       align-items: center;
       gap: 8px;
+      pointer-events: auto;
     }
 
     .map-simulation-active-badge {
@@ -1791,36 +1820,36 @@
         <div id="pengawas-gis-map"></div>
 
         <!-- Floating Top Left Legend Info FAB & Active Simulation Tag -->
-        <div class="map-floating-top-left">
-          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.toggleLegendModal(true)"
+        <div class="map-floating-top-left" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+          <button type="button" class="btn-map-fab" onclick="event.stopPropagation(); window.pengawasApp.toggleLegendModal(true)"
             title="Info Legenda Status &amp; Simulasi Hari">
             ℹ️
           </button>
           <div id="map-simulation-active-badge" class="map-simulation-active-badge" style="display: none;"
-            onclick="window.pengawasApp.toggleLegendModal(true)" title="Klik untuk mengubah simulasi hari">
+            onclick="event.stopPropagation(); window.pengawasApp.toggleLegendModal(true)" title="Klik untuk mengubah simulasi hari">
             ⏳ +0 Hari
           </div>
         </div>
 
         <!-- Floating Controls Right (GPS, Zoom In, Zoom Out, Satelit, Pusatkan) -->
-        <div class="map-floating-controls">
-          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.locateSupervisorGPS()"
+        <div class="map-floating-controls" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+          <button type="button" class="btn-map-fab" onclick="event.stopPropagation(); window.pengawasApp.locateSupervisorGPS()"
             title="Deteksi Lokasi GPS Saya">
             📍
           </button>
-          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.zoomIn()"
+          <button type="button" class="btn-map-fab" onclick="event.stopPropagation(); window.pengawasApp.zoomIn()"
             title="Perbesar Peta (Zoom In)">
             ➕
           </button>
-          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.zoomOut()"
+          <button type="button" class="btn-map-fab" onclick="event.stopPropagation(); window.pengawasApp.zoomOut()"
             title="Perkecil Peta (Zoom Out)">
             ➖
           </button>
-          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.toggleBasemap()"
+          <button type="button" class="btn-map-fab" onclick="event.stopPropagation(); window.pengawasApp.toggleBasemap()"
             title="Ganti Tampilan Satelit / Peta">
             🛰️
           </button>
-          <button type="button" class="btn-map-fab" onclick="window.pengawasApp.fitAssignedBounds()"
+          <button type="button" class="btn-map-fab" onclick="event.stopPropagation(); window.pengawasApp.fitAssignedBounds()"
             title="Pusatkan Seluruh Ruas">
             🎯
           </button>
@@ -3460,14 +3489,20 @@
       toggleLegendModal(show) {
         const modal = document.getElementById('modal-map-legend');
         if (!modal) return;
-        if (show === undefined) {
-          const isShown = modal.style.display !== 'none';
-          modal.style.display = isShown ? 'none' : 'flex';
-        } else {
-          modal.style.display = show ? 'flex' : 'none';
-        }
-        if (modal.style.display !== 'none') {
+        const isCurrentlyActive = modal.classList.contains('active') || modal.style.display === 'flex';
+        const willShow = (show !== undefined) ? !!show : !isCurrentlyActive;
+
+        if (willShow) {
+          modal.style.display = 'flex';
+          modal.classList.add('active');
+          modal.style.opacity = '1';
+          modal.style.visibility = 'visible';
           this.renderMapLegend();
+        } else {
+          modal.style.display = 'none';
+          modal.classList.remove('active');
+          modal.style.opacity = '0';
+          modal.style.visibility = 'hidden';
         }
       }
 
