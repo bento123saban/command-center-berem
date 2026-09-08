@@ -1475,18 +1475,7 @@
       box-shadow: 0 2px 10px rgba(16, 185, 129, 0.2);
     }
 
-    .worklog-source-summary-box {
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px;
-      padding: 8px 12px;
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 6px 12px;
-      font-size: 0.73rem;
-    }
-
-    /* Simplified & Sleek Waypoint Input Rows */
+    /* Waypoint Items (Clean, Modern, Single-row Compact with Optional Location Detail) */
     .trajectory-waypoint-item {
       background: rgba(15, 23, 42, 0.7);
       border: 1px solid rgba(255, 255, 255, 0.09);
@@ -1494,56 +1483,135 @@
       padding: 6px 10px;
       margin-bottom: 6px;
       display: flex;
-      align-items: center;
-      gap: 8px;
+      flex-direction: column;
+      gap: 5px;
       position: relative;
+      transition: all 0.2s ease;
+    }
+
+    .trajectory-waypoint-item:hover {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(15, 23, 42, 0.85);
     }
 
     .trajectory-waypoint-item.point-start {
-      border-left: 3px solid #10b981;
+      border-left: 3.5px solid #10b981;
     }
 
     .trajectory-waypoint-item.point-interim {
-      border-left: 3px solid #38bdf8;
+      border-left: 3.5px solid #38bdf8;
     }
 
     .trajectory-waypoint-item.point-finish {
-      border-left: 3px solid #f59e0b;
+      border-left: 3.5px solid #f59e0b;
     }
 
-    .waypoint-badge-col {
-      flex: none;
-      min-width: 80px;
+    .waypoint-main-row {
       display: flex;
-      flex-direction: column;
-      gap: 2px;
+      align-items: center;
+      gap: 8px;
     }
 
-    .waypoint-coords-col {
+    .waypoint-badge-group {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 72px;
+    }
+
+    .wp-acc-badge {
+      font-size: 0.60rem;
+      color: #34d399;
+      font-family: monospace;
+      font-weight: 700;
+    }
+
+    .waypoint-coords-grid {
       flex: 1;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
+      gap: 5px;
     }
 
-    .waypoint-actions-col {
+    .wp-input-sm {
+      padding: 5px 7px;
+      font-size: 0.73rem;
+      height: 30px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 6px;
+    }
+
+    .waypoint-actions-group {
       flex: none;
       display: flex;
       align-items: center;
       gap: 4px;
     }
 
-    @media (max-width: 520px) {
-      .trajectory-waypoint-item {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-      }
-      .waypoint-badge-col {
-        flex-direction: row;
-        justify-content: space-between;
-        align-items: center;
-      }
+    .btn-gps-sm {
+      padding: 4px 8px;
+      font-size: 0.68rem;
+      height: 30px;
+      flex: none;
+      border-radius: 6px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(14, 165, 233, 0.1));
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      color: #38bdf8;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .btn-gps-sm:hover {
+      background: rgba(56, 189, 248, 0.3);
+      color: #fff;
+    }
+
+    .btn-wp-delete {
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      color: #f87171;
+      font-size: 0.65rem;
+      height: 30px;
+      width: 26px;
+      cursor: pointer;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .btn-wp-delete:hover {
+      background: rgba(239, 68, 68, 0.35);
+      color: #fff;
+    }
+
+    .waypoint-sub-row {
+      width: 100%;
+    }
+
+    .wp-desc-sm {
+      width: 100%;
+      padding: 4px 8px;
+      font-size: 0.69rem;
+      height: 26px;
+      background: rgba(2, 6, 23, 0.4);
+      border: 1px dashed rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      color: #cbd5e1;
+    }
+
+    .wp-desc-sm:focus {
+      border-style: solid;
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(2, 6, 23, 0.8);
     }
 
     /* Enlarged Road-Following Mini Map */
@@ -1603,46 +1671,138 @@
       justify-content: space-between;
     }
 
-    /* Photo Upload Dropzone */
-    .photo-dropzone-grid {
+    /* Enterprise Photo Capture Gallery (Max 4 Photos via Direct Camera) */
+    .worklog-photo-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
     }
 
-    .photo-dropzone-box {
-      border: 1.5px dashed rgba(255, 255, 255, 0.18);
-      border-radius: 10px;
-      padding: 12px 6px;
-      text-align: center;
-      background: rgba(15, 23, 42, 0.45);
-      cursor: pointer;
+    @media (min-width: 480px) {
+      .worklog-photo-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .photo-card-enterprise {
       position: relative;
+      border-radius: 10px;
       overflow: hidden;
-      min-height: 105px;
+      aspect-ratio: 4 / 3;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1.5px solid rgba(16, 185, 129, 0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .photo-card-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .photo-card-img:hover {
+      transform: scale(1.04);
+    }
+
+    .photo-card-badge {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      padding: 2px 5px;
+      font-size: 0.58rem;
+      font-weight: 800;
+      color: #34d399;
+      font-family: monospace;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+    }
+
+    .photo-card-del-btn {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 0.70rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      transition: all 0.15s ease;
+    }
+
+    .photo-card-del-btn:hover {
+      background: #dc2626;
+      transform: scale(1.1);
+    }
+
+    .photo-card-meta {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: linear-gradient(0deg, rgba(2, 6, 23, 0.95), transparent);
+      padding: 6px 5px 3px;
+      font-size: 0.56rem;
+      color: #94a3b8;
+      font-family: monospace;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .photo-card-trigger {
+      border: 1.5px dashed rgba(56, 189, 248, 0.4);
+      border-radius: 10px;
+      aspect-ratio: 4 / 3;
+      background: rgba(15, 23, 42, 0.4);
+      cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 4px;
+      gap: 3px;
+      padding: 6px;
+      text-align: center;
       transition: all 0.2s ease;
     }
 
-    .photo-dropzone-box:hover {
+    .photo-card-trigger:hover {
       border-color: #38bdf8;
-      background: rgba(15, 23, 42, 0.7);
+      background: rgba(56, 189, 248, 0.1);
+      transform: translateY(-1px);
     }
 
-    .photo-dropzone-box.has-image {
-      border-style: solid;
-      border-color: #10b981;
+    .photo-trigger-icon {
+      font-size: 1.3rem;
+      line-height: 1;
     }
 
-    .photo-dropzone-preview {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+    .photo-trigger-title {
+      font-size: 0.70rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .photo-trigger-sub {
+      font-size: 0.58rem;
+      color: #38bdf8;
+      font-family: monospace;
+      font-weight: 600;
+    }
       object-fit: cover;
       display: none;
     }
@@ -2155,18 +2315,6 @@
                 <!-- Populated dynamically by JS -->
               </select>
             </div>
-
-            <!-- Summary Info Box -->
-            <div class="worklog-source-summary-box" id="worklog-source-summary">
-              <div><span style="color: #94a3b8;">🛣️ Ruas:</span> <strong class="text-white font-medium"
-                  id="summary-seg-name">-</strong></div>
-              <div><span style="color: #94a3b8;">👥 Regu:</span> <strong class="text-cyan font-mono"
-                  id="summary-team-name">-</strong></div>
-              <div><span style="color: #94a3b8;">🏷️ Jenis:</span> <strong style="color: #34d399;"
-                  id="summary-category">Potong Rumput</strong></div>
-              <div><span style="color: #94a3b8;">🎯 Target:</span> <strong class="font-mono text-white"
-                  id="summary-target-length">0 m</strong></div>
-            </div>
           </div>
 
           <!-- 2. Interactive Map (Visualisasi Real-time Bentuk Jalan) -->
@@ -2221,43 +2369,26 @@
             </div>
           </div>
 
-          <!-- 4. Foto Dokumentasi Lapangan (Before & After) -->
+          <!-- 4. Foto Dokumentasi Lapangan (Maksimal 4 Foto via Kamera Langsung) -->
           <div>
             <div class="modal-section-title">
               <span>4. Foto Dokumentasi Lapangan</span>
+              <span id="photo-count-badge" class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 7px;">0 / 4 Foto</span>
             </div>
-            <div class="photo-dropzone-grid">
-              <div class="photo-dropzone-box" id="dropzone-before"
-                onclick="document.getElementById('file-photo-before').click()">
-                <input type="file" id="file-photo-before" accept="image/*" capture="environment" style="display: none;"
-                  onchange="window.pengawasApp.handlePhotoSelect(event, 'before')">
-                <img id="preview-photo-before" class="photo-dropzone-preview" alt="Foto Sebelum">
-                <span id="dropzone-before-icon" style="font-size: 1.35rem;">📷</span>
-                <span id="dropzone-before-label" style="font-size: 0.72rem; font-weight: 700; color: #f8fafc;">Foto
-                  Sebelum</span>
-                <span id="dropzone-before-sub" style="font-size: 0.64rem; color: #94a3b8;">Kondisi Awal</span>
-              </div>
 
-              <div class="photo-dropzone-box" id="dropzone-after"
-                onclick="document.getElementById('file-photo-after').click()">
-                <input type="file" id="file-photo-after" accept="image/*" capture="environment" style="display: none;"
-                  onchange="window.pengawasApp.handlePhotoSelect(event, 'after')">
-                <img id="preview-photo-after" class="photo-dropzone-preview" alt="Foto Sesudah">
-                <span id="dropzone-after-icon" style="font-size: 1.35rem;">✨</span>
-                <span id="dropzone-after-label" style="font-size: 0.72rem; font-weight: 700; color: #f8fafc;">Foto
-                  Sesudah</span>
-                <span id="dropzone-after-sub" style="font-size: 0.64rem; color: #94a3b8;">Kondisi Selesai</span>
-              </div>
+            <!-- Direct Native Camera Input (Capture Only, No File Browsing) -->
+            <input type="file" id="camera-capture-input" accept="image/*" capture="environment" style="display: none;"
+              onchange="window.pengawasApp.handleCameraPhotoCaptured(event)">
+
+            <!-- Dynamic Photo Grid (Max 4 Photos) -->
+            <div id="worklog-photo-grid" class="worklog-photo-grid">
+              <!-- Rendered dynamically by JS -->
             </div>
+
             <!-- Auto-Compression Status Bar -->
             <div id="photo-compression-status"
-              style="display: none; margin-top: 6px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 6px 10px; font-size: 0.68rem; color: #94a3b8; flex-wrap: wrap; gap: 8px; align-items: center;">
-              <span id="photo-compress-before-info" style="display: none; align-items: center; gap: 4px;">📷 <span
-                  id="photo-compress-before-size"
-                  style="color: #34d399; font-weight: 700; font-family: monospace;"></span></span>
-              <span id="photo-compress-after-info" style="display: none; align-items: center; gap: 4px;">✨ <span
-                  id="photo-compress-after-size"
-                  style="color: #34d399; font-weight: 700; font-family: monospace;"></span></span>
+              style="display: none; margin-top: 6px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px; padding: 6px 10px; font-size: 0.68rem; color: #94a3b8; align-items: center; gap: 8px;">
+              <span id="photo-compress-summary" style="color: #34d399; font-weight: 700; font-family: monospace;"></span>
               <span style="margin-left: auto; color: #38bdf8; font-weight: 700; font-size: 0.65rem;"
                 id="photo-compress-note">⚡ Terkompresi otomatis</span>
             </div>
@@ -3830,17 +3961,10 @@
           return;
         }
 
-        // Reset photo state
-        this.logPhotoBefore = null;
-        this.logPhotoAfter = null;
-        const dropBefore = document.getElementById('dropzone-before');
-        const dropAfter = document.getElementById('dropzone-after');
-        const prevBefore = document.getElementById('preview-photo-before');
-        const prevAfter = document.getElementById('preview-photo-after');
-        if (dropBefore) dropBefore.classList.remove('has-image');
-        if (dropAfter) dropAfter.classList.remove('has-image');
-        if (prevBefore) { prevBefore.src = ''; prevBefore.style.display = 'none'; }
-        if (prevAfter) { prevAfter.src = ''; prevAfter.style.display = 'none'; }
+        // Reset photo state (Maksimal 4 Foto via Direct Camera)
+        this.worklogPhotos = [];
+        this.renderWorklogPhotosGrid();
+
         const remarksEl = document.getElementById('log-remarks');
         if (remarksEl) remarksEl.value = '';
 
@@ -3948,14 +4072,6 @@
         const segId = selectedOpt?.getAttribute('data-segment') || selectedVal;
 
         if (!selectedVal) {
-          const segEl = document.getElementById('summary-seg-name');
-          const teamEl = document.getElementById('summary-team-name');
-          const catEl = document.getElementById('summary-category');
-          const targetEl = document.getElementById('summary-target-length');
-          if (segEl) segEl.textContent = '-';
-          if (teamEl) teamEl.textContent = '-';
-          if (catEl) catEl.textContent = 'Potong Rumput';
-          if (targetEl) targetEl.textContent = '0 m';
           this.activeSelectedTarget = null;
           return;
         }
@@ -3986,17 +4102,6 @@
         }
 
         this.activeSelectedTarget = { seg, task, teamName, category, targetLength, segName };
-
-        // Update Summary DOM
-        const segNameEl = document.getElementById('summary-seg-name');
-        const teamNameEl = document.getElementById('summary-team-name');
-        const catEl = document.getElementById('summary-category');
-        const targetLenEl = document.getElementById('summary-target-length');
-
-        if (segNameEl) segNameEl.textContent = segName;
-        if (teamNameEl) teamNameEl.textContent = teamName;
-        if (catEl) catEl.textContent = category;
-        if (targetLenEl) targetLenEl.textContent = `${Number(targetLength).toLocaleString('id-ID')} m`;
 
         // Secara default titik kerja harus kosong (tidak terisi otomatis)
         this.initDefaultWaypoints();
@@ -4141,7 +4246,7 @@
           const isInterim = !isStart && !isFinish;
 
           let badgeClass = 'point-interim';
-          let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🔵 Titik #${idx}</span>`;
+          let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🔵 Titik #${idx + 1}</span>`;
           if (isStart) {
             badgeClass = 'point-start';
             badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🟢 Start</span>`;
@@ -4151,36 +4256,48 @@
           }
 
           const deleteBtnHtml = isInterim ? `
-            <button type="button" onclick="window.pengawasApp.removeWaypoint(${idx})" style="background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 6px; color: #f87171; font-size: 0.65rem; padding: 4px 6px; cursor: pointer; font-weight: 700;" title="Hapus titik ini">
+            <button type="button" onclick="window.pengawasApp.removeWaypoint(${idx})" class="btn-wp-delete" title="Hapus titik ini">
               ✕
             </button>
           ` : '';
 
           const latVal = wp.lat !== null && wp.lat !== undefined ? wp.lat : '';
           const lngVal = wp.lng !== null && wp.lng !== undefined ? wp.lng : '';
-          const accLabel = wp.accuracy ? `<span style="font-size: 0.60rem; color: #34d399; margin-top: 1px;">±${wp.accuracy}m</span>` : '';
+          const accLabel = wp.accuracy ? `<span class="wp-acc-badge">±${wp.accuracy}m</span>` : '';
+          const descVal = (wp.desc || '').replace(/"/g, '&quot;');
 
           return `
             <div class="trajectory-waypoint-item ${badgeClass}">
-              <div class="waypoint-badge-col">
-                ${badgeHtml}
-                ${accLabel}
+              <div class="waypoint-main-row">
+                <div class="waypoint-badge-group">
+                  ${badgeHtml}
+                  ${accLabel}
+                </div>
+
+                <div class="waypoint-coords-grid">
+                  <input type="number" step="0.000001" id="wp-lat-${idx}" class="pengawas-search-input font-mono wp-input-sm" placeholder="Latitude" value="${latVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lat', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})" required>
+                  <input type="number" step="0.000001" id="wp-lng-${idx}" class="pengawas-search-input font-mono wp-input-sm" placeholder="Longitude" value="${lngVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lng', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})" required>
+                </div>
+
+                <div class="waypoint-actions-group">
+                  <button type="button" id="btn-gps-wp-${idx}" class="btn-gps-sm" onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="Ambil GPS HP di Lokasi">
+                    <span>📡</span> GPS
+                  </button>
+                  ${deleteBtnHtml}
+                </div>
               </div>
 
-              <div class="waypoint-coords-col">
-                <input type="number" step="0.000001" id="wp-lat-${idx}" class="pengawas-search-input font-mono" style="padding: 5px 8px; font-size: 0.74rem;" placeholder="Latitude" value="${latVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lat', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})" required>
-                <input type="number" step="0.000001" id="wp-lng-${idx}" class="pengawas-search-input font-mono" style="padding: 5px 8px; font-size: 0.74rem;" placeholder="Longitude" value="${lngVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lng', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})" required>
-              </div>
-
-              <div class="waypoint-actions-col">
-                <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action btn-pengawas-secondary" style="padding: 5px 8px; font-size: 0.68rem; flex: none;" onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="Tangkap GPS dari Satelit">
-                  <span>📡</span> GPS
-                </button>
-                ${deleteBtnHtml}
+              <div class="waypoint-sub-row">
+                <input type="text" id="wp-desc-${idx}" class="pengawas-search-input wp-desc-sm" placeholder="📍 Patokan lokasi (opsional: cth. Depan Gapura / KM 2+100)" value="${descVal}" oninput="window.pengawasApp.onWaypointDescInput(${idx}, this.value)">
               </div>
             </div>
           `;
         }).join('');
+      }
+
+      onWaypointDescInput(index, value) {
+        if (!this.worklogWaypoints[index]) return;
+        this.worklogWaypoints[index].desc = (value || '').toString().trim();
       }
 
       onWaypointCoordInput(index, field, value) {
@@ -4707,7 +4824,7 @@
             ctx.imageSmoothingQuality = 'high';
             ctx.drawImage(img, 0, 0, width, height);
 
-            // Pilih WebP jika didukung browser, fallback ke JPEG
+            // WebP jika didukung browser, fallback ke JPEG
             const mimeType = canvas.toDataURL('image/webp').startsWith('data:image/webp')
               ? 'image/webp' : 'image/jpeg';
 
@@ -4728,93 +4845,111 @@
         });
       }
 
-      /** Update status bar kompresi foto di UI */
-      _updatePhotoCompressionStatus(type, originalKB, compressedKB) {
-        const bar = document.getElementById('photo-compression-status');
-        const infoEl = document.getElementById(`photo-compress-${type}-info`);
-        const sizeEl = document.getElementById(`photo-compress-${type}-size`);
-
-        if (!bar || !infoEl || !sizeEl) return;
-
-        const ratio = originalKB > 0 ? Math.round((1 - compressedKB / originalKB) * 100) : 0;
-        const label = type === 'before' ? 'Before' : 'After';
-
-        sizeEl.textContent = `${label}: ${originalKB >= 1024
-          ? (originalKB / 1024).toFixed(1) + ' MB'
-          : originalKB + ' KB'} → ${compressedKB} KB (−${ratio}%)`;
-
-        infoEl.style.display = 'inline-flex';
-        bar.style.display = 'flex';
-      }
-
-      async handlePhotoSelect(e, type) {
-        const file = e.target.files[0];
-        if (!file) return;
-
-        // Tampilkan loading di dropzone
-        const iconId = type === 'before' ? 'dropzone-before-icon' : 'dropzone-after-icon';
-        const labelId = type === 'before' ? 'dropzone-before-label' : 'dropzone-after-label';
-        const iconEl = document.getElementById(iconId);
-        const labelEl = document.getElementById(labelId);
-        const origIcon = iconEl ? iconEl.textContent : '';
-        const origLabel = labelEl ? labelEl.textContent : '';
-        if (iconEl) iconEl.textContent = '⏳';
-        if (labelEl) labelEl.textContent = 'Mengompresi...';
-
-        try {
-          const { base64, originalKB, compressedKB } = await this.compressImageFile(file);
-
-          if (type === 'before') {
-            this.logPhotoBefore = base64;
-            const prev = document.getElementById('preview-photo-before');
-            if (prev) { prev.src = base64; prev.style.display = 'block'; }
-            document.getElementById('dropzone-before')?.classList.add('has-image');
-          } else {
-            this.logPhotoAfter = base64;
-            const prev = document.getElementById('preview-photo-after');
-            if (prev) { prev.src = base64; prev.style.display = 'block'; }
-            document.getElementById('dropzone-after')?.classList.add('has-image');
-          }
-
-          this._updatePhotoCompressionStatus(type, originalKB, compressedKB);
-
-          const saved = originalKB - compressedKB;
-          this.showToast(
-            `📸 Foto ${type === 'before' ? 'Sebelum' : 'Sesudah'} dikompresi: ${originalKB >= 1024
-              ? (originalKB / 1024).toFixed(1) + 'MB' : originalKB + 'KB'} → ${compressedKB}KB (hemat ${saved >= 1024
-                ? (saved / 1024).toFixed(1) + 'MB' : saved + 'KB'})`,
-            'success'
-          );
-
-          // Restore icon ke tanda centang
-          if (iconEl) iconEl.textContent = '✅';
-          if (labelEl) labelEl.textContent = type === 'before' ? 'Foto Sebelum ✓' : 'Foto Sesudah ✓';
-
-        } catch (err) {
-          console.error('[PhotoCompress] Error:', err);
-          // Fallback ke FileReader tanpa kompresi
-          const reader = new FileReader();
-          reader.onload = (ev) => {
-            const base64 = ev.target.result;
-            if (type === 'before') {
-              this.logPhotoBefore = base64;
-              const prev = document.getElementById('preview-photo-before');
-              if (prev) { prev.src = base64; prev.style.display = 'block'; }
-              document.getElementById('dropzone-before')?.classList.add('has-image');
-            } else {
-              this.logPhotoAfter = base64;
-              const prev = document.getElementById('preview-photo-after');
-              if (prev) { prev.src = base64; prev.style.display = 'block'; }
-              document.getElementById('dropzone-after')?.classList.add('has-image');
-            }
-          };
-          reader.readAsDataURL(file);
-          this.showToast('Kompresi gagal, foto disimpan asli. Pastikan format JPG/PNG.', 'warning');
-          if (iconEl) iconEl.textContent = origIcon;
-          if (labelEl) labelEl.textContent = origLabel;
+      triggerCameraCapture() {
+        if (this.worklogPhotos && this.worklogPhotos.length >= 4) {
+          this.showToast('Maksimal 4 foto pengerjaan lapangan telah tercapai', 'info');
+          return;
+        }
+        const input = document.getElementById('camera-capture-input');
+        if (input) {
+          input.value = '';
+          input.click();
         }
       }
 
+      async handleCameraPhotoCaptured(e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        if (!this.worklogPhotos) this.worklogPhotos = [];
+        if (this.worklogPhotos.length >= 4) {
+          this.showToast('Maksimal 4 foto dokumentasi lapangan!', 'warning');
+          return;
+        }
+
+        this.showToast('⏳ Memproses kompresi foto kamera...', 'info');
+
+        try {
+          const { base64, originalKB, compressedKB } = await this.compressImageFile(file);
+          const photoObj = {
+            id: 'PHOTO-' + Date.now(),
+            base64: base64,
+            originalKB: originalKB,
+            compressedKB: compressedKB,
+            timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+          };
+
+          this.worklogPhotos.push(photoObj);
+          this.renderWorklogPhotosGrid();
+
+          const ratio = originalKB > 0 ? Math.round((1 - compressedKB / originalKB) * 100) : 0;
+          this.showToast(`📸 Foto #${this.worklogPhotos.length} tersimpan (${compressedKB} KB, hemat ${ratio}%)`, 'success');
+        } catch (err) {
+          console.error('[CameraCapture] Error:', err);
+          this.showToast('Gagal memproses foto kamera: ' + err.message, 'error');
+        }
+      }
+
+      removeWorklogPhoto(index) {
+        if (!this.worklogPhotos || index < 0 || index >= this.worklogPhotos.length) return;
+        this.worklogPhotos.splice(index, 1);
+        this.renderWorklogPhotosGrid();
+        this.showToast('Foto dokumentasi telah dihapus', 'info');
+      }
+
+      renderWorklogPhotosGrid() {
+        const grid = document.getElementById('worklog-photo-grid');
+        const countBadge = document.getElementById('photo-count-badge');
+        if (!grid) return;
+
+        if (!this.worklogPhotos) this.worklogPhotos = [];
+        const count = this.worklogPhotos.length;
+
+        if (countBadge) {
+          countBadge.textContent = `${count} / 4 Foto`;
+          countBadge.className = count >= 4 ? 'badge badge-green font-mono' : 'badge badge-cyan font-mono';
+        }
+
+        let html = '';
+
+        // Render foto yang telah diambil dari kamera
+        this.worklogPhotos.forEach((photo, idx) => {
+          html += `
+            <div class="photo-card-enterprise">
+              <img src="${photo.base64}" alt="Foto Lapangan #${idx + 1}" class="photo-card-img">
+              <div class="photo-card-badge">#${idx + 1}</div>
+              <button type="button" class="photo-card-del-btn" onclick="window.pengawasApp.removeWorklogPhoto(${idx})" title="Hapus foto ini">✕</button>
+              <div class="photo-card-meta">${photo.compressedKB} KB • ${photo.timestamp}</div>
+            </div>
+          `;
+        });
+
+        // Tampilkan slot pemicu kamera langsung jika foto < 4
+        if (count < 4) {
+          html += `
+            <div class="photo-card-trigger" onclick="window.pengawasApp.triggerCameraCapture()" title="Buka Kamera HP Langsung">
+              <div class="photo-trigger-icon">📸</div>
+              <div class="photo-trigger-title">Foto Kamera</div>
+              <div class="photo-trigger-sub">Slot #${count + 1} / 4</div>
+            </div>
+          `;
+        }
+
+        grid.innerHTML = html;
+
+        // Update status bar kompresi
+        const statusEl = document.getElementById('photo-compression-status');
+        const sumEl = document.getElementById('photo-compress-summary');
+        if (statusEl && sumEl) {
+          if (count > 0) {
+            const totalKB = this.worklogPhotos.reduce((s, p) => s + p.compressedKB, 0);
+            sumEl.textContent = `Total: ${count} Foto (${totalKB >= 1024 ? (totalKB / 1024).toFixed(1) + ' MB' : totalKB + ' KB'})`;
+            statusEl.style.display = 'flex';
+          } else {
+            statusEl.style.display = 'none';
+          }
+        }
+      }
 
       async handleSubmitWorkLog(e) {
         e.preventDefault();
@@ -4852,7 +4987,10 @@
         const remarks = document.getElementById('log-remarks')?.value || '';
         const distanceMeters = Math.max(1, Math.round(this.calculatedDistanceMeters));
 
-        const isGeofenceValid = document.getElementById('hud-geofence-status')?.textContent.includes('Valid') ?? true;
+        const isGeofenceValid = document.getElementById('hud-geofence-status')?.textContent.includes('Tepat') ?? true;
+
+        const photoList = (this.worklogPhotos || []).map(p => p.base64);
+        const defaultFallbackPhoto = "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80";
 
         const newLog = {
           taskId: isRoutine ? `RUTIN-${segId}` : selectedVal,
@@ -4872,7 +5010,8 @@
             label: wp.label,
             lat: wp.lat,
             lng: wp.lng,
-            accuracy: wp.accuracy || null
+            accuracy: wp.accuracy || null,
+            desc: wp.desc || ''
           })),
           trajectoryCoordinates: this.getRoadFollowingTrajectory(this.worklogWaypoints, seg),
           actualCoordinates: this.getRoadFollowingTrajectory(this.worklogWaypoints, seg),
@@ -4881,13 +5020,16 @@
           gpsLat: validPoints[0].lat,
           gpsLng: validPoints[0].lng,
           supervisorCoords: [validPoints[0].lat, validPoints[0].lng],
-          photoBefore: this.logPhotoBefore || "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80",
-          photoAfter: this.logPhotoAfter || "https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=600&q=80",
-          beforePhoto: this.logPhotoBefore || "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80",
-          afterPhoto: this.logPhotoAfter || "https://images.unsplash.com/photo-1541888946425-d0fbb186c5f7?auto=format&fit=crop&w=600&q=80",
+          photos: photoList,
+          documentationPhotos: photoList,
+          photoCount: photoList.length,
+          photoBefore: photoList[0] || defaultFallbackPhoto,
+          photoAfter: photoList[1] || photoList[0] || defaultFallbackPhoto,
+          beforePhoto: photoList[0] || defaultFallbackPhoto,
+          afterPhoto: photoList[1] || photoList[0] || defaultFallbackPhoto,
           geofenceValid: isGeofenceValid,
           status: 'pending_approval',
-          remarks: remarks || `Pengerjaan fisik sepanjang ${distanceMeters} meter berhasil dilaporkan oleh pengawas lapangan.`
+          remarks: remarks || `Pengerjaan fisik sepanjang ${distanceMeters} meter berhasil dilaporkan oleh pengawas lapangan (${photoList.length} foto kamera terlampir).`
         };
 
         try {
