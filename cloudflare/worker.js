@@ -456,7 +456,7 @@ export default {
       const [, logId] = deleteLogMatch;
       const auth = await getAuthenticatedUser(request, env);
       if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      if (!['super_admin', 'admin'].includes(auth.user.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin yang dapat menghapus laporan.' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (auth.user.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
       const existingLogs = await env.BEREM_KV.get('workLogs', 'json') || [];
@@ -620,10 +620,13 @@ export default {
 
       // RBAC on writes
       if (['PUT', 'POST', 'PATCH', 'DELETE'].includes(method)) {
-        if (sessionUser.role === 'pimpinan') return new Response(JSON.stringify({ error: 'Akses Ditolak: Pimpinan hanya akses baca.' }), { status: 403, headers: corsHeaders });
+        if (sessionUser.role === 'pimpinan') return new Response(JSON.stringify({ error: 'Akses Ditolak: Pimpinan hanya memiliki izin akses baca (Read-Only).' }), { status: 403, headers: corsHeaders });
         const targetStore = path.replace('/api/data/', '').split('/')[0];
         if (sessionUser.role === 'pengawas' && targetStore !== 'workLogs') return new Response(JSON.stringify({ error: 'Akses Ditolak: Pengawas hanya dapat mengirim workLogs.' }), { status: 403, headers: corsHeaders });
-        if (['settings', 'users'].includes(targetStore) && sessionUser.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat memodifikasi pengaturan/pengguna.' }), { status: 403, headers: corsHeaders });
+        if (['users', 'auditLogs'].includes(targetStore) && sessionUser.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat memodifikasi user atau log audit.' }), { status: 403, headers: corsHeaders });
+        if (['settings'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang dapat memodifikasi pengaturan sistem.' }), { status: 403, headers: corsHeaders });
+        if (['segments', 'teams', 'tasks'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin / Super Admin yang dapat memodifikasi data.' }), { status: 403, headers: corsHeaders });
+        if (method === 'DELETE' && targetStore === 'segments' && sessionUser.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus ruas jalan.' }), { status: 403, headers: corsHeaders });
         if (method === 'DELETE' && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin yang dapat menghapus data.' }), { status: 403, headers: corsHeaders });
       }
 

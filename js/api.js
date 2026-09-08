@@ -171,6 +171,21 @@ const DEFAULT_INITIAL_DATA = {
       "createdAt": "2026-08-10 08:00:00",
       "lastLogin": "2026-09-08 08:00:00",
       "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
+    },
+    {
+      "id": "USR-004",
+      "username": "pimpinan",
+      "name": "Kepala Dinas PUPR",
+      "role": "pimpinan",
+      "roleLabel": "Pimpinan Eksekutif",
+      "email": "pimpinan@berem.ambon.go.id",
+      "phone": "0811-4400-0004",
+      "status": "active",
+      "avatar": "🏛️",
+      "department": "Dinas PUPR",
+      "createdAt": "2026-08-01 08:00:00",
+      "lastLogin": "",
+      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
     }
 
   ],
@@ -1049,6 +1064,15 @@ class BeremEnterpriseAPI {
         if (pengawasUser) {
           await this.putToStore(db, 'users', pengawasUser);
           console.log('👷 [Migration] Akun Pengawas Lapangan USR-003 berhasil disinkronkan ke IndexedDB');
+        }
+      }
+      // Self-healing: pastikan akun pimpinan USR-004 terdaftar di database users
+      const hasPimpinan = users.some(u => u.role === 'pimpinan' || u.id === 'USR-004' || u.username === 'pimpinan');
+      if (!hasPimpinan) {
+        const pimpinanUser = DEFAULT_INITIAL_DATA.users.find(u => u.id === 'USR-004');
+        if (pimpinanUser) {
+          await this.putToStore(db, 'users', pimpinanUser);
+          console.log('🏛️ [Migration] Akun Pimpinan USR-004 berhasil disinkronkan ke IndexedDB');
         }
       }
     }

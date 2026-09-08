@@ -8970,6 +8970,9 @@
   font-size: 1.2rem;
 }
 
+/* ==========================================================================
+   ROLE-BASED ACCESS CONTROL (RBAC) STRICT UI ENFORCEMENT
+   ========================================================================== */
 /* Global RBAC UI Restriction helpers */
 body.role-pimpinan .rbac-hide-pimpinan,
 body.role-pengawas .rbac-hide-pengawas,
@@ -8983,6 +8986,71 @@ body.role-admin .rbac-disable-admin {
   pointer-events: none !important;
   opacity: 0.4 !important;
   cursor: not-allowed !important;
+}
+
+/* Pimpinan / Atasan: Strict Read-Only UI Enforcement */
+body.role-pimpinan .btn-action-emerald,
+body.role-pimpinan .btn-edit-action,
+body.role-pimpinan .btn-delete-action,
+body.role-pimpinan .btn-edit-segment,
+body.role-pimpinan .btn-delete-segment,
+body.role-pimpinan .btn-edit-team,
+body.role-pimpinan .btn-delete-team,
+body.role-pimpinan .btn-edit-spk,
+body.role-pimpinan .btn-delete-spk,
+body.role-pimpinan .btn-kanban-card-edit,
+body.role-pimpinan .btn-kanban-card-delete,
+body.role-pimpinan #btn-adv-seg-submit,
+body.role-pimpinan .btn-open-new-segment,
+body.role-pimpinan #btn-open-new-segment,
+body.role-pimpinan #btn-import-geojson,
+body.role-pimpinan .btn-import-geojson,
+body.role-pimpinan #btn-kanban-create-spk,
+body.role-pimpinan #btn-create-task,
+body.role-pimpinan .btn-create-spk,
+body.role-pimpinan #btn-open-team-modal,
+body.role-pimpinan .btn-add-team,
+body.role-pimpinan #btn-input-log,
+body.role-pimpinan #btn-qa-approve-selected,
+body.role-pimpinan #btn-qa-reject-selected,
+body.role-pimpinan .btn-qa-approve,
+body.role-pimpinan .btn-qa-reject,
+body.role-pimpinan .btn-approve-log,
+body.role-pimpinan .btn-reject-log,
+body.role-pimpinan #form-system-settings-btn-submit,
+body.role-pimpinan button[title="Simpan Seluruh Pengaturan Sistem"],
+body.role-pimpinan #nav-section-governance,
+body.role-pimpinan #nav-tab-users,
+body.role-pimpinan #nav-btn-settings,
+body.role-pimpinan #nav-btn-audit,
+body.role-pimpinan #btn-dropdown-manage-users,
+body.role-pimpinan #btn-dropdown-settings,
+body.role-pimpinan #btn-open-settings,
+body.role-pimpinan .leaflet-draw-toolbar,
+body.role-pimpinan .leaflet-draw-actions {
+  display: none !important;
+}
+
+/* Admin Operasional: Access everything EXCEPT User Management, Audit Logs, and Delete Segments */
+body.role-admin #nav-tab-users,
+body.role-admin #btn-dropdown-manage-users,
+body.role-admin #nav-btn-audit,
+body.role-admin .btn-delete-segment,
+body.role-admin .btn-delete-action,
+body.role-admin #btn-clear-audit-logs {
+  display: none !important;
+}
+
+/* Pengawas: If ever rendered outside pengawas.html, hide all controls */
+body.role-pengawas #nav-tab-users,
+body.role-pengawas #nav-btn-settings,
+body.role-pengawas #nav-btn-audit,
+body.role-pengawas #btn-dropdown-manage-users,
+body.role-pengawas #btn-dropdown-settings,
+body.role-pengawas #btn-open-settings,
+body.role-pengawas #btn-qa-approve-selected,
+body.role-pengawas #btn-qa-reject-selected {
+  display: none !important;
 }
 
 

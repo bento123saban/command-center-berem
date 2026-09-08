@@ -7988,50 +7988,73 @@ export class BeremUI {
       execBanner.style.display = isPimpinan ? 'block' : 'none';
     }
 
-    // Audit Trail Navigation Access (Super Admin & Admin Operasional have full access, Pimpinan can view)
+    // 3. Audit Trail Navigation Access (HANYA SUPER ADMIN!)
     const navAudit = document.getElementById('nav-btn-audit');
     if (navAudit) {
-      navAudit.style.display = (isSuperAdmin || isAdmin || isPimpinan) ? 'flex' : 'none';
+      navAudit.style.display = isSuperAdmin ? 'flex' : 'none';
     }
 
-    // 3. User Management Nav Item & Dropdown Button (Super Admin Only)
+    // 4. User Management Nav Item & Dropdown Button (HANYA SUPER ADMIN!)
     const navUsers = document.getElementById('nav-tab-users');
     const btnManageUsers = document.getElementById('btn-dropdown-manage-users');
     if (navUsers) navUsers.style.display = isSuperAdmin ? 'flex' : 'none';
     if (btnManageUsers) btnManageUsers.style.display = isSuperAdmin ? 'flex' : 'none';
 
-    // 4. Operational & Modification Access Control:
-    // PIMPINAN: READ-ONLY (No create, edit, delete, approve, settings save)
-    // PENGAWAS: Field Input & Monitoring (Can input worklogs, cannot edit/delete segments, cannot save settings, cannot approve QA/QC)
-    // ADMIN: Operational dispatch & approval (Can add segments, assign tasks, approve QA/QC. Cannot delete permanent data, cannot access user management)
+    // 5. System Settings Navigation & Dropdown (ADMIN & SUPER ADMIN ONLY!)
+    const navSettings = document.getElementById('nav-btn-settings');
+    const btnTopSettings = document.getElementById('btn-open-settings');
+    const btnDropdownSettings = document.getElementById('btn-dropdown-settings');
+    if (navSettings) navSettings.style.display = (isSuperAdmin || isAdmin) ? 'flex' : 'none';
+    if (btnTopSettings) btnTopSettings.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnDropdownSettings) btnDropdownSettings.style.display = (isSuperAdmin || isAdmin) ? 'flex' : 'none';
 
-    // Create / Add buttons
+    // Governance Section Header (Sembunyikan dari Pimpinan karena semua item di dalamnya tidak dapat diakses)
+    const navGovernance = document.getElementById('nav-section-governance');
+    if (navGovernance) navGovernance.style.display = (isSuperAdmin || isAdmin) ? 'block' : 'none';
+
+    // 6. Operational & Modification Access Control:
+    // PIMPINAN: READ-ONLY MUTLAK (Tidak bisa tambah, edit, hapus, verifikasi QA, ataupun penugasan)
+    // ADMIN: Bisa tambah/edit/update segmen, regu, SPK penugasan, verifikasi QA, dan pengaturan. (Tidak bisa user dan log)
+    // SUPER ADMIN: Akses penuh ke seluruh fitur dan penghapusan permanen.
+
+    // Create / Add buttons (Hanya Admin & Super Admin)
     const btnAddSegGIS = document.getElementById('btn-adv-seg-submit');
-    const btnCreateTask = document.querySelector('.btn-ops-mode-kanban + button, button[title*="SPK"]');
-    const btnAddTeam = document.querySelector('button[title*="Regu"]');
-    const btnInputLog = document.querySelector('button[title*="Simulasi Pengiriman Laporan Lapangan Baru"]');
-    const btnSaveSettings = document.getElementById('form-system-settings-btn-submit');
+    const btnCreateTask = document.querySelector('.btn-ops-mode-kanban + button, button[title*="SPK"], .btn-create-spk');
+    const btnAddTeam = document.querySelector('button[title*="Regu"], .btn-add-team');
+    const btnInputLog = document.querySelector('button[title*="Simulasi Pengiriman Laporan Lapangan Baru"], #btn-input-log');
+    const btnImportGeoJSON = document.getElementById('btn-import-geojson');
 
-    // Geodatabase delete buttons & edit buttons
+    if (btnAddSegGIS) btnAddSegGIS.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnCreateTask) btnCreateTask.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnAddTeam) btnAddTeam.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnInputLog) btnInputLog.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnImportGeoJSON) btnImportGeoJSON.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+
+    // Geodatabase edit buttons (Admin & Super Admin)
+    document.querySelectorAll('.btn-edit-segment, .btn-action-edit, .btn-table-action.btn-edit-action').forEach(btn => {
+      btn.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    });
+
+    // Geodatabase delete buttons (Khusus Super Admin)
     document.querySelectorAll('.btn-delete-segment, .btn-action-delete').forEach(btn => {
       btn.style.display = isSuperAdmin ? 'inline-flex' : 'none';
     });
 
-    // QA/QC Action buttons
+    // Task drawer action buttons
+    document.querySelectorAll('.btn-edit-spk, .btn-delete-spk').forEach(btn => {
+      btn.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    });
+
+    // QA/QC Action buttons (Verifikasi hanya Admin & Super Admin)
     const btnApproveQA = document.getElementById('btn-qa-approve-selected');
     const btnRejectQA = document.getElementById('btn-qa-reject-selected');
-    if (btnApproveQA) btnApproveQA.style.display = isPimpinan ? 'none' : 'inline-flex';
-    if (btnRejectQA) btnRejectQA.style.display = isPimpinan ? 'none' : 'inline-flex';
+    if (btnApproveQA) btnApproveQA.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnRejectQA) btnRejectQA.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
 
-    // Input Log Lapangan is primary for Pengawas, Admin, Super Admin
-    if (btnInputLog) btnInputLog.style.display = isPimpinan ? 'none' : 'inline-flex';
-
-    // Create task / SPK
-    if (btnCreateTask) btnCreateTask.style.display = (isPimpinan || isPengawas) ? 'none' : 'inline-flex';
-    if (btnAddTeam) btnAddTeam.style.display = (isPimpinan || isPengawas) ? 'none' : 'inline-flex';
-
-    // Save Settings button
+    // Save Settings buttons (Hanya Admin & Super Admin)
+    const btnSaveSettings = document.getElementById('form-system-settings-btn-submit');
     const btnSaveSettingsHeader = document.querySelector('button[title="Simpan Seluruh Pengaturan Sistem"]');
+    if (btnSaveSettings) btnSaveSettings.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
     if (btnSaveSettingsHeader) btnSaveSettingsHeader.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
   }
 

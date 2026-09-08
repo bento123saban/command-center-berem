@@ -15,8 +15,18 @@
       try { if (userStr) user = JSON.parse(userStr); } catch (_) {}
 
       if (isLocalDev) {
-        // Mode Demo Lokal: auto-seed sesi Pimpinan jika belum ada atau peran pengawas
-        if (!user || !user.token || user.role === 'pengawas') {
+        // Jika peran pengawas mencoba akses dashboard, arahkan ke portal pengawas
+        if (user && user.role === 'pengawas') {
+          window.location.href = './pengawas.html';
+          return;
+        }
+        // Jika peran admin/super_admin mencoba akses dashboard, arahkan ke admin.html
+        if (user && (user.role === 'super_admin' || user.role === 'admin')) {
+          window.location.href = './admin.html';
+          return;
+        }
+        // Mode Demo Lokal: auto-seed sesi Pimpinan jika belum ada sesi valid
+        if (!user || !user.token) {
           user = {
             id: 'USR-004',
             username: 'pimpinan',
@@ -42,10 +52,12 @@
       // Redirect admins to admin.html if they accidentally land here
       if (user.role === 'super_admin' || user.role === 'admin') {
         window.location.href = './admin.html';
+        return;
       }
       // Redirect pengawas to their dedicated portal
       if (user.role === 'pengawas') {
         window.location.href = './pengawas.html';
+        return;
       }
     })();
   </script>
@@ -885,7 +897,7 @@
         </a>
 
         <!-- Group 5: Tata Kelola & Sistem -->
-        <div class="nav-section-title">Tata Kelola & Sistem</div>
+        <div class="nav-section-title" id="nav-section-governance">Tata Kelola & Sistem</div>
         <a href="#" class="nav-tab-item" data-view-tab="users" id="nav-tab-users">
           <span class="nav-tab-icon">👤</span>
           <span class="nav-tab-label">Pengaturan Akun & User</span>
@@ -963,7 +975,7 @@
                 <button type="button" class="btn-dropdown-action" id="btn-dropdown-manage-users" onclick="window.beremApp.switchView('users'); window.beremApp.toggleUserDropdown(false);">
                   <span>👤</span> Kelola Akun & Hak Akses
                 </button>
-                <button type="button" class="btn-dropdown-action" onclick="window.beremApp.switchView('settings'); window.beremApp.toggleUserDropdown(false);">
+                <button type="button" class="btn-dropdown-action" id="btn-dropdown-settings" onclick="window.beremApp.switchView('settings'); window.beremApp.toggleUserDropdown(false);">
                   <span>⚙️</span> Pengaturan Sistem
                 </button>
                 <button type="button" class="btn-dropdown-action text-red" onclick="window.triggerGlobalLogout()">

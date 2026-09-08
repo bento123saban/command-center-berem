@@ -15,8 +15,18 @@
       try { if (userStr) user = JSON.parse(userStr); } catch (_) { }
 
       if (isLocalDev) {
-        // Mode Demo Lokal: auto-seed sesi Pengawas jika belum ada atau peran berbeda
-        if (!user || !user.token || user.role !== 'pengawas') {
+        // Jika peran admin/super_admin mencoba akses pengawas, arahkan ke admin.html
+        if (user && (user.role === 'super_admin' || user.role === 'admin')) {
+          window.location.href = './admin.html';
+          return;
+        }
+        // Jika peran pimpinan mencoba akses pengawas, arahkan ke dashboard.html
+        if (user && user.role === 'pimpinan') {
+          window.location.href = './dashboard.html';
+          return;
+        }
+        // Mode Demo Lokal: auto-seed sesi Pengawas jika belum ada sesi aktif
+        if (!user || !user.token) {
           user = {
             id: 'USR-003',
             name: 'winchez',
@@ -39,7 +49,7 @@
         if (user.role === 'super_admin' || user.role === 'admin') {
           window.location.href = './admin.html'; return;
         }
-        if (user.role !== 'pengawas' && user.role !== 'pimpinan') {
+        if (user.role !== 'pengawas') {
           window.location.href = './dashboard.html'; return;
         }
       } catch (e) {

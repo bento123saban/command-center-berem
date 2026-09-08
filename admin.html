@@ -15,7 +15,17 @@
       try { if (userStr) user = JSON.parse(userStr); } catch (_) {}
 
       if (isLocalDev) {
-        // Mode Demo Lokal: auto-seed sesi Super Admin jika belum ada atau peran bukan admin
+        // Jika peran pengawas mencoba akses admin, arahkan ke portal pengawas
+        if (user && user.role === 'pengawas') {
+          window.location.href = './pengawas.html';
+          return;
+        }
+        // Jika peran pimpinan mencoba akses admin, arahkan ke dashboard eksekutif
+        if (user && user.role === 'pimpinan') {
+          window.location.href = './dashboard.html';
+          return;
+        }
+        // Mode Demo Lokal: auto-seed sesi Super Admin jika belum ada
         if (!user || !user.token || (user.role !== 'super_admin' && user.role !== 'admin')) {
           user = {
             id: 'USR-001',
@@ -43,6 +53,7 @@
         alert('🔒 AKSES DITOLAK: Halaman admin khusus untuk Admin dan Super Admin.');
         const dest = user.role === 'pengawas' ? './pengawas.html' : './dashboard.html';
         window.location.href = dest;
+        return;
       }
     })();
   </script>
@@ -882,7 +893,7 @@
         </a>
 
                 <!-- Group 5: Tata Kelola & Sistem -->
-        <div class="nav-section-title">Tata Kelola & Sistem</div>
+        <div class="nav-section-title" id="nav-section-governance">Tata Kelola & Sistem</div>
         <a href="#" class="nav-tab-item" data-view-tab="users" id="nav-tab-users">
           <span class="nav-tab-icon">👤</span>
           <span class="nav-tab-label">Pengaturan Akun & User</span>
@@ -998,6 +1009,9 @@
                 <div class="user-dropdown-actions">
                   <button type="button" class="btn-dropdown-action" id="btn-dropdown-manage-users" onclick="window.beremApp.switchView('users'); window.beremApp.toggleUserDropdown(false);">
                     <span>👤</span> Kelola Akun & Hak Akses
+                  </button>
+                  <button type="button" class="btn-dropdown-action" id="btn-dropdown-settings" onclick="window.beremApp.switchView('settings'); window.beremApp.toggleUserDropdown(false);">
+                    <span>⚙️</span> Pengaturan Sistem
                   </button>
                   <button type="button" class="btn-dropdown-action text-red" onclick="window.triggerGlobalLogout()">
                     <span>🚪</span> Keluar Sistem (Logout)

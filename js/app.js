@@ -293,6 +293,16 @@ class BeremEnterpriseApp {
       }
       this.currentUser = curr;
 
+      // 🔒 Pengawas hanya memiliki hak akses pada portal pengawas.html
+      if (this.currentUser && this.currentUser.role === 'pengawas') {
+        const currentFile = window.location.pathname.split('/').pop() || '';
+        if (currentFile !== 'pengawas.html') {
+          console.warn('🔒 Pengawas hanya memiliki izin akses pada Portal Pengawas Lapangan (pengawas.html).');
+          window.location.href = './pengawas.html';
+          return;
+        }
+      }
+
       if (this.ui) {
         this.ui.updateUserProfileHeader(this.currentUser);
         this.ui.applyRBACUI(this.currentUser);
@@ -436,8 +446,18 @@ class BeremEnterpriseApp {
       const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
       this.ui.renderMasterDatabaseTable(filteredSegments, this.pagination.database, this.tableState.database);
     } else if (viewId === 'settings') {
+      if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+        this.ui.showToast('Akses Ditolak: Pengaturan Sistem hanya dapat diakses oleh Administrator!', 'error');
+        this.switchView('gis');
+        return;
+      }
       this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
     } else if (viewId === 'audit') {
+      if (this.currentUser && this.currentUser.role !== 'super_admin') {
+        this.ui.showToast('Akses Ditolak: Jejak Audit Log hanya dapat diakses oleh Super Admin!', 'error');
+        this.switchView('gis');
+        return;
+      }
       this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
     } else if (viewId === 'users') {
       if (this.currentUser && this.currentUser.role !== 'super_admin') {
@@ -659,6 +679,10 @@ class BeremEnterpriseApp {
   }
 
   async approveAllPendingLogs() {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Verifikasi QA/QC hanya dapat dilakukan oleh Admin dan Super Admin!', 'error');
+      return;
+    }
     const pendingLogs = (this.activeLogs || []).filter(l => l.status === 'pending_approval');
     if (pendingLogs.length === 0) {
       this.ui.showToast('Tidak ada laporan berstatus pending yang perlu disetujui.', 'info');
@@ -1696,6 +1720,10 @@ class BeremEnterpriseApp {
     if (btnConfirmExecuteSpk) {
       btnConfirmExecuteSpk.addEventListener('click', async () => {
         if (!this.pendingSpkPayload) return;
+        if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+          this.ui.showToast('Akses Ditolak: Penugasan SPK hanya dapat diterbitkan oleh Admin dan Super Admin!', 'error');
+          return;
+        }
 
         btnConfirmExecuteSpk.disabled = true;
         btnConfirmExecuteSpk.innerHTML = '⏳ Menerbitkan SPK...';
@@ -1815,6 +1843,10 @@ class BeremEnterpriseApp {
     if (advSegmentForm) {
       advSegmentForm.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+          this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menambah atau mengubah data ruas jalan!', 'error');
+          return;
+        }
         const name = document.getElementById('adv-seg-name').value.trim();
         const roadType = document.getElementById('adv-seg-road-type')?.value || 'routine';
         const district = document.getElementById('adv-seg-district')?.value || 'Sirimau';
@@ -1979,6 +2011,10 @@ class BeremEnterpriseApp {
     if (formSettings) {
       formSettings.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+          this.ui.showToast('Akses Ditolak: Hanya Administrator yang berhak mengubah pengaturan sistem!', 'error');
+          return;
+        }
         const freshDays = parseInt(document.getElementById('setting-fresh-days').value) || 15;
         const growthDays = parseInt(document.getElementById('setting-growth-days').value) || 20;
         const warningDays = parseInt(document.getElementById('setting-warning-days').value) || 25;
@@ -2062,6 +2098,11 @@ class BeremEnterpriseApp {
     const inputRestoreJson = document.getElementById('input-settings-restore-json');
     if (inputRestoreJson) {
       inputRestoreJson.addEventListener('change', async (e) => {
+        if (this.currentUser && this.currentUser.role !== 'super_admin') {
+          this.ui.showToast('Akses Ditolak: Fitur pemulihan basis data hanya dapat diakses oleh Super Admin!', 'error');
+          e.target.value = '';
+          return;
+        }
         const file = e.target.files && e.target.files[0];
         if (!file) return;
 
@@ -2136,6 +2177,10 @@ class BeremEnterpriseApp {
     const btnResetDemo = document.getElementById('btn-settings-reset-demo');
     if (btnResetDemo) {
       btnResetDemo.addEventListener('click', async () => {
+        if (this.currentUser && this.currentUser.role !== 'super_admin') {
+          this.ui.showToast('Akses Ditolak: Fitur reset basis data hanya dapat dilakukan oleh Super Admin!', 'error');
+          return;
+        }
         const confirmed = await this.ui.showConfirmModal({
           title: 'Reset Database Enterprise',
           message: 'PERINGATAN: Seluruh basis data dan akun akan direset ke kondisi awal demo enterprise. Tindakan ini tidak dapat dibatalkan.',
@@ -2200,6 +2245,10 @@ class BeremEnterpriseApp {
     const btnResetData = document.getElementById('btn-reset-demo-data');
     if (btnResetData) {
       btnResetData.addEventListener('click', async () => {
+        if (this.currentUser && this.currentUser.role !== 'super_admin') {
+          this.ui.showToast('Akses Ditolak: Fitur reset basis data hanya dapat dilakukan oleh Super Admin!', 'error');
+          return;
+        }
         const confirmed = await this.ui.showConfirmModal({
           title: 'Reset Basis Data',
           message: 'Reset seluruh data dan akun ke kondisi awal demo enterprise? Semua perubahan lokal akan dihapus.',
@@ -2433,6 +2482,10 @@ class BeremEnterpriseApp {
   }
 
   async handleApproveLog(logId, notes = null) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Verifikasi QA/QC hanya dapat dilakukan oleh Admin dan Super Admin!', 'error');
+      return;
+    }
     try {
       const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
       const approvedLog = await api.approveWorkLog(logId, approverName, notes || 'Hasil inspeksi lapangan memenuhi standar teknis.');
@@ -2455,6 +2508,10 @@ class BeremEnterpriseApp {
   }
 
   async handleRejectLog(logId) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Verifikasi QA/QC hanya dapat dilakukan oleh Admin dan Super Admin!', 'error');
+      return;
+    }
     const reason = await this.ui.showPromptModal({
       title: 'Tolak Berkas Laporan Lapangan',
       message: `Masukkan alasan atau catatan perbaikan untuk berkas laporan [${logId}]. Informasi ini akan dicatat dalam jejak audit QA/QC dan diteruskan ke regu pelaksana:`,
@@ -2521,6 +2578,10 @@ class BeremEnterpriseApp {
   }
 
   async handleDeleteSegment(segId) {
+    if (this.currentUser && this.currentUser.role !== 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Fitur hapus ruas jalan hanya dapat dilakukan oleh Super Admin!', 'error');
+      return;
+    }
     const confirmed = await this.ui.showConfirmModal({
       title: 'Hapus Ruas Segmen Jalan',
       message: `Apakah Anda yakin ingin menghapus segmen ${segId} dari Master Road Database? Seluruh riwayat penugasan dan pelaporan terkait segmen ini akan ikut dihapus.`,
@@ -2879,6 +2940,10 @@ class BeremEnterpriseApp {
   }
 
   async openSettingsModal() {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Pengaturan Sistem hanya dapat dibuka oleh Administrator!', 'error');
+      return;
+    }
     if (!this.activeSettings) {
       this.activeSettings = await api.getSettings();
     }
@@ -3193,6 +3258,10 @@ class BeremEnterpriseApp {
   }
 
   async updateTaskStatus(taskId, newStatus) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak mengubah status penugasan!', 'error');
+      return;
+    }
     try {
       const updated = await api.updateTask(taskId, { status: newStatus });
       if (updated) {
@@ -3355,6 +3424,10 @@ class BeremEnterpriseApp {
   }
 
   async handleUpdateTaskSubmit(taskId, updatedFields) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak memperbarui data penugasan SPK!', 'error');
+      return;
+    }
     try {
       this.ui.showToast('Menyimpan perubahan penugasan...', 'info');
       // Mark as administrative edit to invoke field data protection filter
@@ -3478,11 +3551,15 @@ class BeremEnterpriseApp {
   }
 
   openAssignModal(segmentId = null) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Penugasan SPK hanya dapat diakses oleh Admin dan Super Admin!', 'error');
+      return;
+    }
     this.ui.openAssignModal(segmentId);
   }
 
   async openEditSegmentModal(segmentId) {
-    if (this.currentUser && !['super_admin', 'admin', 'pengawas'].includes(this.currentUser.role)) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
       this.ui.showToast('Akses Ditolak: Hanya Admin/Super Admin yang dapat mengubah data ruas', 'error');
       return;
     }
@@ -3720,6 +3797,10 @@ class BeremEnterpriseApp {
   // =========================================================================
 
   openCreateTeamModal() {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menambah data regu!', 'error');
+      return;
+    }
     api.getUsers().then(users => {
       const pengawasList = (users || []).filter(u => u.role === 'pengawas' && u.status !== 'inactive');
       this.ui.openTeamModal(null, this.activeSegments, pengawasList);
@@ -3729,6 +3810,10 @@ class BeremEnterpriseApp {
   }
 
   openEditTeamModal(teamId) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak mengubah data regu!', 'error');
+      return;
+    }
     const team = (this.activeTeams || []).find(t => t.id === teamId);
     if (!team) {
       this.ui.showToast(`Regu dengan ID [${teamId}] tidak ditemukan!`, 'error');
@@ -3761,6 +3846,10 @@ class BeremEnterpriseApp {
   }
 
   async proceedSaveTeamForm(bypassWarning = false) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menambah atau mengubah data regu!', 'error');
+      return;
+    }
     if (bypassWarning) {
       this.ui.closeFloatingWarningModal();
     }
@@ -3860,6 +3949,10 @@ class BeremEnterpriseApp {
   }
 
   confirmDeleteTeam(teamId) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menghapus data regu!', 'error');
+      return;
+    }
     const team = (this.activeTeams || []).find(t => t.id === teamId);
     if (!team) {
       this.ui.showToast(`Regu [${teamId}] tidak ditemukan!`, 'error');
@@ -3873,6 +3966,10 @@ class BeremEnterpriseApp {
   }
 
   async executeDeleteTeam(teamId) {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menghapus data regu!', 'error');
+      return;
+    }
     try {
       await api.deleteTeam(teamId);
       this.ui.closeDeleteTeamModal();
