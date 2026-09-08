@@ -242,11 +242,10 @@
 
     /* ── Bottom Navigation Dock (Fixed Bottom Mobile-First) ── */
     .mobile-bottom-dock {
-      position: fixed;
+      position: sticky;
       bottom: 0;
       left: 0;
-      right: 0;
-      width: 100%;
+      width: 100vw;
       height: var(--app-dock-h);
       z-index: 1000;
       background: rgba(11, 17, 33, 0.94);
@@ -319,8 +318,6 @@
       box-sizing: border-box;
       margin: 0;
       padding: clamp(14px, 3vw, 24px);
-      padding-top: calc(var(--app-header-h) + 14px);
-      padding-bottom: calc(var(--app-dock-h) + 24px);
       min-height: 100vh;
     }
 
