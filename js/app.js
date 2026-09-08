@@ -2243,7 +2243,9 @@ class BeremEnterpriseApp {
       geofenceValid,
       remarks,
       beforePhoto,
-      afterPhoto
+      afterPhoto,
+      photos: [beforePhoto, afterPhoto].filter(Boolean),
+      documentationPhotos: [beforePhoto, afterPhoto].filter(Boolean)
     });
 
     this.ui.closeModal('modal-petugas-mobile');
@@ -2360,7 +2362,9 @@ class BeremEnterpriseApp {
           geofenceValid: true,
           remarks: "Pengerjaan selesai tuntas melalui simulasi armada",
           beforePhoto: inProgSeg.beforePhoto || '',
-          afterPhoto: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='50' fill='%234ade80' font-size='16'>[AFTER] Selesai Simulasi</text></svg>`
+          afterPhoto: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='50' fill='%234ade80' font-size='16'>Dokumentasi Selesai Simulasi</text></svg>`,
+          photos: [inProgSeg.beforePhoto, `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='50' fill='%234ade80' font-size='16'>Dokumentasi Selesai Simulasi</text></svg>`].filter(Boolean),
+          documentationPhotos: [inProgSeg.beforePhoto, `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='50' fill='%234ade80' font-size='16'>Dokumentasi Selesai Simulasi</text></svg>`].filter(Boolean)
         });
         this.ui.showToast(`[Simulasi] Laporan baru masuk dari ${inProgSeg.name}`, 'success');
         await this.refreshData();
@@ -2871,33 +2875,19 @@ class BeremEnterpriseApp {
     this.ui.setText('modal-log-remarks', log.remarks || 'Pengerjaan fisik selesai sesuai standar teknis operasional.');
     this.ui.setText('modal-log-footer-id', `ID Log: ${log.id} ${log.taskId ? `| SPK: ${log.taskId}` : ''}`);
 
+    const photos = this.ui.extractLogPhotos(log);
+    const photoCounterEl = document.getElementById('modal-log-photo-counter');
+    if (photoCounterEl) {
+      photoCounterEl.textContent = `${photos.length} Foto Terlampir`;
+    }
+
     const sliderWrap = document.getElementById('modal-log-slider-container');
     if (sliderWrap) {
-      const photos = Array.isArray(log.photos) && log.photos.length > 0 
-        ? log.photos 
-        : (Array.isArray(log.documentationPhotos) && log.documentationPhotos.length > 0 ? log.documentationPhotos : []);
-
-      const bPhoto = log.beforePhoto || photos[0] || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%231e293b'/><text x='160' y='160' fill='%2394a3b8' font-size='20' font-weight='bold'>FOTO BEFORE (AWAL)</text></svg>`;
-      const aPhoto = log.afterPhoto || photos[1] || photos[0] || `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='500' height='300' viewBox='0 0 500 300'><rect width='500' height='300' fill='%2314532d'/><text x='160' y='160' fill='%234ade80' font-size='20' font-weight='bold'>FOTO AFTER (AKHIR)</text></svg>`;
-      
-      let sliderHtml = this.ui.createInteractiveSliderHTML(bPhoto, aPhoto, 280);
-
-      if (photos.length > 2) {
-        sliderHtml += `
-          <div style="margin-top: 10px;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; margin-bottom: 6px;">Galeri Seluruh Foto Dokumentasi (${photos.length} Foto):</div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 8px;">
-              ${photos.map((p, idx) => `
-                <div style="border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.15); height: 60px; background: #0f172a; position: relative;">
-                  <img src="${p}" alt="Foto #${idx+1}" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="window.open('${p}', '_blank')">
-                  <span style="position: absolute; bottom: 2px; left: 4px; font-size: 8px; font-family: monospace; background: rgba(0,0,0,0.7); padding: 1px 4px; border-radius: 4px; color: #38bdf8;">#${idx+1}</span>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `;
-      }
-      sliderWrap.innerHTML = sliderHtml;
+      sliderWrap.innerHTML = this.ui.renderPhotoGalleryHTML(photos, {
+        maxThumbHeight: 110,
+        showCount: true,
+        emptyText: 'Tidak ada foto fisik yang dilampirkan pada laporan log ini.'
+      });
     }
 
     this.ui.openModal('modal-log-detail');
@@ -2956,7 +2946,16 @@ class BeremEnterpriseApp {
 
     const sliderWrap = document.getElementById('modal-log-slider-container');
     if (sliderWrap) {
-      sliderWrap.innerHTML = this.ui.createInteractiveSliderHTML(logData.beforePhoto, logData.afterPhoto, 220);
+      const photos = this.ui.extractLogPhotos(logData);
+      const photoCounterEl = document.getElementById('modal-log-photo-counter');
+      if (photoCounterEl) {
+        photoCounterEl.textContent = `${photos.length} Foto Terlampir`;
+      }
+      sliderWrap.innerHTML = this.ui.renderPhotoGalleryHTML(photos, {
+        maxThumbHeight: 110,
+        showCount: true,
+        emptyText: 'Tidak ada foto fisik yang dilampirkan pada log penugasan ini.'
+      });
     }
 
     this.ui.openModal('modal-log-detail');
@@ -3003,6 +3002,12 @@ class BeremEnterpriseApp {
 
   closeTaskDetailSidePanel() {
     this.ui.closeTaskDetailSidePanel();
+  }
+
+  previewPhotoModal(imgSrc, photoIdx = 1, totalCount = 1) {
+    if (this.ui && typeof this.ui.previewPhotoModal === 'function') {
+      this.ui.previewPhotoModal(imgSrc, photoIdx, totalCount);
+    }
   }
 
   focusTaskOnMap() {

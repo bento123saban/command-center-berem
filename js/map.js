@@ -914,13 +914,45 @@ export class BeremMap {
       pending: '<span class="badge badge-red">⚠️ Belum Ditangani</span>'
     };
 
-    const beforeImg = seg.beforePhoto 
-      ? `<div class="popup-thumb"><img src="${seg.beforePhoto}" alt="Before"><span class="thumb-lbl">BEFORE</span></div>` 
-      : '<div class="popup-thumb no-img"><span>Belum ada foto</span></div>';
+    const segPhotos = [];
+    const addSegP = (p) => {
+      if (!p || typeof p !== 'string') return;
+      let c = p.trim();
+      if (!c) return;
+      if (c.includes('photos.berem-gis.id/')) {
+        c = `/api/photos?key=${encodeURIComponent(c.split('photos.berem-gis.id/')[1])}`;
+      }
+      if (!segPhotos.includes(c)) segPhotos.push(c);
+    };
+    if (Array.isArray(seg.photos)) seg.photos.forEach(addSegP);
+    if (Array.isArray(seg.documentationPhotos)) seg.documentationPhotos.forEach(addSegP);
+    addSegP(seg.beforePhoto);
+    addSegP(seg.photoBefore);
+    addSegP(seg.afterPhoto);
+    addSegP(seg.photoAfter);
 
-    const afterImg = seg.afterPhoto 
-      ? `<div class="popup-thumb"><img src="${seg.afterPhoto}" alt="After"><span class="thumb-lbl">AFTER</span></div>` 
-      : '<div class="popup-thumb no-img"><span>Menunggu selesai</span></div>';
+    let photosHtml = '';
+    if (segPhotos.length > 0) {
+      photosHtml = `
+        <div class="popup-photos-row" style="display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;">
+          ${segPhotos.map((p, idx) => {
+            const safeUrl = p.replace(/'/g, "\\'");
+            return `
+              <div class="popup-thumb" style="flex: 1; min-width: 60px; height: 52px; border-radius: 4px; overflow: hidden; position: relative; border: 1px solid rgba(255,255,255,0.15); background: #0f172a; cursor: pointer;" onclick="window.beremApp ? window.beremApp.previewPhotoModal('${safeUrl}', ${idx + 1}, ${segPhotos.length}) : window.open('${safeUrl}', '_blank')">
+                <img src="${p}" alt="Foto #${idx + 1}" style="width: 100%; height: 100%; object-fit: cover;">
+                <span class="thumb-lbl" style="position: absolute; bottom: 2px; left: 2px; font-size: 7px; background: rgba(0,0,0,0.75); color: #38bdf8; padding: 1px 4px; border-radius: 2px;">#${idx + 1}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else {
+      photosHtml = `
+        <div class="popup-photos-row">
+          <div class="popup-thumb no-img" style="width: 100%;"><span>Belum ada foto dokumentasi</span></div>
+        </div>
+      `;
+    }
 
     return `
       <div class="spatial-inspector-popup">
@@ -937,13 +969,10 @@ export class BeremMap {
           <div><strong>Regu:</strong> ${seg.assignedTo || 'Belum ada'}</div>
           <div style="grid-column: span 2;"><strong>Pembaruan Terakhir:</strong> ${seg.lastUpdate || '-'}</div>
         </div>
-        <div class="popup-photos-row">
-          ${beforeImg}
-          ${afterImg}
-        </div>
+        ${photosHtml}
         <div style="margin-top: 8px; text-align: center;">
           <button class="btn-action-primary" style="width: 100%; padding: 4px; font-size: 0.72rem;" onclick="window.beremApp.openSegmentModal('${seg.id}')">
-            🔍 Inspeksi Split Slider & Data Teknis
+            🔍 Inspeksi Ruas & Data Teknis
           </button>
         </div>
       </div>

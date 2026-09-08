@@ -2749,7 +2749,7 @@
                 style="font-size: 0.63rem; padding: 2px 6px;">0/4 (Min 2)</span>
             </div>
             <p style="font-size: 0.66rem; color: #94a3b8; margin: 0 0 5px 0;">
-              Foto Before & After langsung dari kamera HP.
+              Foto dokumentasi fisik langsung dari kamera HP.
             </p>
 
             <!-- Direct Native Camera Input -->
@@ -4705,8 +4705,17 @@
             }
             return url;
           };
-          const photoBefore = sanitizePhoto(log.beforePhoto || log.photoBefore || (log.photos && log.photos[0])) || null;
-          const photoAfter = sanitizePhoto(log.afterPhoto || log.photoAfter || (log.photos && log.photos[1])) || photoBefore;
+          const logPhotos = [];
+          const addP = (p) => {
+            const s = sanitizePhoto(p);
+            if (s && !logPhotos.includes(s)) logPhotos.push(s);
+          };
+          if (Array.isArray(log.photos)) log.photos.forEach(addP);
+          if (Array.isArray(log.documentationPhotos)) log.documentationPhotos.forEach(addP);
+          addP(log.beforePhoto);
+          addP(log.photoBefore);
+          addP(log.afterPhoto);
+          addP(log.photoAfter);
 
           return `
             <div class="pengawas-card" style="border-left: 3.5px solid ${borderClr}; margin-bottom: 12px;">
@@ -4728,19 +4737,31 @@
                 <span>⏱️ Waktu: <strong class="text-white font-mono">${(log.timestamp || log.startTime || '-').split(' ')[0]}</strong></span>
               </div>
 
-              <!-- Photo Thumbnails with Click to Zoom -->
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-                <div style="position: relative; border-radius: 6px; overflow: hidden; background: #0b1121; border: 1px solid rgba(255,255,255,0.12); cursor: pointer;"
-                  onclick="window.pengawasApp.previewPhotoModal('${photoBefore}', 1)">
-                  <img src="${photoBefore}" alt="Foto Sebelum" style="width: 100%; height: 78px; object-fit: cover; display: block;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'100\\' height=\\'78\\' fill=\\'%231e293b\\'><rect width=\\'100\\' height=\\'78\\'/><text x=\\'20\\' y=\\'45\\' fill=\\'%23ef4444\\' font-size=\\'11\\'>BEFORE</text></svg>'">
-                  <span style="position: absolute; bottom: 3px; left: 4px; font-size: 0.55rem; background: rgba(0,0,0,0.75); color: #ef4444; padding: 1px 5px; border-radius: 3px; font-weight: 800;">BEFORE</span>
+              <!-- Photo Thumbnails Gallery Preview -->
+              ${logPhotos.length > 0 ? `
+                <div style="margin-bottom: 8px;">
+                  <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.68rem; color: #94a3b8; margin-bottom: 4px;">
+                    <span>📸 ${logPhotos.length} Foto Dokumentasi</span>
+                    <span style="font-size: 0.60rem; color: #38bdf8;">Klik foto untuk zoom 🔍</span>
+                  </div>
+                  <div style="display: grid; grid-template-columns: repeat(${Math.min(logPhotos.length, 4)}, 1fr); gap: 6px;">
+                    ${logPhotos.map((p, pIdx) => {
+                      const safeUrl = p.replace(/'/g, "\\'");
+                      return `
+                        <div style="position: relative; border-radius: 6px; overflow: hidden; background: #0b1121; border: 1px solid rgba(255,255,255,0.12); cursor: pointer; height: 72px;"
+                          onclick="window.pengawasApp.previewPhotoModal('${safeUrl}', ${pIdx + 1})">
+                          <img src="${p}" alt="Foto #${pIdx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'100\\' height=\\'72\\' fill=\\'%231e293b\\'><rect width=\\'100\\' height=\\'72\\'/><text x=\\'20\\' y=\\'42\\' fill=\\'%2394a3b8\\' font-size=\\'11\\'>#${pIdx + 1}</text></svg>'">
+                          <span style="position: absolute; bottom: 2px; left: 3px; font-size: 0.52rem; font-family: monospace; background: rgba(0,0,0,0.78); color: #38bdf8; padding: 1px 4px; border-radius: 2px; font-weight: 700;">#${pIdx + 1}</span>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
                 </div>
-                <div style="position: relative; border-radius: 6px; overflow: hidden; background: #0b1121; border: 1px solid rgba(255,255,255,0.12); cursor: pointer;"
-                  onclick="window.pengawasApp.previewPhotoModal('${photoAfter}', 2)">
-                  <img src="${photoAfter}" alt="Foto Sesudah" style="width: 100%; height: 78px; object-fit: cover; display: block;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'100\\' height=\\'78\\' fill=\\'%231e293b\\'><rect width=\\'100\\' height=\\'78\\'/><text x=\\'25\\' y=\\'45\\' fill=\\'%2334d399\\' font-size=\\'11\\'>AFTER</text></svg>'">
-                  <span style="position: absolute; bottom: 3px; left: 4px; font-size: 0.55rem; background: rgba(0,0,0,0.75); color: #34d399; padding: 1px 5px; border-radius: 3px; font-weight: 800;">AFTER</span>
+              ` : `
+                <div style="margin-bottom: 8px; padding: 6px 10px; background: rgba(15,23,42,0.5); border-radius: 6px; border: 1px dashed rgba(255,255,255,0.1); font-size: 0.65rem; color: #64748b; text-align: center;">
+                  📷 Belum ada foto dokumentasi terlampir
                 </div>
-              </div>
+              `}
 
               ${isRejected ? `
                 <div style="margin-top: 6px; padding: 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 8px;">

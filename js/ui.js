@@ -572,6 +572,118 @@ export class BeremUI {
     `;
   }
 
+  // Helper untuk mengekstrak seluruh foto unik yang diupload dari log (multi-photo SSOT)
+  extractLogPhotos(log) {
+    if (!log) return [];
+    const list = [];
+    const sanitizePhoto = (url) => {
+      if (!url || typeof url !== 'string') return null;
+      const trimmed = url.trim();
+      if (!trimmed) return null;
+      if (trimmed.includes('photos.berem-gis.id/')) {
+        const key = trimmed.split('photos.berem-gis.id/')[1];
+        return `/api/photos?key=${encodeURIComponent(key)}`;
+      }
+      return trimmed;
+    };
+    const add = (p) => {
+      const s = sanitizePhoto(p);
+      if (s && !list.includes(s)) list.push(s);
+    };
+    if (Array.isArray(log.photos)) log.photos.forEach(add);
+    if (Array.isArray(log.documentationPhotos)) log.documentationPhotos.forEach(add);
+    add(log.beforePhoto);
+    add(log.photoBefore);
+    add(log.afterPhoto);
+    add(log.photoAfter);
+    return list;
+  }
+
+  // Render galeri pratinjau semua foto dokumentasi lapangan dengan badge index (#1, #2, ...)
+  renderPhotoGalleryHTML(photos, options = {}) {
+    const { maxThumbHeight = 65, showCount = true, emptyText = 'Belum ada foto dokumentasi terlampir' } = options;
+    if (!photos || photos.length === 0) {
+      return `<div style="padding: 10px; border-radius: 6px; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255,255,255,0.1); text-align: center; color: #64748b; font-size: 0.72rem; font-style: italic;">📷 ${emptyText}</div>`;
+    }
+
+    const total = photos.length;
+    const colWidth = Math.min(95, Math.max(65, Math.floor(280 / Math.min(total, 4))));
+    return `
+      <div class="berem-photo-gallery" style="display: flex; flex-direction: column; gap: 6px;">
+        ${showCount ? `
+          <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.70rem; color: #94a3b8; font-weight: 600;">
+            <span style="display: flex; align-items: center; gap: 4px;">📸 <strong style="color: #f1f5f9;">${total} Foto Dokumentasi</strong></span>
+            <span style="font-size: 0.62rem; color: #38bdf8;">Klik foto untuk zoom 🔍</span>
+          </div>
+        ` : ''}
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(${colWidth}px, 1fr)); gap: 6px;">
+          ${photos.map((url, idx) => {
+            const safeUrl = (url || '').replace(/'/g, "\\'");
+            return `
+              <div class="berem-photo-card" 
+                   style="position: relative; height: ${maxThumbHeight}px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(255,255,255,0.14); background: #0b1121; cursor: pointer; transition: transform 0.15s, border-color 0.15s;" 
+                   onmouseover="this.style.transform='scale(1.02)'; this.style.borderColor='#38bdf8';" 
+                   onmouseout="this.style.transform='scale(1)'; this.style.borderColor='rgba(255,255,255,0.14)';"
+                   onclick="window.beremApp ? window.beremApp.previewPhotoModal('${safeUrl}', ${idx + 1}, ${total}) : (window.beremUI ? window.beremUI.previewPhotoModal('${safeUrl}', ${idx + 1}, ${total}) : window.open('${safeUrl}', '_blank'))">
+                <img src="${url}" alt="Dokumentasi #${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; display: block;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'100\\' height=\\'65\\' fill=\\'%231e293b\\'><rect width=\\'100\\' height=\\'65\\'/><text x=\\'20\\' y=\\'38\\' fill=\\'%2394a3b8\\' font-size=\\'11\\'>Foto #${idx + 1}</text></svg>'">
+                <span style="position: absolute; bottom: 2px; left: 3px; font-size: 0.58rem; font-family: monospace; background: rgba(0,0,0,0.78); color: #38bdf8; padding: 1px 5px; border-radius: 3px; font-weight: 700;">#${idx + 1}</span>
+                <span style="position: absolute; top: 2px; right: 3px; font-size: 0.55rem; background: rgba(0,0,0,0.6); color: #fff; padding: 1px 3px; border-radius: 2px; opacity: 0.8;">🔍</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  // Enterprise Lightbox Modal untuk pratinjau foto resolusi penuh
+  previewPhotoModal(imgSrc, photoIdx = 1, totalCount = 1) {
+    let modal = document.getElementById('berem-photo-lightbox-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'berem-photo-lightbox-modal';
+      modal.className = 'modal-backdrop';
+      modal.style.cssText = 'display: none; position: fixed; inset: 0; z-index: 220000; align-items: center; justify-content: center; background: rgba(2, 6, 23, 0.92); backdrop-filter: blur(12px); padding: 16px;';
+      modal.onclick = (e) => {
+        if (e.target === modal || e.target.closest('[data-close-lightbox]')) {
+          modal.style.display = 'none';
+        }
+      };
+      modal.innerHTML = `
+        <div style="position: relative; max-width: 92vw; max-height: 92vh; display: flex; flex-direction: column; align-items: center; background: rgba(15, 23, 42, 0.95); border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 12px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);" onclick="event.stopPropagation()">
+          <div style="width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="font-size: 1.1rem;">📸</span>
+              <span id="berem-lightbox-title" style="color: #f8fafc; font-size: 0.85rem; font-weight: 700;">Foto Dokumentasi Lapangan</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <a id="berem-lightbox-external" href="#" target="_blank" class="badge badge-cyan" style="text-decoration: none; padding: 4px 8px; font-size: 0.70rem;">Buka Tab Baru ↗</a>
+              <button type="button" data-close-lightbox="true" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4); color: #f87171; border-radius: 6px; width: 28px; height: 28px; font-size: 0.9rem; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center;">✕</button>
+            </div>
+          </div>
+          <div style="position: relative; max-width: 100%; max-height: 78vh; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #020617; border-radius: 8px;">
+            <img id="berem-lightbox-img" src="" alt="Preview Foto Lapangan" style="max-width: 100%; max-height: 78vh; object-fit: contain; border-radius: 6px; display: block;">
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modal.style.display === 'flex') {
+          modal.style.display = 'none';
+        }
+      });
+    }
+
+    const img = document.getElementById('berem-lightbox-img');
+    const title = document.getElementById('berem-lightbox-title');
+    const externalLink = document.getElementById('berem-lightbox-external');
+    if (img) img.src = imgSrc;
+    if (title) title.textContent = totalCount > 1 ? `Foto Dokumentasi Lapangan #${photoIdx} dari ${totalCount}` : `Foto Dokumentasi Lapangan #${photoIdx}`;
+    if (externalLink) externalLink.href = imgSrc;
+    modal.style.display = 'flex';
+  }
+
   // =========================================================================
   // VIEW 2: CORRIDOR CYCLIC LIFECYCLE HUB (STRAIGHT-LINE RIBBON DECK)
   // =========================================================================
@@ -1759,8 +1871,7 @@ export class BeremUI {
           const distM = Number(log.distanceMeters) || 0;
           const dateStr = log.timestamp ? log.timestamp.split(' ')[0] : (log.date || log.startTime?.split(' ')[0] || `Hari #${idx + 1}`);
 
-          const bPhoto = log.beforePhoto;
-          const aPhoto = log.afterPhoto;
+          const logPhotos = this.extractLogPhotos(log);
 
           return `
             <div class="road-log-card" style="background: rgba(15, 23, 42, 0.75); border-radius: 8px; padding: 10px 12px; border: 1px solid rgba(255,255,255,0.06); border-left: 4px solid ${borderColor};">
@@ -1781,22 +1892,9 @@ export class BeremUI {
                 ${log.remarks ? `<div style="grid-column: span 2; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 3px; color: #cbd5e1; font-style: italic;">"${log.remarks}"</div>` : ''}
               </div>
 
-              ${(bPhoto || aPhoto) ? `
-                <div style="display: flex; gap: 6px; margin-top: 6px;">
-                  ${bPhoto ? `
-                    <div style="flex: 1; height: 50px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); position: relative; background: #0f172a; cursor: pointer;" onclick="window.open('${bPhoto}', '_blank')">
-                      <img src="${bPhoto}" alt="Before" style="width: 100%; height: 100%; object-fit: cover;">
-                      <span style="position: absolute; bottom: 2px; left: 4px; font-size: 7px; background: rgba(0,0,0,0.7); color: #f87171; padding: 1px 3px; border-radius: 2px;">BEFORE</span>
-                    </div>
-                  ` : ''}
-                  ${aPhoto ? `
-                    <div style="flex: 1; height: 50px; border-radius: 4px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1); position: relative; background: #0f172a; cursor: pointer;" onclick="window.open('${aPhoto}', '_blank')">
-                      <img src="${aPhoto}" alt="After" style="width: 100%; height: 100%; object-fit: cover;">
-                      <span style="position: absolute; bottom: 2px; left: 4px; font-size: 7px; background: rgba(0,0,0,0.7); color: #34d399; padding: 1px 3px; border-radius: 2px;">AFTER</span>
-                    </div>
-                  ` : ''}
-                </div>
-              ` : ''}
+              <div style="margin-top: 8px;">
+                ${this.renderPhotoGalleryHTML(logPhotos, { maxThumbHeight: 60, showCount: true, emptyText: 'Tidak ada foto dokumentasi untuk log ini' })}
+              </div>
 
               <div style="margin-top: 6px; display: flex; justify-content: flex-end;">
                 <button type="button" class="btn-action-neutral" style="padding: 3px 8px; font-size: 0.68rem;" onclick="window.beremApp.openLogDetailModal('${log.id}')">
@@ -2275,7 +2373,7 @@ export class BeremUI {
           <td><span class="text-xs text-slate-300" title="${log.remarks || '-'}">${log.remarks || '-'}</span></td>
           <td style="text-align: center;">${statusBadge}</td>
           <td style="text-align: center;">
-            <button type="button" class="btn-action-primary" style="padding: 5px 12px; font-size: 0.75rem; font-weight: 600;" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Buka Detail Log Lengkap & Foto Before-After">
+            <button type="button" class="btn-action-primary" style="padding: 5px 12px; font-size: 0.75rem; font-weight: 600;" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Buka Detail Log Lengkap & Galeri Foto Lapangan">
               🔍 Detail
             </button>
           </td>
@@ -2425,11 +2523,7 @@ export class BeremUI {
             </div>
 
             <div style="margin: 10px 0;">
-              <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center;">
-                <span>🔍 Komparasi Foto Before / After:</span>
-                <span style="font-size: 0.65rem; color: var(--accent-cyan);">Geser handle tengah ↔</span>
-              </div>
-              ${this.createInteractiveSliderHTML(log.beforePhoto, log.afterPhoto, 200)}
+              ${this.renderPhotoGalleryHTML(this.extractLogPhotos(log), { maxThumbHeight: 85, showCount: true, emptyText: 'Belum ada foto dokumentasi terlampir untuk laporan ini' })}
             </div>
           </div>
 

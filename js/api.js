@@ -607,6 +607,20 @@ class BeremEnterpriseAPI {
             logChanged = true;
           }
         }
+        if (Array.isArray(log.photos)) {
+          for (let i = 0; i < log.photos.length; i++) {
+            if (typeof log.photos[i] === 'string' && log.photos[i].startsWith('data:image/')) {
+              const r2Url = await this.uploadToR2(log.photos[i], `deferred-${log.id}-photo-${i + 1}.jpg`);
+              if (r2Url && !r2Url.startsWith('data:')) {
+                log.photos[i] = r2Url;
+                logChanged = true;
+              }
+            }
+          }
+        }
+        if (Array.isArray(log.documentationPhotos)) {
+          log.documentationPhotos = [...(log.photos || log.documentationPhotos)];
+        }
         if (logChanged) {
           await this.putToStore(db, 'workLogs', log);
           modifiedLogs = true;
@@ -2028,7 +2042,14 @@ class BeremEnterpriseAPI {
       beforePhoto: beforePhotoUrl,
       afterPhoto: afterPhotoUrl,
       photoBefore: beforePhotoUrl,
-      photoAfter: afterPhotoUrl
+      photoAfter: afterPhotoUrl,
+      photos: Array.isArray(logData.photos) && logData.photos.length > 0 
+        ? logData.photos 
+        : (Array.isArray(logData.documentationPhotos) && logData.documentationPhotos.length > 0 ? logData.documentationPhotos : [beforePhotoUrl, afterPhotoUrl].filter(Boolean)),
+      documentationPhotos: Array.isArray(logData.documentationPhotos) && logData.documentationPhotos.length > 0 
+        ? logData.documentationPhotos 
+        : (Array.isArray(logData.photos) && logData.photos.length > 0 ? logData.photos : [beforePhotoUrl, afterPhotoUrl].filter(Boolean)),
+      photoCount: (Array.isArray(logData.photos) && logData.photos.length) || (Array.isArray(logData.documentationPhotos) && logData.documentationPhotos.length) || (beforePhotoUrl ? (afterPhotoUrl ? 2 : 1) : 0)
     };
 
     await this.putToStore(db, 'workLogs', newLog);
