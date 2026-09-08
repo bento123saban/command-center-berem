@@ -548,10 +548,39 @@ class BeremEnterpriseAPI {
                 await new Promise((resolve, reject) => {
                   const tx = db.transaction(storeName, 'readwrite');
                   const store = tx.objectStore(storeName);
-                  store.clear();
-                  for (const item of cloudData) {
-                    store.put(item);
-                  }
+                  
+                  const getReq = store.getAll();
+                  getReq.onsuccess = () => {
+                    const localItems = getReq.result || [];
+                    const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
+
+                    // 1. Tulis seluruh entitas dari cloud snapshot ke IndexedDB
+                    for (const item of cloudData) {
+                      if (storeName === 'tasks') {
+                        const localT = localItems.find(lt => lt.id === item.id);
+                        if (localT && (Number(localT.progressLengthMeter) || 0) > (Number(item.progressLengthMeter) || 0)) {
+                          item.progressLengthMeter = localT.progressLengthMeter;
+                          if (localT.status === 'waiting_approval' && item.status !== 'approved') {
+                            item.status = 'waiting_approval';
+                          }
+                        }
+                      }
+                      store.put(item);
+                    }
+
+                    // 2. Pertahankan entitas lokal yang belum masuk ke cloud snapshot (Zero Data Loss)
+                    for (const localItem of localItems) {
+                      if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
+                        if (storeName === 'workLogs') {
+                          // Laporan fisik lokal (pending_approval) tidak boleh musnah
+                          store.put(localItem);
+                        } else if (storeName === 'tasks' || storeName === 'segments') {
+                          store.put(localItem);
+                        }
+                      }
+                    }
+                  };
+
                   tx.oncomplete = () => resolve();
                   tx.onerror = () => reject(tx.error);
                 });
@@ -592,14 +621,35 @@ class BeremEnterpriseAPI {
           const cloudData = await res.json();
           if (cloudData && Array.isArray(cloudData)) {
             dataFound = true;
-            // Timpa/Update data lokal dengan data cloud secara atomik
+            // Non-destructive merge per-store secara atomik
             await new Promise((resolve, reject) => {
               const tx = db.transaction(storeName, 'readwrite');
               const store = tx.objectStore(storeName);
-              store.clear();
-              for (const item of cloudData) {
-                store.put(item);
-              }
+              
+              const getReq = store.getAll();
+              getReq.onsuccess = () => {
+                const localItems = getReq.result || [];
+                const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
+
+                for (const item of cloudData) {
+                  if (storeName === 'tasks') {
+                    const localT = localItems.find(lt => lt.id === item.id);
+                    if (localT && (Number(localT.progressLengthMeter) || 0) > (Number(item.progressLengthMeter) || 0)) {
+                      item.progressLengthMeter = localT.progressLengthMeter;
+                    }
+                  }
+                  store.put(item);
+                }
+
+                for (const localItem of localItems) {
+                  if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
+                    if (storeName === 'workLogs' || storeName === 'tasks') {
+                      store.put(localItem);
+                    }
+                  }
+                }
+              };
+
               tx.oncomplete = () => {
                 console.log(`☁️ [CloudSync] Sinkronisasi ${storeName} berhasil (PULL: ${cloudData.length} items)`);
                 resolve();
@@ -2502,12 +2552,24 @@ class BeremEnterpriseAPI {
 
     const auditAction = isFinal ? "Submit Log Tuntas (Final)" : "Submit Log Progres Harian";
     await this.addAuditLog(auditAction, `Laporan [${newId}] (${isFinal ? 'Final 100%' : `+${newLog.distanceMeters}m Harian`}) disubmit oleh ${teamName}`, null, "QA_QC");
-    this.pushToCloudflare('workLogs');
+    
+    // Await push ke Cloudflare KV agar data server terkonfirmasi tersimpan
+    try {
+      const pushResult = await this.pushToCloudflare('workLogs');
+      if (pushResult) {
+        console.log(`☁️ [WorkLog] Laporan [${newId}] berhasil disinkronkan ke Cloudflare KV.`);
+      } else {
+        console.warn(`⚠️ [WorkLog] Laporan [${newId}] tersimpan lokal di IndexedDB (sinkronisasi cloud ditunda).`);
+      }
+    } catch (pushErr) {
+      console.warn(`⚠️ [WorkLog] Error push ke Cloudflare:`, pushErr);
+    }
+
     if (newLog.taskId && !newLog.taskId.startsWith('RUTIN-')) {
-      this.pushToCloudflare('tasks');
+      await this.pushToCloudflare('tasks').catch(() => {});
     }
     if (newLog.segmentId) {
-      this.pushToCloudflare('segments');
+      await this.pushToCloudflare('segments').catch(() => {});
     }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_SUBMITTED', newLog);

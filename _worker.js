@@ -202,26 +202,30 @@ async function validateWorkLogsPayload(logsPayload, sessionUser, env) {
   const logs = Array.isArray(logsPayload) ? logsPayload : [logsPayload];
   if (logs.length === 0) return { valid: true };
 
-  // Ambil segments, tasks, dan settings untuk cross-checking spasial dari KV
+  // Ambil segments, tasks, settings, dan existing workLogs untuk cross-checking spasial & status dari KV
   let segments = [];
   let tasks = [];
   let systemSettings = null;
+  let existingKVLogs = [];
 
   if (env && env.BEREM_KV) {
     try {
-      const [segsData, tasksData, settingsData] = await Promise.all([
+      const [segsData, tasksData, settingsData, kvLogsData] = await Promise.all([
         env.BEREM_KV.get('segments', 'json'),
         env.BEREM_KV.get('tasks', 'json'),
-        env.BEREM_KV.get('settings', 'json')
+        env.BEREM_KV.get('settings', 'json'),
+        env.BEREM_KV.get('workLogs', 'json')
       ]);
       segments = Array.isArray(segsData) ? segsData : [];
       tasks = Array.isArray(tasksData) ? tasksData : [];
       systemSettings = settingsData || null;
+      existingKVLogs = Array.isArray(kvLogsData) ? kvLogsData : [];
     } catch (_) { }
   }
 
   const segmentMap = new Map(segments.map(s => [s.id, s]));
   const taskMap = new Map(tasks.map(t => [t.id, t]));
+  const existingKVLogMap = new Map(existingKVLogs.map(l => [l.id, l]));
 
   // Toleransi Geofence SSOT: Ambil dari konfigurasi Admin (default 200m jika kosong)
   const configuredTolerance = Number(systemSettings?.operational?.geofenceRadiusMeter);
@@ -236,19 +240,30 @@ async function validateWorkLogsPayload(logsPayload, sessionUser, env) {
       return { valid: false, code: 'INVALID_FORMAT', error: 'Format data log tidak valid.' };
     }
 
+    const existingKVLog = existingKVLogMap.get(log.id);
+
     // 1. RBAC & Anti-Spoofing: Pengawas tidak boleh approve/reject diri sendiri
     if (sessionUser && sessionUser.role === 'pengawas') {
-      if (log.status === 'approved' || log.status === 'rejected') {
-        return { 
-          valid: false, 
-          code: 'UNAUTHORIZED_STATUS', 
-          error: `Akses Ditolak: Pengawas [${sessionUser.username || sessionUser.name}] tidak memiliki hak akses mengubah status approval laporan ke '${log.status}'.` 
-        };
+      // Jika log SUDAH ada di KV dengan status yang sama, pengawas tidak sedang mengubah status
+      const isExistingSameStatus = existingKVLog && existingKVLog.status === log.status;
+      if (!isExistingSameStatus) {
+        if (log.status === 'approved' || log.status === 'rejected') {
+          return { 
+            valid: false, 
+            code: 'UNAUTHORIZED_STATUS', 
+            error: `Akses Ditolak: Pengawas [${sessionUser.username || sessionUser.name}] tidak memiliki hak akses mengubah status approval laporan ke '${log.status}'.` 
+          };
+        }
       }
       if (!log.status) log.status = 'pending_approval';
     }
 
-    // 2. Validasi Dasar Penugasan & Ruas
+    // Jika log ini adalah log historis yang sudah pernah tersimpan di KV, lewati validasi integritas ketat
+    if (existingKVLog) {
+      continue;
+    }
+
+    // 2. Validasi Dasar Penugasan & Ruas (Khusus log baru yang disubmit)
     if (!log.segmentId) {
       return { valid: false, code: 'MISSING_SEGMENT', error: 'Data ruas jalan (segmentId) wajib disertakan dalam setiap laporan fisik.' };
     }
@@ -971,7 +986,7 @@ export default {
       }
 
       if (method === 'PUT' || method === 'POST') {
-        const data = await request.json();
+        let data = await request.json();
 
         // Server-Side Anti-Fraud & Data Integrity Verification for Work Logs
         if (key === 'workLogs') {
@@ -985,6 +1000,63 @@ export default {
               status: 422,
               headers: { ...corsHeaders, 'Content-Type': 'application/json' }
             });
+          }
+
+          // Intelligent Upsert Merge: gabungkan dengan log yang sudah ada di KV agar tidak ada data pengawas yang tertimpa
+          if (env.BEREM_KV && Array.isArray(data)) {
+            try {
+              const existingKVLogs = await env.BEREM_KV.get('workLogs', 'json');
+              if (Array.isArray(existingKVLogs) && existingKVLogs.length > 0) {
+                const logMap = new Map(existingKVLogs.map(l => [l.id, l]));
+                for (const item of data) {
+                  if (item && item.id) {
+                    logMap.set(item.id, item);
+                  }
+                }
+                data = Array.from(logMap.values());
+              }
+            } catch (mergeErr) {
+              console.warn('[Worker] KV workLogs merge warning:', mergeErr);
+            }
+
+            // Sinkronisasi otomatis akumulasi meter dan status pada penugasan (tasks) di KV
+            try {
+              const currentTasks = await env.BEREM_KV.get('tasks', 'json');
+              if (Array.isArray(currentTasks) && currentTasks.length > 0) {
+                let tasksModified = false;
+                const taskMap = new Map(currentTasks.map(t => [t.id, t]));
+
+                for (const log of data) {
+                  if (log.taskId && !log.taskId.startsWith('RUTIN-') && taskMap.has(log.taskId)) {
+                    const t = taskMap.get(log.taskId);
+                    if (!Array.isArray(t.logs)) t.logs = [];
+                    if (!t.logs.includes(log.id)) {
+                      t.logs.push(log.id);
+                      tasksModified = true;
+                    }
+                    const taskLogs = data.filter(l => l.taskId === t.id && l.status !== 'rejected');
+                    const sumMeters = taskLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+                    const targetLen = Number(t.targetLengthMeter) || Number(t.lengthMeter) || sumMeters;
+                    t.progressLengthMeter = Math.min(targetLen, Math.max(Number(t.progressLengthMeter) || 0, sumMeters));
+
+                    if (log.submissionType === 'final_completion') {
+                      t.status = 'waiting_approval';
+                      t.progressLengthMeter = Math.max(t.progressLengthMeter, targetLen);
+                      tasksModified = true;
+                    } else if (t.status === 'scheduled') {
+                      t.status = 'in_progress';
+                      tasksModified = true;
+                    }
+                  }
+                }
+
+                if (tasksModified) {
+                  await env.BEREM_KV.put('tasks', JSON.stringify(Array.from(taskMap.values())));
+                }
+              }
+            } catch (taskSyncErr) {
+              console.warn('[Worker] Task progress sync warning:', taskSyncErr);
+            }
           }
         }
 
