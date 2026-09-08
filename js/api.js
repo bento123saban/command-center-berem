@@ -411,11 +411,11 @@ class BeremEnterpriseAPI {
   }
 
   /**
-   * Enterprise RBAC Guard: Khusus operasi Super Admin (kelola user sistem)
+   * Enterprise RBAC Guard: Khusus operasi Super Admin (kelola user sistem, hapus log)
    */
   assertSuperAdmin(actionDesc = 'Aksi ini') {
     const user = this.getCurrentUser();
-    if (user && user.role !== 'super_admin') {
+    if (!user || user.role !== 'super_admin') {
       throw new Error(`Akses Ditolak: Hanya Super Administrator yang dapat ${actionDesc}.`);
     }
   }
@@ -2490,6 +2490,121 @@ class BeremEnterpriseAPI {
     return log;
   }
 
+  /**
+   * Enterprise Deletion: Hapus berkas log pengerjaan secara permanen
+   * Khusus hak akses Super Admin. Otomatis mengoreksi progres meter penugasan (SPK) terkait,
+   * status penugasan, riwayat audit, dan sinkronisasi ke Cloudflare KV.
+   * @param {string} id ID log pengerjaan
+   * @returns {Promise<boolean>}
+   */
+  async deleteWorkLog(id) {
+    this.assertSuperAdmin('menghapus berkas log pengerjaan');
+    const db = await this.getDB();
+    const log = await this.getFromStore(db, 'workLogs', id);
+    if (!log) return false;
+
+    // 1. Hapus entitas log dari IndexedDB
+    await this.deleteFromStore(db, 'workLogs', id);
+
+    // 2. Koreksi penugasan (task) terkait jika terikat dengan SPK
+    if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
+      const task = await this.getFromStore(db, 'tasks', log.taskId);
+      if (task) {
+        // Bersihkan ID log dari daftar task.logs
+        if (Array.isArray(task.logs)) {
+          task.logs = task.logs.filter(l => (typeof l === 'string' ? l !== id : l.id !== id));
+        }
+
+        // Ambil sisa log kerja valid yang terikat dengan penugasan ini
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const remainingValidLogs = allLogs.filter(l => 
+          l.id !== id && 
+          l.status !== 'rejected' && 
+          String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
+        );
+
+        // Hitung ulang akumulasi progres riil
+        const distSum = remainingValidLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+        const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
+        task.progressLengthMeter = Math.min(targetLen, distSum);
+
+        // Tentukan status tugas berdasarkan sisa laporan
+        const hasRemainingFinal = remainingValidLogs.some(l => l.submissionType === 'final_completion');
+        if (hasRemainingFinal) {
+          task.status = 'waiting_approval';
+        } else if (distSum > 0) {
+          task.status = 'in_progress';
+        } else {
+          task.status = 'scheduled';
+        }
+
+        // Jika titik akhir pengerjaan berasal dari log yang dihapus, bersihkan
+        if (task.lastFinishedPoint && task.lastFinishedPoint.logId === id) {
+          delete task.lastFinishedPoint;
+        }
+
+        await this.putToStore(db, 'tasks', task);
+        await this.pushToCloudflare('tasks');
+      }
+    }
+
+    // 3. Koreksi team completedKm jika log yang dihapus sebelumnya berstatus approved
+    if (log.teamId && log.status === 'approved') {
+      const team = await this.getFromStore(db, 'teams', log.teamId);
+      if (team) {
+        const removedKm = (Number(log.distanceMeters) || 0) / 1000;
+        team.completedKm = Math.max(0, Number(((team.completedKm || 0) - removedKm).toFixed(3)));
+        await this.putToStore(db, 'teams', team);
+        await this.pushToCloudflare('teams');
+      }
+    }
+
+    if (log.segmentId) {
+      await this.pushToCloudflare('segments');
+    }
+
+    // 4. Jejak Audit QA/QC
+    const activeUser = this.getCurrentUser();
+    const operatorName = activeUser?.name ? `${activeUser.name} (Super Admin)` : "Super Admin";
+    await this.addAuditLog(
+      "Hapus Log Kerja", 
+      `Menghapus berkas log [${id}] (${log.segmentName || log.segmentId || 'Ruas Jalan'}, ${(Number(log.distanceMeters) || 0)}m) oleh Super Admin`, 
+      operatorName, 
+      "QA_QC"
+    );
+
+    // 5. Push perubahan ke Cloudflare KV
+    await this.pushToCloudflare('workLogs');
+
+    // 6. Broadcast lokal (lintas tab pada browser/perangkat yang sama)
+    if (this.syncStream) {
+      this.syncStream.broadcast('LOG_DELETED', { id, logId: id, taskId: log.taskId, segmentId: log.segmentId });
+    }
+
+    // 7. Broadcast lintas perangkat (ke HP Pengawas Lapangan & Admin lain)
+    await this.notifyCloudflare('LOG_DELETED', { id, logId: id, taskId: log.taskId, segmentId: log.segmentId });
+
+    return true;
+  }
+
+  /**
+   * Hapus berkas log dari IndexedDB lokal tanpa validasi role (khusus menangani event remote)
+   */
+  async deleteWorkLogLocally(id) {
+    if (!id) return false;
+    const db = await this.getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('workLogs', 'readwrite');
+      const store = tx.objectStore('workLogs');
+      const req = store.delete(id);
+      req.onsuccess = () => {
+        this.notifyChange();
+        resolve(true);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  }
+
 
   // =========================================================================
   // ENTITY 6: MANAJEMEN AKUN & USER RBAC (USERS CRUD)
@@ -2672,8 +2787,11 @@ class BeremEnterpriseAPI {
 
   getCurrentUser() {
     try {
-      if (typeof window !== 'undefined') {
-        const stored = sessionStorage.getItem('berem_gis_user');
+      const storage = (typeof sessionStorage !== 'undefined')
+        ? sessionStorage
+        : ((typeof window !== 'undefined') ? window.sessionStorage : null);
+      if (storage) {
+        const stored = storage.getItem('berem_gis_user');
         if (stored) {
           const user = JSON.parse(stored);
           // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)

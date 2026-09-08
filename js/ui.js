@@ -2463,6 +2463,8 @@ export class BeremUI {
     const teamMap = new Map((teams || []).map(t => [t.name, t]));
     const segmentMap = new Map((segments || []).map(s => [s.id, s]));
 
+    const isSuperAdmin = (window.beremApp?.currentUser?.role === 'super_admin');
+
     tbody.innerHTML = paginatedLogs.map(log => {
       const isApproved = log.status === 'approved';
       const isPending = log.status === 'pending_approval';
@@ -2495,10 +2497,17 @@ export class BeremUI {
           <td>${categoryBadge}</td>
           <td><span class="text-xs text-slate-300" title="${log.remarks || '-'}">${log.remarks || '-'}</span></td>
           <td style="text-align: center;">${statusBadge}</td>
-          <td style="text-align: center;">
-            <button type="button" class="btn-action-primary" style="padding: 5px 12px; font-size: 0.75rem; font-weight: 600;" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Buka Detail Log Lengkap & Galeri Foto Lapangan">
-              🔍 Detail
-            </button>
+          <td class="table-actions-cell" style="text-align: center; white-space: nowrap;">
+            <div class="table-actions-wrapper">
+              <button type="button" class="btn-table-action btn-view-action" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Buka Detail Log Lengkap & Galeri Foto Lapangan [${log.id}]">
+                <span>🔍</span>
+              </button>
+              ${isSuperAdmin ? `
+                <button type="button" class="btn-table-action btn-delete-action" onclick="window.beremApp.handleDeleteWorkLog('${log.id}')" title="Hapus Berkas Log [${log.id}] Secara Permanen (Khusus Super Admin)">
+                  <span>🗑️</span>
+                </button>
+              ` : ''}
+            </div>
           </td>
         </tr>
       `;
@@ -3619,6 +3628,8 @@ export class BeremUI {
       return;
     }
 
+    const isSuperAdmin = (window.beremApp?.currentUser?.role === 'super_admin');
+
     tbody.innerHTML = logs.map(log => {
       const statusBadge = this.getLogStatusBadge(log.status);
       const categoryBadge = this.getCategoryBadge(log.category);
@@ -3640,6 +3651,11 @@ export class BeremUI {
               <button type="button" class="btn-table-action btn-view-action" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Detail & Validasi QA/QC [${log.id}]">
                 <span>🔍</span>
               </button>
+              ${isSuperAdmin ? `
+                <button type="button" class="btn-table-action btn-delete-action" onclick="window.beremApp.handleDeleteWorkLog('${log.id}')" title="Hapus Berkas Log [${log.id}] (Khusus Super Admin)">
+                  <span>🗑️</span>
+                </button>
+              ` : ''}
             </div>
           </td>
         </tr>

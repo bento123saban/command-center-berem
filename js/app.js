@@ -733,6 +733,24 @@ class BeremEnterpriseApp {
             this.debouncedRefreshData(50);
             if (payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.taskId);
           }).catch(() => {});
+        } else if (type === 'LOG_DELETED') {
+          const deletedLogId = payload?.id || payload?.logId;
+          if (deletedLogId) {
+            api.deleteWorkLogLocally(deletedLogId).catch(() => {});
+            this.activeLogs = (this.activeLogs || []).filter(l => String(l.id) !== String(deletedLogId));
+            const currentModalLogId = document.getElementById('modal-log-id')?.textContent?.trim();
+            if (currentModalLogId === deletedLogId) {
+              this.ui.closeModal('modal-log-detail');
+            }
+          }
+          Promise.all([
+            api.pullStoreFromCloudflare('workLogs'),
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('segments')
+          ]).then(() => {
+            this.debouncedRefreshData(50);
+            if (payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.taskId);
+          }).catch(() => {});
         } else if (type === 'TASK_DELETED') {
           const deletedTaskId = payload?.id || payload?.taskId;
           if (deletedTaskId) {
@@ -2370,6 +2388,44 @@ class BeremEnterpriseApp {
     }
   }
 
+  async handleDeleteWorkLog(logId) {
+    if (!logId) return;
+
+    // Proteksi RBAC: Khusus Super Admin
+    if (this.currentUser && this.currentUser.role !== 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Fitur hapus log kerja hanya dapat diakses oleh Super Admin!', 'error');
+      return;
+    }
+
+    const log = (this.activeLogs || []).find(l => String(l.id) === String(logId)) || { id: logId };
+    const distText = log.distanceMeters ? ` (+${(Number(log.distanceMeters) || 0).toLocaleString('id-ID')} m)` : '';
+    const segText = log.segmentName || log.segmentId ? ` ruas ${log.segmentName || log.segmentId}` : '';
+
+    const confirmed = await this.ui.showConfirmModal({
+      title: 'Hapus Berkas Log Kerja',
+      message: `Apakah Anda yakin ingin menghapus berkas log [${logId}]${distText}${segText} secara permanen? Akumulasi meter progres penugasan terkait akan dikoreksi otomatis. Tindakan ini hanya dapat dilakukan oleh Super Admin.`,
+      confirmText: '🗑️ Hapus Berkas Log',
+      confirmColor: '#ef4444',
+      icon: '🗑️'
+    });
+
+    if (confirmed) {
+      try {
+        await api.deleteWorkLog(logId);
+        this.ui.showToast(`Berkas log [${logId}] berhasil dihapus permanen.`, 'success');
+        this.ui.closeModal('modal-log-detail');
+        await this.refreshData();
+
+        if (log.taskId) {
+          await this.refreshOpenTaskDrawerIfMatches(log.taskId);
+        }
+      } catch (err) {
+        console.error("Gagal menghapus berkas log:", err);
+        this.ui.showToast(`Gagal menghapus berkas log: ${err.message}`, 'error');
+      }
+    }
+  }
+
   async handleDeleteSegment(segId) {
     const confirmed = await this.ui.showConfirmModal({
       title: 'Hapus Ruas Segmen Jalan',
@@ -2957,6 +3013,17 @@ class BeremEnterpriseApp {
         showCount: true,
         emptyText: 'Tidak ada foto fisik yang dilampirkan pada laporan log ini.'
       });
+    }
+
+    const deleteBtn = document.getElementById('btn-delete-log-modal');
+    if (deleteBtn) {
+      if (this.currentUser?.role === 'super_admin') {
+        deleteBtn.style.display = 'inline-flex';
+        deleteBtn.onclick = () => this.handleDeleteWorkLog(log.id);
+      } else {
+        deleteBtn.style.display = 'none';
+        deleteBtn.onclick = null;
+      }
     }
 
     this.ui.openModal('modal-log-detail');

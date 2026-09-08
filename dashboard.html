@@ -2214,7 +2214,7 @@
                         <div class="table-sort-wrap" style="justify-content: center;"><span>Status Validasi</span><span
                             class="table-sort-icon" id="sort-icon-wl-status">↕</span></div>
                       </th>
-                      <th style="text-align: center; width: 60px;">Aksi</th>
+                      <th style="text-align: center; width: 85px;">Aksi</th>
                     </tr>
                     <tr class="table-column-filter-row">
                       <th><input type="text" id="colfilter-wl-id" class="table-col-filter-input"
@@ -4928,7 +4928,12 @@
       </div>
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
         <span class="text-xs text-muted font-mono" id="modal-log-footer-id">ID Log: -</span>
-        <button type="button" class="btn-action-primary" data-close-modal="modal-log-detail">Tutup Detail</button>
+        <div style="display: inline-flex; align-items: center; gap: 8px;">
+          <button type="button" id="btn-delete-log-modal" class="btn-action-danger" style="display: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600; background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.45); color: #f87171; border-radius: 6px; cursor: pointer; transition: all 0.2s ease;" title="Hapus Berkas Log Ini Secara Permanen (Khusus Super Admin)">
+            🗑️ Hapus Log
+          </button>
+          <button type="button" class="btn-action-primary" data-close-modal="modal-log-detail">Tutup Detail</button>
+        </div>
       </div>
     </div>
   </div>
