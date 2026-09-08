@@ -3074,6 +3074,90 @@
         return String(dateInput);
       }
 
+      /**
+       * Menghitung sisa hari kerja atau keterlambatan (overdue) untuk tugas SPK
+       * @param {Object} task Obyek tugas penugasan
+       * @returns {Object} { badgeHtml, labelText, subText, statusKey, color, days }
+       */
+      getTaskDeadlineInfo(task) {
+        if (!task) return { badgeHtml: '', labelText: '-', subText: '-', statusKey: 'none', color: '#94a3b8', days: 0 };
+
+        const isCompleted = task.status === 'completed' || task.status === 'approved';
+        if (isCompleted) {
+          return {
+            badgeHtml: `<span class="badge font-mono" style="background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.38); font-size: 0.62rem; font-weight: 700; padding: 2px 6px;">✅ Tuntas</span>`,
+            labelText: 'Selesai',
+            subText: 'Tuntas',
+            statusKey: 'completed',
+            color: '#10b981',
+            days: 0
+          };
+        }
+
+        const rawDue = task.dueDate || task.targetDate || task.deadline || task.assignedDate;
+        if (!rawDue) {
+          return { badgeHtml: '', labelText: '-', subText: '-', statusKey: 'none', color: '#94a3b8', days: 0 };
+        }
+
+        // Hitung selisih hari kalender murni terhadap jam 00:00 lokal
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+
+        let due = null;
+        if (typeof rawDue === 'string' && rawDue.includes('-')) {
+          const parts = rawDue.split('T')[0].split(' ')[0].split('-');
+          if (parts.length === 3) {
+            due = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+          }
+        }
+        if (!due || isNaN(due.getTime())) {
+          due = new Date(rawDue);
+        }
+        due.setHours(0, 0, 0, 0);
+
+        const diffTime = due.getTime() - now.getTime();
+        const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+
+        const colors = this.systemSettings?.colors || {};
+        const overdueColor = colors.overdue || '#ef4444';
+        const warningColor = colors.warning || '#f59e0b';
+        const freshColor = colors.fresh || '#10b981';
+
+        if (diffDays < 0) {
+          const overdueCount = Math.abs(diffDays);
+          return {
+            badgeHtml: `<span class="badge font-mono" style="background: rgba(239, 68, 68, 0.22); color: #f87171; border: 1px solid ${overdueColor}88; font-size: 0.62rem; font-weight: 800; padding: 2px 7px; box-shadow: 0 0 6px rgba(239,68,68,0.3);">🚨 Overdue ${overdueCount} Hari</span>`,
+            labelText: `Terlambat ${overdueCount} Hari`,
+            subText: `+${overdueCount} Hari Lewat`,
+            statusKey: 'overdue',
+            color: overdueColor,
+            days: overdueCount
+          };
+        } else if (diffDays === 0) {
+          return {
+            badgeHtml: `<span class="badge font-mono" style="background: rgba(245, 158, 11, 0.22); color: #fbbf24; border: 1px solid ${warningColor}88; font-size: 0.62rem; font-weight: 800; padding: 2px 7px;">⚠️ Jatuh Tempo Hari Ini</span>`,
+            labelText: 'Jatuh Tempo Hari Ini',
+            subText: 'Hari Ini',
+            statusKey: 'due_today',
+            color: warningColor,
+            days: 0
+          };
+        } else {
+          const isUrgent = diffDays <= 2;
+          const clr = isUrgent ? warningColor : freshColor;
+          const bg = isUrgent ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.15)';
+          const bdr = isUrgent ? `${warningColor}66` : `${freshColor}66`;
+          return {
+            badgeHtml: `<span class="badge font-mono" style="background: ${bg}; color: ${clr}; border: 1px solid ${bdr}; font-size: 0.62rem; font-weight: 700; padding: 2px 7px;">⏳ Sisa ${diffDays} Hari</span>`,
+            labelText: `Sisa ${diffDays} Hari`,
+            subText: `${diffDays} Hari Tersisa`,
+            statusKey: 'remaining',
+            color: clr,
+            days: diffDays
+          };
+        }
+      }
+
       updateDockBadges() {
         // 1. Tasks dock badge
         const tasks = this.getAssignedTasks() || [];
@@ -4006,6 +4090,7 @@
           const isWaitingApproval = task.status === 'waiting_approval';
           const isInProgress = task.status === 'in_progress' || task.status === 'progress';
           const isScheduled = !isCompleted && !isWaitingApproval && !isInProgress;
+          const deadline = this.getTaskDeadlineInfo(task);
 
           let actionsHtml = '';
           if (isCompleted) {
@@ -4044,13 +4129,16 @@
 
           return `
             <div class="pengawas-card" style="border-left: 3.5px solid ${priorityClr};">
-              <div class="pengawas-card-head">
+              <div class="pengawas-card-head" style="margin-bottom: 6px;">
                 <div style="flex: 1; min-width: 0;">
-                  <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
-                    <span class="font-mono text-cyan font-bold" style="font-size: 0.72rem;">${task.id}</span>
-                    <span class="badge font-mono" style="font-size: 0.62rem; background: ${priorityClr}22; color: ${priorityClr}; border: 1px solid ${priorityClr}66;">
-                      ${task.priority || 'Normal'}
-                    </span>
+                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                      <span class="font-mono text-cyan font-bold" style="font-size: 0.72rem;">${task.id}</span>
+                      <span class="badge font-mono" style="font-size: 0.62rem; background: ${priorityClr}22; color: ${priorityClr}; border: 1px solid ${priorityClr}66;">
+                        ${task.priority || 'Normal'}
+                      </span>
+                    </div>
+                    ${deadline.badgeHtml}
                   </div>
                   <h4 class="pengawas-card-title">${task.segmentName || 'Ruas Jalan Kota'}</h4>
                   <div class="pengawas-card-subtitle">
@@ -4059,9 +4147,20 @@
                 </div>
               </div>
 
-              <div class="pengawas-card-meta-row">
+              <div class="pengawas-card-meta-row" style="margin-bottom: 8px;">
                 <span>🎯 Target: <strong class="text-white font-mono">${(task.targetLengthMeter || 500).toLocaleString('id-ID')} m</strong></span>
                 <span>📅 Tenggat: <strong class="text-white font-mono">${task.dueDate || task.assignedDate || '-'}</strong></span>
+              </div>
+
+              <!-- Baris Status Waktu / Sisa Hari Kerja / Overdue -->
+              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.68rem; padding: 6px 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255,255,255,0.08); border-radius: 7px; margin-bottom: 10px;">
+                <span style="color: #94a3b8; display: flex; align-items: center; gap: 5px;">
+                  <span>⏱️ Masa Kerja:</span>
+                  <strong style="color: ${deadline.color}; font-weight: 700;">${deadline.labelText}</strong>
+                </span>
+                <span class="font-mono" style="color: ${deadline.color}; font-size: 0.64rem; font-weight: 700;">
+                  ${deadline.subText || '-'}
+                </span>
               </div>
 
               <div class="pengawas-card-actions" style="flex-direction: column; align-items: stretch; gap: 8px; width: 100%;">
