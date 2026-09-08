@@ -1665,10 +1665,10 @@ class BeremEnterpriseApp {
         const segId = document.getElementById('adv-seg-id')?.value?.trim();
         const selectedTeamId = document.getElementById('adv-seg-team')?.value || null;
         const selectedTeam = selectedTeamId ? (this.activeTeams || []).find(t => t.id === selectedTeamId) : null;
-        const segStatus = document.getElementById('adv-seg-status')?.value || 'in_progress';
 
         if (segId) {
           // --- EDIT MODE ---
+          const existingSeg = (this.activeSegments || []).find(s => s.id === segId);
           const updateData = {
             name,
             roadName: name,
@@ -1677,7 +1677,7 @@ class BeremEnterpriseApp {
             lengthKm: Number((distanceMeter / 1000).toFixed(3)),
             category: primaryCat,
             activities: checkedActs,
-            status: segStatus,
+            status: existingSeg?.status || (selectedTeamId ? 'in_progress' : 'pending'),
             teamId: selectedTeamId,
             assignedTo: selectedTeam ? selectedTeam.name : 'Belum Ditugaskan',
             supervisor: selectedTeam ? (selectedTeam.supervisor || 'Pengawas Lapangan') : 'Pengawas Lapangan',
@@ -1705,14 +1705,14 @@ class BeremEnterpriseApp {
           this.ui.showToast(`Data ruas "${name}" [${segId}] berhasil diperbarui!`, 'success');
           await this.refreshData();
         } else {
-          // --- CREATE MODE ---
+          // --- CREATE MODE (Default lastWorkDate 20 hari yang lalu secara otomatis oleh API) ---
           await api.createSegment({
             name,
             roadType,
             lengthMeter: Math.round(distanceMeter),
             category: primaryCat,
             activities: checkedActs,
-            status: segStatus,
+            status: selectedTeamId ? 'in_progress' : 'pending',
             teamId: selectedTeamId,
             assignedTo: selectedTeam ? selectedTeam.name : 'Belum Ditugaskan',
             supervisor: selectedTeam ? (selectedTeam.supervisor || 'Pengawas Lapangan') : 'Pengawas Lapangan',

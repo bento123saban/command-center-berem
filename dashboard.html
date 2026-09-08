@@ -4436,23 +4436,12 @@
                   placeholder="Keterangan opsional: kondisi rumput, drainase, dll...">
               </div>
 
-              <!-- Status Operasional & Regu Pelaksana -->
-              <div class="adv-form-grid-2" style="margin-bottom: 8px;">
-                <div class="filter-form-group" style="margin-bottom: 0;">
-                  <label for="adv-seg-status" class="adv-field-label">Status Ruas <span class="text-red">*</span></label>
-                  <select id="adv-seg-status" class="form-control-custom adv-select-compact">
-                    <option value="pending">⏳ Belum Ditangani (Pending)</option>
-                    <option value="in_progress" selected>⚡ Sedang Dikerjakan</option>
-                    <option value="waiting_approval">📋 Menunggu Verifikasi QA/QC</option>
-                    <option value="approved">✨ Selesai Tervalidasi</option>
-                  </select>
-                </div>
-                <div class="filter-form-group" style="margin-bottom: 0;">
-                  <label for="adv-seg-team" class="adv-field-label">Alokasi Regu</label>
-                  <select id="adv-seg-team" class="form-control-custom adv-select-compact">
-                    <option value="">Belum Ditugaskan</option>
-                  </select>
-                </div>
+              <!-- Alokasi Regu Pelaksana (Status dihitung dinamis dari lastWorkDate & siklus) -->
+              <div class="filter-form-group" style="margin-bottom: 8px;">
+                <label for="adv-seg-team" class="adv-field-label">Alokasi Regu Pelaksana Lapangan</label>
+                <select id="adv-seg-team" class="form-control-custom adv-select-compact">
+                  <option value="">Belum Ditugaskan</option>
+                </select>
               </div>
 
               <!-- Custom Growth Cycle Accordion -->

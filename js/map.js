@@ -424,17 +424,30 @@ export class BeremMap {
     const logs = segTask ? (segTask.logs || []) : [];
     const cycleConfig = segment.cycleConfig || null;
 
-    // Reference time: August 28, 2026 + time travel offset
-    const now = new Date('2026-08-28T20:00:00Z').getTime() + (timeTravelOffsetDays * 86400000);
+    // Reference time: waktu sistem saat ini + time travel offset
+    const now = Date.now() + (timeTravelOffsetDays * 86400000);
+
+    // Baseline pengerjaan terakhir: gunakan lastWorkDate sebagai acuan tunggal
+    const workDateStr = segment.lastWorkDate || segment.lastWork;
+    let baseDaysElapsed = 20; // Default: 20 hari lalu (Kritis) untuk data baru
+    if (workDateStr) {
+      const parsedWorkTime = new Date(workDateStr).getTime();
+      if (!isNaN(parsedWorkTime)) {
+        baseDaysElapsed = Math.max(0, Math.floor((now - parsedWorkTime) / 86400000));
+      } else {
+        baseDaysElapsed += timeTravelOffsetDays;
+      }
+    } else {
+      baseDaysElapsed += timeTravelOffsetDays;
+    }
 
     if (logs.length === 0) {
-      const daysElapsed = 20 + timeTravelOffsetDays; // > cycleDays -> Red
-      const colorInfo = this.calculateDegradationColor(daysElapsed, cycleConfig);
+      const colorInfo = this.calculateDegradationColor(baseDaysElapsed, cycleConfig);
       return [{
         startM: 0,
         endM: totalLen,
         lengthM: totalLen,
-        daysElapsed: daysElapsed,
+        daysElapsed: baseDaysElapsed,
         color: colorInfo.color,
         glow: colorInfo.glow,
         label: colorInfo.label,
@@ -444,12 +457,12 @@ export class BeremMap {
       }];
     }
 
-    const sortedLogs = [...logs].sort((a, b) => new Date(a.timestamp || 0) - new Date(b.timestamp || 0));
+    const sortedLogs = [...logs].sort((a, b) => new Date(a.timestamp || a.verifiedAt || 0) - new Date(b.timestamp || b.verifiedAt || 0));
 
     let intervals = [{
       startM: 0,
       endM: totalLen,
-      daysElapsed: 20 + timeTravelOffsetDays,
+      daysElapsed: baseDaysElapsed,
       log: null
     }];
 
@@ -465,7 +478,7 @@ export class BeremMap {
       lStart = Math.max(0, Math.min(lStart, totalLen));
       lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
 
-      const logTime = new Date(log.timestamp || log.startTime || '2026-08-25').getTime();
+      const logTime = new Date(log.verifiedAt || log.timestamp || log.startTime || log.endTime || now).getTime();
       const elapsed = Math.max(0, Math.floor((now - logTime) / 86400000));
 
       const newIntervals = [];

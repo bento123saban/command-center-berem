@@ -694,6 +694,23 @@ class BeremEnterpriseAPI {
   }
 
   /**
+   * Helper Tanggal Pengerjaan Terakhir (Default 20 hari sebelum input)
+   * Menjadi acuan tunggal siklus degradasi koridor & ruas jalan
+   * @param {Date|string} baseDate Tanggal patokan input (default: waktu saat ini)
+   * @param {number} daysAgo Jumlah hari ke belakang (default: 20 hari)
+   * @returns {string} Tanggal terformat YYYY-MM-DD HH:mm:ss
+   */
+  getDefaultLastWorkDate(baseDate = new Date(), daysAgo = 20) {
+    const validDate = (baseDate instanceof Date && !isNaN(baseDate.getTime())) 
+      ? baseDate 
+      : (typeof baseDate === 'string' ? new Date(baseDate) : new Date());
+    const validTime = !isNaN(validDate.getTime()) ? validDate.getTime() : Date.now();
+    const d = new Date(validTime - daysAgo * 24 * 60 * 60 * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
+  /**
    * Helper Anti-Kolisi ID Universal
    * Menghitung nilai maksimum ID numerik yang pernah ada + 1 dan memvalidasi keunikan
    * @param {string} prefix Contoh: 'SEG', 'TSK', 'LOG', 'AUD', 'USR'
@@ -929,12 +946,45 @@ class BeremEnterpriseAPI {
   async getSegments() {
     const db = await this.getDB();
     const segments = await this.getAllFromStore(db, 'segments');
-    // Self-healing migration for legacy SEG-0010 id typo
+    let allLogs = null;
+
+    // Self-healing migration for legacy SEG-0010 id typo & canonical lastWorkDate
     for (let i = 0; i < segments.length; i++) {
-      if (segments[i] && segments[i].id === 'SEG-0010') {
-        const seg = segments[i];
+      let modified = false;
+      const seg = segments[i];
+      if (!seg) continue;
+
+      if (seg.id === 'SEG-0010') {
         await this.deleteFromStore(db, 'segments', 'SEG-0010');
         seg.id = 'SEG-010';
+        modified = true;
+      }
+
+      // Standarisasi field acuan pengerjaan terakhir (lastWorkDate & lastWork)
+      if (!seg.lastWorkDate && !seg.lastWork) {
+        if (!allLogs) {
+          allLogs = await this.getAllFromStore(db, 'workLogs');
+        }
+        const segLogs = (allLogs || []).filter(l => l.segmentId === seg.id && (l.status === 'approved' || l.status === 'completed'));
+        if (segLogs.length > 0) {
+          segLogs.sort((a, b) => new Date(b.verifiedAt || b.timestamp || 0) - new Date(a.verifiedAt || a.timestamp || 0));
+          const latestLog = segLogs[0];
+          seg.lastWorkDate = latestLog.verifiedAt || latestLog.timestamp || latestLog.endTime || this.getDefaultLastWorkDate();
+        } else {
+          const baseDate = (seg.lastUpdate && seg.lastUpdate !== '-') ? new Date(seg.lastUpdate) : new Date();
+          seg.lastWorkDate = this.getDefaultLastWorkDate(isNaN(baseDate.getTime()) ? new Date() : baseDate, 20);
+        }
+        seg.lastWork = seg.lastWorkDate;
+        modified = true;
+      } else if (seg.lastWorkDate && !seg.lastWork) {
+        seg.lastWork = seg.lastWorkDate;
+        modified = true;
+      } else if (seg.lastWork && !seg.lastWorkDate) {
+        seg.lastWorkDate = seg.lastWork;
+        modified = true;
+      }
+
+      if (modified) {
         await this.putToStore(db, 'segments', seg);
         segments[i] = seg;
       }
@@ -965,6 +1015,11 @@ class BeremEnterpriseAPI {
       }
     }
 
+    // Default lastWorkDate adalah 20 hari yang lalu dari waktu diinput
+    const defaultLastWork = this.getDefaultLastWorkDate();
+    const assignedLastWork = segmentData.lastWorkDate || segmentData.lastWork || defaultLastWork;
+    const initialStatus = segmentData.status || (segmentData.teamId ? 'in_progress' : 'pending');
+
     const newSegment = {
       id: newId,
       name: segmentData.name || `Ruas Koridor ${newId}`,
@@ -974,7 +1029,9 @@ class BeremEnterpriseAPI {
       staEnd: segmentData.staEnd || 'STA 00+100',
       lengthMeter: Number(segmentData.lengthMeter) || 100,
       lengthKm: Number(segmentData.lengthKm) || ((Number(segmentData.lengthMeter) || 100) / 1000),
-      status: segmentData.status || 'in_progress',
+      status: initialStatus,
+      lastWorkDate: assignedLastWork,
+      lastWork: assignedLastWork,
       category: segmentData.category || 'Potong Rumput',
       activities: Array.isArray(segmentData.activities) ? segmentData.activities : [],
       teamId: segmentData.teamId || null,
@@ -1015,7 +1072,7 @@ class BeremEnterpriseAPI {
   async updateSegment(id, updateFields) {
     const user = this.getCurrentUser();
     if (user && user.role === 'pengawas') {
-      const allowed = ['status', 'lastUpdate', 'condition', 'notes', 'remarks'];
+      const allowed = ['status', 'lastUpdate', 'lastWorkDate', 'lastWork', 'condition', 'notes', 'remarks'];
       const keys = Object.keys(updateFields || {});
       if (!keys.every(k => allowed.includes(k))) {
         throw new Error('Akses Ditolak: Pengawas Lapangan tidak diizinkan mengubah geometri atau konfigurasi master ruas jalan.');
@@ -1025,6 +1082,13 @@ class BeremEnterpriseAPI {
     const db = await this.getDB();
     const seg = await this.getFromStore(db, 'segments', id);
     if (!seg) return null;
+
+    // Sinkronisasi alias lastWorkDate <-> lastWork
+    if (updateFields.lastWorkDate && !updateFields.lastWork) {
+      updateFields.lastWork = updateFields.lastWorkDate;
+    } else if (updateFields.lastWork && !updateFields.lastWorkDate) {
+      updateFields.lastWorkDate = updateFields.lastWork;
+    }
 
     // Support both single teamId and multi teamIds
     if (updateFields.teamIds !== undefined || updateFields.teamId !== undefined) {
@@ -1682,12 +1746,15 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'workLogs', log);
 
-    // 1. Update segment status and photos
+    // 1. Update segment status, photos, and lastWorkDate (reset degradation cycle)
     if (log.segmentId) {
+      const completionTime = log.verifiedAt || log.timestamp || this.getTimestamp();
       await this.updateSegment(log.segmentId, {
         status: 'approved',
         beforePhoto: log.beforePhoto,
         afterPhoto: log.afterPhoto,
+        lastWorkDate: completionTime,
+        lastWork: completionTime,
         lastUpdate: this.getTimestamp()
       });
     }

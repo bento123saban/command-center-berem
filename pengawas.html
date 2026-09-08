@@ -2674,21 +2674,24 @@
           return { color: colors.overdue, label: `Kritis (≥${cycleDays}h)`, statusKey: 'overdue' };
         };
 
-        // Baseline usia kondisi ruas
-        let baselineDays = cycleDays + 5;
-        if (seg.status === 'fresh') baselineDays = 1;
-        else if (seg.status === 'growth' || seg.status === 'growing') baselineDays = Math.floor(growthDays * 0.7);
-        else if (seg.status === 'warning') baselineDays = Math.floor((growthDays + cycleDays) / 2);
-        else if (seg.status === 'overdue') baselineDays = cycleDays + 2;
-
-        if (seg.lastUpdate && seg.lastUpdate !== '-') {
+        // Baseline usia kondisi ruas: gunakan lastWorkDate sebagai acuan tunggal pengerjaan terakhir
+        let baselineDays = 20; // Default 20 hari lalu (Kritis) untuk data baru
+        const workDateStr = seg.lastWorkDate || seg.lastWork;
+        if (workDateStr) {
+          const parsedTime = new Date(workDateStr).getTime();
+          if (!isNaN(parsedTime)) {
+            baselineDays = Math.max(0, Math.floor((Date.now() - parsedTime) / 86400000));
+          }
+        } else if (seg.lastUpdate && seg.lastUpdate !== '-') {
           const parsedDate = new Date(seg.lastUpdate).getTime();
           if (!isNaN(parsedDate)) {
-            const diffDays = Math.max(0, Math.floor((Date.now() - parsedDate) / 86400000));
-            if (diffDays >= 0 && diffDays < 365) {
-              baselineDays = diffDays;
-            }
+            baselineDays = Math.max(0, Math.floor((Date.now() - parsedDate) / 86400000));
           }
+        } else {
+          if (seg.status === 'fresh') baselineDays = 1;
+          else if (seg.status === 'growth' || seg.status === 'growing') baselineDays = Math.floor(growthDays * 0.7);
+          else if (seg.status === 'warning') baselineDays = Math.floor((growthDays + cycleDays) / 2);
+          else if (seg.status === 'overdue') baselineDays = cycleDays + 5;
         }
 
         // Kumpulkan riwayat pengerjaan terkait ruas ini

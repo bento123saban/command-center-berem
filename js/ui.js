@@ -654,16 +654,26 @@ export class BeremUI {
       if (mapInstance && mapInstance.partitionRoadIntoIntervals) {
         intervals = mapInstance.partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays);
       } else {
+        const workDate = segment.lastWorkDate || segment.lastWork;
+        let daysElapsed = 20;
+        if (workDate) {
+          const pt = new Date(workDate).getTime();
+          if (!isNaN(pt)) daysElapsed = Math.max(0, Math.floor((Date.now() - pt) / 86400000));
+        }
+        daysElapsed += timeTravelOffsetDays;
+        const isOverdue = daysElapsed >= 15;
+        const isWarning = daysElapsed >= 10;
+        const isGrowing = daysElapsed >= 6;
         intervals = [{
           startM: 0,
           endM: segment.lengthMeter || 100,
           staStart: segment.staStart,
           staEnd: segment.staEnd,
           lengthM: segment.lengthMeter || 100,
-          daysElapsed: 15,
-          color: '#ef4444',
-          label: 'Waktunya Pengerjaan Ulang (≥15 Hari)',
-          statusKey: 'overdue',
+          daysElapsed: daysElapsed,
+          color: isOverdue ? '#ef4444' : (isWarning ? '#f97316' : (isGrowing ? '#eab308' : '#10b981')),
+          label: isOverdue ? `Kritis (≥15 Hari)` : (isWarning ? `Atensi (${daysElapsed} Hari)` : (isGrowing ? `Menurun (${daysElapsed} Hari)` : `Bersih (${daysElapsed} Hari)`)),
+          statusKey: isOverdue ? 'overdue' : (isWarning ? 'warning' : (isGrowing ? 'growing' : 'fresh')),
           teamName: segment.assignedTo || '-'
         }];
       }
