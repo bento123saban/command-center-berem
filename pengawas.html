@@ -5428,45 +5428,52 @@
                 ${deleteBtnHtml}
               </div>
 
-              <!-- Baris 2: Status Koordinat & Tombol Kunci GPS (Icon Lokasi) -->
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; background: rgba(0,0,0,0.3); padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-                <div>
-                  ${hasCoords ? `
-                    <div style="display: flex; align-items: center; gap: 5px;">
-                      <span style="color: #34d399; font-size: 0.88rem;">✅</span>
-                      <div>
-                        <div style="color: #f1f5f9; font-size: 0.74rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
-                          ${Number(wp.lat).toFixed(6)}, ${Number(wp.lng).toFixed(6)}
-                        </div>
-                        <div style="font-size: 0.62rem; color: #94a3b8;">
-                          GPS Terkunci (${wp.accuracy ? `±${wp.accuracy}m` : 'Akurat'})
-                        </div>
-                      </div>
-                    </div>
-                  ` : `
-                    <div style="display: flex; align-items: center; gap: 5px;">
-                      <span style="color: #f59e0b; font-size: 0.85rem;">⏳</span>
-                      <div style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600;">
-                        Belum dikunci
-                      </div>
-                    </div>
-                  `}
+              <!-- Baris 2: Input Koordinat Lat, Lng & Tombol Kunci GPS (Icon Lokasi) -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: flex-end; background: rgba(0,0,0,0.25); padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                  <label for="wp-lat-${idx}" style="font-size: 0.58rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.03em;">
+                    Latitude
+                  </label>
+                  <input type="number" step="0.000001" id="wp-lat-${idx}" value="${latVal}"
+                    class="pengawas-search-input font-mono"
+                    style="font-size: 0.72rem; padding: 5px 7px; height: 32px; border-radius: 6px; box-sizing: border-box; width: 100%;"
+                    placeholder="-3.xxxxxx"
+                    oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lat', this.value)"
+                    onchange="window.pengawasApp.onWaypointCoordChange(${idx})">
                 </div>
-                <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action ${hasCoords ? 'btn-pengawas-secondary' : 'btn-pengawas-primary'}"
-                  style="width: 32px; height: 32px; min-width: 32px; border-radius: 7px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; transition: all 0.2s ease;"
-                  onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="${hasCoords ? 'Perbarui Lokasi GPS' : 'Kunci Lokasi GPS'}">
-                  ${hasCoords ? `
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
-                      <circle cx="12" cy="10" r="3"/>
-                    </svg>
-                  ` : `
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
-                      <circle cx="12" cy="10" r="3"/>
-                    </svg>
-                  `}
-                </button>
+
+                <div style="display: flex; flex-direction: column; gap: 2px;">
+                  <label for="wp-lng-${idx}" style="font-size: 0.58rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.03em;">
+                    Longitude
+                  </label>
+                  <input type="number" step="0.000001" id="wp-lng-${idx}" value="${lngVal}"
+                    class="pengawas-search-input font-mono"
+                    style="font-size: 0.72rem; padding: 5px 7px; height: 32px; border-radius: 6px; box-sizing: border-box; width: 100%;"
+                    placeholder="128.xxxxxx"
+                    oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lng', this.value)"
+                    onchange="window.pengawasApp.onWaypointCoordChange(${idx})">
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 2px; align-items: center;">
+                  <span style="font-size: 0.58rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.03em;">
+                    GPS
+                  </span>
+                  <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action ${hasCoords ? 'btn-pengawas-secondary' : 'btn-pengawas-primary'}"
+                    style="width: 32px; height: 32px; min-width: 32px; border-radius: 6px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; transition: all 0.2s ease;"
+                    onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="${hasCoords ? 'Perbarui Lokasi GPS' : 'Kunci Lokasi GPS Saat Ini'}">
+                    ${hasCoords ? `
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
+                        <circle cx="12" cy="10" r="3"/>
+                      </svg>
+                    ` : `
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/>
+                        <circle cx="12" cy="10" r="3"/>
+                      </svg>
+                    `}
+                  </button>
+                </div>
               </div>
 
               <!-- Baris 3: Patokan / Detail Lokasi Fisik (Opsional) -->
@@ -5476,10 +5483,6 @@
                   placeholder="📍 Patokan fisik (opsional: KM 2+100)..."
                   value="${descVal}" oninput="window.pengawasApp.onWaypointDescInput(${idx}, this.value)">
               </div>
-
-              <!-- Hidden/Compatible Inputs for Validation & Coordinates Storage -->
-              <input type="number" step="0.000001" id="wp-lat-${idx}" value="${latVal}" style="display: none;" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lat', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})">
-              <input type="number" step="0.000001" id="wp-lng-${idx}" value="${lngVal}" style="display: none;" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lng', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})">
             </div>
           `;
         }).join('');
