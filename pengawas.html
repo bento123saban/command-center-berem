@@ -1441,6 +1441,50 @@
       justify-content: space-between;
     }
 
+    .worklog-card-section {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .btn-submission-card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1.5px solid rgba(255, 255, 255, 0.1);
+      color: #f1f5f9;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-submission-card:hover {
+      background: rgba(15, 23, 42, 0.9);
+      border-color: rgba(56, 189, 248, 0.4);
+      transform: translateY(-1px);
+    }
+
+    .btn-submission-card.active#btn-type-daily {
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.28), rgba(14, 165, 233, 0.18));
+      border-color: #38bdf8;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+    }
+
+    .btn-submission-card.active#btn-type-final {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(217, 119, 6, 0.18));
+      border-color: #f59e0b;
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.3);
+    }
+
     .worklog-segmented-tabs {
       display: flex;
       background: rgba(15, 23, 42, 0.9);
@@ -1477,32 +1521,10 @@
 
     /* Waypoint Items (Clean, Modern, Single-row Compact with Optional Location Detail) */
     .trajectory-waypoint-item {
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-      border-radius: 10px;
-      padding: 6px 10px;
-      margin-bottom: 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      position: relative;
-      transition: all 0.2s ease;
-    }
-
-    .trajectory-waypoint-item:hover {
-      border-color: rgba(56, 189, 248, 0.35);
-      background: rgba(15, 23, 42, 0.85);
-    }
-
-    .trajectory-waypoint-item.point-start {
-      border-left: 3.5px solid #10b981;
-    }
-
-    .trajectory-waypoint-item {
       background: rgba(15, 23, 42, 0.65);
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 10px;
-      padding: 9px 11px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
       gap: 7px;
@@ -1516,15 +1538,15 @@
     }
 
     .trajectory-waypoint-item.point-start {
-      border-left: 3.5px solid #10b981;
+      border-left: 4px solid #10b981;
     }
 
     .trajectory-waypoint-item.point-interim {
-      border-left: 3.5px solid #38bdf8;
+      border-left: 4px solid #38bdf8;
     }
 
     .trajectory-waypoint-item.point-finish {
-      border-left: 3.5px solid #f59e0b;
+      border-left: 4px solid #f59e0b;
     }
 
     /* Baris 1: Header (Nama/Nomor Titik di kiri, Bin di kanan) */
@@ -1662,16 +1684,17 @@
       outline: none;
     }
 
-    /* Enlarged Road-Following Mini Map */
+    /* Ergonomic Road-Following Mini Map */
     .mini-map-picker-container {
       width: 100%;
-      height: 380px;
-      min-height: 300px;
+      height: 200px;
+      min-height: 180px;
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid rgba(56, 189, 248, 0.35);
       position: relative;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      transition: height 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
 
     #modal-worklog-map {
@@ -2508,79 +2531,107 @@
       <div class="modal-advance-header">
         <div style="display: flex; align-items: center; gap: 10px;">
           <div
-            style="width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.25)); border: 1px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex: none;">
-            📸
+            style="width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.25)); border: 1px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex: none;">
+            📋
           </div>
           <div>
-            <h3 style="margin: 0; font-size: 0.96rem; font-weight: 800; color: #fff; letter-spacing: -0.01em;">
-              Lapor Pengerjaan Fisik Lapangan
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #fff; letter-spacing: -0.01em;">
+              Lapor Pengerjaan Fisik
             </h3>
-            <span style="font-size: 0.68rem; color: #94a3b8;">Lintasan mengikuti bentuk geometri fisik ruas jalan</span>
+            <span style="font-size: 0.68rem; color: #94a3b8;">Verifikasi QA/QC Lapangan Berbasis GPS & Foto</span>
           </div>
         </div>
         <button type="button" onclick="window.pengawasApp.closeWorkLogModal()"
-          style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); width: 30px; height: 30px; border-radius: 8px; color: #cbd5e1; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
+          style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); width: 32px; height: 32px; border-radius: 8px; color: #cbd5e1; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease;">✕</button>
       </div>
 
       <!-- Form (Body + Footer) -->
       <form id="form-submit-worklog" onsubmit="window.pengawasApp.handleSubmitWorkLog(event)"
         style="display: flex; flex-direction: column; flex: 1; overflow: hidden; margin: 0;">
         <div class="modal-advance-body">
-          <!-- 1. Pilihan Sumber Tugas / Ruas Jalan -->
-          <div>
-            <div class="modal-section-title">
-              <span>1. Dasar Penugasan &amp; Ruas</span>
-            </div>
-            <div class="worklog-segmented-tabs">
-              <button type="button" class="btn-segmented-source active" id="btn-source-spk"
-                onclick="window.pengawasApp.setWorklogSourceType('spk')">
-                <span>📋</span> SPK Khusus
-              </button>
-              <button type="button" class="btn-segmented-source" id="btn-source-routine"
-                onclick="window.pengawasApp.setWorklogSourceType('routine')">
-                <span>🔄</span> Ruas Rutin
+
+          <!-- KARTU 1: TARGET PENUGASAN & MODE PELAPORAN -->
+          <div class="worklog-card-section">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="modal-section-title" style="margin: 0;">1. Target Penugasan &amp; Ruas</span>
+              <button type="button" id="btn-toggle-task-picker" class="btn-pengawas-action btn-pengawas-secondary"
+                style="padding: 3px 8px; font-size: 0.65rem; border-radius: 6px;"
+                onclick="window.pengawasApp.toggleWorklogTaskPicker()">
+                <span>⇄</span> Ganti Tugas / Ruas
               </button>
             </div>
 
-            <!-- Dropdown Selection -->
-            <div style="margin-bottom: 8px;">
+            <!-- Target Summary Card (Dominant, Clean, Clear) -->
+            <div id="worklog-target-summary-card"
+              style="background: rgba(2, 6, 23, 0.6); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 10px 12px;">
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span style="font-size: 1.05rem;">📍</span>
+                  <h4 id="worklog-selected-road-name" style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #f8fafc;">
+                    Pilih Penugasan Lapangan
+                  </h4>
+                </div>
+                <span id="worklog-source-badge" class="badge badge-cyan font-mono" style="font-size: 0.62rem; flex: none;">
+                  📋 SPK KHUSUS
+                </span>
+              </div>
+              <div id="worklog-selected-task-meta" style="font-size: 0.72rem; color: #94a3b8; line-height: 1.4;">
+                Memuat data ruas jalan...
+              </div>
+            </div>
+
+            <!-- Collapsible Task/Ruas Selector (Only shown if toggled or needed) -->
+            <div id="worklog-task-picker-drawer" style="display: none; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255,255,255,0.1); border-radius: 10px; padding: 10px;">
+              <div class="worklog-segmented-tabs" style="margin-bottom: 6px;">
+                <button type="button" class="btn-segmented-source active" id="btn-source-spk"
+                  onclick="window.pengawasApp.setWorklogSourceType('spk')">
+                  <span>📋</span> SPK Khusus
+                </button>
+                <button type="button" class="btn-segmented-source" id="btn-source-routine"
+                  onclick="window.pengawasApp.setWorklogSourceType('routine')">
+                  <span>🔄</span> Ruas Rutin
+                </button>
+              </div>
               <select id="log-task-select" class="pengawas-search-input font-semibold"
-                style="padding-left: 10px; font-size: 0.78rem; height: 38px;" required
+                style="padding-left: 10px; font-size: 0.78rem; height: 38px; width: 100%;" required
                 onchange="window.pengawasApp.onLogTaskChanged()">
                 <!-- Populated dynamically by JS -->
               </select>
             </div>
 
-            <!-- Mode Pelaporan: Progres Harian vs Tuntas Final -->
-            <div id="worklog-submission-type-wrap" style="margin-top: 8px; margin-bottom: 8px;">
-              <div style="font-size: 0.67rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 5px; display: flex; align-items: center; justify-content: space-between;">
-                <span>Jenis Pelaporan Fisik:</span>
+            <!-- Mode Pelaporan: 2 Large Tactile Cards (Progres Harian vs Selesai 100%) -->
+            <div id="worklog-submission-type-wrap" style="margin-top: 4px;">
+              <div style="font-size: 0.67rem; font-weight: 800; color: #94a3b8; text-transform: uppercase; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+                <span>Pilih Mode Laporan Hari Ini:</span>
                 <span id="label-submission-type-status" class="badge badge-cyan font-mono" style="font-size: 0.62rem;">⚡ Progres Harian</span>
               </div>
-              <div class="worklog-segmented-tabs" style="grid-template-columns: 1fr 1fr; margin-bottom: 6px;">
-                <button type="button" class="btn-segmented-source active" id="btn-type-daily"
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <button type="button" class="btn-submission-card active" id="btn-type-daily"
                   onclick="window.pengawasApp.setWorklogSubmissionType('daily_progress')">
-                  <span>⚡</span> Progres Harian (Lanjut Besok)
+                  <div style="font-size: 1.15rem; margin-bottom: 2px;">⚡</div>
+                  <div style="font-weight: 800; font-size: 0.82rem; color: #38bdf8;">Progres Harian</div>
+                  <div style="font-size: 0.63rem; color: #94a3b8; margin-top: 2px;">Pekerjaan lanjut besok</div>
                 </button>
-                <button type="button" class="btn-segmented-source" id="btn-type-final"
+                <button type="button" class="btn-submission-card" id="btn-type-final"
                   onclick="window.pengawasApp.setWorklogSubmissionType('final_completion')">
-                  <span>🏁</span> Laporan Tuntas (100% Final)
+                  <div style="font-size: 1.15rem; margin-bottom: 2px;">🏁</div>
+                  <div style="font-weight: 800; font-size: 0.82rem; color: #fbbf24;">Selesai Tuntas</div>
+                  <div style="font-size: 0.63rem; color: #94a3b8; margin-top: 2px;">100% tuntas serah terima</div>
                 </button>
               </div>
             </div>
 
             <!-- Dynamic Cumulative Progress HUD -->
-            <div id="worklog-progress-hud" style="margin-top: 8px; margin-bottom: 10px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 9px; padding: 10px 12px; display: none;">
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+            <div id="worklog-progress-hud" style="margin-top: 4px; background: rgba(2, 6, 23, 0.65); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 9px; padding: 8px 12px; display: none;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px;">
                 <div style="font-size: 0.68rem; font-weight: 800; color: #e2e8f0; display: flex; align-items: center; gap: 5px;">
-                  <span>📊</span> Akumulasi Progres Penugasan
+                  <span>📊</span> Capaian Fisik Penugasan
                 </div>
                 <div id="progress-hud-pct" class="font-mono text-cyan" style="font-size: 0.74rem; font-weight: 800;">
                   0%
                 </div>
               </div>
-              <!-- Progress Bar Bar -->
-              <div style="width: 100%; height: 8px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 7px;">
+              <div style="width: 100%; height: 7px; background: rgba(255, 255, 255, 0.08); border-radius: 999px; overflow: hidden; display: flex; margin-bottom: 6px;">
                 <div id="progress-hud-bar-previous" style="width: 0%; background: #0284c7; transition: width 0.3s ease;" title="Capaian Kemarin"></div>
                 <div id="progress-hud-bar-current" style="width: 0%; background: #34d399; transition: width 0.3s ease;" title="Realisasi Hari Ini"></div>
               </div>
@@ -2593,65 +2644,72 @@
             </div>
           </div>
 
-          <!-- 2. Interactive Map (Visualisasi Real-time Bentuk Jalan) -->
-          <div>
-            <div class="modal-section-title">
-              <span>2. Peta Geometri &amp; Visualisasi Jalur</span>
+          <!-- KARTU 2: TITIK LINTASAN KOORDINAT & JARAK (GPS HP) -->
+          <div class="worklog-card-section">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="modal-section-title" style="margin: 0;">2. Titik Lintasan &amp; Jarak (GPS HP)</span>
+              <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
+                style="padding: 3px 8px; font-size: 0.65rem; border-radius: 6px;"
+                onclick="window.pengawasApp.addInterimWaypoint()" title="Tambah titik belokan jika jalan berbelok">
+                <span>➕</span> Tambah Belokan
+              </button>
             </div>
-            <div class="mini-map-picker-container">
-              <div id="modal-worklog-map"></div>
-            </div>
-          </div>
 
-          <!-- 3. Sederhanakan Input Lintasan Koordinat (Hanya GPS HP) -->
-          <div>
-            <div class="modal-section-title">
-              <span>3. Titik Koordinat Pengerjaan (GPS HP)</span>
-              <div style="display: flex; gap: 6px;">
-                <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
-                  style="padding: 3px 8px; font-size: 0.68rem; flex: none;"
-                  onclick="window.pengawasApp.addInterimWaypoint()">
-                  <span>➕</span>
+            <!-- Dynamic Waypoints Container (Start, Finish, Interim) -->
+            <div id="trajectory-waypoints-container" style="display: flex; flex-direction: column; gap: 8px;">
+              <!-- Rendered dynamically by JS -->
+            </div>
+
+            <!-- Real-Time Computed Distance HUD -->
+            <div class="realtime-metric-hud" style="margin-top: 4px; margin-bottom: 4px;">
+              <div>
+                <div style="font-size: 0.64rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">
+                  Jarak Realisasi Hari Ini:
+                </div>
+                <div style="font-size: 1.25rem; font-weight: 800; color: #34d399; font-family: 'JetBrains Mono', monospace;"
+                  id="calculated-distance-label">
+                  0.00 m
+                </div>
+                <div style="font-size: 0.64rem; color: #64748b;" id="calculated-distance-sub">
+                  Mengikuti lekukan geometri fisik jalan
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <span class="badge badge-cyan font-mono" id="hud-waypoint-count" style="font-size: 0.68rem;">
+                  2 Titik
+                </span>
+                <div style="font-size: 0.65rem; color: #38bdf8; margin-top: 3px;" id="hud-geofence-status">
+                  Geofence Siap
+                </div>
+              </div>
+            </div>
+
+            <!-- Compact Road-Following Mini Map -->
+            <div class="mini-map-picker-container" id="modal-map-wrap">
+              <div id="modal-worklog-map"></div>
+              <div class="mini-map-floating-bar">
+                <span class="mini-map-pill">
+                  <span>🗺️</span> Peta Jalur Geodesik
+                </span>
+                <button type="button" class="mini-map-pill" style="cursor: pointer;" onclick="window.pengawasApp.toggleWorklogMapSize()">
+                  <span id="map-size-toggle-icon">⛶</span> <span id="map-size-toggle-label">Perbesar Peta</span>
                 </button>
               </div>
             </div>
-
-            <!-- Dynamic Waypoints Container -->
-            <div id="trajectory-waypoints-container">
-              <!-- Rendered by JS -->
-            </div>
           </div>
 
-          <!-- Real-Time Computed Distance HUD -->
-          <div class="realtime-metric-hud">
-            <div>
-              <div style="font-size: 0.64rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Realisasi
-                Panjang Pengerjaan</div>
-              <div
-                style="font-size: 1.18rem; font-weight: 800; color: #34d399; font-family: 'JetBrains Mono', monospace;"
-                id="calculated-distance-label">
-                0.00 m
-              </div>
-              <div style="font-size: 0.64rem; color: #64748b;" id="calculated-distance-sub">Mengikuti Lekukan Geometri
-                Jalan</div>
-            </div>
-            <div style="text-align: right;">
-              <span class="badge badge-cyan font-mono" id="hud-waypoint-count" style="font-size: 0.68rem;">2
-                Titik</span>
-              <div style="font-size: 0.65rem; color: #38bdf8; margin-top: 3px;" id="hud-geofence-status">Geofence Siap
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. Foto Dokumentasi Lapangan (Minimal 2 Foto, Maksimal 4 Foto via Kamera Langsung) -->
-          <div>
-            <div class="modal-section-title">
-              <span>4. Foto Dokumentasi Lapangan (Min. 2 Foto)</span>
+          <!-- KARTU 3: FOTO DOKUMENTASI LAPANGAN -->
+          <div class="worklog-card-section">
+            <div style="display: flex; align-items: center; justify-content: space-between;">
+              <span class="modal-section-title" style="margin: 0;">3. Foto Dokumentasi (Min. 2 Foto)</span>
               <span id="photo-count-badge" class="badge badge-amber font-mono"
                 style="font-size: 0.65rem; padding: 2px 7px;">0 / 4 Foto (Min 2)</span>
             </div>
+            <p style="font-size: 0.68rem; color: #94a3b8; margin: 0 0 6px 0;">
+              Ambil foto sebelum pengerjaan (Before) dan sesudah pengerjaan (After) langsung dari kamera HP.
+            </p>
 
-            <!-- Direct Native Camera Input (Capture Single or Multiple) -->
+            <!-- Direct Native Camera Input -->
             <input type="file" id="camera-capture-input" accept="image/*" capture="environment" multiple
               style="display: none;" onchange="window.pengawasApp.handleCameraPhotoCaptured(event)">
 
@@ -2670,26 +2728,25 @@
             </div>
           </div>
 
-          <!-- 5. Catatan Lapangan -->
-          <div>
-            <div class="modal-section-title">
-              <span>5. Catatan (Opsional)</span>
-            </div>
+          <!-- KARTU 4: CATATAN LAPANGAN -->
+          <div class="worklog-card-section">
+            <span class="modal-section-title" style="margin-bottom: 6px;">4. Catatan Lapangan (Opsional)</span>
             <textarea id="log-remarks" rows="2" class="pengawas-search-input"
-              style="padding: 8px 10px; font-size: 0.75rem; resize: none;"
-              placeholder="Catatan kondisi lapangan atau kendala fisik..."></textarea>
+              style="padding: 8px 10px; font-size: 0.75rem; resize: none; width: 100%; box-sizing: border-box;"
+              placeholder="Kondisi rumput, kendala fisik, patokan lokasi (opsional)..."></textarea>
           </div>
+
         </div>
 
         <!-- Fixed Bottom Footer Action Bar -->
         <div class="modal-advance-footer">
           <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
-            style="flex: none; width: 85px; padding: 8px 12px; font-size: 0.76rem;"
+            style="flex: none; width: 90px; padding: 9px 12px; font-size: 0.78rem;"
             onclick="window.pengawasApp.closeWorkLogModal()">
             Batal
           </button>
           <button type="submit" id="btn-submit-log" class="btn-pengawas-action btn-pengawas-primary"
-            style="padding: 8px 20px; font-size: 0.80rem;">
+            style="padding: 9px 22px; font-size: 0.82rem; font-weight: 800;">
             <span>🚀</span> Kirim Laporan ke QA/QC
           </button>
         </div>
@@ -4901,6 +4958,10 @@
             this.setWorklogSourceType('routine');
           }
         }
+
+        // Sembunyikan picker drawer jika dibuka untuk tugas spesifik agar form ringkas & rapi
+        const hasSpecificTarget = Boolean(defaultTaskId || defaultSegmentId || forcedSourceType);
+        this.toggleWorklogTaskPicker(!hasSpecificTarget);
       }
 
       closeWorkLogModal() {
@@ -4912,6 +4973,31 @@
           modal.style.visibility = 'hidden';
           modal.style.pointerEvents = 'none';
         }
+      }
+
+      toggleWorklogTaskPicker(forceState = null) {
+        const drawer = document.getElementById('worklog-task-picker-drawer');
+        const btn = document.getElementById('btn-toggle-task-picker');
+        if (!drawer) return;
+        const willShow = forceState !== null ? forceState : (drawer.style.display === 'none');
+        drawer.style.display = willShow ? 'block' : 'none';
+        if (btn) {
+          btn.innerHTML = willShow ? '<span>▲</span> Sembunyikan' : '<span>⇄</span> Ganti Tugas / Ruas';
+        }
+      }
+
+      toggleWorklogMapSize() {
+        const wrap = document.getElementById('modal-map-wrap');
+        const icon = document.getElementById('map-size-toggle-icon');
+        const label = document.getElementById('map-size-toggle-label');
+        if (!wrap) return;
+        const isEnlarged = wrap.style.height === '360px';
+        wrap.style.height = isEnlarged ? '200px' : '360px';
+        if (icon) icon.textContent = isEnlarged ? '⛶' : '🗗';
+        if (label) label.textContent = isEnlarged ? 'Perbesar Peta' : 'Perkecil Peta';
+        setTimeout(() => {
+          if (this.modalMap) this.modalMap.invalidateSize();
+        }, 150);
       }
 
       setWorklogSourceType(sourceType, targetId = null) {
@@ -5115,6 +5201,24 @@
 
         this.activeSelectedTarget = { seg, task, teamName, category, targetLength, segName };
 
+        // Update Target Summary Card di UI Form
+        const roadNameEl = document.getElementById('worklog-selected-road-name');
+        const taskMetaEl = document.getElementById('worklog-selected-task-meta');
+        const sourceBadgeEl = document.getElementById('worklog-source-badge');
+
+        if (roadNameEl) roadNameEl.textContent = segName;
+        if (taskMetaEl) {
+          if (this.worklogSourceType === 'spk' && task) {
+            taskMetaEl.innerHTML = `<strong>${task.id}</strong> • Target: <span class="text-cyan font-mono">${(targetLength || 0).toLocaleString('id-ID')} m</span> • ${category} • 👥 ${teamName}`;
+          } else {
+            taskMetaEl.innerHTML = `Ruas Rutin • Panjang: <span class="text-cyan font-mono">${(targetLength || 0).toLocaleString('id-ID')} m</span> • 👥 ${teamName}`;
+          }
+        }
+        if (sourceBadgeEl) {
+          sourceBadgeEl.className = this.worklogSourceType === 'spk' ? 'badge badge-cyan font-mono' : 'badge badge-amber font-mono';
+          sourceBadgeEl.textContent = this.worklogSourceType === 'spk' ? '📋 SPK KHUSUS' : '🔄 RUAS RUTIN';
+        }
+
         // Update Cumulative Progress HUD
         this.updateWorklogProgressHUD();
 
@@ -5212,27 +5316,30 @@
           const isStart = idx === 0;
           const isFinish = idx === total - 1;
           const isInterim = !isStart && !isFinish;
+          const hasCoords = wp.lat !== null && wp.lng !== null && !isNaN(wp.lat) && !isNaN(wp.lng) && !(wp.lat === 0 && wp.lng === 0);
 
           let badgeClass = 'point-interim';
-          let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🔵 Titik #${idx + 1}</span>`;
+          let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.68rem; padding: 2px 7px;">🔵 Titik Belokan #${idx}</span>`;
           let resumeBtnHtml = '';
+
           if (isStart) {
             badgeClass = 'point-start';
-            badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🟢 Titik Awal (#1)</span>`;
+            badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.68rem; padding: 2px 7px;">🟢 Titik Awal (Start)</span>`;
             if (this.activeSelectedTarget?.task?.lastFinishedPoint) {
+              const lastPt = this.activeSelectedTarget.task.lastFinishedPoint;
               resumeBtnHtml = `
-                <button type="button" class="btn-pengawas-action btn-pengawas-secondary" style="padding: 2px 8px; font-size: 0.62rem; background: rgba(56, 189, 248, 0.16); border: 1px solid rgba(56, 189, 248, 0.45); color: #38bdf8; border-radius: 5px; flex: none; font-weight: 700;" onclick="window.pengawasApp.resumeFromPreviousFinishPoint()" title="Sambung titik koordinat selesai kemarin">
-                  <span>📍</span> Sambung Titik Kemarin
+                <button type="button" class="btn-pengawas-action" style="padding: 3px 9px; font-size: 0.65rem; background: rgba(56, 189, 248, 0.18); border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px; font-weight: 800; display: inline-flex; align-items: center; gap: 4px;" onclick="window.pengawasApp.resumeFromPreviousFinishPoint()" title="Sambung titik selesai kemarin">
+                  <span>📍</span> Sambung Selesai Kemarin
                 </button>
               `;
             }
           } else if (isFinish) {
             badgeClass = 'point-finish';
-            badgeHtml = `<span class="badge badge-amber font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🏁 Titik Akhir (#${idx + 1})</span>`;
+            badgeHtml = `<span class="badge badge-amber font-mono" style="font-size: 0.68rem; padding: 2px 7px;">🏁 Titik Akhir (Finish)</span>`;
           }
 
           const deleteBtnHtml = isInterim ? `
-            <button type="button" onclick="window.pengawasApp.removeWaypoint(${idx})" class="btn-wp-trash" title="Hapus titik tambahan #${idx + 1}">
+            <button type="button" onclick="window.pengawasApp.removeWaypoint(${idx})" class="btn-wp-trash" title="Hapus titik belokan ini">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -5247,11 +5354,13 @@
           const accLabel = wp.accuracy ? `<span class="wp-acc-badge">±${wp.accuracy}m</span>` : '';
           const descVal = (wp.desc || '').replace(/"/g, '&quot;');
 
+          const gpsActionBtnText = isStart ? '📡 Kunci GPS Titik Awal' : (isFinish ? '📡 Kunci GPS Titik Akhir' : '📡 Kunci GPS Belokan');
+
           return `
             <div class="trajectory-waypoint-item ${badgeClass}">
-              <!-- Baris 1: Nama/Nomor Titik di kiri, Bin di kanan -->
-              <div class="wp-card-header">
-                <div class="wp-card-title-group" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <!-- Baris 1: Label Titik & Aksi Tambahan -->
+              <div class="wp-card-header" style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                   ${badgeHtml}
                   ${accLabel}
                   ${resumeBtnHtml}
@@ -5259,25 +5368,48 @@
                 ${deleteBtnHtml}
               </div>
 
-              <!-- Baris 2: Latitude, Longitude, Tombol GPS -->
-              <div class="wp-card-coords-row">
-                <div class="wp-input-field-wrap">
-                  <label class="wp-field-label">Latitude</label>
-                  <input type="number" step="0.000001" id="wp-lat-${idx}" class="pengawas-search-input font-mono wp-input-sm" placeholder="-3.xxxxxx" value="${latVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lat', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})" required>
+              <!-- Baris 2: Status Koordinat & Tombol Kunci GPS -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: rgba(0,0,0,0.3); padding: 8px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
+                <div>
+                  ${hasCoords ? `
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                      <span style="color: #34d399; font-size: 0.9rem;">✅</span>
+                      <div>
+                        <div style="color: #f1f5f9; font-size: 0.76rem; font-weight: 700; font-family: 'JetBrains Mono', monospace;">
+                          ${Number(wp.lat).toFixed(6)}, ${Number(wp.lng).toFixed(6)}
+                        </div>
+                        <div style="font-size: 0.63rem; color: #94a3b8;">
+                          Sinyal GPS Terkunci Akurat (${wp.accuracy ? `Akurasi ±${wp.accuracy}m` : 'Geodesik Valid'})
+                        </div>
+                      </div>
+                    </div>
+                  ` : `
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                      <span style="color: #f59e0b; font-size: 0.85rem;">⏳</span>
+                      <div style="font-size: 0.74rem; color: #cbd5e1; font-weight: 600;">
+                        Koordinat belum dikunci
+                      </div>
+                    </div>
+                  `}
                 </div>
-                <div class="wp-input-field-wrap">
-                  <label class="wp-field-label">Longitude</label>
-                  <input type="number" step="0.000001" id="wp-lng-${idx}" class="pengawas-search-input font-mono wp-input-sm" placeholder="128.xxxxxx" value="${lngVal}" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lng', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})" required>
-                </div>
-                <button type="button" id="btn-gps-wp-${idx}" class="btn-gps-card" onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="Ambil GPS HP di Lokasi">
-                  <span>📡</span> GPS
+                <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action btn-pengawas-primary"
+                  style="padding: 7px 12px; font-size: 0.74rem; font-weight: 700; border-radius: 7px; flex: none;"
+                  onclick="window.pengawasApp.captureGPSForWaypoint(${idx})" title="Ambil posisi GPS satelit di lokasi fisik">
+                  ${hasCoords ? '🔄 Ambil Ulang GPS' : gpsActionBtnText}
                 </button>
               </div>
 
-              <!-- Baris 3: Input Keterangan / Detail Lokasi -->
-              <div class="wp-card-desc-row">
-                <input type="text" id="wp-desc-${idx}" class="pengawas-search-input wp-desc-sm" placeholder="📍 Keterangan / detail patokan lokasi (opsional: KM 2+100 / Depan Toko)" value="${descVal}" oninput="window.pengawasApp.onWaypointDescInput(${idx}, this.value)">
+              <!-- Baris 3: Patokan / Detail Lokasi Fisik (Opsional) -->
+              <div style="display: flex; gap: 6px; align-items: center;">
+                <input type="text" id="wp-desc-${idx}" class="pengawas-search-input wp-desc-sm"
+                  style="font-size: 0.72rem; padding: 6px 10px; border-radius: 6px; width: 100%; box-sizing: border-box;"
+                  placeholder="📍 Patokan lokasi fisik (opsional: KM 2+100 / Seberang Puskesmas)..."
+                  value="${descVal}" oninput="window.pengawasApp.onWaypointDescInput(${idx}, this.value)">
               </div>
+
+              <!-- Hidden/Compatible Inputs for Validation & Coordinates Storage -->
+              <input type="number" step="0.000001" id="wp-lat-${idx}" value="${latVal}" style="display: none;" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lat', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})">
+              <input type="number" step="0.000001" id="wp-lng-${idx}" value="${lngVal}" style="display: none;" oninput="window.pengawasApp.onWaypointCoordInput(${idx}, 'lng', this.value)" onchange="window.pengawasApp.onWaypointCoordChange(${idx})">
             </div>
           `;
         }).join('');
@@ -5313,6 +5445,7 @@
             if (latInput) latInput.value = '';
             if (lngInput) lngInput.value = '';
 
+            this.renderTrajectoryWaypoints();
             this.updateModalMapTrajectory();
             this.recalculateTrajectoryDistance();
           }
@@ -5376,6 +5509,7 @@
             if (latInput) latInput.value = lat;
             if (lngInput) lngInput.value = lng;
 
+            this.renderTrajectoryWaypoints();
             this.updateModalMapTrajectory();
             this.recalculateTrajectoryDistance();
           },
