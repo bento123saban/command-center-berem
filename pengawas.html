@@ -2877,8 +2877,13 @@
         <div id="custom-alert-details-box" class="custom-alert-details-box" style="display: none;"></div>
       </div>
       <div class="custom-alert-footer">
+        <button type="button" id="btn-custom-alert-cancel" class="btn-pengawas-action btn-pengawas-secondary"
+          style="display: none; flex: 1; padding: 9px 14px; font-size: 0.82rem;"
+          onclick="window.pengawasApp.closeCustomAlert()">
+          Batal
+        </button>
         <button type="button" id="btn-custom-alert-confirm" class="btn-pengawas-action btn-pengawas-primary"
-          style="width: 100%; padding: 9px 16px; font-size: 0.82rem;" onclick="window.pengawasApp.closeCustomAlert()">
+          style="flex: 1; width: 100%; padding: 9px 16px; font-size: 0.82rem;" onclick="window.pengawasApp.closeCustomAlert()">
           Mengerti
         </button>
       </div>
@@ -3797,11 +3802,24 @@
 
       // ─── TAB SWITCHING ───
       switchTab(tabId) {
+        // Normalisasi alias nama tab
+        if (tabId === 'tasks') tabId = 'tugas';
+        if (tabId === 'home') tabId = 'kinerja';
+        if (tabId === 'reports') tabId = 'laporan';
+        if (tabId === 'map') tabId = 'peta';
+        if (tabId === 'corridor' || tabId === 'roads') tabId = 'jalur';
+
+        let targetPane = document.getElementById(`pane-${tabId}`);
+        if (!targetPane) {
+          console.warn(`[PengawasApp] Pane untuk tab "${tabId}" tidak ditemukan. Mengalihkan ke tab "tugas".`);
+          tabId = 'tugas';
+          targetPane = document.getElementById('pane-tugas');
+        }
+
         this.currentTab = tabId;
         document.querySelectorAll('.pengawas-tab-pane').forEach(p => p.classList.remove('active'));
         document.querySelectorAll('.dock-tab-btn').forEach(b => b.classList.remove('active'));
 
-        const targetPane = document.getElementById(`pane-${tabId}`);
         if (targetPane) targetPane.classList.add('active');
 
         const activeDockBtn = document.querySelector(`.dock-tab-btn[data-tab="${tabId}"]`);
@@ -3819,11 +3837,16 @@
             }
           }, 120);
         } else if (tabId === 'kinerja') {
+          this.renderKinerja();
           setTimeout(() => {
             if (this.charts) {
               Object.values(this.charts).forEach(c => { if (c) c.resize(); });
             }
           }, 100);
+        } else if (tabId === 'tugas') {
+          this.renderTasks();
+        } else if (tabId === 'jalur') {
+          this.renderSegments();
         } else if (tabId === 'laporan') {
           this.renderLaporan();
         }
@@ -7032,8 +7055,37 @@
           remarks: remarks || `Pengerjaan fisik sepanjang ${distanceMeters} meter berhasil dilaporkan oleh pengawas lapangan (${photoList.length} foto kamera terlampir).`
         };
 
+        const segName = target?.segName || seg?.name || 'Ruas Jalan Kota';
+        const teamName = activeTeam?.name || '-';
+        const isDaily = submissionType === 'daily_progress';
+        const subLabel = isDaily ? 'Progres Harian' : 'Penyelesaian Tuntas 100%';
+
+        // Custom Confirmation Alert sebelum mengirim laporan ke Pusat
+        this.showCustomAlert({
+          title: 'Konfirmasi Kirim Laporan',
+          message: `Apakah Anda yakin ingin mengirim laporan ${subLabel.toLowerCase()} ini ke Command Center?\n\nPastikan data pengerjaan fisik di bawah ini sudah diverifikasi dengan benar:`,
+          type: 'info',
+          badge: isDaily ? 'PROGRES HARIAN' : 'PENYELESAIAN TUNTAS',
+          confirmText: '🚀 Ya, Kirim Laporan',
+          cancelText: 'Periksa Kembali',
+          details: [
+            { label: 'Ruas Jalan', value: segName },
+            { label: 'Regu Lapangan', value: teamName },
+            { label: 'Tipe Laporan', value: subLabel },
+            { label: 'Panjang Fisik', value: `${distanceMeters} m (${(distanceMeters / 1000).toFixed(3)} km)` },
+            { label: 'Titik Waypoint', value: `${validPoints.length} Titik Koordinat` },
+            { label: 'Foto Kamera', value: `${photoList.length} Foto Dokumentasi` },
+            { label: 'Deviasi Trase', value: isGeofenceValid ? '✓ Sesuai Trase Jalan' : '⚠️ Di Luar Batas Trase' }
+          ],
+          onConfirm: async () => {
+            await this.executeSubmitWorkLog(newLog, submissionType, distanceMeters);
+          }
+        });
+      }
+
+      async executeSubmitWorkLog(newLog, submissionType, distanceMeters) {
+        const btn = document.getElementById('btn-submit-log');
         try {
-          const btn = document.getElementById('btn-submit-log');
           if (btn) {
             btn.disabled = true;
             btn.innerHTML = '<span>⏳</span> Menyimpan Laporan...';
@@ -7047,11 +7099,7 @@
           }
           this.closeWorkLogModal();
           await this.refreshData();
-          if (submissionType === 'daily_progress') {
-            this.switchTab('tasks');
-          } else {
-            this.switchTab('kinerja');
-          }
+          this.switchTab('tugas');
         } catch (err) {
           console.error('Gagal kirim log:', err);
           this.showToast('Gagal mengirim laporan: ' + err.message, 'error');
@@ -7071,7 +7119,7 @@
         setTimeout(() => toast.remove(), 3500);
       }
 
-      showCustomAlert({ title = 'Pemberitahuan Sistem', message = '', type = 'error', badge = null, details = null, confirmText = 'Mengerti', onConfirm = null } = {}) {
+      showCustomAlert({ title = 'Pemberitahuan Sistem', message = '', type = 'error', badge = null, details = null, confirmText = 'Mengerti', cancelText = null, onConfirm = null, onCancel = null } = {}) {
         const modal = document.getElementById('pengawas-custom-alert-modal');
         const box = document.getElementById('custom-alert-box');
         const iconEl = document.getElementById('custom-alert-icon');
@@ -7080,9 +7128,19 @@
         const msgEl = document.getElementById('custom-alert-message');
         const detailsEl = document.getElementById('custom-alert-details-box');
         const confirmBtn = document.getElementById('btn-custom-alert-confirm');
+        const cancelBtn = document.getElementById('btn-custom-alert-cancel');
 
         if (!modal) {
-          alert(message);
+          if (cancelText) {
+            if (confirm(`${title}\n\n${message}`)) {
+              if (typeof onConfirm === 'function') onConfirm();
+            } else {
+              if (typeof onCancel === 'function') onCancel();
+            }
+          } else {
+            alert(`${title}\n\n${message}`);
+            if (typeof onConfirm === 'function') onConfirm();
+          }
           return;
         }
 
@@ -7097,8 +7155,8 @@
           defaultBadge = 'PERINGATAN';
           badgeClass = 'badge badge-amber font-mono';
         } else if (type === 'info') {
-          defaultIcon = 'ℹ️';
-          defaultBadge = 'INFORMASI';
+          defaultIcon = '📋';
+          defaultBadge = 'KONFIRMASI';
           badgeClass = 'badge badge-cyan font-mono';
         } else if (type === 'success') {
           defaultIcon = '✅';
@@ -7116,10 +7174,25 @@
 
         if (confirmBtn) {
           confirmBtn.textContent = confirmText || 'Mengerti';
+          confirmBtn.style.flex = cancelText ? '1' : 'none';
+          confirmBtn.style.width = cancelText ? 'auto' : '100%';
           confirmBtn.onclick = () => {
             this.closeCustomAlert();
             if (typeof onConfirm === 'function') onConfirm();
           };
+        }
+
+        if (cancelBtn) {
+          if (cancelText) {
+            cancelBtn.style.display = 'inline-flex';
+            cancelBtn.textContent = cancelText;
+            cancelBtn.onclick = () => {
+              this.closeCustomAlert();
+              if (typeof onCancel === 'function') onCancel();
+            };
+          } else {
+            cancelBtn.style.display = 'none';
+          }
         }
 
         if (detailsEl) {
