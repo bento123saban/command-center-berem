@@ -5,6 +5,8 @@
  * 100% Connected to Real-Time Telemetry & Operations Database.
  */
 
+import { analyticsEngine } from './analytics-engine.js';
+
 export class BeremCharts {
   constructor() {
     // Sidebar mini charts

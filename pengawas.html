@@ -2672,6 +2672,7 @@
   <!-- ES6 APP LOGIC MODULE -->
   <script type="module">
     import { api } from './js/api.js';
+    import { analyticsEngine } from './js/analytics-engine.js';
 
     class BeremPengawasApp {
       constructor() {
@@ -4424,54 +4425,7 @@
       }
 
       getRoadFollowingTrajectory(waypoints, seg) {
-        const validPoints = (waypoints || []).filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
-        if (validPoints.length < 2) return validPoints.map(p => [p.lat, p.lng]);
-
-        let roadCoords = seg?.coordinates;
-        if (!roadCoords || roadCoords.length < 2) {
-          return validPoints.map(p => [p.lat, p.lng]);
-        }
-
-        roadCoords = roadCoords.map(pt => {
-          if (Array.isArray(pt)) return [Number(pt[0]), Number(pt[1])];
-          if (pt && typeof pt === 'object' && 'lat' in pt && 'lng' in pt) return [Number(pt.lat), Number(pt.lng)];
-          return null;
-        }).filter(pt => pt && !isNaN(pt[0]) && !isNaN(pt[1]));
-
-        if (roadCoords.length < 2) {
-          return validPoints.map(p => [p.lat, p.lng]);
-        }
-
-        const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
-        const fullTrajectory = [];
-
-        for (let i = 0; i < validPoints.length - 1; i++) {
-          const ptA = validPoints[i];
-          const ptB = validPoints[i + 1];
-
-          const meterA = this.getMeterPositionOnRoad([ptA.lat, ptA.lng], roadCoords, totalLen);
-          const meterB = this.getMeterPositionOnRoad([ptB.lat, ptB.lng], roadCoords, totalLen);
-
-          const minM = Math.min(meterA, meterB);
-          const maxM = Math.max(meterA, meterB);
-
-          let subCoords = this.sliceCoordinatesByMeters(roadCoords, minM, maxM, totalLen);
-          if (!subCoords || subCoords.length < 2) {
-            subCoords = [[ptA.lat, ptA.lng], [ptB.lat, ptB.lng]];
-          }
-
-          if (meterA > meterB) {
-            subCoords = [...subCoords].reverse();
-          }
-
-          if (fullTrajectory.length === 0) {
-            fullTrajectory.push(...subCoords);
-          } else {
-            fullTrajectory.push(...subCoords.slice(1));
-          }
-        }
-
-        return fullTrajectory.length >= 2 ? fullTrajectory : validPoints.map(p => [p.lat, p.lng]);
+        return analyticsEngine.getRoadFollowingTrajectory(waypoints, seg);
       }
 
       renderTrajectoryWaypoints() {
@@ -4707,37 +4661,8 @@
        * @returns {{ valid: boolean, distance: number, tolerance: number, closestPoint: Array|null, noRoadCoords?: boolean }}
        */
       validateCoordinateOnSegment(lat, lng, seg = null, toleranceMeters = 10) {
-        if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) {
-          return { valid: false, distance: Infinity, tolerance: toleranceMeters, reason: 'invalid_coords' };
-        }
-
         const targetSeg = seg || this.activeSelectedTarget?.seg;
-        let roadCoords = targetSeg?.coordinates;
-
-        if (!roadCoords || roadCoords.length < 2) {
-          return { valid: true, distance: 0, tolerance: toleranceMeters, noRoadCoords: true };
-        }
-
-        roadCoords = roadCoords.map(pt => {
-          if (Array.isArray(pt)) return [Number(pt[0]), Number(pt[1])];
-          if (pt && typeof pt === 'object' && 'lat' in pt && 'lng' in pt) return [Number(pt.lat), Number(pt.lng)];
-          return null;
-        }).filter(pt => pt && !isNaN(pt[0]) && !isNaN(pt[1]));
-
-        if (roadCoords.length < 2) {
-          return { valid: true, distance: 0, tolerance: toleranceMeters, noRoadCoords: true };
-        }
-
-        const { distance, closestPoint } = this.getDistanceToPolylineMeters(Number(lat), Number(lng), roadCoords);
-        const isValid = distance <= toleranceMeters;
-
-        return {
-          valid: isValid,
-          distance: distance,
-          tolerance: toleranceMeters,
-          closestPoint: closestPoint,
-          seg: targetSeg
-        };
+        return analyticsEngine.validateCoordinateOnSegment(lat, lng, targetSeg, toleranceMeters);
       }
 
       /**
@@ -4834,15 +4759,7 @@
       }
 
       calculateDistanceMeters(lat1, lon1, lat2, lon2) {
-        if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
-        const R = 6371000;
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-          Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
+        return analyticsEngine.calculateDistanceMeters(lat1, lon1, lat2, lon2);
       }
 
       initModalMiniMap() {

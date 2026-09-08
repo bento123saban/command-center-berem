@@ -9,9 +9,11 @@ import { BeremCharts } from './charts.js';
 import { FilterEngine } from './filter-engine.js';
 import { BeremUI } from './ui.js';
 import { CommandPalette } from './command-palette.js';
+import { analyticsEngine } from './analytics-engine.js';
 
 class BeremEnterpriseApp {
   constructor() {
+    this.analyticsEngine = analyticsEngine;
     this.map = null;
     this.charts = new BeremCharts();
     this.ui = new BeremUI();
@@ -200,6 +202,7 @@ class BeremEnterpriseApp {
       this.activeTasks = await api.getTasks();
       this.auditLogs = await api.getAuditLogs();
       this.activeUsers = await api.getUsers();
+      this.analyticsEngine.clearCache();
 
       // Resolve active authenticated user session
       let curr = api.getCurrentUser();
