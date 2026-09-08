@@ -272,7 +272,7 @@
       position: sticky;
       bottom: 0;
       left: 0;
-      width: 100vw;
+      width: 100%;
       height: var(--app-dock-h);
       z-index: 1000;
       background: rgba(11, 17, 33, 0.94);
@@ -340,20 +340,31 @@
 
     /* ── Tab Views Container (Fluid Edge-to-Edge Responsive) ── */
     .pengawas-content-wrapper {
-      width: 100vw;
+      width: 100%;
+      max-width: 100%;
       box-sizing: border-box;
       margin: 0;
-      padding: clamp(14px, 3vw, 24px);
+      padding: clamp(12px, 2.5vw, 20px);
       min-height: 100vh;
     }
 
     .pengawas-tab-pane {
       display: none;
       animation: fadeIn 0.2s ease;
+      width: 100%;
+      box-sizing: border-box;
     }
 
     .pengawas-tab-pane.active {
       display: block;
+    }
+
+    #pane-kinerja {
+      max-width: 1120px;
+      margin: 0 auto;
+      width: 100%;
+      box-sizing: border-box;
+      padding-bottom: 24px;
     }
 
     @keyframes fadeIn {
@@ -373,8 +384,8 @@
       background: linear-gradient(145deg, rgba(15, 23, 42, 0.90), rgba(2, 6, 23, 0.96));
       border: 1px solid rgba(16, 185, 129, 0.22);
       border-radius: 14px;
-      padding: 12px 14px;
-      margin-bottom: 16px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -384,6 +395,8 @@
       overflow: hidden;
       box-sizing: border-box;
       width: 100%;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     .pengawas-profile-hero::before {
@@ -411,15 +424,15 @@
     }
 
     .pengawas-hero-avatar {
-      width: 44px;
-      height: 44px;
+      width: 42px;
+      height: 42px;
       border-radius: 12px;
       background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.12));
       border: 1.5px solid rgba(16, 185, 129, 0.38);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.5rem;
+      font-size: 1.4rem;
       box-shadow: 0 4px 14px rgba(16, 185, 129, 0.18);
     }
 
@@ -446,14 +459,14 @@
       align-items: center;
       gap: 5px;
       margin-bottom: 2px;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
     }
 
     .pengawas-role-pill {
-      font-size: 0.60rem;
+      font-size: 0.58rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
       padding: 1px 6px;
       border-radius: 5px;
       background: rgba(16, 185, 129, 0.16);
@@ -464,7 +477,7 @@
     }
 
     .pengawas-hero-title {
-      font-size: 1.02rem;
+      font-size: 0.98rem;
       font-weight: 800;
       color: #f8fafc;
       margin: 0;
@@ -476,7 +489,7 @@
     }
 
     .pengawas-hero-email {
-      font-size: 0.68rem;
+      font-size: 0.66rem;
       color: #94a3b8;
       white-space: nowrap;
       overflow: hidden;
@@ -486,113 +499,50 @@
       line-height: 1.2;
     }
 
-    /* ── Pengawas BI / Analytics Charts Grid ── */
-    .pengawas-charts-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 14px;
-      margin-bottom: 22px;
-      width: 100%;
-      box-sizing: border-box;
-    }
-
-    @media (max-width: 640px) {
-      .pengawas-charts-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .pengawas-chart-card {
-      background: linear-gradient(145deg, rgba(15, 23, 42, 0.8), rgba(2, 6, 23, 0.9));
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-    }
-
-    .pengawas-chart-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-    }
-
-    .pengawas-chart-title {
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: #f8fafc;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin: 0;
-    }
-
-    .pengawas-chart-badge {
-      font-size: 0.65rem;
-      font-weight: 600;
-      color: #38bdf8;
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      border-radius: 6px;
-      padding: 2px 6px;
-    }
-
-    .pengawas-chart-canvas-wrap {
-      position: relative;
-      height: 180px;
-      width: 100%;
-      margin: 4px 0 10px 0;
-    }
-
-    .pengawas-chart-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-top: auto;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.05);
-      font-size: 0.70rem;
-      color: #94a3b8;
-    }
-
-    /* ── Scorecard KPI Grid (Fluid Responsive) ── */
+    /* ── Scorecard KPI Grid (Structured Responsive 350px-600px Optimized) ── */
     .pengawas-kpi-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
       width: 100%;
       box-sizing: border-box;
     }
 
-    @media (max-width: 520px) {
+    @media (max-width: 860px) {
       .pengawas-kpi-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
       }
     }
 
-    @media (max-width: 360px) {
+    @media (max-width: 370px) {
       .pengawas-kpi-grid {
         grid-template-columns: 1fr;
+        gap: 8px;
       }
     }
 
     .pengawas-kpi-card {
-      background: var(--pengawas-card-bg);
-      border: 1px solid var(--pengawas-card-border);
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(2, 6, 23, 0.94));
+      border: 1px solid var(--pengawas-card-border, rgba(255, 255, 255, 0.08));
       border-radius: 12px;
-      padding: 14px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      justify-content: space-between;
+      gap: 4px;
       position: relative;
       overflow: hidden;
+      min-height: 82px;
+      box-sizing: border-box;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .pengawas-kpi-card:hover {
+      border-color: rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
     }
 
     .pengawas-kpi-card::before {
@@ -600,37 +550,223 @@
       position: absolute;
       top: 0;
       left: 0;
-      width: 4px;
+      width: 3.5px;
       height: 100%;
       background: var(--card-accent, #38bdf8);
+      box-shadow: 0 0 8px var(--card-accent, #38bdf8);
     }
 
     .pengawas-kpi-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      color: var(--pengawas-text-muted);
-      font-size: 0.72rem;
+      color: #94a3b8;
+      font-size: 0.65rem;
       font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
+      letter-spacing: 0.3px;
+      line-height: 1.2;
+    }
+
+    .pengawas-kpi-header span:first-child {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pengawas-kpi-header span:last-child {
+      font-size: 0.80rem;
+      flex-shrink: 0;
     }
 
     .pengawas-kpi-value {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 1.35rem;
+      font-size: clamp(1.15rem, 2.5vw, 1.28rem);
       font-weight: 800;
       color: #fff;
-      line-height: 1.2;
+      line-height: 1.15;
+      margin: 2px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .pengawas-kpi-meta {
-      font-size: 0.70rem;
+      font-size: 0.64rem;
       color: #94a3b8;
       display: flex;
       align-items: center;
       gap: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.2;
     }
+
+    /* ── Section Title Bars & Group Blocks ── */
+    .pengawas-section-block {
+      margin-bottom: 16px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .pengawas-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .pengawas-section-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: -0.01em;
+    }
+
+    .pengawas-section-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ── Pengawas BI / Analytics Charts Grid ── */
+    .pengawas-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    @media (max-width: 680px) {
+      .pengawas-charts-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+    }
+
+    .pengawas-chart-card {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.85), rgba(2, 6, 23, 0.94));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 13px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+      box-sizing: border-box;
+      min-width: 0;
+      height: 100%;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .pengawas-chart-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateY(-1px);
+    }
+
+    .pengawas-chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .pengawas-chart-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pengawas-chart-badge {
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 5px;
+      padding: 1.5px 6px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .pengawas-chart-canvas-wrap {
+      position: relative;
+      height: 140px;
+      width: 100%;
+      margin: 2px 0 8px 0;
+    }
+
+    .pengawas-chart-footer {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px 8px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 0.68rem;
+      color: #94a3b8;
+      box-sizing: border-box;
+    }
+
+    .pengawas-chart-metric-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 3px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 0.66rem;
+    }
+
+    .pengawas-chart-metric-item span {
+      color: #94a3b8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pengawas-chart-metric-item strong {
+      font-family: 'JetBrains Mono', monospace;
+      flex-shrink: 0;
+    }
+
+    .status-dot-fresh { color: #10b981; }
+    .status-dot-growth { color: #eab308; }
+    .status-dot-warning { color: #f97316; }
+    .status-dot-overdue { color: #ef4444; }
+    .text-indigo { color: #818cf8; }
+    .text-orange { color: #f97316; }
+    .text-red { color: #ef4444; }
+    .text-emerald { color: #10b981; }
 
     /* ── Filter / Search Bar ── */
     .pengawas-search-bar {
@@ -713,13 +849,13 @@
     /* ── Cards List (Fluid Responsive Grid Adapting to Screen Width) ── */
     .pengawas-card-list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 10px;
       width: 100%;
       box-sizing: border-box;
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 600px) {
       .pengawas-card-list {
         grid-template-columns: 1fr;
       }
@@ -729,11 +865,11 @@
       background: var(--pengawas-card-bg);
       border: 1px solid var(--pengawas-card-border);
       border-radius: 12px;
-      padding: 16px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 12px;
+      gap: 8px;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
       position: relative;
       width: 100%;
@@ -1214,13 +1350,12 @@
       <!-- ===================================================================== -->
       <!-- ANALYTICS & VISUALIZATION DIAGRAMS (CHARTS SUITE) -->
       <!-- ===================================================================== -->
-      <div style="margin-bottom: 22px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-          <h3
-            style="font-size: 0.92rem; font-weight: 700; color: #f8fafc; margin: 0; display: flex; align-items: center; gap: 6px;">
-            📈 <span>Visualisasi Kinerja &amp; Telemetri Lapangan</span>
+      <div class="pengawas-section-block">
+        <div class="pengawas-section-header">
+          <h3 class="pengawas-section-title">
+            <span>📈</span> <span>Visualisasi Kinerja &amp; Telemetri</span>
           </h3>
-          <span class="badge badge-purple font-mono" style="font-size: 0.65rem;">Live Analytics</span>
+          <span class="badge badge-purple font-mono pengawas-section-badge">Live Analytics</span>
         </div>
 
         <div class="pengawas-charts-grid">
@@ -1228,7 +1363,7 @@
           <div class="pengawas-chart-card">
             <div class="pengawas-chart-header">
               <h4 class="pengawas-chart-title">
-                <span>🎯</span> <span>Capaian Preservasi Bahu Jalan</span>
+                <span>🎯</span> <span>Capaian Preservasi</span>
               </h4>
               <span class="pengawas-chart-badge font-mono" id="chart-progress-pct-badge">0%</span>
             </div>
@@ -1236,11 +1371,17 @@
               <canvas id="chart-pengawas-progress"></canvas>
             </div>
             <div class="pengawas-chart-footer">
-              <div><span>Selesai:</span> <strong id="chart-metric-completed" class="text-green font-mono">0.0
-                  km</strong></div>
-              <div><span>Progres:</span> <strong id="chart-metric-inprogress" class="text-cyan font-mono">0.0
-                  km</strong></div>
-              <div><span>Sisa:</span> <strong id="chart-metric-remaining" class="text-amber font-mono">0.0 km</strong>
+              <div class="pengawas-chart-metric-item">
+                <span>Selesai:</span> <strong id="chart-metric-completed" class="text-green font-mono">0.0 km</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span>Progres:</span> <strong id="chart-metric-inprogress" class="text-cyan font-mono">0.0 km</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span>Sisa:</span> <strong id="chart-metric-remaining" class="text-amber font-mono">0.0 km</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span>Target:</span> <strong id="chart-metric-target" class="text-purple font-mono">0.0 km</strong>
               </div>
             </div>
           </div>
@@ -1249,7 +1390,7 @@
           <div class="pengawas-chart-card">
             <div class="pengawas-chart-header">
               <h4 class="pengawas-chart-title">
-                <span>🛣️</span> <span>Kondisi Fisik Ruas Binaan</span>
+                <span>🛣️</span> <span>Kondisi Fisik Ruas</span>
               </h4>
               <span class="pengawas-chart-badge font-mono" id="chart-health-total-badge">0 Ruas</span>
             </div>
@@ -1257,14 +1398,18 @@
               <canvas id="chart-pengawas-health"></canvas>
             </div>
             <div class="pengawas-chart-footer">
-              <div><span style="color: #10b981;">●</span> Bersih: <strong id="chart-health-fresh"
-                  class="font-mono">0</strong></div>
-              <div><span style="color: #eab308;">●</span> Menurun: <strong id="chart-health-growth"
-                  class="font-mono">0</strong></div>
-              <div><span style="color: #f97316;">●</span> Atensi: <strong id="chart-health-warning"
-                  class="font-mono">0</strong></div>
-              <div><span style="color: #ef4444;">●</span> Kritis: <strong id="chart-health-overdue"
-                  class="font-mono">0</strong></div>
+              <div class="pengawas-chart-metric-item">
+                <span><span class="status-dot-fresh">●</span> Bersih:</span> <strong id="chart-health-fresh" class="font-mono text-green">0</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span><span class="status-dot-growth">●</span> Menurun:</span> <strong id="chart-health-growth" class="font-mono text-amber">0</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span><span class="status-dot-warning">●</span> Atensi:</span> <strong id="chart-health-warning" class="font-mono text-orange">0</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span><span class="status-dot-overdue">●</span> Kritis:</span> <strong id="chart-health-overdue" class="font-mono text-red">0</strong>
+              </div>
             </div>
           </div>
 
@@ -1272,7 +1417,7 @@
           <div class="pengawas-chart-card">
             <div class="pengawas-chart-header">
               <h4 class="pengawas-chart-title">
-                <span>📋</span> <span>Distribusi Beban Kerja SPK</span>
+                <span>📋</span> <span>Distribusi Beban SPK</span>
               </h4>
               <span class="pengawas-chart-badge font-mono" id="chart-tasks-total-badge">0 SPK</span>
             </div>
@@ -1280,11 +1425,18 @@
               <canvas id="chart-pengawas-tasks"></canvas>
             </div>
             <div class="pengawas-chart-footer">
-              <div><span>⚡ Berjalan:</span> <strong id="chart-task-inprogress" class="text-cyan font-mono">0</strong>
+              <div class="pengawas-chart-metric-item">
+                <span>⚡ Berjalan:</span> <strong id="chart-task-inprogress" class="text-cyan font-mono">0</strong>
               </div>
-              <div><span>⏳ Menunggu QA:</span> <strong id="chart-task-waiting" class="text-amber font-mono">0</strong>
+              <div class="pengawas-chart-metric-item">
+                <span>📅 Jadwal:</span> <strong id="chart-task-scheduled" class="text-indigo font-mono">0</strong>
               </div>
-              <div><span>✅ Tuntas:</span> <strong id="chart-task-done" class="text-green font-mono">0</strong></div>
+              <div class="pengawas-chart-metric-item">
+                <span>⏳ QA/Review:</span> <strong id="chart-task-waiting" class="text-amber font-mono">0</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span>✅ Tuntas:</span> <strong id="chart-task-done" class="text-green font-mono">0</strong>
+              </div>
             </div>
           </div>
 
@@ -1292,7 +1444,7 @@
           <div class="pengawas-chart-card">
             <div class="pengawas-chart-header">
               <h4 class="pengawas-chart-title">
-                <span>👥</span> <span>Produktivitas Regu Lapangan</span>
+                <span>👥</span> <span>Produktivitas Regu</span>
               </h4>
               <span class="pengawas-chart-badge font-mono">Akumulasi Km</span>
             </div>
@@ -1300,8 +1452,14 @@
               <canvas id="chart-pengawas-crew"></canvas>
             </div>
             <div class="pengawas-chart-footer">
-              <div><span>Regu Teratas:</span> <strong id="chart-top-crew" class="text-green font-mono">-</strong></div>
-              <div><span>Total Regu:</span> <strong id="chart-total-crew-count" class="text-cyan font-mono">0</strong>
+              <div class="pengawas-chart-metric-item" style="grid-column: span 2;">
+                <span>Regu Teratas:</span> <strong id="chart-top-crew" class="text-green font-mono">-</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span>Total Regu:</span> <strong id="chart-total-crew-count" class="text-cyan font-mono">0</strong>
+              </div>
+              <div class="pengawas-chart-metric-item">
+                <span>Status Tim:</span> <strong class="text-emerald font-mono">Siap Operasi</strong>
               </div>
             </div>
           </div>
@@ -1309,13 +1467,12 @@
       </div>
 
       <!-- Regu Binaan Pengawas Section -->
-      <div style="margin-bottom: 20px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;">
-          <h3
-            style="font-size: 0.92rem; font-weight: 700; color: #f8fafc; margin: 0; display: flex; align-items: center; gap: 6px;">
-            👥 <span>Regu Lapangan Binaan Pengawas</span>
+      <div class="pengawas-section-block">
+        <div class="pengawas-section-header">
+          <h3 class="pengawas-section-title">
+            <span>👥</span> <span>Regu Lapangan Binaan Pengawas</span>
           </h3>
-          <span class="badge badge-cyan font-mono" id="badge-teams-count">0 Regu</span>
+          <span class="badge badge-cyan font-mono pengawas-section-badge" id="badge-teams-count">0 Regu</span>
         </div>
         <div class="pengawas-card-list" id="pengawas-teams-container">
           <!-- Populated by JS -->
@@ -1925,6 +2082,8 @@
         if (mInProg) mInProg.textContent = `${inProgressKm} km`;
         const mRem = document.getElementById('chart-metric-remaining');
         if (mRem) mRem.textContent = `${remainingKm} km`;
+        const mTar = document.getElementById('chart-metric-target');
+        if (mTar) mTar.textContent = `${parseFloat(totalKm.toFixed(2))} km`;
 
         const ctxProg = document.getElementById('chart-pengawas-progress');
         if (ctxProg) {
@@ -2027,6 +2186,8 @@
         if (elTWait) elTWait.textContent = tWait;
         const elTDone = document.getElementById('chart-task-done');
         if (elTDone) elTDone.textContent = tDone;
+        const elTSched = document.getElementById('chart-task-scheduled');
+        if (elTSched) elTSched.textContent = tSched;
 
         const ctxTasks = document.getElementById('chart-pengawas-tasks');
         if (ctxTasks) {
