@@ -1921,12 +1921,14 @@ class BeremEnterpriseAPI {
         sessionStorage.removeItem('berem_gis_user');
         localStorage.removeItem('berem_gis_user');
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: null }));
-        if (reason && !window.location.pathname.endsWith('index.html')) {
-          const reasonParam = encodeURIComponent(reason);
-          window.location.href = `index.html?reason=${reasonParam}`;
-        }
+        const reasonParam = reason ? `?reason=${encodeURIComponent(reason)}` : '';
+        window.location.href = `./index.html${reasonParam}`;
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+      if (typeof window !== 'undefined') {
+        window.location.href = './index.html';
+      }
+    }
   }
 
 }

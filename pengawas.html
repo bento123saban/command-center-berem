@@ -2544,7 +2544,14 @@
           document.getElementById('btn-pengawas-logout-confirm').addEventListener('click', () => {
             const btn = document.getElementById('btn-pengawas-logout-confirm');
             if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Keluar...'; }
+            try {
+              sessionStorage.removeItem('berem_gis_user');
+              localStorage.removeItem('berem_gis_user');
+            } catch (_) {}
             api.logout('Anda telah berhasil keluar dari Portal Pengawas.');
+            setTimeout(() => {
+              window.location.href = './index.html?reason=' + encodeURIComponent('Anda telah berhasil keluar dari Portal Pengawas.');
+            }, 250);
           });
         }
 

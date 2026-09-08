@@ -889,7 +889,7 @@
         </div>
         <!-- Logout Button — Selalu Terlihat -->
         <button type="button"
-          onclick="window.beremApp.showLogoutConfirm()"
+          onclick="window.triggerGlobalLogout()"
           title="Keluar dari sistem"
           style="
             display: flex; align-items: center; gap: 8px;
@@ -973,7 +973,7 @@
                   <button type="button" class="btn-dropdown-action" id="btn-dropdown-manage-users" onclick="window.beremApp.switchView('users'); window.beremApp.toggleUserDropdown(false);">
                     <span>👤</span> Kelola Akun & Hak Akses
                   </button>
-                  <button type="button" class="btn-dropdown-action text-red" onclick="window.beremApp.showLogoutConfirm()">
+                  <button type="button" class="btn-dropdown-action text-red" onclick="window.triggerGlobalLogout()">
                     <span>🚪</span> Keluar Sistem (Logout)
                   </button>
                 </div>
@@ -5775,6 +5775,94 @@
       </form>
     </div>
   </div>
+
+  <!-- =========================================================================
+       MODAL KONFIRMASI LOGOUT ADMIN & SUPER ADMIN
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-logout-confirm" style="z-index: 9999999; display: none; opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0.2s ease; background: rgba(2, 6, 23, 0.88); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); position: fixed; inset: 0; align-items: center; justify-content: center; padding: 20px;">
+    <div class="modal-content-card" style="max-width: 420px; width: 100%; border: 1.5px solid rgba(239, 68, 68, 0.45); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.95), 0 0 30px rgba(239, 68, 68, 0.2); border-radius: 16px; overflow: hidden; background: linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 1));">
+      <div class="modal-header" style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(15, 23, 42, 0.98)); border-bottom: 1px solid rgba(239, 68, 68, 0.3); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="font-size: 1.4rem;">🚪</span>
+          <div>
+            <div style="font-weight: 700; font-size: 1rem; color: #f8fafc;">Konfirmasi Keluar Sesi</div>
+            <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">Pastikan semua pekerjaan telah tersimpan</div>
+          </div>
+        </div>
+        <button type="button" onclick="window.triggerCloseLogoutModal()" style="background: none; border: none; color: #94a3b8; font-size: 1.2rem; cursor: pointer; padding: 4px;" title="Tutup">✕</button>
+      </div>
+      <div style="padding: 20px;">
+        <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 2rem; line-height: 1;">👤</span>
+          <div>
+            <div id="logout-modal-name" style="font-weight: 700; font-size: 0.9rem; color: #f8fafc;">Administrator</div>
+            <div id="logout-modal-role" style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">Super Admin</div>
+          </div>
+        </div>
+        <p style="font-size: 0.82rem; color: #cbd5e1; margin: 0 0 18px; line-height: 1.6;">
+          Anda akan <strong style="color: #f87171;">keluar</strong> dari sistem. Sesi aktif akan dihapus dan Anda perlu login kembali untuk mengakses data operasional.
+        </p>
+        <div style="display: flex; gap: 10px; justify-content: flex-end;">
+          <button type="button" onclick="window.triggerCloseLogoutModal()" style="padding: 9px 20px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.06); color: #94a3b8; font-size: 0.82rem; font-weight: 600; cursor: pointer; transition: all .2s;">
+            Batal
+          </button>
+          <button type="button" id="btn-logout-confirm" onclick="window.triggerExecuteLogout()" style="padding: 9px 22px; border-radius: 8px; border: none; background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all .2s;">
+            <span>🚪</span> Ya, Keluar Sekarang
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.triggerGlobalLogout = function() {
+      if (window.beremApp && typeof window.beremApp.showLogoutConfirm === 'function') {
+        window.beremApp.showLogoutConfirm();
+        return;
+      }
+      const m = document.getElementById('modal-logout-confirm');
+      if (m) {
+        // Ambil info nama jika ada di sessionStorage
+        try {
+          const u = JSON.parse(sessionStorage.getItem('berem_gis_user') || '{}');
+          if (u.name || u.email) document.getElementById('logout-modal-name').textContent = u.name || u.email;
+          if (u.role) document.getElementById('logout-modal-role').textContent = u.role.toUpperCase();
+        } catch (_) {}
+        m.classList.add('active');
+        m.style.display = 'flex';
+        m.style.opacity = '1';
+        m.style.visibility = 'visible';
+        return;
+      }
+      if (confirm('Apakah Anda yakin ingin keluar dari sistem?')) {
+        window.triggerExecuteLogout();
+      }
+    };
+
+    window.triggerCloseLogoutModal = function() {
+      if (window.beremApp && typeof window.beremApp.closeLogoutConfirm === 'function') {
+        window.beremApp.closeLogoutConfirm();
+        return;
+      }
+      const m = document.getElementById('modal-logout-confirm');
+      if (m) {
+        m.classList.remove('active');
+        m.style.display = 'none';
+        m.style.opacity = '0';
+        m.style.visibility = 'hidden';
+      }
+    };
+
+    window.triggerExecuteLogout = function() {
+      const btn = document.getElementById('btn-logout-confirm');
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Mengalihkan...'; }
+      try {
+        sessionStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_user');
+      } catch (_) {}
+      window.location.href = './index.html?reason=' + encodeURIComponent('Anda telah berhasil keluar dari sistem.');
+    };
+  </script>
 </body>
 
 </html>
