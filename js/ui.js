@@ -799,15 +799,16 @@ export class BeremUI {
       const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 15;
       const cycleLimit = isCustomCycle ? segment.cycleConfig.cycleDays : globalCycleDays;
       
+      const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
       let statusBadge = '';
       if (worstStatus === 'overdue') {
-        statusBadge = `<span class="badge badge-red font-bold blink">🔴 KRITIS (Hari ke-${oldestDays})</span>`;
+        statusBadge = `<span class="badge font-bold blink" style="background: ${colors.overdue}22; color: ${colors.overdue}; border: 1px solid ${colors.overdue}66;">🔴 KRITIS (Hari ke-${oldestDays})</span>`;
       } else if (worstStatus === 'warning') {
-        statusBadge = `<span class="badge badge-amber font-bold">🟠 ATENSI (Hari ke-${oldestDays})</span>`;
-      } else if (worstStatus === 'growing') {
-        statusBadge = `<span class="badge badge-yellow font-bold">🟡 MENURUN (Hari ke-${oldestDays})</span>`;
+        statusBadge = `<span class="badge font-bold" style="background: ${colors.warning}22; color: ${colors.warning}; border: 1px solid ${colors.warning}66;">🟠 ATENSI (Hari ke-${oldestDays})</span>`;
+      } else if (worstStatus === 'growing' || worstStatus === 'growth') {
+        statusBadge = `<span class="badge font-bold" style="background: ${colors.growth}22; color: ${colors.growth}; border: 1px solid ${colors.growth}66;">🟡 MENURUN (Hari ke-${oldestDays})</span>`;
       } else {
-        statusBadge = `<span class="badge badge-green font-bold">🟢 BERSIH (Hari ke-${oldestDays})</span>`;
+        statusBadge = `<span class="badge font-bold" style="background: ${colors.fresh}22; color: ${colors.fresh}; border: 1px solid ${colors.fresh}66;">🟢 BERSIH (Hari ke-${oldestDays})</span>`;
       }
 
       const cycleBadge = isCustomCycle
@@ -1561,38 +1562,53 @@ export class BeremUI {
     });
 
     if (breakdown) {
+      const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
       const chips = [];
       if (stats.fresh > 0) {
         const pct = Math.round((stats.fresh / totalLen) * 100);
-        chips.push(`<span class="badge badge-emerald" style="font-size:0.65rem; padding: 2px 6px;">🟢 Bersih: ${Math.round(stats.fresh)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.fresh}22; color: ${colors.fresh}; border: 1px solid ${colors.fresh}66;">🟢 Bersih: ${Math.round(stats.fresh)}m (${pct}%)</span>`);
       }
       if (stats.growing > 0) {
         const pct = Math.round((stats.growing / totalLen) * 100);
-        chips.push(`<span class="badge badge-amber" style="font-size:0.65rem; padding: 2px 6px;">🟡 Menurun: ${Math.round(stats.growing)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.growth}22; color: ${colors.growth}; border: 1px solid ${colors.growth}66;">🟡 Menurun: ${Math.round(stats.growing)}m (${pct}%)</span>`);
       }
       if (stats.warning > 0) {
         const pct = Math.round((stats.warning / totalLen) * 100);
-        chips.push(`<span class="badge badge-orange" style="font-size:0.65rem; padding: 2px 6px; background: rgba(249,115,22,0.15); border-color: rgba(249,115,22,0.4); color: #fb923c;">🟠 Atensi: ${Math.round(stats.warning)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.warning}22; color: ${colors.warning}; border: 1px solid ${colors.warning}66;">🟠 Atensi: ${Math.round(stats.warning)}m (${pct}%)</span>`);
       }
       if (stats.overdue > 0) {
         const pct = Math.round((stats.overdue / totalLen) * 100);
-        chips.push(`<span class="badge badge-red" style="font-size:0.65rem; padding: 2px 6px;">🔴 Kritis: ${Math.round(stats.overdue)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.overdue}22; color: ${colors.overdue}; border: 1px solid ${colors.overdue}66;">🔴 Kritis: ${Math.round(stats.overdue)}m (${pct}%)</span>`);
       }
       breakdown.innerHTML = chips.join('');
     }
 
     if (statusBadge) {
-      if (oldestDays >= 15) {
-        statusBadge.className = 'badge badge-red font-mono';
+      const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
+      const dc = this.systemSettings?.degradationCycles || { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 };
+      if (oldestDays >= dc.cycleDays) {
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.overdue}22`;
+        statusBadge.style.color = colors.overdue;
+        statusBadge.style.border = `1px solid ${colors.overdue}66`;
         statusBadge.textContent = `🔴 Kritis (${oldestDays}h)`;
-      } else if (oldestDays >= 10) {
-        statusBadge.className = 'badge badge-amber font-mono';
+      } else if (oldestDays > dc.growthDays) {
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.warning}22`;
+        statusBadge.style.color = colors.warning;
+        statusBadge.style.border = `1px solid ${colors.warning}66`;
         statusBadge.textContent = `🟠 Atensi (${oldestDays}h)`;
-      } else if (oldestDays >= 6) {
-        statusBadge.className = 'badge badge-amber font-mono';
+      } else if (oldestDays > dc.freshDays) {
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.growth}22`;
+        statusBadge.style.color = colors.growth;
+        statusBadge.style.border = `1px solid ${colors.growth}66`;
         statusBadge.textContent = `🟡 Menurun (${oldestDays}h)`;
       } else {
-        statusBadge.className = 'badge badge-green font-mono';
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.fresh}22`;
+        statusBadge.style.color = colors.fresh;
+        statusBadge.style.border = `1px solid ${colors.fresh}66`;
         statusBadge.textContent = `🟢 Bersih (${oldestDays}h)`;
       }
     }
@@ -3887,38 +3903,53 @@ export class BeremUI {
     });
 
     if (breakdown) {
+      const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
       const chips = [];
       if (stats.fresh > 0) {
         const pct = Math.round((stats.fresh / totalLen) * 100);
-        chips.push(`<span class="badge badge-emerald" style="font-size:0.65rem; padding: 2px 6px;">🟢 Bersih: ${Math.round(stats.fresh)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.fresh}22; color: ${colors.fresh}; border: 1px solid ${colors.fresh}66;">🟢 Bersih: ${Math.round(stats.fresh)}m (${pct}%)</span>`);
       }
       if (stats.growing > 0) {
         const pct = Math.round((stats.growing / totalLen) * 100);
-        chips.push(`<span class="badge badge-amber" style="font-size:0.65rem; padding: 2px 6px;">🟡 Menurun: ${Math.round(stats.growing)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.growth}22; color: ${colors.growth}; border: 1px solid ${colors.growth}66;">🟡 Menurun: ${Math.round(stats.growing)}m (${pct}%)</span>`);
       }
       if (stats.warning > 0) {
         const pct = Math.round((stats.warning / totalLen) * 100);
-        chips.push(`<span class="badge badge-orange" style="font-size:0.65rem; padding: 2px 6px; background: rgba(249,115,22,0.15); border-color: rgba(249,115,22,0.4); color: #fb923c;">🟠 Atensi: ${Math.round(stats.warning)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.warning}22; color: ${colors.warning}; border: 1px solid ${colors.warning}66;">🟠 Atensi: ${Math.round(stats.warning)}m (${pct}%)</span>`);
       }
       if (stats.overdue > 0) {
         const pct = Math.round((stats.overdue / totalLen) * 100);
-        chips.push(`<span class="badge badge-red" style="font-size:0.65rem; padding: 2px 6px;">🔴 Kritis: ${Math.round(stats.overdue)}m (${pct}%)</span>`);
+        chips.push(`<span class="badge" style="font-size:0.65rem; padding: 2px 6px; background: ${colors.overdue}22; color: ${colors.overdue}; border: 1px solid ${colors.overdue}66;">🔴 Kritis: ${Math.round(stats.overdue)}m (${pct}%)</span>`);
       }
       breakdown.innerHTML = chips.join('');
     }
 
     if (statusBadge) {
-      if (oldestDays >= 15) {
-        statusBadge.className = 'badge badge-red font-mono';
+      const colors = this.systemSettings?.colors || { fresh: '#10b981', growth: '#eab308', warning: '#f97316', overdue: '#ef4444' };
+      const dc = this.systemSettings?.degradationCycles || { freshDays: 5, growthDays: 9, warningDays: 14, cycleDays: 15 };
+      if (oldestDays >= dc.cycleDays) {
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.overdue}22`;
+        statusBadge.style.color = colors.overdue;
+        statusBadge.style.border = `1px solid ${colors.overdue}66`;
         statusBadge.textContent = `🔴 Kritis (${oldestDays}h)`;
-      } else if (oldestDays >= 10) {
-        statusBadge.className = 'badge badge-amber font-mono';
+      } else if (oldestDays > dc.growthDays) {
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.warning}22`;
+        statusBadge.style.color = colors.warning;
+        statusBadge.style.border = `1px solid ${colors.warning}66`;
         statusBadge.textContent = `🟠 Atensi (${oldestDays}h)`;
-      } else if (oldestDays >= 6) {
-        statusBadge.className = 'badge badge-amber font-mono';
+      } else if (oldestDays > dc.freshDays) {
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.growth}22`;
+        statusBadge.style.color = colors.growth;
+        statusBadge.style.border = `1px solid ${colors.growth}66`;
         statusBadge.textContent = `🟡 Menurun (${oldestDays}h)`;
       } else {
-        statusBadge.className = 'badge badge-green font-mono';
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = `${colors.fresh}22`;
+        statusBadge.style.color = colors.fresh;
+        statusBadge.style.border = `1px solid ${colors.fresh}66`;
         statusBadge.textContent = `🟢 Bersih (${oldestDays}h)`;
       }
     }

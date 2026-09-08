@@ -23,8 +23,7 @@ const DEFAULT_INITIAL_DATA = {
       "growth": "#eab308",
       "warning": "#f97316",
       "overdue": "#ef4444",
-      "hotspot": "#ec4899",
-      "customSpatial": "#a855f7"
+      "hotspot": "#ec4899"
     },
     "gis": {
       "lineWeight": 6,
@@ -35,10 +34,10 @@ const DEFAULT_INITIAL_DATA = {
       "defaultBasemap": "satellite"
     },
     "operational": {
-      "geofenceRadiusMeter": 200,
+      "geofenceRadiusMeter": 10,
       "dailyProductivityMeter": 100,
       "shiftHours": "08:00 - 16:00",
-      "approvalMode": "manual"
+      "approvalMode": "qa_qc"
     },
     "sync": {
       "pollingIntervalSec": 15
