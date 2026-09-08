@@ -1119,26 +1119,6 @@
       transform: scale(0.95);
     }
 
-    .map-floating-hud {
-      position: absolute;
-      bottom: 14px;
-      left: 14px;
-      right: 14px;
-      z-index: 500;
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 12px;
-      padding: 8px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      color: #94a3b8;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-    }
-
     /* ── Floating Map Top-Left FAB & Simulation Badge ── */
     .map-floating-top-left {
       position: absolute;
@@ -1169,8 +1149,17 @@
     }
 
     @keyframes pulseSim {
-      0%, 100% { transform: scale(1); box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4); }
-      50% { transform: scale(1.04); box-shadow: 0 4px 20px rgba(245, 158, 11, 0.7); }
+
+      0%,
+      100% {
+        transform: scale(1);
+        box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);
+      }
+
+      50% {
+        transform: scale(1.04);
+        box-shadow: 0 4px 20px rgba(245, 158, 11, 0.7);
+      }
     }
 
     /* ── Modal Legend & Simulation Styling ── */
@@ -1800,7 +1789,7 @@
     <section id="pane-peta" class="pengawas-tab-pane">
       <div class="pengawas-map-wrapper">
         <div id="pengawas-gis-map"></div>
-        
+
         <!-- Floating Top Left Legend Info FAB & Active Simulation Tag -->
         <div class="map-floating-top-left">
           <button type="button" class="btn-map-fab" onclick="window.pengawasApp.toggleLegendModal(true)"
@@ -1837,17 +1826,7 @@
           </button>
         </div>
 
-        <!-- Floating Telemetry HUD Capsule -->
-        <div class="map-floating-hud">
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span
-              style="width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981; display: inline-block;"></span>
-            <span>Status GPS: <strong id="gps-status-label" class="text-green">Siap</strong></span>
-          </div>
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span>Radius Geofencing: <strong class="text-cyan font-mono">200 Meter</strong></span>
-          </div>
-        </div>
+
       </div>
     </section>
 
@@ -1879,9 +1858,11 @@
   <!-- ========================================================================= -->
   <!-- MODAL: INFO LEGENDA & SIMULASI PROYEKSI KEBERSIHAN -->
   <!-- ========================================================================= -->
-  <div id="modal-map-legend" class="modal-backdrop" style="display: none; z-index: 100050;" onclick="if(event.target === this) window.pengawasApp.toggleLegendModal(false)">
+  <div id="modal-map-legend" class="modal-backdrop" style="display: none; z-index: 100050;"
+    onclick="if(event.target === this) window.pengawasApp.toggleLegendModal(false)">
     <div class="modal-card modal-card-legend-sim" onclick="event.stopPropagation()">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
+      <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 10px;">
         <div style="display: flex; align-items: center; gap: 8px;">
           <span style="font-size: 1.2rem;">ℹ️</span>
           <div>
@@ -1889,12 +1870,14 @@
             <span style="font-size: 0.72rem; color: #94a3b8;">Status Kebersihan &amp; Proyeksi Masa Depan</span>
           </div>
         </div>
-        <button type="button" class="btn-pengawas-icon" onclick="window.pengawasApp.toggleLegendModal(false)" style="font-size: 1.1rem; color: #94a3b8; background: transparent; border: none; cursor: pointer;">✕</button>
+        <button type="button" class="btn-pengawas-icon" onclick="window.pengawasApp.toggleLegendModal(false)"
+          style="font-size: 1.1rem; color: #94a3b8; background: transparent; border: none; cursor: pointer;">✕</button>
       </div>
 
       <!-- Section 1: Dynamic Hygiene Status Legend -->
       <div style="margin-bottom: 16px;">
-        <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #38bdf8; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
+        <div
+          style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #38bdf8; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between;">
           <span>STATUS KEBERSIHAN RUAS</span>
           <span style="font-size: 0.65rem; color: #94a3b8;">⚙️ Sync Pengaturan</span>
         </div>
@@ -1905,27 +1888,40 @@
 
       <!-- Section 2: Time Travel Simulation -->
       <div>
-        <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #f59e0b; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
+        <div
+          style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #f59e0b; margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;">
           <span>SIMULASI PROYEKSI HARI</span>
-          <span class="font-mono text-cyan" id="sim-current-offset-label" style="font-size: 0.72rem;">Hari Ini (0h)</span>
+          <span class="font-mono text-cyan" id="sim-current-offset-label" style="font-size: 0.72rem;">Hari Ini
+            (0h)</span>
         </div>
         <p style="font-size: 0.72rem; color: #94a3b8; margin: 0 0 10px 0; line-height: 1.35;">
-          Pilih pergeseran hari untuk memproyeksikan laju pertumbuhan rumput &amp; penurunan status kebersihan ruas jalan secara spasial:
+          Pilih pergeseran hari untuk memproyeksikan laju pertumbuhan rumput &amp; penurunan status kebersihan ruas
+          jalan secara spasial:
         </p>
         <div class="simulation-pill-grid">
-          <button type="button" class="btn-sim-pill active" data-offset="0" onclick="window.pengawasApp.setTimeTravelOffset(0)">0h (Hari Ini)</button>
-          <button type="button" class="btn-sim-pill" data-offset="5" onclick="window.pengawasApp.setTimeTravelOffset(5)">+5 Hari</button>
-          <button type="button" class="btn-sim-pill" data-offset="10" onclick="window.pengawasApp.setTimeTravelOffset(10)">+10 Hari</button>
-          <button type="button" class="btn-sim-pill" data-offset="15" onclick="window.pengawasApp.setTimeTravelOffset(15)">+15 Hari</button>
-          <button type="button" class="btn-sim-pill" data-offset="20" onclick="window.pengawasApp.setTimeTravelOffset(20)">+20 Hari</button>
-          <button type="button" class="btn-sim-pill" data-offset="25" onclick="window.pengawasApp.setTimeTravelOffset(25)">+25 Hari</button>
-          <button type="button" class="btn-sim-pill" data-offset="30" onclick="window.pengawasApp.setTimeTravelOffset(30)">+30 Hari</button>
+          <button type="button" class="btn-sim-pill active" data-offset="0"
+            onclick="window.pengawasApp.setTimeTravelOffset(0)">0h (Hari Ini)</button>
+          <button type="button" class="btn-sim-pill" data-offset="5"
+            onclick="window.pengawasApp.setTimeTravelOffset(5)">+5 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="10"
+            onclick="window.pengawasApp.setTimeTravelOffset(10)">+10 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="15"
+            onclick="window.pengawasApp.setTimeTravelOffset(15)">+15 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="20"
+            onclick="window.pengawasApp.setTimeTravelOffset(20)">+20 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="25"
+            onclick="window.pengawasApp.setTimeTravelOffset(25)">+25 Hari</button>
+          <button type="button" class="btn-sim-pill" data-offset="30"
+            onclick="window.pengawasApp.setTimeTravelOffset(30)">+30 Hari</button>
         </div>
       </div>
 
       <!-- Close Button -->
-      <div style="margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end;">
-        <button type="button" class="btn-pengawas-action" style="padding: 6px 14px; font-size: 0.78rem; background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);" onclick="window.pengawasApp.toggleLegendModal(false)">
+      <div
+        style="margin-top: 16px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); display: flex; justify-content: flex-end;">
+        <button type="button" class="btn-pengawas-action"
+          style="padding: 6px 14px; font-size: 0.78rem; background: rgba(255,255,255,0.1); color: #fff; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);"
+          onclick="window.pengawasApp.toggleLegendModal(false)">
           Tutup
         </button>
       </div>
@@ -3275,8 +3271,8 @@
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
         const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+          Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+          Math.sin(dLon / 2) * Math.sin(dLon / 2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         return R * c;
       }
