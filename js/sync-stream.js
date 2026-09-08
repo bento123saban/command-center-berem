@@ -29,25 +29,164 @@ export class BeremSyncStream {
     this._pollingActive = false;
     this._isUserIdle = false;
 
+    // [OPTIMASI B] Multi-Tab Leader Election (1 Browser = Cukup 1 Koneksi SSE ke Server)
+    this.tabId = 'tab_' + Math.random().toString(36).substring(2, 9);
+    this.isLeader = true; // Diperbarui secara reaktif via BroadcastChannel
+    this.leaderId = null;
+    this._leaderHeartbeatTimer = null;
+    this._leaderCheckTimer = null;
+    this._lastLeaderHeartbeat = Date.now();
+    this._reconnectTimer = null;
+
     this.initBroadcastChannel();
     this.initNetworkListeners();
     this.initVisibilityAndIdleListeners();
   }
 
-  // 1. Cross-Tab Synchronization via BroadcastChannel
+  // 1. Cross-Tab Synchronization via BroadcastChannel dengan [OPTIMASI B] Leader Election
   initBroadcastChannel() {
-    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
-      try {
-        this.broadcastChannel = new BroadcastChannel('berem-enterprise-bus');
-        this.broadcastChannel.onmessage = (e) => {
-          if (e.data && e.data.type) {
-            this.handleIncomingEvent(e.data.type, e.data.payload, 'broadcast');
-          }
-        };
-      } catch (err) {
-        console.warn('[SyncStream] BroadcastChannel not supported or restricted:', err);
-      }
+    if (typeof window === 'undefined' || !('BroadcastChannel' in window)) {
+      this.isLeader = true;
+      return;
     }
+
+    try {
+      this.broadcastChannel = new BroadcastChannel('berem-enterprise-bus');
+      this.broadcastChannel.onmessage = (e) => {
+        if (!e.data) return;
+
+        // A. Leader Election Protocol
+        if (e.data.type === 'LEADER_PING') {
+          if (this.isLeader) {
+            this.broadcastChannel.postMessage({
+              type: 'LEADER_PONG',
+              leaderId: this.tabId
+            });
+          }
+          return;
+        }
+
+        if (e.data.type === 'LEADER_PONG') {
+          if (e.data.leaderId && e.data.leaderId !== this.tabId) {
+            this.becomeFollower(e.data.leaderId);
+          }
+          return;
+        }
+
+        if (e.data.type === 'LEADER_HEARTBEAT') {
+          if (!this.isLeader && e.data.leaderId) {
+            this.leaderId = e.data.leaderId;
+            this._lastLeaderHeartbeat = Date.now();
+          }
+          return;
+        }
+
+        if (e.data.type === 'LEADER_RESIGN') {
+          if (!this.isLeader) {
+            console.log('[SyncStream] 👑 Tab Leader ditutup. Mengadakan pemilihan Leader baru...');
+            this.electNewLeader();
+          }
+          return;
+        }
+
+        // B. Relay SSE Events dari Tab Leader ke Tab Follower (0 HTTP Request)
+        if (e.data.type === 'SSE_RELAY') {
+          this.handleIncomingEvent(e.data.eventType, e.data.payload, 'sse-relay');
+          return;
+        }
+
+        // C. Standar event antar-tab lokal
+        if (e.data.type) {
+          this.handleIncomingEvent(e.data.type, e.data.payload, 'broadcast');
+        }
+      };
+
+      // Tanyakan apakah sudah ada tab lain yang bertindak sebagai Leader
+      this.broadcastChannel.postMessage({ type: 'LEADER_PING', tabId: this.tabId });
+
+      // Berikan toleransi 350ms untuk mendeteksi Leader yang sedang aktif
+      this._leaderCheckTimer = setTimeout(() => {
+        if (!this.leaderId) {
+          this.claimLeadership();
+        }
+      }, 350);
+
+      // Saat tab ini ditutup, jika merupakan Leader, lepas kepemimpinan
+      window.addEventListener('beforeunload', () => {
+        if (this.isLeader && this.broadcastChannel) {
+          this.broadcastChannel.postMessage({ type: 'LEADER_RESIGN', tabId: this.tabId });
+        }
+      });
+
+      // Watchdog: jika Leader tab crash atau tidak mengirim heartbeat > 12 detik
+      setInterval(() => {
+        if (!this.isLeader && this.leaderId) {
+          const now = Date.now();
+          if (now - this._lastLeaderHeartbeat > 12000) {
+            console.warn('[SyncStream] ⚠️ Leader tab tidak merespons. Mengambil alih kepemimpinan SSE...');
+            this.claimLeadership();
+          }
+        }
+      }, 5000);
+
+    } catch (err) {
+      console.warn('[SyncStream] BroadcastChannel not supported or restricted:', err);
+      this.isLeader = true;
+    }
+  }
+
+  claimLeadership() {
+    this.isLeader = true;
+    this.leaderId = this.tabId;
+    console.log(`[SyncStream] 👑 Tab ini terpilih sebagai LEADER (${this.tabId}). Mengelola koneksi SSE tunggal ke server.`);
+
+    if (this._leaderHeartbeatTimer) clearInterval(this._leaderHeartbeatTimer);
+    this._leaderHeartbeatTimer = setInterval(() => {
+      if (this.isLeader && this.broadcastChannel) {
+        this.broadcastChannel.postMessage({ type: 'LEADER_HEARTBEAT', leaderId: this.tabId });
+      }
+    }, 4000);
+
+    // Konek ke SSE jika belum terkoneksi
+    if (!this.eventSource && this.status !== 'connected' && this.status !== 'connecting') {
+      this.connect();
+    }
+  }
+
+  becomeFollower(leaderId) {
+    if (this.isLeader) {
+      console.log(`[SyncStream] 👥 Tab ini beralih menjadi FOLLOWER (Leader: ${leaderId}). Menutup koneksi SSE langsung.`);
+      if (this.eventSource) {
+        this.eventSource.close();
+        this.eventSource = null;
+      }
+      if (this._leaderHeartbeatTimer) {
+        clearInterval(this._leaderHeartbeatTimer);
+        this._leaderHeartbeatTimer = null;
+      }
+      this.stopKVPolling();
+    }
+    this.isLeader = false;
+    this.leaderId = leaderId;
+    this._lastLeaderHeartbeat = Date.now();
+    this.updateStatus('connected');
+  }
+
+  electNewLeader() {
+    const jitter = Math.floor(Math.random() * 250) + 50;
+    setTimeout(() => {
+      if (!this.isLeader) {
+        this.leaderId = null;
+        if (this.broadcastChannel) {
+          this.broadcastChannel.postMessage({ type: 'LEADER_PING', tabId: this.tabId });
+        }
+        setTimeout(() => {
+          if (!this.leaderId) {
+            this.claimLeadership();
+          }
+        }, 300);
+      }
+    }, jitter);
   }
 
   // 2. Network Liveness Listeners (Online / Offline)
@@ -121,6 +260,14 @@ export class BeremSyncStream {
     }
     if (typeof window === 'undefined') return;
 
+    // [OPTIMASI B] Follower Tab tidak membuka koneksi SSE ke server (0 HTTP Request)
+    if (!this.isLeader) {
+      console.log('[SyncStream] 👥 Tab ini berstatus FOLLOWER. Menerima relay event dari Tab Leader tanpa membuka koneksi server tambahan (100% hemat request).');
+      this.updateStatus('connected');
+      this.stopKVPolling();
+      return;
+    }
+
     if (!navigator.onLine) {
       this.updateStatus('offline');
       return;
@@ -146,7 +293,7 @@ export class BeremSyncStream {
       return;
     }
 
-    // Try connecting to SSE endpoint
+    // [OPTIMASI C] Smart Connect & Reconnect with Exponential Backoff
     try {
       this.updateStatus('connecting');
       if (this.eventSource) {
@@ -159,34 +306,55 @@ export class BeremSyncStream {
       this.eventSource.onopen = () => {
         this.reconnectAttempts = 0;
         this.updateStatus('connected');
-        console.log('[SyncStream] ⚡ Connected to Cloudflare SSE Event Stream!');
+        this.stopKVPolling(); // Matikan polling sepenuhnya saat SSE aktif!
+        console.log('[SyncStream] ⚡ Connected to Cloudflare SSE Event Stream (LEADER Tab)!');
       };
 
       this.eventSource.onerror = () => {
-        // Close EventSource immediately to prevent browser from spamming 404 in console loop
         if (this.eventSource) {
           this.eventSource.close();
           this.eventSource = null;
         }
-        this.updateStatus('broadcast_only');
-        console.log('[SyncStream] ℹ️ Endpoint SSE offline/404. Berjalan stabil dalam mode Local Mesh (BroadcastChannel).');
+
+        // [OPTIMASI C] Smart Reconnect dengan Exponential Backoff
+        if (this.reconnectAttempts < this.maxReconnectAttempts) {
+          this.reconnectAttempts++;
+          const delay = Math.min(15000, this.reconnectDelayMs * Math.pow(1.5, this.reconnectAttempts - 1));
+          this.updateStatus('reconnecting');
+          console.warn(`[SyncStream] ⚠️ Koneksi SSE terputus. Reconnecting attempt #${this.reconnectAttempts}/${this.maxReconnectAttempts} dalam ${Math.round(delay / 1000)}s...`);
+          if (this._reconnectTimer) clearTimeout(this._reconnectTimer);
+          this._reconnectTimer = setTimeout(() => this.connect(), delay);
+        } else {
+          // Hanya setelah seluruh kesempatan retry habis baru fallback ke Local Mesh + Adaptive KV Polling
+          this.updateStatus('broadcast_only');
+          console.log('[SyncStream] ℹ️ Endpoint SSE offline setelah max retries. Berjalan stabil dalam mode Local Mesh + Adaptive KV Polling.');
+        }
       };
 
       // Listen for domain-specific events
-      ['LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED', 'TASK_ASSIGNED', 'URGENT_HOTSPOT', 'SETTINGS_UPDATED', 'SEGMENT_CREATED', 'AUDIT_LOG_ADDED'].forEach(eventType => {
+      ['LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED', 'TASK_ASSIGNED', 'TASK_UPDATED', 'TASK_DELETED', 'URGENT_HOTSPOT', 'SETTINGS_UPDATED', 'SEGMENT_CREATED', 'AUDIT_LOG_ADDED'].forEach(eventType => {
         this.eventSource.addEventListener(eventType, (e) => {
           try {
             const data = JSON.parse(e.data);
             this.handleIncomingEvent(eventType, data, 'sse');
+
+            // [OPTIMASI B] Relay event ke seluruh tab follower di browser lokal
+            if (this.broadcastChannel && this.isLeader) {
+              this.broadcastChannel.postMessage({
+                type: 'SSE_RELAY',
+                eventType,
+                payload: data
+              });
+            }
           } catch (err) {
             console.error(`[SyncStream] Failed parsing ${eventType} payload:`, err);
           }
         });
       });
 
-      // Heartbeat ping from server
+      // Heartbeat ping from server (OPTIMASI A)
       this.eventSource.addEventListener('ping', () => {
-        // Keep-alive heartbeat received
+        this.reconnectAttempts = 0;
       });
 
     } catch (err) {
@@ -330,6 +498,8 @@ export class BeremSyncStream {
   // ─── KV EVENT QUEUE POLLING ──────────────────────────────────────────────
 
   startKVPolling() {
+    // [OPTIMASI B] Hanya Tab LEADER yang menjalankan polling ke server
+    if (!this.isLeader) return;
     // Jangan start jika: sudah aktif, localhost/file:// (tidak ada Worker), atau tidak online
     if (this._pollingActive) return;
     if (typeof window === 'undefined') return;

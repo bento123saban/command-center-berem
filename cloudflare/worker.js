@@ -336,6 +336,7 @@ export default {
     // 1. SERVER-SENT EVENTS (SSE) STREAM
     if (url.pathname === '/api/events' && method === 'GET') {
       let clientController;
+      let heartbeatInterval;
 
       const body = new ReadableStream({
         start(controller) {
@@ -345,8 +346,21 @@ export default {
           // Initial connection welcome event
           const welcome = `event: connected\ndata: ${JSON.stringify({ status: 'connected', time: new Date().toISOString() })}\n\n`;
           controller.enqueue(new TextEncoder().encode(welcome));
+
+          // [OPTIMASI A] Keep-Alive Heartbeat (Ping setiap 20 detik agar tidak diputus oleh proxy Cloudflare)
+          heartbeatInterval = setInterval(() => {
+            try {
+              controller.enqueue(new TextEncoder().encode(': keepalive-ping\n\n'));
+            } catch (err) {
+              if (heartbeatInterval) clearInterval(heartbeatInterval);
+              sseClients.delete(controller);
+            }
+          }, 20000);
         },
         cancel() {
+          if (heartbeatInterval) {
+            clearInterval(heartbeatInterval);
+          }
           if (clientController) {
             sseClients.delete(clientController);
           }
@@ -359,6 +373,7 @@ export default {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-cache, no-transform',
           'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no'
         }
       });
     }
