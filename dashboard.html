@@ -1076,24 +1076,6 @@
                   </button>
                 </div>
 
-                <!-- Peruntukan Jalur Filter Pill (Semua / Rutin / Non-Rutin) -->
-                <div class="dock-map-controls-group" id="dock-roadtype-filter-group">
-                  <span style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; padding: 0 4px 0 8px; display: inline-flex; align-items: center; gap: 4px;">
-                    🛣️
-                  </span>
-                  <button type="button" class="btn-dock-filter active" id="btn-map-filter-all"
-                    data-roadtype="all" title="Tampilkan Semua Jalur (Rutin & Non-Rutin)">
-                    Semua
-                  </button>
-                  <button type="button" class="btn-dock-filter" id="btn-map-filter-routine"
-                    data-roadtype="routine" title="Filter Khusus Jalur Rutin">
-                    🔄 Rutin
-                  </button>
-                  <button type="button" class="btn-dock-filter" id="btn-map-filter-non-routine"
-                    data-roadtype="non_routine" title="Filter Khusus Jalur Non-Rutin & Kustom">
-                    ⚡ Non-Rutin
-                  </button>
-                </div>
 
                 <!-- Single Unified Target & Analytics Dock Button -->
                 <div class="dock-panel-tab-group">
@@ -3844,6 +3826,29 @@
           <path d="M18 6L6 18M6 6l12 12" />
         </svg>
       </button>
+    </div>
+
+    <div class="filter-form-group" id="filter-group-roadtype">
+      <label for="filter-roadtype">Klasifikasi / Peruntukan Ruas</label>
+      <div class="filter-roadtype-pills" style="display: flex; gap: 6px; margin-bottom: 8px; background: rgba(15, 23, 42, 0.6); padding: 4px; border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.08);">
+        <button type="button" class="btn-dock-filter active" id="btn-map-filter-all"
+          data-roadtype="all" style="flex: 1; justify-content: center; padding: 6px 4px; font-size: 0.75rem;" title="Tampilkan Semua Jalur (Rutin & Non-Rutin)">
+          Semua
+        </button>
+        <button type="button" class="btn-dock-filter" id="btn-map-filter-routine"
+          data-roadtype="routine" style="flex: 1; justify-content: center; padding: 6px 4px; font-size: 0.75rem;" title="Filter Khusus Jalur Rutin">
+          🔄 Rutin
+        </button>
+        <button type="button" class="btn-dock-filter" id="btn-map-filter-non-routine"
+          data-roadtype="non_routine" style="flex: 1; justify-content: center; padding: 6px 4px; font-size: 0.75rem;" title="Filter Khusus Jalur Non-Rutin & Kustom">
+          ⚡ Non-Rutin
+        </button>
+      </div>
+      <select id="filter-roadtype" class="form-control-custom">
+        <option value="all">Semua Jalur (Rutin & Non-Rutin)</option>
+        <option value="routine">🔄 Jalur Rutin (Siklus Pemeliharaan)</option>
+        <option value="non_routine">⚡ Jalur Non-Rutin & Insidental</option>
+      </select>
     </div>
 
     <div class="filter-form-group">

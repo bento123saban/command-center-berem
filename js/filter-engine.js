@@ -7,6 +7,7 @@ export class FilterEngine {
   constructor(onFilterChange) {
     this.onFilterChange = onFilterChange;
     this.filters = {
+      roadType: 'all',
       team: 'all',
       category: 'all',
       status: 'all',
@@ -40,6 +41,7 @@ export class FilterEngine {
 
   resetAllFilters() {
     this.filters = {
+      roadType: 'all',
       team: 'all',
       category: 'all',
       status: 'all',
@@ -55,6 +57,7 @@ export class FilterEngine {
 
   hasActiveFilters() {
     return (
+      (this.filters.roadType && this.filters.roadType !== 'all') ||
       this.filters.team !== 'all' ||
       this.filters.category !== 'all' ||
       this.filters.status !== 'all' ||
@@ -68,6 +71,13 @@ export class FilterEngine {
   apply(segments, workLogs) {
     // 1. Filter Segments
     const filteredSegments = segments.filter(seg => {
+      // Road Type / Peruntukan Jalur filter (Rutin vs Non-Rutin)
+      if (this.filters.roadType && this.filters.roadType !== 'all') {
+        const isRoutine = !seg.roadType || seg.roadType === 'routine';
+        if (this.filters.roadType === 'routine' && !isRoutine) return false;
+        if (this.filters.roadType === 'non_routine' && isRoutine) return false;
+      }
+
       // Team filter
       if (this.filters.team !== 'all') {
         const assigned = (seg.assignedTo || '').toLowerCase();
@@ -112,8 +122,20 @@ export class FilterEngine {
       return true;
     });
 
+    const segmentRoadTypeMap = new Map();
+    (segments || []).forEach(s => {
+      segmentRoadTypeMap.set(String(s.id), s.roadType || 'routine');
+    });
+
     // 2. Filter Work Logs
     const filteredLogs = workLogs.filter(log => {
+      // Road Type filter based on segment
+      if (this.filters.roadType && this.filters.roadType !== 'all') {
+        const segType = segmentRoadTypeMap.get(String(log.segmentId)) || 'routine';
+        if (this.filters.roadType === 'routine' && segType !== 'routine') return false;
+        if (this.filters.roadType === 'non_routine' && segType !== 'non_routine') return false;
+      }
+
       // Team
       if (this.filters.team !== 'all') {
         const team = (log.teamName || '').toLowerCase();
@@ -171,6 +193,7 @@ export class FilterEngine {
 
   countActiveFilters() {
     let count = 0;
+    if (this.filters.roadType && this.filters.roadType !== 'all') count++;
     if (this.filters.team !== 'all') count++;
     if (this.filters.category !== 'all') count++;
     if (this.filters.status !== 'all') count++;
@@ -191,6 +214,19 @@ export class FilterEngine {
 
     containerEl.style.display = 'flex';
     const chips = [];
+
+    if (this.filters.roadType && this.filters.roadType !== 'all') {
+      const roadTypeLabels = {
+        routine: '🔄 Jalur Rutin',
+        non_routine: '⚡ Jalur Non-Rutin'
+      };
+      chips.push(`
+        <div class="filter-chip">
+          <span>🛣️ ${roadTypeLabels[this.filters.roadType] || this.filters.roadType}</span>
+          <button type="button" class="chip-remove" onclick="window.beremFilter.removeChip('roadType')">&times;</button>
+        </div>
+      `);
+    }
 
     if (this.filters.team !== 'all') {
       chips.push(`

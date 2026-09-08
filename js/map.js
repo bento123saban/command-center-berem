@@ -206,6 +206,8 @@ export class BeremMap {
     if (btnAll) btnAll.classList.toggle('active', type === 'all');
     if (btnRoutine) btnRoutine.classList.toggle('active', type === 'routine');
     if (btnNonRoutine) btnNonRoutine.classList.toggle('active', type === 'non_routine');
+    const select = document.getElementById('filter-roadtype');
+    if (select) select.value = type;
   }
 
   switchBasemap(targetKey) {

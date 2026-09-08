@@ -117,19 +117,35 @@ class BeremEnterpriseApp {
 
     window.beremFilter = {
       set: (key, val) => {
-        this.filterEngine.setFilter(key, val);
-        this.syncFilterInputs();
+        if (key === 'roadType') {
+          this.setMapRoadTypeFilter(val);
+        } else {
+          this.filterEngine.setFilter(key, val);
+          this.syncFilterInputs();
+        }
       },
       remove: (key) => {
         if (key === 'spatialBounds') {
           this.filterEngine.setSpatialBounds(null);
           this.map.clearBoundingFilter();
+        } else if (key === 'date') {
+          this.filterEngine.setFilter('dateStart', '');
+          this.filterEngine.setFilter('dateEnd', '');
+        } else if (key === 'roadType') {
+          this.setMapRoadTypeFilter('all');
         } else {
           this.filterEngine.setFilter(key, 'all');
         }
         this.syncFilterInputs();
       },
+      removeChip: (key) => {
+        window.beremFilter.remove(key);
+      },
       clearAll: () => {
+        this.mapRoadTypeFilter = 'all';
+        if (this.map && typeof this.map.setRoadTypeFilter === 'function') {
+          this.map.setRoadTypeFilter('all');
+        }
         this.filterEngine.resetAllFilters();
         this.map.clearBoundingFilter();
         this.syncFilterInputs();
@@ -560,9 +576,14 @@ class BeremEnterpriseApp {
     if (this.map && typeof this.map.setRoadTypeFilter === 'function') {
       this.map.setRoadTypeFilter(type);
     }
-    const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-    if (this.map && typeof this.map.renderSegments === 'function') {
-      this.map.renderSegments(filteredSegments, this.activeTasks, this.mapRoadTypeFilter);
+    if (this.filterEngine && this.filterEngine.filters.roadType !== type) {
+      this.filterEngine.setFilter('roadType', type);
+    } else {
+      const { filteredSegments } = this.filterEngine ? this.filterEngine.apply(this.activeSegments, this.activeLogs) : { filteredSegments: this.activeSegments };
+      if (this.map && typeof this.map.renderSegments === 'function') {
+        this.map.renderSegments(filteredSegments, this.activeTasks, this.mapRoadTypeFilter);
+      }
+      this.syncFilterInputs();
     }
     const label = type === 'routine' ? 'Jalur Rutin' : type === 'non_routine' ? 'Jalur Non-Rutin & Kustom' : 'Semua Jalur';
     this.ui.showToast(`Filter Peta GIS: Menampilkan ${label}`, 'info');
@@ -897,6 +918,7 @@ class BeremEnterpriseApp {
     }
 
     // Filter selects
+    const filterRoadType = document.getElementById('filter-roadtype');
     const filterTeam = document.getElementById('filter-team');
     const filterCategory = document.getElementById('filter-category');
     const filterStatus = document.getElementById('filter-status');
@@ -904,6 +926,7 @@ class BeremEnterpriseApp {
     const filterDateEnd = document.getElementById('filter-date-end');
     const filterResetBtn = document.getElementById('btn-reset-filters');
 
+    if (filterRoadType) filterRoadType.addEventListener('change', (e) => this.setMapRoadTypeFilter(e.target.value));
     if (filterTeam) filterTeam.addEventListener('change', (e) => this.filterEngine.setFilter('team', e.target.value));
     if (filterCategory) filterCategory.addEventListener('change', (e) => this.filterEngine.setFilter('category', e.target.value));
     if (filterStatus) filterStatus.addEventListener('change', (e) => this.filterEngine.setFilter('status', e.target.value));
@@ -2059,6 +2082,7 @@ class BeremEnterpriseApp {
   }
 
   syncFilterInputs() {
+    const filterRoadType = document.getElementById('filter-roadtype');
     const filterTeam = document.getElementById('filter-team');
     const filterCategory = document.getElementById('filter-category');
     const filterStatus = document.getElementById('filter-status');
@@ -2068,6 +2092,15 @@ class BeremEnterpriseApp {
     const dbSearchInput = document.getElementById('db-search-input');
 
     const searchClearBtn = document.getElementById('btn-search-clear');
+
+    const currentRoadType = (this.filterEngine && this.filterEngine.filters.roadType) || this.mapRoadTypeFilter || 'all';
+    if (filterRoadType) filterRoadType.value = currentRoadType;
+    const btnAll = document.getElementById('btn-map-filter-all');
+    const btnRoutine = document.getElementById('btn-map-filter-routine');
+    const btnNonRoutine = document.getElementById('btn-map-filter-non-routine');
+    if (btnAll) btnAll.classList.toggle('active', currentRoadType === 'all');
+    if (btnRoutine) btnRoutine.classList.toggle('active', currentRoadType === 'routine');
+    if (btnNonRoutine) btnNonRoutine.classList.toggle('active', currentRoadType === 'non_routine');
 
     if (filterTeam) filterTeam.value = this.filterEngine.filters.team;
     if (filterCategory) filterCategory.value = this.filterEngine.filters.category;
