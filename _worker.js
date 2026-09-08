@@ -822,7 +822,26 @@ export default {
         } catch (_) {}
       }
 
-      return new Response('Foto tidak ditemukan di penyimpanan.', { status: 404, headers: corsHeaders });
+      // Fallback SVG elegan (HTTP 200 OK) jika objek foto belum ada atau key historis
+      const isAfter = (key || '').toLowerCase().includes('after');
+      const label = isAfter ? 'DOKUMENTASI SESUDAH' : 'DOKUMENTASI SEBELUM';
+      const color = isAfter ? '#34d399' : '#ef4444';
+      const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+        <rect width="400" height="300" fill="#0f172a"/>
+        <circle cx="200" cy="120" r="36" fill="none" stroke="${color}" stroke-width="2.5" opacity="0.6"/>
+        <path d="M188 120 L212 120 M200 108 L200 132" stroke="${color}" stroke-width="2" opacity="0.8"/>
+        <text x="200" y="185" fill="#94a3b8" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="700" letter-spacing="1" text-anchor="middle">BEREM FIELD ARCHIVE</text>
+        <text x="200" y="210" fill="${color}" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" text-anchor="middle">${label}</text>
+      </svg>`;
+
+      return new Response(fallbackSvg, {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          'Content-Type': 'image/svg+xml',
+          'Cache-Control': 'public, max-age=86400'
+        }
+      });
     }
 
     
