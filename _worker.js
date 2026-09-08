@@ -485,13 +485,24 @@ export default {
 
       const task = tasks[taskIndex];
 
+      const reqBody = await request.json().catch(() => ({}));
       const now = new Date();
-      const timestamp = now.toISOString().replace('T', ' ').substring(0, 19);
+      const serverTimestamp = now.toISOString().replace('T', ' ').substring(0, 19);
+      const clientStartTime = reqBody.actualStartTime || reqBody.clientStartTime;
+      const clientIso = reqBody.actualStartTimeIso || reqBody.clientIso || now.toISOString();
+      const clientTimezone = reqBody.timezone || null;
+
+      const finalStartTime = clientStartTime || task.actualStartTime || serverTimestamp;
+      const finalTimestamp = clientStartTime || serverTimestamp;
 
       // Atomic update of task status & timestamp (TIDAK menyentuh ruas jalan master)
       task.status = 'in_progress';
-      task.actualStartTime = task.actualStartTime || timestamp;
-      task.lastUpdated = timestamp;
+      task.actualStartTime = finalStartTime;
+      task.actualStartTimeIso = clientIso;
+      if (clientTimezone) {
+        task.clientTimezone = clientTimezone;
+      }
+      task.lastUpdated = finalTimestamp;
       tasks[taskIndex] = task;
 
       await env.BEREM_KV.put('tasks', JSON.stringify(tasks));
@@ -506,7 +517,7 @@ export default {
           actor: sessionUser.name || 'Pengawas Lapangan',
           role: sessionUser.role || 'pengawas',
           category: 'PENUGASAN',
-          timestamp: timestamp
+          timestamp: finalTimestamp
         });
         if (auditLogs.length > 500) auditLogs.length = 500;
         await env.BEREM_KV.put('auditLogs', JSON.stringify(auditLogs));

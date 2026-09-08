@@ -1729,12 +1729,19 @@ class BeremEnterpriseAPI {
     if (!task) return null;
 
     const user = this.getCurrentUser();
-    const timestamp = this.getTimestamp();
+    const now = new Date();
+    const clientTimestamp = this.getTimestamp(); // Waktu lokal perangkat pengawas "YYYY-MM-DD HH:mm:ss"
+    const clientIso = now.toISOString(); // Universal UTC ISO
+    const clientTimezone = (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
+      ? Intl.DateTimeFormat().resolvedOptions().timeZone
+      : 'Asia/Jakarta';
 
     const updates = {
       status: 'in_progress',
-      actualStartTime: task.actualStartTime || timestamp,
-      lastUpdated: timestamp
+      actualStartTime: task.actualStartTime || clientTimestamp,
+      actualStartTimeIso: task.actualStartTimeIso || clientIso,
+      clientTimezone: clientTimezone,
+      lastUpdated: clientTimestamp
     };
 
     const updatedTask = { ...task, ...updates };
@@ -1747,11 +1754,20 @@ class BeremEnterpriseAPI {
       try {
         const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/start`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() }
+          headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
+          body: JSON.stringify({
+            actualStartTime: updatedTask.actualStartTime,
+            clientStartTime: updatedTask.actualStartTime,
+            actualStartTimeIso: updatedTask.actualStartTimeIso,
+            timezone: clientTimezone
+          })
         });
         if (res.ok) {
           const resData = await res.json().catch(() => ({}));
           console.log(`🚀 [ServerAction] SPK [${taskId}] aktif 'in_progress' di Cloudflare:`, resData);
+          if (resData.task) {
+            await this.putToStore(db, 'tasks', { ...updatedTask, ...resData.task });
+          }
         } else {
           const errData = await res.json().catch(() => ({}));
           console.warn(`⚠️ [ServerAction] Server merespon:`, errData.error || res.statusText);

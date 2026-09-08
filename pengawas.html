@@ -2989,6 +2989,91 @@
         }
       }
 
+      /**
+       * Mendapatkan singkatan zona waktu lokal tempat user berada (WIB, WITA, WIT, atau GMT offset)
+       */
+      getLocalTimezoneAbbr() {
+        try {
+          const tz = (typeof Intl !== 'undefined' && Intl.DateTimeFormat)
+            ? Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+            : '';
+          if (tz.includes('Jayapura') || tz.includes('Ambon') || tz.includes('Maluku') || tz.includes('Papua')) return 'WIT';
+          if (tz.includes('Makassar') || tz.includes('Bali') || tz.includes('Manado') || tz.includes('Pontianak') || tz.includes('Banjarmasin')) return 'WITA';
+          if (tz.includes('Jakarta') || tz.includes('Bangkok') || tz.includes('Sumatra') || tz.includes('Java')) return 'WIB';
+
+          const offsetMin = -new Date().getTimezoneOffset();
+          if (offsetMin === 540) return 'WIT';  // UTC+9
+          if (offsetMin === 480) return 'WITA'; // UTC+8
+          if (offsetMin === 420) return 'WIB';  // UTC+7
+          const offsetHours = offsetMin / 60;
+          return `GMT${offsetHours >= 0 ? '+' : ''}${offsetHours}`;
+        } catch (_) {
+          return 'WIB';
+        }
+      }
+
+      /**
+       * Memformat jam mulai pengerjaan tugas (SPK) secara presisi sesuai zona waktu lokal perangkat user
+       * @param {Object} task Obyek tugas penugasan
+       * @returns {string} Contoh: "19:34:27 WIB" atau "19:34 WIB"
+       */
+      formatTaskStartTime(task) {
+        if (!task) return 'Hari Ini';
+        const tzAbbr = this.getLocalTimezoneAbbr();
+        const pad = n => String(n).padStart(2, '0');
+
+        // 1. Prioritas: ISO UTC timestamp (Date otomatis mengonversi ke waktu lokal user secara tepat)
+        const isoCandidate = task.actualStartTimeIso || (typeof task.actualStartTime === 'string' && (task.actualStartTime.includes('T') || task.actualStartTime.endsWith('Z')) ? task.actualStartTime : null);
+        if (isoCandidate) {
+          const d = new Date(isoCandidate);
+          if (!isNaN(d.getTime())) {
+            return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${tzAbbr}`;
+          }
+        }
+
+        // 2. Jika ada actualStartTime berupa string lokal
+        if (task.actualStartTime) {
+          const raw = String(task.actualStartTime).trim();
+          if (task.clientTimezone) {
+            const timePart = raw.includes(' ') ? raw.split(' ')[1] : raw;
+            return `${timePart} ${tzAbbr}`;
+          }
+          // Jika tugas dimulai di sesi lama dengan server UTC (format "YYYY-MM-DD HH:mm:ss" tanpa timezone)
+          // parsing sebagai UTC agar otomatis terkonversi ke jam lokal perangkat user saat ini
+          if (raw.includes(' ')) {
+            const dUtc = new Date(raw.replace(' ', 'T') + 'Z');
+            if (!isNaN(dUtc.getTime())) {
+              return `${pad(dUtc.getHours())}:${pad(dUtc.getMinutes())}:${pad(dUtc.getSeconds())} ${tzAbbr}`;
+            }
+            return `${raw.split(' ')[1]} ${tzAbbr}`;
+          }
+          if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(raw)) {
+            return `${raw} ${tzAbbr}`;
+          }
+        }
+
+        return 'Hari Ini';
+      }
+
+      /**
+       * Helper format tanggal dan jam lokal untuk display di seluruh portal pengawas
+       */
+      formatLocalTime(dateInput, includeSeconds = true) {
+        if (!dateInput) return '-';
+        try {
+          const d = (dateInput instanceof Date) ? dateInput : new Date(dateInput);
+          if (!isNaN(d.getTime())) {
+            const tzAbbr = this.getLocalTimezoneAbbr();
+            const pad = n => String(n).padStart(2, '0');
+            const timeStr = includeSeconds
+              ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+              : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            return `${timeStr} ${tzAbbr}`;
+          }
+        } catch (_) {}
+        return String(dateInput);
+      }
+
       updateDockBadges() {
         // 1. Tasks dock badge
         const tasks = this.getAssignedTasks() || [];
@@ -3942,7 +4027,7 @@
                   <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #facc15; box-shadow: 0 0 6px #facc15;"></span>
                   Sedang Dikerjakan di Lapangan
                 </span>
-                <span style="font-size: 0.65rem; color: #94a3b8; font-family: monospace;">Mulai: ${task.actualStartTime ? task.actualStartTime.split(' ')[1] : 'Hari Ini'}</span>
+                <span style="font-size: 0.65rem; color: #94a3b8; font-family: monospace;">Mulai: ${this.formatTaskStartTime(task)}</span>
               </div>
               <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; justify-content: center; padding: 10px 14px; font-size: 0.82rem; font-weight: 700; box-sizing: border-box;" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
                 <span>📸</span> Ambil Foto &amp; Lapor Selesai (QA/QC)
@@ -5359,7 +5444,12 @@
         ctx.fillText(line1, padX, bannerY + fontSizeTitle + lineSpacing);
 
         // Line 2: Waktu & GPS
-        const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19) + ' WIT';
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const localDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+        const localTime = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+        const tzAbbr = (typeof this.getLocalTimezoneAbbr === 'function') ? this.getLocalTimezoneAbbr() : 'WIB';
+        const nowStr = `${localDate} ${localTime} ${tzAbbr}`;
         const gpsStr = meta.gps ? `GPS: ${meta.gps.lat.toFixed(6)}, ${meta.gps.lng.toFixed(6)} (±${meta.gps.acc || 5}m)` : 'GPS: Sinyal Lapangan';
         const line2 = `⏱️ ${nowStr} | ${gpsStr}`;
         ctx.fillStyle = '#94a3b8';
@@ -5514,7 +5604,7 @@
               base64: base64,
               originalKB: originalKB,
               compressedKB: compressedKB,
-              timestamp: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+              timestamp: `${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} ${(typeof this.getLocalTimezoneAbbr === 'function') ? this.getLocalTimezoneAbbr() : 'WIB'}`
             };
             this.worklogPhotos.push(photoObj);
             successCount++;

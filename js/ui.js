@@ -1489,8 +1489,8 @@ export class BeremUI {
 
       // Timeline
       this.setText('sp-task-assigned-date', task.assignedDate || '-');
-      this.setText('sp-task-due-date', task.dueDate || task.assignedDate || '-');
-      this.setText('sp-task-start-time', task.startTime ? task.startTime.replace('T', ' ') : '-');
+      const effectiveStart = task.actualStartTime || task.startTime;
+      this.setText('sp-task-start-time', effectiveStart ? effectiveStart.replace('T', ' ') : '-');
       this.setText('sp-task-end-time', task.endTime ? task.endTime.replace('T', ' ') : '-');
 
       // Render Task Detail SLD Ribbon
