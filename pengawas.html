@@ -2921,6 +2921,9 @@
           this.activeTeams = await api.getTeams() || [];
           this.activeLogs = await api.getWorkLogs() || [];
           this.systemSettings = await api.getSettings().catch(() => null);
+          if (this.systemSettings) {
+            analyticsEngine.setSystemSettings(this.systemSettings);
+          }
 
           this.renderKinerja();
           this.renderSegments();

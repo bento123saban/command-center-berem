@@ -202,7 +202,11 @@ class BeremEnterpriseApp {
       this.activeTasks = await api.getTasks();
       this.auditLogs = await api.getAuditLogs();
       this.activeUsers = await api.getUsers();
-      this.analyticsEngine.clearCache();
+      if (this.activeSettings) {
+        this.analyticsEngine.setSystemSettings(this.activeSettings);
+      } else {
+        this.analyticsEngine.clearCache();
+      }
 
       // Resolve active authenticated user session
       let curr = api.getCurrentUser();
@@ -635,6 +639,7 @@ class BeremEnterpriseApp {
       const updated = e.detail;
       if (updated) {
         this.activeSettings = updated;
+        if (this.analyticsEngine) this.analyticsEngine.setSystemSettings(this.activeSettings);
         if (this.map && this.map.setSettings) this.map.setSettings(this.activeSettings);
         if (this.ui && this.ui.setSettings) this.ui.setSettings(this.activeSettings);
         this.applyFiltersAndRefresh();
@@ -1801,6 +1806,9 @@ class BeremEnterpriseApp {
         };
 
         this.activeSettings = await api.updateSettings(newSettings);
+        if (this.analyticsEngine) {
+          this.analyticsEngine.setSystemSettings(this.activeSettings);
+        }
         if (this.map && this.map.setSettings) {
           this.map.setSettings(this.activeSettings);
         }

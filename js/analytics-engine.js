@@ -9,19 +9,60 @@
 
 export class BeremAnalyticsEngine {
   constructor(options = {}) {
-    this.defaultCycleDays = options.defaultCycleDays || 30;
-    this.defaultToleranceMeters = options.defaultToleranceMeters || 10;
+    this.freshDays = 5;
+    this.growthDays = 9;
+    this.warningDays = 14;
+    this.cycleDays = 15;
+    this.defaultCycleDays = 15;
+    this.defaultToleranceMeters = 10;
     
     // Status color palette (consistent across maps, charts, and SLDs)
     this.statusColors = {
-      prima: '#10b981',    // 0-7 hari (Hijau Emerald - Prima)
-      terawat: '#38bdf8',  // 8-14 hari (Biru Langit - Terawat)
-      waspada: '#f59e0b',  // 15-30 hari (Kuning Amber - Waspada)
-      kritis: '#ef4444',   // >30 hari (Merah Rose - Kritis / Overdue)
+      prima: '#10b981',    // Fresh / Bersih
+      terawat: '#eab308',  // Growth / Terawat
+      waspada: '#f97316',  // Warning / Waspada
+      kritis: '#ef4444',   // Overdue / Kritis
+      hotspot: '#ec4899',  // Hotspot Urgensi
       pending: '#a855f7'   // Menunggu Approval (Ungu)
     };
 
     this._cache = new Map();
+
+    if (options.settings) {
+      this.setSystemSettings(options.settings);
+    }
+  }
+
+  /**
+   * Mengintegrasikan konfigurasi parameter enterprise dari Admin (IndexedDB / Cloudflare KV)
+   * sebagai Single Source of Truth (SSOT).
+   */
+  setSystemSettings(settings) {
+    if (!settings) return;
+    this.systemSettings = settings;
+
+    const dc = settings.degradationCycles || settings.cycles || {};
+    if (dc.freshDays != null) this.freshDays = Math.max(1, Number(dc.freshDays));
+    if (dc.growthDays != null) this.growthDays = Math.max(this.freshDays + 1, Number(dc.growthDays));
+    if (dc.warningDays != null) this.warningDays = Math.max(this.growthDays + 1, Number(dc.warningDays));
+    if (dc.cycleDays != null) {
+      this.cycleDays = Math.max(this.warningDays + 1, Number(dc.cycleDays));
+      this.defaultCycleDays = this.cycleDays;
+    }
+
+    const colors = settings.colors || {};
+    if (colors.fresh) this.statusColors.prima = colors.fresh;
+    if (colors.growth) this.statusColors.terawat = colors.growth;
+    if (colors.warning) this.statusColors.waspada = colors.warning;
+    if (colors.overdue) this.statusColors.kritis = colors.overdue;
+    if (colors.hotspot) this.statusColors.hotspot = colors.hotspot;
+
+    const op = settings.operational || {};
+    if (op.geofenceRadiusMeter != null) {
+      this.defaultToleranceMeters = Number(op.geofenceRadiusMeter);
+    }
+
+    this.clearCache();
   }
 
   clearCache() {
@@ -297,10 +338,41 @@ export class BeremAnalyticsEngine {
   }
 
   getIntervalStatusMetadata(days, isRoutine = true) {
-    if (days <= 7) return { code: 'prima', label: 'Prima (0-7 Hari)', color: this.statusColors.prima, bgStyle: 'rgba(16, 185, 129, 0.15)' };
-    if (days <= 14) return { code: 'terawat', label: 'Terawat (8-14 Hari)', color: this.statusColors.terawat, bgStyle: 'rgba(56, 189, 248, 0.15)' };
-    if (days <= 30) return { code: 'waspada', label: 'Waspada (15-30 Hari)', color: this.statusColors.waspada, bgStyle: 'rgba(245, 158, 11, 0.15)' };
-    return { code: 'kritis', label: 'Kritis (>30 Hari)', color: this.statusColors.kritis, bgStyle: 'rgba(239, 68, 68, 0.15)' };
+    const f = this.freshDays;
+    const g = this.growthDays;
+    const w = this.warningDays;
+    const c = this.cycleDays;
+
+    if (days <= f) {
+      return { 
+        code: 'prima', 
+        label: `Prima (0-${f} Hari)`, 
+        color: this.statusColors.prima, 
+        bgStyle: 'rgba(16, 185, 129, 0.15)' 
+      };
+    }
+    if (days <= g) {
+      return { 
+        code: 'terawat', 
+        label: `Terawat (${f + 1}-${g} Hari)`, 
+        color: this.statusColors.terawat, 
+        bgStyle: 'rgba(234, 179, 8, 0.15)' 
+      };
+    }
+    if (days <= w) {
+      return { 
+        code: 'waspada', 
+        label: `Waspada (${g + 1}-${w} Hari)`, 
+        color: this.statusColors.waspada, 
+        bgStyle: 'rgba(249, 115, 22, 0.15)' 
+      };
+    }
+    return { 
+      code: 'kritis', 
+      label: `Kritis (≥${c || (w + 1)} Hari)`, 
+      color: this.statusColors.kritis, 
+      bgStyle: 'rgba(239, 68, 68, 0.15)' 
+    };
   }
 
   getSLDMetrics(segment, intervals = null, workLogs = []) {
@@ -468,8 +540,12 @@ export class BeremAnalyticsEngine {
       waspadaTotal += sld.breakdown.waspada.meters;
       kritisTotal += sld.breakdown.kritis.meters;
     });
+    const f = this.freshDays;
+    const g = this.growthDays;
+    const w = this.warningDays;
+    const c = this.cycleDays;
     return {
-      labels: ['Prima (0-7d)', 'Terawat (8-14d)', 'Waspada (15-30d)', 'Kritis (>30d)'],
+      labels: [`Prima (0-${f}d)`, `Terawat (${f + 1}-${g}d)`, `Waspada (${g + 1}-${w}d)`, `Kritis (≥${c || (w + 1)}d)`],
       datasets: [{
         data: [Math.round(primaTotal), Math.round(terawatTotal), Math.round(waspadaTotal), Math.round(kritisTotal)],
         backgroundColor: [this.statusColors.prima, this.statusColors.terawat, this.statusColors.waspada, this.statusColors.kritis],
