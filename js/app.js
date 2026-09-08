@@ -801,12 +801,28 @@ class BeremEnterpriseApp {
       }
     }
 
-    // Database Grid Search
+    // Database Grid Search & Live Clear
     const dbSearchInput = document.getElementById('db-search-input');
+    const btnClearDbSearch = document.getElementById('btn-clear-db-search');
     if (dbSearchInput) {
+      const toggleClearBtn = () => {
+        if (btnClearDbSearch) {
+          btnClearDbSearch.style.display = dbSearchInput.value.trim().length > 0 ? 'inline-flex' : 'none';
+        }
+      };
       dbSearchInput.addEventListener('input', (e) => {
+        toggleClearBtn();
         this.filterEngine.setFilter('keyword', e.target.value);
       });
+      if (btnClearDbSearch) {
+        btnClearDbSearch.addEventListener('click', (e) => {
+          e.preventDefault();
+          dbSearchInput.value = '';
+          toggleClearBtn();
+          this.filterEngine.setFilter('keyword', '');
+          dbSearchInput.focus();
+        });
+      }
     }
 
     // Off-Canvas Filter Drawer
@@ -2013,7 +2029,13 @@ class BeremEnterpriseApp {
         searchClearBtn.style.display = searchInput.value.trim().length > 0 ? 'inline-flex' : 'none';
       }
     }
-    if (dbSearchInput) dbSearchInput.value = this.filterEngine.filters.keyword || '';
+    if (dbSearchInput) {
+      dbSearchInput.value = this.filterEngine.filters.keyword || '';
+      const dbSearchClearBtn = document.getElementById('btn-clear-db-search');
+      if (dbSearchClearBtn) {
+        dbSearchClearBtn.style.display = dbSearchInput.value.trim().length > 0 ? 'inline-flex' : 'none';
+      }
+    }
   }
 
   async handlePetugasGeofencingCheck() {
@@ -3097,6 +3119,16 @@ class BeremEnterpriseApp {
     this.handleColumnFilter('database', 'roadType', preset);
   }
 
+  clearDatabaseSearch() {
+    const dbSearchInput = document.getElementById('db-search-input');
+    const btnClearDbSearch = document.getElementById('btn-clear-db-search');
+    if (dbSearchInput) dbSearchInput.value = '';
+    if (btnClearDbSearch) btnClearDbSearch.style.display = 'none';
+    if (this.filterEngine) {
+      this.filterEngine.setFilter('keyword', '');
+    }
+  }
+
   resetColumnFilters(tableKey) {
     const state = this.tableState[tableKey];
     if (state) {
@@ -3144,6 +3176,19 @@ class BeremEnterpriseApp {
     } else if (tableKey === 'database') {
       const dbSearch = document.getElementById('db-search-input');
       if (dbSearch) dbSearch.value = '';
+      const clearBtn = document.getElementById('btn-clear-db-search');
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (this.filterEngine) {
+        this.filterEngine.filters.keyword = '';
+      }
+      const searchInput = document.getElementById('search-input');
+      if (searchInput) searchInput.value = '';
+      const searchClearBtn = document.getElementById('btn-search-clear');
+      if (searchClearBtn) searchClearBtn.style.display = 'none';
+      ['all', 'routine', 'non_routine'].forEach(p => {
+        const el = document.getElementById(`preset-db-${p}`);
+        if (el) el.classList.toggle('active', p === 'all');
+      });
     }
 
     if (this.pagination && this.pagination[tableKey]) {

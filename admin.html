@@ -2723,7 +2723,7 @@
                   <input type="text" id="db-search-input" class="search-input-field font-mono"
                     placeholder="Cari nama ruas, kode, kategori..." autocomplete="off">
                   <button type="button" class="btn-clear-search" id="btn-clear-db-search" style="display: none;"
-                    onclick="const el = document.getElementById('db-search-input'); if(el){ el.value=''; el.dispatchEvent(new Event('input')); this.style.display='none'; }">✕</button>
+                    title="Bersihkan pencarian">✕</button>
                 </div>
 
                 <div class="worklogs-metric-hud-pills" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
@@ -2756,7 +2756,7 @@
                   <span>🔄</span>
                   <span>Refresh</span>
                 </button>
-                <button type="button" class="btn-cycles-header-tool" onclick="window.beremApp.resetColumnFilters('database'); const el = document.getElementById('db-search-input'); if(el){ el.value=''; el.dispatchEvent(new Event('input')); }" title="Reset Seluruh Filter Kolom & Pencarian">
+                <button type="button" class="btn-cycles-header-tool" onclick="window.beremApp.resetColumnFilters('database')" title="Reset Seluruh Filter Kolom & Pencarian">
                   <span>↺</span>
                   <span>Reset Filter</span>
                 </button>
