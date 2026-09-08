@@ -421,13 +421,81 @@ class BeremEnterpriseApp {
     this.handleApprovalSearch('');
   }
 
-  logout() {
-    api.logout();
-    this.ui.showToast('Sesi Anda telah berakhir. Mengalihkan ke halaman login...', 'info');
-    setTimeout(() => {
-      window.location.href = './index.html';
-    }, 300);
+
+  showLogoutConfirm() {
+    const userStr = sessionStorage.getItem('berem_gis_user');
+    let name = 'Administrator', role = 'Admin';
+    try {
+      const u = JSON.parse(userStr);
+      name = u.name || u.email || name;
+      const roleMap = { super_admin: 'Super Admin', admin: 'Admin', pimpinan: 'Pimpinan', pengawas: 'Pengawas' };
+      role = roleMap[u.role] || u.role || role;
+    } catch (_) {}
+
+    // Inject modal jika belum ada
+    if (!document.getElementById('modal-logout-confirm')) {
+      const el = document.createElement('div');
+      el.innerHTML = `
+        <div class="modal-backdrop" id="modal-logout-confirm" style="z-index:999999; background: rgba(2,6,23,0.88); backdrop-filter: blur(6px);">
+          <div class="modal-content-card" style="max-width:420px; border:1.5px solid rgba(239,68,68,0.45); box-shadow:0 24px 64px rgba(0,0,0,0.9),0 0 30px rgba(239,68,68,0.2);">
+            <div class="modal-header" style="background:linear-gradient(135deg,rgba(239,68,68,0.2),rgba(15,23,42,0.98));border-bottom:1px solid rgba(239,68,68,0.3);padding:16px 20px;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:1.4rem;">🚪</span>
+                <div>
+                  <div style="font-weight:700;font-size:1rem;color:#f8fafc;">Konfirmasi Keluar Sesi</div>
+                  <div style="font-size:0.72rem;color:#94a3b8;margin-top:2px;">Pastikan semua pekerjaan telah tersimpan</div>
+                </div>
+              </div>
+            </div>
+            <div style="padding:20px;">
+              <div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:14px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+                <span style="font-size:2rem;line-height:1;">👤</span>
+                <div>
+                  <div id="logout-modal-name" style="font-weight:700;font-size:0.9rem;color:#f8fafc;"></div>
+                  <div id="logout-modal-role" style="font-size:0.72rem;color:#94a3b8;margin-top:2px;"></div>
+                </div>
+              </div>
+              <p style="font-size:0.82rem;color:#cbd5e1;margin:0 0 18px;line-height:1.6;">
+                Anda akan <strong style="color:#f87171;">keluar</strong> dari sistem. Sesi aktif akan dihapus dan Anda perlu login kembali untuk mengakses data operasional.
+              </p>
+              <div style="display:flex;gap:10px;justify-content:flex-end;">
+                <button type="button" id="btn-logout-cancel" style="padding:9px 20px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#94a3b8;font-size:0.82rem;font-weight:600;cursor:pointer;transition:all .2s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'">
+                  Batal
+                </button>
+                <button type="button" id="btn-logout-confirm" style="padding:9px 22px;border-radius:8px;border:none;background:linear-gradient(135deg,#dc2626,#b91c1c);color:#fff;font-size:0.82rem;font-weight:700;cursor:pointer;display:flex;align-items:center;gap:8px;transition:all .2s;" onmouseover="this.style.background='linear-gradient(135deg,#ef4444,#dc2626)'" onmouseout="this.style.background='linear-gradient(135deg,#dc2626,#b91c1c)'">
+                  <span>🚪</span> Ya, Keluar Sekarang
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(el.firstElementChild);
+      document.getElementById('btn-logout-cancel').addEventListener('click', () => this.closeLogoutConfirm());
+      document.getElementById('btn-logout-confirm').addEventListener('click', () => this.doLogout());
+    }
+
+    // Update user info
+    document.getElementById('logout-modal-name').textContent = name;
+    document.getElementById('logout-modal-role').textContent = role;
+    document.getElementById('modal-logout-confirm').style.display = 'flex';
   }
+
+  closeLogoutConfirm() {
+    const m = document.getElementById('modal-logout-confirm');
+    if (m) m.style.display = 'none';
+  }
+
+  doLogout() {
+    const btn = document.getElementById('btn-logout-confirm');
+    if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Keluar...'; }
+    api.logout('Anda telah berhasil keluar dari sistem.');
+  }
+
+  /** @deprecated Gunakan showLogoutConfirm() — untuk backward compat */
+  logout() {
+    this.showLogoutConfirm();
+  }
+
 
   setCyclesRoadTypeFilter(type) {
     this.cyclesRoadTypeFilter = type || 'all';
