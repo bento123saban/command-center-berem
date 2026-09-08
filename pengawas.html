@@ -3173,7 +3173,7 @@
       }
 
       handleRealtimeEvent(eventType, payload) {
-        console.log(`📡 [PengawasSync] Event diterima: ${eventType}`, payload);
+        // console.log(`📡 [PengawasSync] Event diterima: ${eventType}`, payload);
 
         // 1. Proaktif tarik data cloud berdasarkan tipe mutasi
         if (eventType === 'TASK_DELETED') {
@@ -3187,34 +3187,34 @@
           // Tarik snapshot tasks dari Cloudflare KV di latar belakang
           api.pullStoreFromCloudflare('tasks').then(() => {
             this.debouncedRefreshData({ silent: true });
-          }).catch(() => {});
+          }).catch(() => { });
         } else if (eventType === 'TASK_ASSIGNED' || eventType === 'TASK_UPDATED') {
           api.pullStoreFromCloudflare('tasks').then(() => {
             this.debouncedRefreshData({ silent: true });
-          }).catch(() => {});
+          }).catch(() => { });
         } else if (eventType === 'DATA_UPDATED' || eventType === 'DATA_MUTATED') {
           const storeName = payload?.store || payload?.key;
           if (storeName) {
             api.pullStoreFromCloudflare(storeName).then(() => {
               this.debouncedRefreshData({ silent: true });
-            }).catch(() => {});
+            }).catch(() => { });
           } else {
             api.syncFromCloudflare().then(() => {
               this.debouncedRefreshData({ silent: true });
-            }).catch(() => {});
+            }).catch(() => { });
           }
         } else if (eventType.startsWith('SEGMENT_')) {
           api.pullStoreFromCloudflare('segments').then(() => {
             this.debouncedRefreshData({ silent: true });
-          }).catch(() => {});
+          }).catch(() => { });
         } else if (eventType.startsWith('TEAM_')) {
           api.pullStoreFromCloudflare('teams').then(() => {
             this.debouncedRefreshData({ silent: true });
-          }).catch(() => {});
+          }).catch(() => { });
         } else if (eventType.startsWith('SETTINGS_')) {
           api.pullStoreFromCloudflare('settings').then(() => {
             this.debouncedRefreshData({ silent: true });
-          }).catch(() => {});
+          }).catch(() => { });
         } else {
           this.debouncedRefreshData({ silent: true });
         }
@@ -3261,7 +3261,7 @@
         try {
           if (pullCloud || !silent) {
             // Tarik pembaruan KV saat refresh manual atau pullCloud diminta
-            await api.syncFromCloudflare().catch(() => {});
+            await api.syncFromCloudflare().catch(() => { });
           }
           this.activeSegments = await api.getSegments() || [];
           this.activeTasks = await api.getTasks() || [];
