@@ -3925,36 +3925,35 @@
           let actionsHtml = '';
           if (isCompleted) {
             actionsHtml = `
-              <span class="badge badge-green font-mono" style="width: 100%; justify-content: center; padding: 8px;">
+              <span class="badge badge-green font-mono" style="width: 100%; justify-content: center; padding: 10px; font-size: 0.75rem; border-radius: 8px; box-sizing: border-box;">
                 ✅ Pengerjaan Tuntas &amp; Disetujui QA/QC
               </span>
             `;
           } else if (isWaitingApproval) {
             actionsHtml = `
-              <span class="badge badge-amber font-mono" style="width: 100%; justify-content: center; padding: 8px;">
+              <span class="badge badge-amber font-mono" style="width: 100%; justify-content: center; padding: 10px; font-size: 0.75rem; border-radius: 8px; box-sizing: border-box;">
                 ⏳ Laporan Fisik Terkirim — Menunggu Verifikasi QA/QC
               </span>
             `;
           } else if (isInProgress) {
             actionsHtml = `
-              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; padding: 6px 10px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); border-radius: 8px;">
-                <span style="font-size: 0.70rem; color: #facc15; font-weight: 700;">⚡ Sedang Dikerjakan di Lapangan</span>
-                <span style="font-size: 0.62rem; color: #94a3b8; font-family: monospace;">Mulai: ${task.actualStartTime ? task.actualStartTime.split(' ')[1] : 'Hari Ini'}</span>
+              <div style="width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 9px 12px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); border-radius: 8px; box-sizing: border-box;">
+                <span style="font-size: 0.72rem; color: #facc15; font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                  <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #facc15; box-shadow: 0 0 6px #facc15;"></span>
+                  Sedang Dikerjakan di Lapangan
+                </span>
+                <span style="font-size: 0.65rem; color: #94a3b8; font-family: monospace;">Mulai: ${task.actualStartTime ? task.actualStartTime.split(' ')[1] : 'Hari Ini'}</span>
               </div>
-              <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
+              <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; justify-content: center; padding: 10px 14px; font-size: 0.82rem; font-weight: 700; box-sizing: border-box;" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
                 <span>📸</span> Ambil Foto &amp; Lapor Selesai (QA/QC)
               </button>
             `;
           } else {
+            // Belum mulai kerja: Hanya tampil tombol Mulai Kerja 100% width
             actionsHtml = `
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <button type="button" class="btn-pengawas-action" style="background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4);" onclick="window.pengawasApp.handleStartTask('${task.id}')">
-                  <span>▶️</span> Mulai Kerja
-                </button>
-                <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
-                  <span>📸</span> Lapor Hasil
-                </button>
-              </div>
+              <button type="button" class="btn-pengawas-action" style="width: 100%; justify-content: center; background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); font-weight: 700; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; box-sizing: border-box;" onclick="window.pengawasApp.handleStartTask('${task.id}')">
+                <span>▶️</span> Mulai Pengerjaan Lapangan
+              </button>
             `;
           }
 
@@ -3980,7 +3979,7 @@
                 <span>📅 Tenggat: <strong class="text-white font-mono">${task.dueDate || task.assignedDate || '-'}</strong></span>
               </div>
 
-              <div class="pengawas-card-actions">
+              <div class="pengawas-card-actions" style="flex-direction: column; align-items: stretch; gap: 8px; width: 100%;">
                 ${actionsHtml}
               </div>
             </div>
