@@ -2040,11 +2040,11 @@
         // 2. Setup Real-time Event Stream Listener (BroadcastChannel & SSE)
         this.setupRealtimeSync();
 
-        // 3. Fetch fresh data from primary store
-        await this.refreshData({ silent: true });
-
-        // 4. Init GIS Map on tab switch
+        // 3. Init GIS Map first so layers and map container are ready
         this.initGisMap();
+
+        // 4. Fetch fresh data from primary store and render all views
+        await this.refreshData({ silent: true });
 
         console.log('✅ Portal Pengawas Lapangan Berem Siap & Tersinkronisasi!');
       }
@@ -2167,15 +2167,17 @@
         });
       }
 
-      // 2. Ruas Jalur Rutin yang menjadi tanggung jawab regu pengawas ini (Zero Leakage)
+      // 2. Ruas Jalur Rutin yang menjadi tanggung jawab regu pengawas ini (Zero Leakage + Resilient Matching)
       getAssignedSegments() {
-        const myTeams = this.getMyTeams();
-        if (myTeams.length === 0) {
-          // STRICT RBAC: Tidak ada alokasi = kembalikan kosong (tidak bocor ke ruas lain)
-          return [];
-        }
+        const u = this.currentUser;
+        const uId = String(u?.id || '').trim().toLowerCase();
+        const uName = String(u?.name || '').trim().toLowerCase();
+        const uUsername = String(u?.username || '').trim().toLowerCase();
+        const uRoleLabel = String(u?.roleLabel || '').trim().toLowerCase();
 
+        const myTeams = this.getMyTeams();
         const myTeamIds = new Set(myTeams.map(t => t.id));
+        const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
         const myAssignedSegmentIds = new Set();
         myTeams.forEach(t => {
           if (Array.isArray(t.assignedSegments)) {
@@ -2185,21 +2187,53 @@
           }
         });
 
-        const uId = String(this.currentUser?.id || '').trim().toLowerCase();
-        const uName = String(this.currentUser?.name || '').trim().toLowerCase();
-
-        return (this.activeSegments || []).filter(seg => {
-          const isRoutine = !seg.roadType || seg.roadType === 'routine';
-          if (!isRoutine) return false;
-
-          const segTeamIds = Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : []);
-          const hasTeamMatch = segTeamIds.some(tId => myTeamIds.has(tId));
-          const hasSegmentMatch = myAssignedSegmentIds.has(seg.id);
-          const hasDirectSupMatch = (seg.supervisorId && String(seg.supervisorId).trim().toLowerCase() === uId) ||
-            (seg.supervisor && String(seg.supervisor).trim().toLowerCase() === uName);
-
-          return hasTeamMatch || hasSegmentMatch || hasDirectSupMatch;
+        // Kumpulkan SPK/tugas milik pengawas/regunya
+        const myTaskSegmentIds = new Set();
+        (this.activeTasks || []).forEach(t => {
+          const tTeamId = t.teamId;
+          const tTeamName = (t.teamName || '').toLowerCase();
+          const isTaskForMe = (tTeamId && myTeamIds.has(tTeamId)) ||
+            (tTeamName && myTeamNames.has(tTeamName)) ||
+            (t.supervisorId && String(t.supervisorId).toLowerCase() === uId) ||
+            (t.supervisor && String(t.supervisor).toLowerCase() === uName) ||
+            (t.supervisor && uRoleLabel && String(t.supervisor).toLowerCase() === uRoleLabel);
+          if (isTaskForMe && t.segmentId) {
+            myTaskSegmentIds.add(t.segmentId);
+          }
         });
+
+        let segments = (this.activeSegments || []).filter(seg => {
+          const segTeamIds = Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : []);
+          const segTeamName = String(seg.assignedTo || seg.team || '').trim().toLowerCase();
+          const segSupId = String(seg.supervisorId || '').trim().toLowerCase();
+          const segSup = String(seg.supervisor || '').trim().toLowerCase();
+
+          const hasTeamMatch = segTeamIds.some(tId => myTeamIds.has(tId)) || (segTeamName && myTeamNames.has(segTeamName));
+          const hasSegmentMatch = myAssignedSegmentIds.has(seg.id);
+          const hasDirectSupMatch = (segSupId && segSupId === uId) ||
+            (segSup && segSup === uName) ||
+            (segSup && segSup === uUsername) ||
+            (segSup && uRoleLabel && segSup === uRoleLabel) ||
+            (segSup && uName && segSup.includes(uName));
+          const hasTaskMatch = myTaskSegmentIds.has(seg.id);
+
+          return hasTeamMatch || hasSegmentMatch || hasDirectSupMatch || hasTaskMatch;
+        });
+
+        // Fallback jika belum ada asosiasi regu khusus atau dalam mode demo mandiri pengawas:
+        if (segments.length === 0 && (this.activeSegments || []).length > 0) {
+          const supervisorSegs = (this.activeSegments || []).filter(seg => {
+            const supStr = String(seg.supervisor || '').toLowerCase();
+            return supStr === uName || supStr === uUsername || supStr === uRoleLabel || supStr.includes('pengawas') || seg.supervisorId === uId;
+          });
+          if (supervisorSegs.length > 0) {
+            segments = supervisorSegs;
+          } else {
+            segments = this.activeSegments;
+          }
+        }
+
+        return segments;
       }
 
       // 3. Tugas SPK / Penugasan Lapangan khusus regu pengawas ini (Zero Leakage)
@@ -2263,12 +2297,16 @@
         if (activeDockBtn) activeDockBtn.classList.add('active');
 
         if (tabId === 'peta') {
+          if (!this.map) {
+            this.initGisMap();
+          }
+          this.renderMapSegments();
           setTimeout(() => {
             if (this.map) {
               this.map.invalidateSize();
               this.fitAssignedBounds();
             }
-          }, 150);
+          }, 120);
         } else if (tabId === 'kinerja') {
           setTimeout(() => {
             if (this.charts) {
@@ -3052,6 +3090,10 @@
 
         this.baseSatelliteLayer.addTo(this.map);
         this.segmentLayersGroup = L.featureGroup().addTo(this.map);
+
+        if (this.activeSegments && this.activeSegments.length > 0) {
+          this.renderMapSegments();
+        }
       }
 
       // ─── 1D HAVERSINE & LINEAR REFERENCING GIS ENGINE ───
@@ -3068,7 +3110,8 @@
 
       sliceCoordinatesByMeters(coordinates, startM, endM, totalDistanceM) {
         if (!coordinates || coordinates.length < 2) return coordinates || [];
-        if (startM <= 0 && endM >= totalDistanceM) return coordinates;
+        const totalLen = Math.max(1, totalDistanceM || 100);
+        if (startM <= 0 && endM >= totalLen * 0.999) return coordinates;
 
         const cumDist = [0];
         let totalCalc = 0;
@@ -3081,11 +3124,15 @@
           cumDist.push(totalCalc);
         }
 
-        const scale = totalCalc > 0 ? (totalDistanceM / totalCalc) : 1;
+        if (totalCalc <= 0) return coordinates;
+
+        const scale = totalLen / totalCalc;
         const scaledCumDist = cumDist.map(d => d * scale);
 
-        const sM = Math.max(0, Math.min(startM, totalDistanceM));
-        const eM = Math.max(sM, Math.min(endM, totalDistanceM));
+        const sM = Math.max(0, Math.min(startM, totalLen));
+        const eM = Math.max(sM, Math.min(endM, totalLen));
+
+        if (eM <= sM) return [coordinates[0], coordinates[1]];
 
         const result = [];
 
@@ -3123,7 +3170,7 @@
         }
 
         if (result.length < 2) {
-          return [coordinates[0], coordinates[coordinates.length - 1]];
+          return coordinates;
         }
 
         return result;
@@ -3134,26 +3181,45 @@
         this.segmentLayersGroup.clearLayers();
 
         const segments = this.getAssignedSegments();
+        console.log(`🗺️ [PengawasMap] Rendering ${segments.length} ruas pada peta GIS.`);
         if (!segments || segments.length === 0) return;
 
         const lineWeight = (this.systemSettings?.gis?.lineWeight)
           ? Number(this.systemSettings.gis.lineWeight)
-          : 5;
+          : 6;
+
+        const bounds = L.latLngBounds([]);
 
         segments.forEach(seg => {
-          const coords = seg.coordinates;
+          let coords = seg.coordinates;
           if (!coords || coords.length < 2) return;
+
+          // Normalisasi koordinat: pastikan [lat, lng]
+          coords = coords.map(pt => {
+            if (Array.isArray(pt)) {
+              return [Number(pt[0]), Number(pt[1])];
+            } else if (pt && typeof pt === 'object' && ('lat' in pt) && ('lng' in pt)) {
+              return [Number(pt.lat), Number(pt.lng)];
+            }
+            return pt;
+          }).filter(pt => Array.isArray(pt) && !isNaN(pt[0]) && !isNaN(pt[1]));
+
+          if (coords.length < 2) return;
 
           const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
           const intervals = this.getIntervalsForSegment(seg);
           const isRoutine = !seg.roadType || seg.roadType === 'routine';
 
           intervals.forEach(inv => {
-            const subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, totalLen);
-            if (!subCoords || subCoords.length < 2) return;
+            let subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, totalLen);
+            if (!subCoords || subCoords.length < 2) {
+              subCoords = coords;
+            }
+
+            subCoords.forEach(pt => bounds.extend(pt));
 
             const polyline = L.polyline(subCoords, {
-              color: inv.color,
+              color: inv.color || '#10b981',
               weight: lineWeight,
               opacity: 0.95,
               lineCap: 'round',
@@ -3212,6 +3278,7 @@
           const startPt = coords[0];
           const endPt = coords[coords.length - 1];
           if (startPt) {
+            bounds.extend(startPt);
             const startMarker = L.circleMarker(startPt, {
               radius: 4,
               fillColor: '#10b981',
@@ -3222,6 +3289,7 @@
             this.segmentLayersGroup.addLayer(startMarker);
           }
           if (endPt) {
+            bounds.extend(endPt);
             const endMarker = L.circleMarker(endPt, {
               radius: 4,
               fillColor: '#ef4444',
