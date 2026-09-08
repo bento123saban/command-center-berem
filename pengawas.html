@@ -5231,41 +5231,151 @@
         }
       }
 
-      async handleSubmitWorkLog(e) {
-        e.preventDefault();
-
+      /**
+       * Kontrol & Validasi Komprehensif Formulir Pelaporan Lapangan (Strict Pre-Submit Control)
+       * Memastikan seluruh data esensial terisi secara valid sebelum dikirim.
+       */
+      validateWorkLogForm() {
+        // 1. Validasi Dasar Penugasan & Ruas Jalan
         const select = document.getElementById('log-task-select');
         const selectedVal = select ? select.value : '';
-        if (!selectedVal) {
-          this.showToast('Harap pilih tugas SPK atau ruas jalan yang dikerjakan!', 'warning');
-          return;
-        }
-
-        const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
-        if (validPoints.length < 2) {
-          this.showToast('Harap tentukan minimal Titik Awal (Start) dan Titik Akhir (Finish) koordinat fisik!', 'warning');
-          return;
+        if (!selectedVal || selectedVal === '') {
+          this.showCustomAlert({
+            title: 'Dasar Penugasan Wajib Dipilih',
+            message: 'Harap pilih Tugas SPK Khusus atau Ruas Rutin yang dikerjakan sebelum mengirim laporan pengerjaan.',
+            type: 'warning',
+            badge: 'DATA BELUM DIPILIH',
+            details: [
+              { label: 'Kategori Sumber', value: this.worklogSourceType === 'spk' ? 'SPK Khusus' : 'Ruas Rutin' },
+              { label: 'Status Input', value: 'Belum Memilih Tugas/Ruas' }
+            ]
+          });
+          return { valid: false };
         }
 
         const target = this.activeSelectedTarget;
         const task = target?.task;
         const seg = target?.seg;
 
+        if (!seg) {
+          this.showCustomAlert({
+            title: 'Geometri Ruas Jalan Tidak Ditemukan',
+            message: 'Data koordinat spasial untuk ruas jalan yang dipilih tidak tersedia atau belum terpetakan di sistem.',
+            type: 'error',
+            badge: 'GEOMETRI INVALID',
+            details: [
+              { label: 'ID Tugas/Ruas', value: selectedVal }
+            ]
+          });
+          return { valid: false };
+        }
+
+        // 2. Validasi Titik Koordinat Fisik (GPS HP)
+        if (!this.worklogWaypoints || this.worklogWaypoints.length < 2) {
+          this.showCustomAlert({
+            title: 'Koordinat Fisik Belum Lengkap',
+            message: 'Setiap laporan pengerjaan membutuhkan minimal 2 titik (Titik Awal & Titik Akhir) koordinat fisik GPS HP.',
+            type: 'warning',
+            badge: 'GPS BELUM LENGKAP',
+            details: [
+              { label: 'Jumlah Titik', value: `${(this.worklogWaypoints || []).length} Titik` },
+              { label: 'Syarat Minimal', value: '2 Titik (Start & Finish)' }
+            ]
+          });
+          return { valid: false };
+        }
+
+        // Cek setiap titik apakah ada koordinat yang masih kosong / belum di-GPS
+        for (let i = 0; i < this.worklogWaypoints.length; i++) {
+          const wp = this.worklogWaypoints[i];
+          const label = wp.label || `Titik #${i + 1}`;
+          if (wp.lat === null || wp.lng === null || isNaN(wp.lat) || isNaN(wp.lng) || (wp.lat === 0 && wp.lng === 0)) {
+            this.showCustomAlert({
+              title: 'Koordinat Titik Belum Terkunci',
+              message: `"${label}" belum memiliki koordinat GPS HP. Silakan tekan tombol 'Kunci GPS' pada baris titik tersebut atau hapus titik tambahan jika tidak digunakan.`,
+              type: 'warning',
+              badge: 'KOORDINAT KOSONG',
+              details: [
+                { label: 'Nama Titik', value: label },
+                { label: 'Status', value: 'GPS Belum Terkunci' }
+              ]
+            });
+            return { valid: false };
+          }
+        }
+
+        const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
+
         // Validasi ketat seluruh titik terhadap batas toleransi 10 meter ruas jalan
         for (let i = 0; i < validPoints.length; i++) {
           const wp = validPoints[i];
           const isValid = this.checkAndEnforcePointTolerance(wp.lat, wp.lng, wp.label || `Titik #${i + 1}`, seg, 10);
           if (!isValid) {
-            return;
+            return { valid: false };
           }
         }
+
+        // Validasi realisasi panjang pengerjaan (> 0 meter)
+        const distanceMeters = Math.max(0, Math.round(this.calculatedDistanceMeters || 0));
+        if (distanceMeters <= 0) {
+          this.showCustomAlert({
+            title: 'Realisasi Panjang Pengerjaan 0 Meter',
+            message: 'Panjang pengerjaan terhitung 0.00 meter. Pastikan Titik Awal dan Titik Akhir berada di lokasi fisik yang berbeda di sepanjang lintasan ruas jalan.',
+            type: 'error',
+            badge: 'JARAK TIDAK VALID',
+            details: [
+              { label: 'Panjang Terhitung', value: '0.00 Meter' },
+              { label: 'Syarat Minimal', value: '> 0 Meter' }
+            ]
+          });
+          return { valid: false };
+        }
+
+        // 3. Validasi Foto Dokumentasi Pengerjaan Lapangan (Minimal 1 Foto)
+        if (!this.worklogPhotos || this.worklogPhotos.length === 0) {
+          this.showCustomAlert({
+            title: 'Foto Dokumentasi Wajib Dilampirkan',
+            message: 'Laporan fisik pengerjaan wajib menyertakan minimal 1 foto bukti kondisi lapangan langsung dari kamera.',
+            type: 'warning',
+            badge: 'FOTO WAJIB ADA',
+            details: [
+              { label: 'Foto Terlampir', value: '0 / 4 Foto' },
+              { label: 'Syarat Minimal', value: '1 Foto Kamera Langsung' }
+            ]
+          });
+          return { valid: false };
+        }
+
+        // 4. Validasi Tim / Regu Lapangan
         const myTeams = this.getMyTeams();
         const activeTeam = myTeams.length > 0 ? myTeams[0] : (task?.teamId ? { id: task.teamId, name: task.teamName } : { id: 'TM-001', name: 'Regu Lapangan' });
+
+        return {
+          valid: true,
+          selectedVal,
+          target,
+          task,
+          seg,
+          validPoints,
+          activeTeam,
+          distanceMeters
+        };
+      }
+
+      async handleSubmitWorkLog(e) {
+        e.preventDefault();
+
+        // Jalankan seluruh rangkaian kontrol validasi data esensial
+        const validation = this.validateWorkLogForm();
+        if (!validation.valid) {
+          return;
+        }
+
+        const { selectedVal, target, task, seg, validPoints, activeTeam, distanceMeters } = validation;
 
         const segId = seg ? seg.id : (task?.segmentId || 'SEG-001');
         const isRoutine = this.worklogSourceType === 'routine';
         const remarks = document.getElementById('log-remarks')?.value || '';
-        const distanceMeters = Math.max(1, Math.round(this.calculatedDistanceMeters));
 
         const isGeofenceValid = document.getElementById('hud-geofence-status')?.textContent.includes('Tepat') ?? true;
 
