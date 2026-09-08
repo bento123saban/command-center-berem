@@ -940,6 +940,23 @@
             </div>
           </div>
         </div>
+        <!-- Logout Button — Selalu Terlihat di Sidebar -->
+        <button type="button"
+          onclick="window.beremApp.showLogoutConfirm()"
+          title="Keluar dari sistem"
+          style="
+            display: flex; align-items: center; gap: 8px;
+            width: 100%; margin-top: 8px; padding: 9px 14px;
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 10px; cursor: pointer; transition: all 0.2s;
+            color: #fca5a5; font-size: 0.8rem; font-weight: 700;
+            font-family: inherit; letter-spacing: 0.01em;"
+          onmouseover="this.style.background='rgba(239,68,68,0.18)';this.style.borderColor='#ef4444';this.style.color='#f87171';"
+          onmouseout="this.style.background='rgba(239,68,68,0.08)';this.style.borderColor='rgba(239,68,68,0.3)';this.style.color='#fca5a5';">
+          <span style="font-size:1rem;">🚪</span>
+          <span>Keluar Sistem</span>
+        </button>
       </div>
     </aside>
 

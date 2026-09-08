@@ -102,10 +102,25 @@
       transform: translateY(-1px);
     }
 
+    .btn-hero-action.btn-logout {
+      /* Override: logout jadi tombol berlabel, tidak seukuran ikon biasa */
+      width: auto;
+      padding: 0 14px;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.1);
+      letter-spacing: 0.01em;
+    }
+
     .btn-hero-action.btn-logout:hover {
-      background: rgba(239, 68, 68, 0.2);
+      background: rgba(239, 68, 68, 0.22);
       border-color: #ef4444;
       color: #f87171;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(239, 68, 68, 0.25);
     }
 
     /* ── Bottom Navigation Dock (Mobile-First) ── */
@@ -776,7 +791,7 @@
           🔄
         </button>
         <button type="button" class="btn-hero-action btn-logout" onclick="window.pengawasApp.showLogoutConfirm()" title="Keluar Sesi">
-          🚪
+          🚪 <span>Keluar</span>
         </button>
       </div>
     </div>
