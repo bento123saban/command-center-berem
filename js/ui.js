@@ -2602,11 +2602,49 @@ export class BeremUI {
         pageSize: pagination.pageSize || 6,
         scopeName: 'berkas'
       });
+
+      // Tampilan kosong yang kontekstual: beri navigasi cepat ke tab lain jika ada data
+      let emptyIcon, emptyTitle, emptyDesc, emptyAction = '';
+      if (preset === 'pending') {
+        if (approvedList.length > 0 || rejectedList.length > 0) {
+          // Ada log tapi bukan pending — bantu admin menemukan mereka
+          emptyIcon = '✅';
+          emptyTitle = 'Tidak Ada Berkas Menunggu Validasi';
+          emptyDesc = keyword
+            ? `Tidak ada berkas <em>pending</em> yang cocok dengan kata kunci "<strong>${keyword}</strong>".`
+            : 'Semua laporan masuk telah ditindaklanjuti.';
+          if (approvedList.length > 0) {
+            emptyAction += `<button class="btn-sm btn-outline mt-2 mr-2" style="padding:6px 14px; border-radius:8px; border:1px solid rgba(16,185,129,0.5); color:#10b981; cursor:pointer;" onclick="document.getElementById('preset-approval-approved')?.click()">✅ ${approvedList.length} Disetujui</button>`;
+          }
+          if (rejectedList.length > 0) {
+            emptyAction += `<button class="btn-sm btn-outline mt-2" style="padding:6px 14px; border-radius:8px; border:1px solid rgba(239,68,68,0.5); color:#ef4444; cursor:pointer;" onclick="document.getElementById('preset-approval-rejected')?.click()">❌ ${rejectedList.length} Ditolak</button>`;
+          }
+        } else {
+          emptyIcon = '🛡️';
+          emptyTitle = 'Semua Laporan Pengerjaan Tuntas Tervalidasi';
+          emptyDesc = 'Tidak ada berkas laporan masuk yang memerlukan tindakan validasi saat ini. Sistem akan memberi notifikasi otomatis saat laporan baru diterima.';
+          emptyAction = `<button class="btn-sm btn-outline mt-2" style="padding:6px 14px; border-radius:8px; border:1px solid rgba(59,130,246,0.4); color:#60a5fa; cursor:pointer;" onclick="window.beremApp?.forceSyncFromCloud?.()">☁️ Refresh dari Cloud</button>`;
+        }
+      } else if (preset === 'approved') {
+        emptyIcon = '📋';
+        emptyTitle = 'Belum Ada Laporan yang Disetujui';
+        emptyDesc = keyword ? `Tidak ada laporan disetujui dengan kata kunci "<strong>${keyword}</strong>".` : 'Laporan yang disetujui akan muncul di sini setelah validasi QA/QC.';
+      } else if (preset === 'rejected') {
+        emptyIcon = '📋';
+        emptyTitle = 'Tidak Ada Laporan Ditolak';
+        emptyDesc = keyword ? `Tidak ada laporan ditolak dengan kata kunci "<strong>${keyword}</strong>".` : 'Laporan yang ditolak untuk revisi akan muncul di sini.';
+      } else {
+        emptyIcon = '🔍';
+        emptyTitle = 'Tidak Ada Berkas Sesuai Kriteria Filter';
+        emptyDesc = 'Coba ubah preset status atau kata kunci pencarian Anda.';
+      }
+
       container.innerHTML = `
         <div class="panel-card text-center py-12" style="grid-column: 1 / -1; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(255,255,255,0.15); border-radius: 10px; padding: 40px 20px;">
-          <div class="text-5xl mb-3">${preset === 'pending' ? '🛡️' : '🔍'}</div>
-          <div class="text-xl font-bold text-white mb-1">${preset === 'pending' ? 'Semua Laporan Pengerjaan Tuntas Tervalidasi' : 'Tidak Ada Berkas Sesuai Kriteria Filter'}</div>
-          <div class="text-sm text-muted">${preset === 'pending' ? 'Tidak ada berkas laporan masuk yang memerlukan tindakan validasi saat ini.' : 'Coba ubah preset status atau kata kunci pencarian Anda.'}</div>
+          <div class="text-5xl mb-3">${emptyIcon}</div>
+          <div class="text-xl font-bold text-white mb-1">${emptyTitle}</div>
+          <div class="text-sm text-muted mb-3">${emptyDesc}</div>
+          ${emptyAction ? `<div class="flex justify-center gap-2 flex-wrap">${emptyAction}</div>` : ''}
         </div>
       `;
       return;

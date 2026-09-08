@@ -706,11 +706,30 @@ class BeremEnterpriseAPI {
         if (cloudData && Array.isArray(cloudData)) {
           await new Promise((resolve, reject) => {
             const tx = db.transaction(targetStore, 'readwrite');
-            const store = tx.objectStore(targetStore);
-            store.clear();
-            for (const item of cloudData) {
-              store.put(item);
-            }
+            const storeObj = tx.objectStore(targetStore);
+            // [NON-DESTRUCTIVE] Baca data lokal lebih dulu, gabungkan dengan cloud data.
+            // Log lokal yang pending (belum ada di cloud) dipertahankan agar tidak hilang.
+            const getAllReq = storeObj.getAll();
+            getAllReq.onsuccess = () => {
+              const localItems = getAllReq.result || [];
+              const cloudMap = new Map(cloudData.map(item => [item.id, item]));
+              // Pertahankan item lokal yang belum ada di cloud (misal: pending submission)
+              for (const localItem of localItems) {
+                if (localItem && localItem.id && !cloudMap.has(localItem.id)) {
+                  cloudMap.set(localItem.id, localItem);
+                }
+              }
+              // Tulis semua (cloud + lokal pending) ke store
+              storeObj.clear();
+              for (const item of cloudMap.values()) {
+                storeObj.put(item);
+              }
+            };
+            getAllReq.onerror = () => {
+              // Fallback: jika gagal baca lokal, langsung timpa dengan cloud
+              storeObj.clear();
+              for (const item of cloudData) { storeObj.put(item); }
+            };
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
           });
@@ -784,7 +803,33 @@ class BeremEnterpriseAPI {
       if (storeName === 'settings') {
         data = await this.getSettings();
       }
-      
+
+      // [BASE64-STRIP] Hapus data foto Base64 dari payload workLogs sebelum push ke KV
+      // agar ukuran KV tetap kecil. Hanya R2 URL yang disimpan di cloud.
+      if (storeName === 'workLogs' && Array.isArray(data)) {
+        data = data.map(log => {
+          if (!log) return log;
+          const stripBase64 = (url) => {
+            if (typeof url !== 'string') return url;
+            if (url.startsWith('data:')) return null; // Buang raw base64
+            return url; // Pertahankan R2 URL (/api/photos?key=...)
+          };
+          return {
+            ...log,
+            beforePhoto: stripBase64(log.beforePhoto),
+            afterPhoto: stripBase64(log.afterPhoto),
+            photoBefore: stripBase64(log.photoBefore),
+            photoAfter: stripBase64(log.photoAfter),
+            photos: Array.isArray(log.photos)
+              ? log.photos.map(stripBase64).filter(Boolean)
+              : log.photos,
+            documentationPhotos: Array.isArray(log.documentationPhotos)
+              ? log.documentationPhotos.map(stripBase64).filter(Boolean)
+              : log.documentationPhotos
+          };
+        });
+      }
+
       const res = await fetch(`/api/data/${storeName}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },

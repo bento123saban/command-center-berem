@@ -957,6 +957,21 @@
               --:--:-- WIB
             </div>
 
+            <!-- Cloud Sync Status Indicator & Force Sync Button -->
+            <div class="nav-cloud-sync-wrap" style="display:flex; align-items:center; gap:4px;">
+              <div id="cloud-sync-indicator"
+                style="font-size:0.72rem; color:#94a3b8; white-space:nowrap; font-family:monospace; padding:4px 8px; background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.1); border-radius:6px;"
+                title="Waktu sinkronisasi cloud terakhir">
+                ☁️ <span class="cloud-sync-time">--:--:--</span>
+              </div>
+              <button type="button" id="btn-force-cloud-sync"
+                onclick="window.beremApp?.forceSyncFromCloud?.()"
+                title="Paksa sinkronisasi data terbaru dari Cloudflare KV"
+                style="width:28px; height:28px; border:1px solid rgba(255,255,255,0.15); border-radius:6px; background:rgba(59,130,246,0.15); color:#60a5fa; cursor:pointer; font-size:0.85rem; display:flex; align-items:center; justify-content:center; transition:all 0.2s;">
+                🔄
+              </button>
+            </div>
+
                         <!-- Enterprise Settings Button -->
             <button type="button" class="btn-top-settings" id="btn-open-settings"
               title="Buka Pengaturan Sistem Enterprise & Siklus Degradasi">

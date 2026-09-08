@@ -206,9 +206,27 @@ class BeremEnterpriseApp {
     }, delay);
   }
 
-  async refreshData() {
+  async refreshData(options = {}) {
     this.isSyncing = true;
     this.updateSyncStatusUI(true);
+
+    // [CLOUD-FIRST] Selalu tarik data terbaru dari Cloudflare KV saat online
+    // agar Admin/Pimpinan tidak melihat data stale dari IndexedDB lokal.
+    const isRemote = (
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1' &&
+      window.location.protocol !== 'file:'
+    );
+    if (!options?.localOnly && navigator.onLine && isRemote) {
+      try {
+        await api.syncFromCloudflare();
+        this._lastCloudSyncAt = new Date();
+        this._updateCloudSyncIndicator();
+      } catch (_syncErr) {
+        // Jika cloud pull gagal, lanjutkan dengan data lokal
+        console.warn('⚠️ [App] Cloud pull gagal, fallback ke data lokal IndexedDB.');
+      }
+    }
 
     try {
       this.activeSettings = await api.getSettings();
@@ -872,6 +890,47 @@ class BeremEnterpriseApp {
       }
     }
   }
+
+  /**
+   * Perbarui tampilan Cloud Sync Indicator di navbar dengan waktu sync terakhir.
+   * Dipanggil setiap kali cloud pull berhasil.
+   */
+  _updateCloudSyncIndicator() {
+    const el = document.getElementById('cloud-sync-indicator');
+    if (!el) return;
+    const timeStr = this._lastCloudSyncAt
+      ? this._lastCloudSyncAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+      : '--:--:--';
+    el.innerHTML = `☁️ <span class="cloud-sync-time">${timeStr}</span>`;
+    el.title = `Sinkronisasi cloud terakhir: ${timeStr}`;
+  }
+
+  /**
+   * Force Sync: tarik semua store dari Cloudflare KV secara paksa lalu refresh.
+   * Dipanggil dari tombol Force Sync di navbar.
+   */
+  async forceSyncFromCloud() {
+    if (!navigator.onLine) {
+      if (this.ui) this.ui.showToast('⚠️ Perangkat sedang offline. Sinkronisasi dibatalkan.', 'warning');
+      return;
+    }
+    const btn = document.getElementById('btn-force-cloud-sync');
+    if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
+    try {
+      if (this.ui) this.ui.showToast('☁️ Menarik data terbaru dari server Cloudflare...', 'info');
+      await api.syncFromCloudflare();
+      this._lastCloudSyncAt = new Date();
+      this._updateCloudSyncIndicator();
+      await this.refreshData({ localOnly: true }); // Sudah sync, baca lokal saja
+      if (this.ui) this.ui.showToast('✅ Sinkronisasi cloud selesai. Data terbaru ditampilkan.', 'success');
+    } catch (err) {
+      console.error('[App] Force sync gagal:', err);
+      if (this.ui) this.ui.showToast('❌ Sinkronisasi cloud gagal. Periksa koneksi internet.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔄'; }
+    }
+  }
+
 
   setupEventListeners() {
         // Audit Ledger Search & Filter Listeners

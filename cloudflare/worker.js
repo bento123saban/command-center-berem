@@ -1058,20 +1058,72 @@ export default {
               console.warn('[Worker] Task progress sync warning:', taskSyncErr);
             }
           }
+
+          // Auto-Sync Status Segmen di KV ketika workLog diterima
+          try {
+            const currentSegments = await env.BEREM_KV.get('segments', 'json');
+            if (Array.isArray(currentSegments) && currentSegments.length > 0) {
+              let segmentsModified = false;
+              const segMap = new Map(currentSegments.map(s => [s.id, s]));
+
+              for (const log of data) {
+                if (log.segmentId && segMap.has(log.segmentId)) {
+                  const seg = segMap.get(log.segmentId);
+                  const newStatus = log.submissionType === 'final_completion'
+                    ? 'waiting_approval'
+                    : (seg.status === 'scheduled' || seg.status === 'not_started' ? 'in_progress' : seg.status);
+                  if (seg.status !== newStatus) {
+                    seg.status = newStatus;
+                    seg.lastUpdate = new Date().toISOString().replace('T', ' ').substring(0, 19);
+                    segmentsModified = true;
+                  }
+                }
+              }
+              if (segmentsModified) {
+                await env.BEREM_KV.put('segments', JSON.stringify(Array.from(segMap.values())));
+              }
+            }
+          } catch (segSyncErr) {
+            console.warn('[Worker] Segment status sync warning:', segSyncErr);
+          }
         }
 
         await env.BEREM_KV.put(key, JSON.stringify(data));
 
-        // Broadcast ke SSE clients dalam isolate ini
-        const eventType = key.toUpperCase().includes('SETTINGS') ? 'SETTINGS_UPDATED' : 'DATA_UPDATED';
-        const eventPayload = { key, store: key, timestamp: new Date().toISOString() };
+        // Tentukan event domain-spesifik untuk reaksi presisi di client
+        let eventType, eventPayload;
+        if (key === 'workLogs' && Array.isArray(data)) {
+          const newestLog = data
+            .sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''))[0];
+
+          eventType = 'LOG_SUBMITTED';
+          eventPayload = {
+            key, store: key,
+            logId: newestLog?.id,
+            taskId: newestLog?.taskId,
+            segmentId: newestLog?.segmentId,
+            teamId: newestLog?.teamId,
+            teamName: newestLog?.teamName,
+            supervisorId: newestLog?.supervisorId,
+            distanceMeters: newestLog?.distanceMeters,
+            submissionType: newestLog?.submissionType,
+            timestamp: new Date().toISOString()
+          };
+        } else if (key.toUpperCase().includes('SETTINGS')) {
+          eventType = 'SETTINGS_UPDATED';
+          eventPayload = { key, store: key, timestamp: new Date().toISOString() };
+        } else {
+          eventType = 'DATA_UPDATED';
+          eventPayload = { key, store: key, timestamp: new Date().toISOString() };
+        }
+
         const message = `event: ${eventType}\ndata: ${JSON.stringify(eventPayload)}\n\n`;
         const encoded = new TextEncoder().encode(message);
         sseClients.forEach(c => {
           try { c.enqueue(encoded); } catch (e) { sseClients.delete(c); }
         });
 
-        // [NEW] Tulis ke KV queue agar client polling lintas-isolate/browser ternotifikasi
+        // Tulis ke KV queue agar client polling lintas-isolate/browser ternotifikasi
         ctx.waitUntil(pushEventToKV(env, eventType, eventPayload));
 
         return new Response(JSON.stringify({ success: true, key }), {

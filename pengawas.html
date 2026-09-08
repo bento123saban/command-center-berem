@@ -7114,6 +7114,20 @@
           // Refresh data lokal tanpa memicu pull dari cloud (mencegah race condition yang menimpa data lokal)
           await this.refreshData({ silent: true, pullCloud: false });
 
+          // Notifikasi lintas-isolate agar admin di edge node berbeda pun ternotifikasi segera
+          if (savedLog && typeof api.notifyCloudflare === 'function') {
+            api.notifyCloudflare('LOG_SUBMITTED', {
+              logId: savedLog.id,
+              taskId: savedLog.taskId,
+              segmentId: savedLog.segmentId,
+              teamId: savedLog.teamId,
+              teamName: savedLog.teamName,
+              supervisorId: savedLog.supervisorId,
+              distanceMeters: savedLog.distanceMeters,
+              submissionType: savedLog.submissionType
+            }).catch(() => {}); // Non-blocking
+          }
+
           // Arahkan langsung ke tab LAPORAN agar pengawas melihat bukti laporan fisiknya seketika
           this.switchTab('laporan');
 
