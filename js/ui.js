@@ -3533,6 +3533,10 @@ export class BeremUI {
       .replace(/'/g, '&#039;');
   }
 
+  escapeHTML(str) {
+    return this.escapeHtml(str);
+  }
+
   openModal(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) {
@@ -3599,7 +3603,7 @@ export class BeremUI {
       const btnCancel = modal.querySelector('#btn-cancel-prompt-modal');
       const btnClose = modal.querySelector('#btn-close-prompt-modal');
 
-      if (titleEl) titleEl.innerHTML = `<span style="color: ${confirmColor};">⚠️</span> <span>${this.escapeHTML(title)}</span>`;
+      if (titleEl) titleEl.innerHTML = `<span style="color: ${confirmColor};">⚠️</span> <span>${this.escapeHtml(title)}</span>`;
       if (msgEl) msgEl.textContent = message;
       if (inputEl) {
         inputEl.value = defaultValue;
@@ -3651,8 +3655,9 @@ export class BeremUI {
         message = 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
         confirmText = 'Ya, Lanjutkan',
         cancelText = 'Batal',
-        confirmColor = '#ef4444',
-        icon = '⚠️'
+        confirmColor = 'linear-gradient(135deg, #ef4444, #dc2626)',
+        icon = '⚠️',
+        detailsHtml = ''
       } = options;
 
       let modal = document.getElementById('modal-generic-confirm');
@@ -3660,22 +3665,34 @@ export class BeremUI {
         modal = document.createElement('div');
         modal.id = 'modal-generic-confirm';
         modal.className = 'modal-backdrop';
-        modal.style.zIndex = '100010';
+        modal.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); z-index: 1000100; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0.2s ease; padding: 20px;';
         modal.innerHTML = `
-          <div class="modal-card" style="max-width: 460px; width: 90%; background: #0f172a; border: 1px solid rgba(255,255,255,0.15); border-radius: 12px; padding: 24px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.7); backdrop-filter: blur(16px); animation: fadeIn 0.2s ease-out;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px;">
-              <h3 id="confirm-modal-title" style="margin: 0; font-size: 1.12rem; font-weight: 700; color: #fff; display: flex; align-items: center; gap: 8px;">
-                <span id="confirm-modal-icon">${icon}</span> <span id="confirm-modal-heading-text">${this.escapeHTML(title)}</span>
-              </h3>
-              <button type="button" id="btn-close-confirm-modal" style="background: transparent; border: none; color: #94a3b8; font-size: 1.25rem; cursor: pointer; padding: 4px; line-height: 1;">✕</button>
+          <div class="modal-card" style="max-width: 480px; width: 100%; background: linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 1)); border: 1.5px solid rgba(239, 68, 68, 0.45); border-radius: 16px; padding: 24px; box-shadow: 0 25px 60px -10px rgba(0, 0, 0, 0.95), 0 0 35px rgba(239, 68, 68, 0.22); overflow: hidden; animation: fadeIn 0.2s ease-out; position: relative;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <div id="confirm-modal-icon-badge" style="width: 42px; height: 42px; border-radius: 10px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; flex-shrink: 0;">
+                  <span id="confirm-modal-icon">${icon}</span>
+                </div>
+                <div>
+                  <h3 id="confirm-modal-title" style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff; line-height: 1.3;">
+                    <span id="confirm-modal-heading-text">${this.escapeHtml(title)}</span>
+                  </h3>
+                  <div style="font-size: 0.75rem; color: #94a3b8; margin-top: 2px;">Konfirmasi Otoritas Admin Berem</div>
+                </div>
+              </div>
+              <button type="button" id="btn-close-confirm-modal" style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: #94a3b8; font-size: 1.1rem; cursor: pointer; padding: 4px 8px; line-height: 1; transition: all 0.2s;">✕</button>
             </div>
-            <p id="confirm-modal-message" style="margin: 0 0 20px 0; font-size: 0.9rem; color: #cbd5e1; line-height: 1.6;"></p>
+            
+            <p id="confirm-modal-message" style="margin: 0 0 16px 0; font-size: 0.90rem; color: #cbd5e1; line-height: 1.6;"></p>
+            
+            <div id="confirm-modal-details-container" style="margin-bottom: 20px;"></div>
+
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
-              <button type="button" id="btn-cancel-confirm-modal" style="padding: 9px 18px; border-radius: 8px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
-                ${this.escapeHTML(cancelText)}
+              <button type="button" id="btn-cancel-confirm-modal" style="padding: 10px 18px; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: all 0.2s;">
+                ${this.escapeHtml(cancelText)}
               </button>
-              <button type="button" id="btn-action-confirm-modal" style="padding: 9px 20px; border-radius: 8px; background: ${confirmColor}; border: none; color: #fff; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.2s;">
-                ${this.escapeHTML(confirmText)}
+              <button type="button" id="btn-action-confirm-modal" style="padding: 10px 22px; border-radius: 8px; background: ${confirmColor}; border: none; color: #fff; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 16px rgba(239, 68, 68, 0.4); transition: all 0.2s;">
+                ${this.escapeHtml(confirmText)}
               </button>
             </div>
           </div>
@@ -3686,6 +3703,7 @@ export class BeremUI {
       const headingEl = modal.querySelector('#confirm-modal-heading-text');
       const iconEl = modal.querySelector('#confirm-modal-icon');
       const msgEl = modal.querySelector('#confirm-modal-message');
+      const detailsContainer = modal.querySelector('#confirm-modal-details-container');
       const btnConfirm = modal.querySelector('#btn-action-confirm-modal');
       const btnCancel = modal.querySelector('#btn-cancel-confirm-modal');
       const btnClose = modal.querySelector('#btn-close-confirm-modal');
@@ -3693,6 +3711,15 @@ export class BeremUI {
       if (headingEl) headingEl.textContent = title;
       if (iconEl) iconEl.textContent = icon;
       if (msgEl) msgEl.textContent = message;
+      if (detailsContainer) {
+        if (detailsHtml) {
+          detailsContainer.innerHTML = detailsHtml;
+          detailsContainer.style.display = 'block';
+        } else {
+          detailsContainer.innerHTML = '';
+          detailsContainer.style.display = 'none';
+        }
+      }
       if (btnConfirm) {
         btnConfirm.textContent = confirmText;
         btnConfirm.style.background = confirmColor;
@@ -3704,6 +3731,8 @@ export class BeremUI {
       let keyHandler;
       const cleanup = () => {
         modal.classList.remove('active');
+        modal.style.opacity = '0';
+        modal.style.visibility = 'hidden';
         btnConfirm.onclick = null;
         btnCancel.onclick = null;
         btnClose.onclick = null;
@@ -3736,6 +3765,8 @@ export class BeremUI {
 
       document.addEventListener('keydown', keyHandler);
       modal.classList.add('active');
+      modal.style.opacity = '1';
+      modal.style.visibility = 'visible';
     });
   }
 

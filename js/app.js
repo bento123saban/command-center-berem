@@ -3046,13 +3046,39 @@ class BeremEnterpriseApp {
       return;
     }
 
-    const taskLabel = `${task.id} (${task.segmentName || task.segmentId || 'Ruas Jalan'})`;
+    const detailsHtml = `
+      <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 12px; padding: 14px 16px; font-size: 0.84rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="color: #94a3b8; font-weight: 500;">Nomor SPK:</span>
+          <span style="color: #38bdf8; font-family: monospace; font-weight: 700; background: rgba(56, 189, 248, 0.1); padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.2);">${this.ui.escapeHtml(task.id)}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="color: #94a3b8; font-weight: 500;">Ruas Jalan:</span>
+          <span style="color: #fff; font-weight: 600; text-align: right; max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${this.ui.escapeHtml(task.segmentName || task.segmentId || '-')}">${this.ui.escapeHtml(task.segmentName || task.segmentId || '-')}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="color: #94a3b8; font-weight: 500;">Regu Ditugaskan:</span>
+          <span style="color: #e2e8f0; font-weight: 500;">${this.ui.escapeHtml(task.teamName || task.teamId || '-')}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <span style="color: #94a3b8; font-weight: 500;">Status Terakhir:</span>
+          <span style="color: #f59e0b; font-weight: 600; text-transform: uppercase; font-size: 0.78rem;">${this.ui.escapeHtml(task.status || '-')}</span>
+        </div>
+        <div style="padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.15); color: #fca5a5; font-size: 0.76rem; display: flex; align-items: flex-start; gap: 8px; line-height: 1.45;">
+          <span style="font-size: 0.9rem; flex-shrink: 0;">⚠️</span>
+          <span>Tindakan ini permanen. Seluruh pencatatan penugasan ini akan dihapus dari papan Kanban dan Cloudflare KV.</span>
+        </div>
+      </div>
+    `;
+
     const confirmed = await this.ui.showConfirmModal({
-      title: 'Hapus Penugasan SPK',
-      message: `Apakah Anda yakin ingin menghapus penugasan [${taskLabel}]? Tindakan ini akan menghapus data penugasan dari papan Kanban dan sistem secara permanen.`,
-      confirmText: 'Hapus Penugasan',
-      confirmColor: '#ef4444',
-      icon: '🗑️'
+      title: 'Hapus Kartu SPK Kanban',
+      message: 'Apakah Anda yakin ingin menghapus kartu penugasan SPK berikut dari sistem?',
+      confirmText: '🗑️ Ya, Hapus SPK',
+      cancelText: 'Batal',
+      confirmColor: 'linear-gradient(135deg, #ef4444, #dc2626)',
+      icon: '🗑️',
+      detailsHtml: detailsHtml
     });
 
     if (confirmed) {
