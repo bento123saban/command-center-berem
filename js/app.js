@@ -217,6 +217,21 @@ class BeremEnterpriseApp {
       this.activeLogs = await api.getWorkLogs();
       this.activeTeams = await api.getTeams();
       this.activeTasks = await api.getTasks();
+      if (Array.isArray(this.activeTasks)) {
+        this.activeTasks.forEach(t => {
+          if (t.directiveIssuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
+            t.directiveIssuedBy = 'Admin Pusat Berem';
+          }
+          if (t.executiveDirectives) {
+            if (t.executiveDirectives.issuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
+              t.executiveDirectives.issuedBy = 'Admin Pusat Berem';
+            }
+            if (!t.directiveIssuedBy && t.executiveDirectives.issuedBy) {
+              t.directiveIssuedBy = t.executiveDirectives.issuedBy;
+            }
+          }
+        });
+      }
       this.auditLogs = await api.getAuditLogs();
       this.activeUsers = await api.getUsers();
       if (this.activeSettings) {
@@ -1298,7 +1313,7 @@ class BeremEnterpriseApp {
         themeBorder: 'rgba(239, 68, 68, 0.45)',
         themeBg: 'rgba(239, 68, 68, 0.08)',
         labelBy: 'Pemberi Instruksi',
-        defaultBy: 'Kepala Dinas PUPR Kota Ambon',
+        defaultBy: 'Admin Pusat Berem',
         labelHotspot: 'Lokasi / Target Hotspot Pimpinan',
         placeholderHotspot: 'mis: Tikungan KM 2 / Jembatan Merah Putih',
         labelNotes: 'Catatan Instruksi Urgensi',
@@ -1498,9 +1513,16 @@ class BeremEnterpriseApp {
             staRange: primarySeg ? `${primarySeg.staStart || 'STA 0'} s/d ${primarySeg.staEnd || ''}` : undefined,
             instructions: notes || directiveNote || '',
             notes: notes || directiveNote || '',
-            directiveIssuedBy: directiveIssuedBy,
+            directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
             hotspotLocation: hotspotLocation,
             directiveNote: directiveNote,
+            executiveDirectives: {
+              hasDirective: taskType === 'LEADERSHIP_URGENT' || taskType === 'EMERGENCY_BKO' || !!directiveIssuedBy,
+              issuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
+              instructionNote: directiveNote || '',
+              hotspotLocation: hotspotLocation || '',
+              targetDate: dueDate || ''
+            },
             _source: 'admin_edit'
           };
 
@@ -1649,7 +1671,7 @@ class BeremEnterpriseApp {
                 dueDate: dueDate,
                 targetLengthMeter,
                 duration: durationLabel,
-                directiveIssuedBy,
+                directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
                 hotspotLocation,
                 directiveNote,
                 notes: notes ? `${notes} (Regu: ${combinedTeamNames})` : `Multi-Dispatch SPK: ${categoryLabel}`
@@ -1678,7 +1700,7 @@ class BeremEnterpriseApp {
                 dueDate: dueDate,
                 targetLengthMeter,
                 duration: durationLabel,
-                directiveIssuedBy,
+                directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
                 hotspotLocation: hotspotLocation || corridorName,
                 directiveNote,
                 isCustomSpatial: true,

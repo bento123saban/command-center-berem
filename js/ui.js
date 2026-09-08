@@ -4586,7 +4586,9 @@ export class BeremUI {
     const dirSection = document.getElementById('assign-directive-section');
     if (dirSection) dirSection.style.display = 'block';
     const dirBy = document.getElementById('assign-directive-by');
-    if (dirBy) dirBy.value = isEditMode ? (taskToEdit.directiveIssuedBy || 'Admin Pusat Berem') : 'Kepala Dinas PUPR Kota Ambon';
+    let initialIssuer = isEditMode ? (taskToEdit.directiveIssuedBy || taskToEdit.executiveDirectives?.issuedBy || 'Admin Pusat Berem') : 'Admin Pusat Berem';
+    if (initialIssuer === 'Kepala Dinas PUPR Kota Ambon' || initialIssuer === 'Pimpinan') initialIssuer = 'Admin Pusat Berem';
+    if (dirBy) dirBy.value = initialIssuer;
     const dirHotspot = document.getElementById('assign-directive-hotspot');
     if (dirHotspot) dirHotspot.value = isEditMode ? (taskToEdit.hotspotLocation || taskToEdit.staRange || '') : '';
     const dirNotes = document.getElementById('assign-directive-notes');

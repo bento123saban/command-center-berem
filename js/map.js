@@ -710,14 +710,31 @@ export class BeremMap {
       if (filter === 'routine' && !isRoutine) return;
       if (filter === 'non_routine' && isRoutine) return;
 
-      const activeTask = (this.currentTasks || []).find(t => {
-        if (t.segmentId !== seg.id) return false;
+      const segTasks = (this.currentTasks || []).filter(t => String(t.segmentId) === String(seg.id));
+      const activeTask = segTasks.find(t => {
         const st = (t.status || '').toLowerCase();
         return st !== 'approved' && st !== 'completed' && st !== 'selesai' && st !== 'valid';
       });
 
-      const segTask = (this.currentTasks || []).find(t => t.segmentId === seg.id);
-      const hasExecutiveHotspot = segTask && segTask.executiveDirectives && segTask.executiveDirectives.hasDirective;
+      // Prefer active task, then fallback to most recent task on segment
+      const segTask = activeTask || (segTasks.length > 0 ? segTasks[segTasks.length - 1] : null);
+      const isTaskFinished = segTask && ['approved', 'completed', 'selesai', 'valid'].includes((segTask.status || '').toLowerCase());
+      const hasExecutiveHotspot = segTask && !isTaskFinished && (
+        (segTask.executiveDirectives && segTask.executiveDirectives.hasDirective) ||
+        segTask.taskType === 'LEADERSHIP_URGENT' ||
+        segTask.taskType === 'EMERGENCY_BKO' ||
+        !!segTask.directiveIssuedBy
+      );
+
+      let hotspotIssuer = 'Admin Pusat Berem';
+      if (segTask) {
+        const raw = segTask.directiveIssuedBy || segTask.executiveDirectives?.issuedBy;
+        if (raw && raw !== 'Kepala Dinas PUPR Kota Ambon' && raw !== 'Pimpinan') {
+          hotspotIssuer = raw;
+        } else {
+          hotspotIssuer = 'Admin Pusat Berem';
+        }
+      }
 
       // 1. Partition segment into intervals based on supervisor logs & temporal degradation (Bersih, Menurun, Atensi, Kritis)
       const intervals = this.partitionRoadIntoIntervals(seg, this.currentTasks, this.timeTravelOffsetDays, this.currentWorkLogs);
@@ -745,7 +762,7 @@ export class BeremMap {
               : `<span class="badge badge-purple" style="font-size:0.60rem; padding: 1px 5px; background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.4); color: #c084fc;">⚡ Non-Rutin</span>`);
 
         const hotspotBadge = hasExecutiveHotspot
-          ? `<span class="badge badge-red" style="font-size:0.60rem; padding: 1px 5px; background: rgba(239,68,68,0.25); border: 1px solid #ef4444; color: #fca5a5;">🔥 Hotspot (${segTask.executiveDirectives.issuedBy || 'Pimpinan'})</span>`
+          ? `<span class="badge badge-red" style="font-size:0.60rem; padding: 1px 5px; background: rgba(239,68,68,0.25); border: 1px solid #ef4444; color: #fca5a5;">🔥 Hotspot (${hotspotIssuer})</span>`
           : '';
 
         // Hover Tooltip Telemetry

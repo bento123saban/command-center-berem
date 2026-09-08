@@ -1826,18 +1826,45 @@ class BeremEnterpriseAPI {
 
   async getTasks() {
     const db = await this.getDB();
-    return await this.getAllFromStore(db, 'tasks');
+    const tasks = await this.getAllFromStore(db, 'tasks');
+    return tasks.map(t => {
+      if (t.directiveIssuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
+        t.directiveIssuedBy = 'Admin Pusat Berem';
+      }
+      if (t.executiveDirectives) {
+        if (t.executiveDirectives.issuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
+          t.executiveDirectives.issuedBy = 'Admin Pusat Berem';
+        }
+        if (!t.directiveIssuedBy && t.executiveDirectives.issuedBy) {
+          t.directiveIssuedBy = t.executiveDirectives.issuedBy;
+        }
+      }
+      return t;
+    });
   }
 
   async getTasksBySegmentId(segmentId) {
     const db = await this.getDB();
-    const tasks = await this.getAllFromStore(db, 'tasks');
+    const tasks = await this.getTasks();
     return tasks.filter(t => t.segmentId === segmentId);
   }
 
   async getTaskById(taskId) {
     const db = await this.getDB();
-    return await this.getFromStore(db, 'tasks', taskId);
+    const t = await this.getFromStore(db, 'tasks', taskId);
+    if (!t) return null;
+    if (t.directiveIssuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
+      t.directiveIssuedBy = 'Admin Pusat Berem';
+    }
+    if (t.executiveDirectives) {
+      if (t.executiveDirectives.issuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
+        t.executiveDirectives.issuedBy = 'Admin Pusat Berem';
+      }
+      if (!t.directiveIssuedBy && t.executiveDirectives.issuedBy) {
+        t.directiveIssuedBy = t.executiveDirectives.issuedBy;
+      }
+    }
+    return t;
   }
 
   async syncTeamStatus(teamId) {
@@ -1913,9 +1940,10 @@ class BeremEnterpriseAPI {
       coordinates: taskData.isCustomSpatial === true ? (Array.isArray(taskData.coordinates) ? taskData.coordinates : []) : [],
       hotspotLocation: taskData.hotspotLocation || null,
       notes: taskData.notes || null,
+      directiveIssuedBy: (taskData.directiveIssuedBy && taskData.directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? taskData.directiveIssuedBy : 'Admin Pusat Berem',
       executiveDirectives: taskData.executiveDirectives || {
-        hasDirective: taskData.taskType === 'LEADERSHIP_URGENT' || taskData.taskType === 'EMERGENCY_BKO',
-        issuedBy: taskData.directiveIssuedBy || 'Pimpinan Bidang Bina Marga',
+        hasDirective: taskData.taskType === 'LEADERSHIP_URGENT' || taskData.taskType === 'EMERGENCY_BKO' || !!taskData.directiveIssuedBy,
+        issuedBy: (taskData.directiveIssuedBy && taskData.directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? taskData.directiveIssuedBy : 'Admin Pusat Berem',
         instructionNote: taskData.directiveNote || 'Instruksi pimpinan segera ditindaklanjuti.',
         hotspotSTARange: taskData.hotspotSTARange || taskData.staRange || 'STA 00+000 - STA 00+100',
         targetDate: taskData.dueDate || this.getTimestamp().split(' ')[0]
@@ -1969,6 +1997,26 @@ class BeremEnterpriseAPI {
       if (['in_progress', 'progress', 'waiting_approval', 'submitted', 'approved', 'completed'].includes(task.status)) {
         delete updates.status;
       }
+    }
+
+    // Ensure executiveDirectives and directiveIssuedBy remain synchronized
+    if (updates.directiveIssuedBy !== undefined) {
+      const rawIssuer = (updates.directiveIssuedBy && updates.directiveIssuedBy.trim()) ? updates.directiveIssuedBy.trim() : 'Admin Pusat Berem';
+      const issuer = (rawIssuer === 'Kepala Dinas PUPR Kota Ambon' || rawIssuer === 'Pimpinan') ? 'Admin Pusat Berem' : rawIssuer;
+      updates.directiveIssuedBy = issuer;
+      updates.executiveDirectives = {
+        ...(task.executiveDirectives || {}),
+        ...(updates.executiveDirectives || {}),
+        hasDirective: true,
+        issuedBy: issuer
+      };
+    } else if (updates.executiveDirectives && updates.executiveDirectives.issuedBy) {
+      let issuer = updates.executiveDirectives.issuedBy;
+      if (issuer === 'Kepala Dinas PUPR Kota Ambon' || issuer === 'Pimpinan') {
+        issuer = 'Admin Pusat Berem';
+        updates.executiveDirectives.issuedBy = issuer;
+      }
+      updates.directiveIssuedBy = issuer;
     }
 
     const oldTeamId = task.teamId;
