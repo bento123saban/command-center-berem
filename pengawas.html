@@ -3075,6 +3075,56 @@
       }
 
       /**
+       * Mendapatkan metadata tampilan status urgensi penugasan (Kritis, Tinggi, Normal, Rendah)
+       */
+      getTaskUrgencyMeta(priority) {
+        const p = String(priority || 'Normal').trim().toLowerCase();
+        const colors = this.systemSettings?.colors || {};
+        const redColor = colors.overdue || '#ef4444';
+        const amberColor = colors.warning || '#f59e0b';
+        const greenColor = colors.fresh || '#10b981';
+
+        if (p === 'kritis' || p === 'critical' || p === 'urgent') {
+          return {
+            label: 'URGENSI KRITIS',
+            icon: '🔥',
+            color: redColor,
+            bg: 'rgba(239, 68, 68, 0.18)',
+            border: 'rgba(239, 68, 68, 0.55)',
+            glow: '0 0 10px rgba(239, 68, 68, 0.35)'
+          };
+        }
+        if (p === 'tinggi' || p === 'high') {
+          return {
+            label: 'URGENSI TINGGI',
+            icon: '⚡',
+            color: amberColor,
+            bg: 'rgba(245, 158, 11, 0.18)',
+            border: 'rgba(245, 158, 11, 0.55)',
+            glow: '0 0 8px rgba(245, 158, 11, 0.25)'
+          };
+        }
+        if (p === 'rendah' || p === 'low') {
+          return {
+            label: 'URGENSI RENDAH',
+            icon: 'ℹ️',
+            color: '#38bdf8',
+            bg: 'rgba(56, 189, 248, 0.15)',
+            border: 'rgba(56, 189, 248, 0.45)',
+            glow: 'none'
+          };
+        }
+        return {
+          label: 'URGENSI NORMAL',
+          icon: '🛡️',
+          color: greenColor,
+          bg: 'rgba(16, 185, 129, 0.15)',
+          border: 'rgba(16, 185, 129, 0.45)',
+          glow: 'none'
+        };
+      }
+
+      /**
        * Menghitung sisa hari kerja atau keterlambatan (overdue) untuk tugas SPK
        * @param {Object} task Obyek tugas penugasan
        * @returns {Object} { badgeHtml, labelText, subText, statusKey, color, days }
@@ -4085,87 +4135,130 @@
         };
 
         container.innerHTML = list.map(task => {
-          const priorityClr = priorityColors[task.priority] || '#38bdf8';
           const isCompleted = task.status === 'completed' || task.status === 'approved';
           const isWaitingApproval = task.status === 'waiting_approval';
           const isInProgress = task.status === 'in_progress' || task.status === 'progress';
           const isScheduled = !isCompleted && !isWaitingApproval && !isInProgress;
+
+          const urgency = this.getTaskUrgencyMeta(task.priority);
           const deadline = this.getTaskDeadlineInfo(task);
+
+          const targetKm = ((task.targetLengthMeter || 500) / 1000).toFixed(2);
+          const staRangeText = (task.staStart || task.staEnd)
+            ? `STA ${task.staStart || '0'} – STA ${task.staEnd || (task.targetLengthMeter || 500) + 'm'}`
+            : '';
 
           let actionsHtml = '';
           if (isCompleted) {
             actionsHtml = `
-              <span class="badge badge-green font-mono" style="width: 100%; justify-content: center; padding: 10px; font-size: 0.75rem; border-radius: 8px; box-sizing: border-box;">
+              <span class="badge badge-green font-mono" style="width: 100%; justify-content: center; padding: 11px; font-size: 0.76rem; border-radius: 9px; box-sizing: border-box; font-weight: 700;">
                 ✅ Pengerjaan Tuntas &amp; Disetujui QA/QC
               </span>
             `;
           } else if (isWaitingApproval) {
             actionsHtml = `
-              <span class="badge badge-amber font-mono" style="width: 100%; justify-content: center; padding: 10px; font-size: 0.75rem; border-radius: 8px; box-sizing: border-box;">
+              <span class="badge badge-amber font-mono" style="width: 100%; justify-content: center; padding: 11px; font-size: 0.76rem; border-radius: 9px; box-sizing: border-box; font-weight: 700;">
                 ⏳ Laporan Fisik Terkirim — Menunggu Verifikasi QA/QC
               </span>
             `;
           } else if (isInProgress) {
             actionsHtml = `
-              <div style="width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 9px 12px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); border-radius: 8px; box-sizing: border-box;">
-                <span style="font-size: 0.72rem; color: #facc15; font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                  <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #facc15; box-shadow: 0 0 6px #facc15;"></span>
+              <div style="width: 100%; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 10px 13px; background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.4); border-radius: 9px; box-sizing: border-box;">
+                <span style="font-size: 0.74rem; color: #facc15; font-weight: 800; display: flex; align-items: center; gap: 7px;">
+                  <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #facc15; box-shadow: 0 0 8px #facc15;"></span>
                   Sedang Dikerjakan di Lapangan
                 </span>
-                <span style="font-size: 0.65rem; color: #94a3b8; font-family: monospace;">Mulai: ${this.formatTaskStartTime(task)}</span>
+                <span style="font-size: 0.67rem; color: #94a3b8; font-family: monospace;">Mulai: ${this.formatTaskStartTime(task)}</span>
               </div>
-              <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; justify-content: center; padding: 10px 14px; font-size: 0.82rem; font-weight: 700; box-sizing: border-box;" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
+              <button type="button" class="btn-pengawas-action btn-pengawas-primary" style="width: 100%; justify-content: center; padding: 11px 14px; font-size: 0.84rem; font-weight: 800; border-radius: 9px; box-sizing: border-box;" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
                 <span>📸</span> Ambil Foto &amp; Lapor Selesai (QA/QC)
               </button>
             `;
           } else {
-            // Belum mulai kerja: Hanya tampil tombol Mulai Kerja 100% width
+            // Belum mulai kerja: Tombol Mulai Kerja 100% width
             actionsHtml = `
-              <button type="button" class="btn-pengawas-action" style="width: 100%; justify-content: center; background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); font-weight: 700; padding: 10px 14px; border-radius: 8px; font-size: 0.82rem; box-sizing: border-box;" onclick="window.pengawasApp.handleStartTask('${task.id}')">
+              <button type="button" class="btn-pengawas-action" style="width: 100%; justify-content: center; background: rgba(56, 189, 248, 0.16); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.45); font-weight: 800; padding: 11px 14px; border-radius: 9px; font-size: 0.84rem; box-sizing: border-box;" onclick="window.pengawasApp.handleStartTask('${task.id}')">
                 <span>▶️</span> Mulai Pengerjaan Lapangan
               </button>
             `;
           }
 
           return `
-            <div class="pengawas-card" style="border-left: 3.5px solid ${priorityClr};">
-              <div class="pengawas-card-head" style="margin-bottom: 6px;">
-                <div style="flex: 1; min-width: 0;">
-                  <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
-                    <div style="display: flex; align-items: center; gap: 6px;">
-                      <span class="font-mono text-cyan font-bold" style="font-size: 0.72rem;">${task.id}</span>
-                      <span class="badge font-mono" style="font-size: 0.62rem; background: ${priorityClr}22; color: ${priorityClr}; border: 1px solid ${priorityClr}66;">
-                        ${task.priority || 'Normal'}
-                      </span>
-                    </div>
-                    ${deadline.badgeHtml}
+            <div class="pengawas-card" style="border-left: 5px solid ${urgency.color}; padding: 14px 16px; background: rgba(15, 23, 42, 0.85); border-radius: 12px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35); margin-bottom: 12px;">
+              
+              <!-- 1. Top Bar: SPK ID & Category + Deadline/Overdue Pill -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px;">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                  <span class="font-mono text-cyan font-bold" style="font-size: 0.74rem; background: rgba(56, 189, 248, 0.12); padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(56, 189, 248, 0.3);">
+                    ${task.id}
+                  </span>
+                  <span style="font-size: 0.68rem; color: #94a3b8; font-weight: 600;">
+                    ${task.category || 'Potong Rumput'}
+                  </span>
+                </div>
+                ${deadline.badgeHtml}
+              </div>
+
+              <!-- 2. Header Utama: Badge Status Urgensi Dominan + Teks Nama Jalur Besar & Dominan -->
+              <div style="margin-bottom: 12px;">
+                <!-- Status Urgensi Dominan -->
+                <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
+                  <span class="badge" style="background: ${urgency.bg}; color: ${urgency.color}; border: 1px solid ${urgency.border}; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 5px; display: inline-flex; align-items: center; gap: 5px; box-shadow: ${urgency.glow};">
+                    <span>${urgency.icon}</span> ${urgency.label}
+                  </span>
+                </div>
+
+                <!-- Teks Nama Jalur: BESAR & DOMINAN -->
+                <h3 style="margin: 0 0 5px 0; font-size: 1.15rem; font-weight: 800; color: #ffffff; letter-spacing: -0.015em; line-height: 1.35; display: flex; align-items: flex-start; gap: 6px;">
+                  <span style="color: #38bdf8; flex-shrink: 0; font-size: 1.18rem;">📍</span>
+                  <span>${task.segmentName || 'Ruas Jalan Kota'}</span>
+                </h3>
+
+                <!-- Subtitle Info: Regu Pelaksana & STA Range -->
+                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 0.74rem; color: #94a3b8;">
+                  <span style="display: inline-flex; align-items: center; gap: 4px;">
+                    <span>👥</span> Regu: <strong class="text-white">${task.teamName || 'Regu Alpha'}</strong>
+                  </span>
+                  ${staRangeText ? `<span style="color: #475569;">•</span><span class="font-mono text-cyan" style="font-weight: 600;">${staRangeText}</span>` : ''}
+                </div>
+              </div>
+
+              <!-- 3. Grid Metrik Operasional Rapi (2 Kolom Target & Tenggat + 1 Kolom Full Masa Kerja) -->
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+                <!-- Kotak Target Panjang -->
+                <div style="padding: 8px 10px; background: rgba(2, 6, 23, 0.45); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px;">
+                  <div style="font-size: 0.65rem; color: #94a3b8; margin-bottom: 2px;">🎯 Target Panjang</div>
+                  <div style="font-size: 0.84rem; font-weight: 800; color: #f8fafc; font-family: monospace;">
+                    ${(task.targetLengthMeter || 500).toLocaleString('id-ID')} m <span style="font-size: 0.65rem; color: #64748b; font-weight: normal;">(${targetKm} km)</span>
                   </div>
-                  <h4 class="pengawas-card-title">${task.segmentName || 'Ruas Jalan Kota'}</h4>
-                  <div class="pengawas-card-subtitle">
-                    <span>👥 Regu: <strong class="text-white">${task.teamName || 'Regu Alpha'}</strong></span>
+                </div>
+
+                <!-- Kotak Batas Tenggat -->
+                <div style="padding: 8px 10px; background: rgba(2, 6, 23, 0.45); border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 8px;">
+                  <div style="font-size: 0.65rem; color: #94a3b8; margin-bottom: 2px;">📅 Batas Tenggat</div>
+                  <div style="font-size: 0.82rem; font-weight: 800; color: #f8fafc; font-family: monospace;">
+                    ${task.dueDate || task.assignedDate || '-'}
+                  </div>
+                </div>
+
+                <!-- Kotak Masa Kerja / Overdue (Full Width) -->
+                <div style="grid-column: span 2; display: flex; align-items: center; justify-content: space-between; padding: 7px 11px; background: rgba(2, 6, 23, 0.55); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;">
+                  <div style="display: flex; align-items: center; gap: 6px;">
+                    <span style="font-size: 0.82rem;">⏱️</span>
+                    <span style="font-size: 0.70rem; color: #94a3b8;">Masa Kerja:</span>
+                    <strong style="font-size: 0.75rem; font-weight: 800; color: ${deadline.color};">${deadline.labelText}</strong>
+                  </div>
+                  <div class="font-mono" style="font-size: 0.68rem; font-weight: 800; color: ${deadline.color};">
+                    ${deadline.subText || '-'}
                   </div>
                 </div>
               </div>
 
-              <div class="pengawas-card-meta-row" style="margin-bottom: 8px;">
-                <span>🎯 Target: <strong class="text-white font-mono">${(task.targetLengthMeter || 500).toLocaleString('id-ID')} m</strong></span>
-                <span>📅 Tenggat: <strong class="text-white font-mono">${task.dueDate || task.assignedDate || '-'}</strong></span>
-              </div>
-
-              <!-- Baris Status Waktu / Sisa Hari Kerja / Overdue -->
-              <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.68rem; padding: 6px 10px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255,255,255,0.08); border-radius: 7px; margin-bottom: 10px;">
-                <span style="color: #94a3b8; display: flex; align-items: center; gap: 5px;">
-                  <span>⏱️ Masa Kerja:</span>
-                  <strong style="color: ${deadline.color}; font-weight: 700;">${deadline.labelText}</strong>
-                </span>
-                <span class="font-mono" style="color: ${deadline.color}; font-size: 0.64rem; font-weight: 700;">
-                  ${deadline.subText || '-'}
-                </span>
-              </div>
-
+              <!-- 4. Tombol Aksi 100% Width -->
               <div class="pengawas-card-actions" style="flex-direction: column; align-items: stretch; gap: 8px; width: 100%;">
                 ${actionsHtml}
               </div>
+
             </div>
           `;
         }).join('');
