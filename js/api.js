@@ -305,10 +305,11 @@ class BeremEnterpriseAPI {
 
   // ==========================================
 
-  async syncFromCloudflare(db) {
+  async syncFromCloudflare(db = null) {
     if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
     
     console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV...');
+    if (!db) db = await this.getDB();
     const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
     const authHeader = this.getAuthHeader();
     
@@ -328,7 +329,7 @@ class BeremEnterpriseAPI {
           if (allData && typeof allData === 'object') {
             for (const storeName of stores) {
               const cloudData = allData[storeName];
-              if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
+              if (cloudData && Array.isArray(cloudData)) {
                 dataFound = true;
                 await new Promise((resolve, reject) => {
                   const tx = db.transaction(storeName, 'readwrite');
@@ -372,7 +373,7 @@ class BeremEnterpriseAPI {
         }
         if (res.ok) {
           const cloudData = await res.json();
-          if (cloudData && Array.isArray(cloudData) && cloudData.length > 0) {
+          if (cloudData && Array.isArray(cloudData)) {
             dataFound = true;
             // Timpa/Update data lokal dengan data cloud secara atomik
             await new Promise((resolve, reject) => {
@@ -407,6 +408,72 @@ class BeremEnterpriseAPI {
       }
     } catch (err) {
       console.warn('⚠️ [CloudSync] Gagal menarik data dari Cloudflare (Mode Offline Aktif):', err);
+    }
+  }
+
+  /**
+   * Tarik snapshot satu store spesifik dari Cloudflare KV ke IndexedDB lokal
+   */
+  async pullStoreFromCloudflare(storeName) {
+    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return false;
+    try {
+      const authHeader = this.getAuthHeader();
+      const res = await fetch(`/api/data/${storeName}`, { headers: authHeader });
+      if (res.status === 401) {
+        console.warn(`🔒 Sesi otentikasi ditolak saat pull store ${storeName} (401).`);
+        return false;
+      }
+      if (res.ok) {
+        const cloudData = await res.json();
+        const db = await this.getDB();
+        if (cloudData && Array.isArray(cloudData)) {
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readwrite');
+            const store = tx.objectStore(storeName);
+            store.clear();
+            for (const item of cloudData) {
+              store.put(item);
+            }
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          this.notifyChange();
+          return true;
+        } else if (cloudData && typeof cloudData === 'object' && storeName === 'settings') {
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(cloudData);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          this.notifyChange();
+          return true;
+        }
+      }
+    } catch (err) {
+      console.warn(`⚠️ [CloudSync] Gagal pull store ${storeName} dari Cloudflare:`, err);
+    }
+    return false;
+  }
+
+  async pullFromCloudflare() {
+    return await this.syncFromCloudflare();
+  }
+
+  /**
+   * Broadcast notifikasi ke seluruh perangkat klien melalui Cloudflare Worker /api/notify
+   */
+  async notifyCloudflare(type, data = {}) {
+    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
+    try {
+      const authHeader = this.getAuthHeader();
+      await fetch('/api/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader },
+        body: JSON.stringify({ type, data })
+      });
+    } catch (err) {
+      console.warn('⚠️ [CloudSync] Gagal broadcast notifyCloudflare:', err);
     }
   }
 
@@ -1814,10 +1881,37 @@ class BeremEnterpriseAPI {
     if (!task) return false;
     await this.deleteFromStore(db, 'tasks', taskId);
     await this.addAuditLog("Hapus Penugasan", `Menghapus SPK [${taskId}] (${task.segmentName || task.segmentId})`, null, "PENUGASAN");
+    
+    // Push seketika ke Cloudflare KV tanpa delay debounce agar langsung tersimpan di Cloud
+    await this.pushToCloudflare('tasks');
+
+    // Broadcast lokal (lintas tab pada browser/perangkat yang sama)
     if (this.syncStream) {
-      this.syncStream.broadcast('TASK_DELETED', { id: taskId });
+      this.syncStream.broadcast('TASK_DELETED', { id: taskId, taskId });
     }
+
+    // Broadcast lintas perangkat (ke HP Pengawas Lapangan) melalui Cloudflare Worker
+    await this.notifyCloudflare('TASK_DELETED', { id: taskId, taskId, segmentId: task.segmentId, teamId: task.teamId });
+
     return true;
+  }
+
+  /**
+   * Hapus penugasan dari IndexedDB lokal tanpa validasi role (khusus menangani event remote)
+   */
+  async deleteTaskLocally(taskId) {
+    if (!taskId) return false;
+    const db = await this.getDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction('tasks', 'readwrite');
+      const store = tx.objectStore('tasks');
+      const req = store.delete(taskId);
+      req.onsuccess = () => {
+        this.notifyChange();
+        resolve(true);
+      };
+      req.onerror = () => reject(req.error);
+    });
   }
 
   getTaskTypeBadge(taskType) {

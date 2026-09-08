@@ -3025,7 +3025,14 @@
         // 4. Init GIS Map with Cached Tile Layers
         this.initGisMap();
 
-        // 5. Fetch fresh data from primary store (IndexedDB backed) and render all views
+        // 5. Cloudflare KV Initial Pull & Sync Verification
+        try {
+          await api.syncFromCloudflare();
+        } catch (syncErr) {
+          console.warn('[PengawasApp] Initial CloudSync warning:', syncErr);
+        }
+
+        // 6. Fetch fresh data from primary store (IndexedDB backed) and render all views
         await this.refreshData({ silent: true });
 
         console.log('✅ Portal Pengawas Lapangan Berem Siap & Tersinkronisasi (Offline-Ready)!');
@@ -3168,16 +3175,47 @@
       handleRealtimeEvent(eventType, payload) {
         console.log(`📡 [PengawasSync] Event diterima: ${eventType}`, payload);
 
-        const relevantEvents = [
-          'TASK_ASSIGNED', 'URGENT_HOTSPOT', 'TASK_UPDATED', 'TASK_DELETED',
-          'SEGMENT_CREATED', 'SEGMENT_UPDATED', 'SEGMENT_DELETED',
-          'LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED',
-          'TEAM_CREATED', 'TEAM_UPDATED', 'TEAM_DELETED',
-          'SETTINGS_UPDATED', 'SETTINGS_CHANGED',
-          'DATA_MUTATED', 'DATA_UPDATED'
-        ];
-
-        if (relevantEvents.includes(eventType) || eventType.startsWith('DATA_') || eventType.startsWith('SETTINGS_') || eventType.startsWith('TASK_') || eventType.startsWith('SEGMENT_')) {
+        // 1. Proaktif tarik data cloud berdasarkan tipe mutasi
+        if (eventType === 'TASK_DELETED') {
+          const deletedTaskId = payload?.id || payload?.taskId;
+          if (deletedTaskId) {
+            // Hapus dari IndexedDB lokal seketika
+            api.deleteTaskLocally(deletedTaskId).catch(e => console.warn('[PengawasSync] Gagal deleteTaskLocally:', e));
+            // Hapus langsung dari memori aktif
+            this.activeTasks = (this.activeTasks || []).filter(t => String(t.id) !== String(deletedTaskId));
+          }
+          // Tarik snapshot tasks dari Cloudflare KV di latar belakang
+          api.pullStoreFromCloudflare('tasks').then(() => {
+            this.debouncedRefreshData({ silent: true });
+          }).catch(() => {});
+        } else if (eventType === 'TASK_ASSIGNED' || eventType === 'TASK_UPDATED') {
+          api.pullStoreFromCloudflare('tasks').then(() => {
+            this.debouncedRefreshData({ silent: true });
+          }).catch(() => {});
+        } else if (eventType === 'DATA_UPDATED' || eventType === 'DATA_MUTATED') {
+          const storeName = payload?.store || payload?.key;
+          if (storeName) {
+            api.pullStoreFromCloudflare(storeName).then(() => {
+              this.debouncedRefreshData({ silent: true });
+            }).catch(() => {});
+          } else {
+            api.syncFromCloudflare().then(() => {
+              this.debouncedRefreshData({ silent: true });
+            }).catch(() => {});
+          }
+        } else if (eventType.startsWith('SEGMENT_')) {
+          api.pullStoreFromCloudflare('segments').then(() => {
+            this.debouncedRefreshData({ silent: true });
+          }).catch(() => {});
+        } else if (eventType.startsWith('TEAM_')) {
+          api.pullStoreFromCloudflare('teams').then(() => {
+            this.debouncedRefreshData({ silent: true });
+          }).catch(() => {});
+        } else if (eventType.startsWith('SETTINGS_')) {
+          api.pullStoreFromCloudflare('settings').then(() => {
+            this.debouncedRefreshData({ silent: true });
+          }).catch(() => {});
+        } else {
           this.debouncedRefreshData({ silent: true });
         }
 
@@ -3219,8 +3257,12 @@
       }
 
       async refreshData(options = {}) {
-        const { silent = false } = options;
+        const { silent = false, pullCloud = false } = options;
         try {
+          if (pullCloud || !silent) {
+            // Tarik pembaruan KV saat refresh manual atau pullCloud diminta
+            await api.syncFromCloudflare().catch(() => {});
+          }
           this.activeSegments = await api.getSegments() || [];
           this.activeTasks = await api.getTasks() || [];
           this.activeTeams = await api.getTeams() || [];

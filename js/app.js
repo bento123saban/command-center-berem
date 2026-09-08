@@ -669,6 +669,26 @@ class BeremEnterpriseApp {
           this.ui.showToast(`📝 [Laporan Baru] Log pengerjaan masuk dari ${payload.teamName || 'Regu'}`, 'info');
         } else if (type === 'LOG_APPROVED') {
           this.ui.showToast(`✅ [QA/QC Approved] Log ${payload.id || ''} telah divalidasi!`, 'success');
+        } else if (type === 'TASK_DELETED') {
+          const deletedTaskId = payload?.id || payload?.taskId;
+          if (deletedTaskId) {
+            api.deleteTaskLocally(deletedTaskId).catch(() => {});
+            this.activeTasks = (this.activeTasks || []).filter(t => String(t.id) !== String(deletedTaskId));
+          }
+          api.pullStoreFromCloudflare('tasks').then(() => {
+            this.debouncedRefreshData(50);
+          }).catch(() => {});
+        } else if (type === 'TASK_ASSIGNED' || type === 'TASK_UPDATED') {
+          api.pullStoreFromCloudflare('tasks').then(() => {
+            this.debouncedRefreshData(50);
+          }).catch(() => {});
+        } else if (type === 'DATA_UPDATED' || type === 'DATA_MUTATED') {
+          const store = payload?.store || payload?.key;
+          if (store) {
+            api.pullStoreFromCloudflare(store).then(() => {
+              this.debouncedRefreshData(50);
+            }).catch(() => {});
+          }
         }
       }
       this.debouncedRefreshData(300);
