@@ -933,6 +933,90 @@
       border-radius: 8px;
     }
 
+    /* ── SLD Ribbon in Pengawas Segment Cards ── */
+    .pengawas-sld-section {
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin: 4px 0 2px 0;
+    }
+
+    .pengawas-sld-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .pengawas-sld-title {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .pengawas-sld-section .sld-ribbon-track {
+      height: 20px;
+      border-radius: 5px;
+      background: rgba(2, 6, 23, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    .pengawas-sld-section .sld-slice {
+      min-width: 0;
+      height: 100%;
+    }
+
+    .pengawas-sld-section .sld-slice:active {
+      filter: brightness(1.4);
+      transform: scaleY(1.08);
+    }
+
+    .pengawas-sld-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 3px;
+    }
+
+    .pengawas-sld-chip {
+      font-size: 0.60rem;
+      font-family: 'JetBrains Mono', monospace;
+      padding: 1px 5px;
+      border-radius: 4px;
+      line-height: 1.3;
+    }
+
+    .chip-fresh {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .chip-growing {
+      background: rgba(234, 179, 8, 0.15);
+      color: #facc15;
+      border: 1px solid rgba(234, 179, 8, 0.3);
+    }
+
+    .chip-warning {
+      background: rgba(249, 115, 22, 0.15);
+      color: #fb923c;
+      border: 1px solid rgba(249, 115, 22, 0.3);
+    }
+
+    .chip-overdue {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
     .pengawas-card-actions {
       display: flex;
       align-items: center;
@@ -1814,6 +1898,7 @@
         this.activeTasks = [];
         this.activeTeams = [];
         this.activeLogs = [];
+        this.systemSettings = null;
         this.currentTab = 'kinerja';
         this.currentSegmentFilter = 'all';
         this.currentTaskFilter = 'all';
@@ -1973,6 +2058,7 @@
           this.activeTasks = await api.getTasks() || [];
           this.activeTeams = await api.getTeams() || [];
           this.activeLogs = await api.getWorkLogs() || [];
+          this.systemSettings = await api.getSettings().catch(() => null);
 
           this.renderKinerja();
           this.renderSegments();
@@ -2536,6 +2622,8 @@
                 <span>🗓️ Terakhir: <strong class="text-white font-mono">${seg.lastUpdate || '-'}</strong></span>
               </div>
 
+              ${this.renderCardSLD(seg)}
+
               <div class="pengawas-card-actions">
                 <button type="button" class="btn-pengawas-action btn-pengawas-secondary" onclick="window.pengawasApp.panMapToSegment('${seg.id}')">
                   <span>🗺️</span> Lihat di Peta
@@ -2547,6 +2635,230 @@
             </div>
           `;
         }).join('');
+      }
+
+      // ─── DIAGRAM SLD (STRAIGHT-LINE DIAGRAM) LINIER RUAS ───
+      getIntervalsForSegment(seg) {
+        const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
+        const settings = this.systemSettings?.degradationCycles || {
+          growthDays: 5,
+          cycleDays: 15,
+          colors: {
+            fresh: '#10b981',
+            growing: '#eab308',
+            warning: '#f97316',
+            overdue: '#ef4444'
+          }
+        };
+
+        const growthDays = Number(seg.cycleConfig?.growthDays) || Number(settings.growthDays) || 5;
+        const cycleDays = Number(seg.cycleConfig?.cycleDays) || Number(settings.cycleDays) || 15;
+        const colors = settings.colors || {
+          fresh: '#10b981',
+          growing: '#eab308',
+          warning: '#f97316',
+          overdue: '#ef4444'
+        };
+
+        const getColorInfo = (days) => {
+          const d = Number(days) || 0;
+          if (d <= 2) {
+            return { color: colors.fresh, label: `Bersih (${d}h)`, statusKey: 'fresh' };
+          }
+          if (d <= growthDays) {
+            return { color: colors.growing, label: `Menurun (${d}h)`, statusKey: 'growing' };
+          }
+          if (d < cycleDays) {
+            return { color: colors.warning, label: `Atensi (${d}h)`, statusKey: 'warning' };
+          }
+          return { color: colors.overdue, label: `Kritis (≥${cycleDays}h)`, statusKey: 'overdue' };
+        };
+
+        // Baseline usia kondisi ruas
+        let baselineDays = cycleDays + 5;
+        if (seg.status === 'fresh') baselineDays = 1;
+        else if (seg.status === 'growth' || seg.status === 'growing') baselineDays = Math.floor(growthDays * 0.7);
+        else if (seg.status === 'warning') baselineDays = Math.floor((growthDays + cycleDays) / 2);
+        else if (seg.status === 'overdue') baselineDays = cycleDays + 2;
+
+        if (seg.lastUpdate && seg.lastUpdate !== '-') {
+          const parsedDate = new Date(seg.lastUpdate).getTime();
+          if (!isNaN(parsedDate)) {
+            const diffDays = Math.max(0, Math.floor((Date.now() - parsedDate) / 86400000));
+            if (diffDays >= 0 && diffDays < 365) {
+              baselineDays = diffDays;
+            }
+          }
+        }
+
+        // Kumpulkan riwayat pengerjaan terkait ruas ini
+        const segLogs = (this.activeLogs || []).filter(l => {
+          if (l.segmentId === seg.id) return true;
+          if (l.taskId && (this.activeTasks || []).some(t => t.id === l.taskId && t.segmentId === seg.id)) return true;
+          return false;
+        });
+
+        if (segLogs.length === 0) {
+          const info = getColorInfo(baselineDays);
+          return [{
+            startM: 0,
+            endM: totalLen,
+            lengthM: totalLen,
+            daysElapsed: baselineDays,
+            color: info.color,
+            label: info.label,
+            statusKey: info.statusKey
+          }];
+        }
+
+        const sortedLogs = [...segLogs].sort((a, b) => {
+          const tA = new Date(a.timestamp || a.startTime || 0).getTime();
+          const tB = new Date(b.timestamp || b.startTime || 0).getTime();
+          return tA - tB;
+        });
+
+        let intervals = [{
+          startM: 0,
+          endM: totalLen,
+          daysElapsed: baselineDays
+        }];
+
+        sortedLogs.forEach(log => {
+          let lStart = Number(log.startMeter);
+          let lEnd = Number(log.endMeter);
+          if (isNaN(lStart) || isNaN(lEnd) || lEnd <= lStart) {
+            lStart = 0;
+            lEnd = Math.min(totalLen, Number(log.distanceMeters) || totalLen);
+          }
+          lStart = Math.max(0, Math.min(lStart, totalLen));
+          lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
+
+          const logTime = new Date(log.timestamp || log.startTime || Date.now()).getTime();
+          const elapsed = isNaN(logTime) ? 1 : Math.max(0, Math.floor((Date.now() - logTime) / 86400000));
+
+          const newIntervals = [];
+          intervals.forEach(inv => {
+            if (inv.endM <= lStart || inv.startM >= lEnd) {
+              newIntervals.push(inv);
+            } else {
+              if (inv.startM < lStart) {
+                newIntervals.push({ startM: inv.startM, endM: lStart, daysElapsed: inv.daysElapsed });
+              }
+              if (inv.endM > lEnd) {
+                newIntervals.push({ startM: lEnd, endM: inv.endM, daysElapsed: inv.daysElapsed });
+              }
+            }
+          });
+
+          newIntervals.push({
+            startM: lStart,
+            endM: lEnd,
+            daysElapsed: elapsed
+          });
+
+          newIntervals.sort((a, b) => a.startM - b.startM);
+          intervals = newIntervals;
+        });
+
+        return intervals.map(inv => {
+          const info = getColorInfo(inv.daysElapsed);
+          return {
+            startM: inv.startM,
+            endM: inv.endM,
+            lengthM: Math.round(inv.endM - inv.startM),
+            daysElapsed: inv.daysElapsed,
+            color: info.color,
+            label: info.label,
+            statusKey: info.statusKey
+          };
+        });
+      }
+
+      renderCardSLD(seg) {
+        const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
+        const intervals = this.getIntervalsForSegment(seg);
+
+        let cleanedMeters = 0;
+        let freshMeters = 0;
+        let growingMeters = 0;
+        let warningMeters = 0;
+        let overdueMeters = 0;
+
+        intervals.forEach(inv => {
+          if (inv.statusKey === 'fresh') {
+            cleanedMeters += inv.lengthM;
+            freshMeters += inv.lengthM;
+          } else if (inv.statusKey === 'growing') {
+            growingMeters += inv.lengthM;
+          } else if (inv.statusKey === 'warning') {
+            warningMeters += inv.lengthM;
+          } else {
+            overdueMeters += inv.lengthM;
+          }
+        });
+
+        const cleanedPct = Math.min(100, Math.round((cleanedMeters / totalLen) * 100));
+
+        const slicesHtml = intervals.map(iv => {
+          const pct = Math.max(1, ((iv.lengthM / totalLen) * 100)).toFixed(1);
+          const tooltip = `STA ${Math.round(iv.startM)}m - ${Math.round(iv.endM)}m (${iv.lengthM}m) • Usia: ${iv.daysElapsed}h (${iv.label})`;
+          const showLabel = parseFloat(pct) >= 16;
+          const escapedName = (seg.name || '').replace(/'/g, "\\'");
+
+          return `
+            <div class="sld-slice" 
+                 style="width: ${pct}%; background: ${iv.color}; min-width: 0;"
+                 title="${tooltip}"
+                 onclick="event.stopPropagation(); window.pengawasApp.showSldIntervalInfo('${seg.id}', '${escapedName}', ${Math.round(iv.startM)}, ${Math.round(iv.endM)}, ${iv.daysElapsed}, '${iv.label}')">
+              ${showLabel ? `<span class="sld-slice-label" style="font-size: 0.62rem; padding: 0 2px;">${iv.lengthM}m</span>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        const staStart = seg.staStart ? `STA ${seg.staStart}` : '0 m';
+        const staEnd = seg.staEnd ? `STA ${seg.staEnd}` : `${totalLen.toLocaleString('id-ID')} m`;
+
+        const chips = [];
+        if (freshMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-fresh">🟢 ${freshMeters}m Bersih</span>`);
+        if (growingMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-growing">🟡 ${growingMeters}m Menurun</span>`);
+        if (warningMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-warning">🟠 ${warningMeters}m Atensi</span>`);
+        if (overdueMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-overdue">🔴 ${overdueMeters}m Kritis</span>`);
+
+        return `
+          <div class="pengawas-sld-section">
+            <div class="pengawas-sld-head">
+              <div style="display: flex; align-items: center; gap: 5px;">
+                <span style="font-size: 0.72rem;">🔄</span>
+                <span class="pengawas-sld-title">Diagram SLD Linier</span>
+              </div>
+              <span class="badge ${cleanedPct >= 70 ? 'badge-green' : (cleanedPct >= 40 ? 'badge-amber' : 'badge-neutral')} font-mono" style="font-size: 0.62rem; padding: 1px 6px;">
+                ${cleanedPct}% Bersih
+              </span>
+            </div>
+
+            <div class="sld-ribbon-container" style="gap: 3px;">
+              <div class="sld-ribbon-track">
+                ${slicesHtml}
+              </div>
+              <div class="sld-ribbon-scale" style="font-size: 0.62rem;">
+                <span>${staStart}</span>
+                <span class="font-mono text-muted">📏 ${cleanedMeters.toLocaleString('id-ID')} / ${totalLen.toLocaleString('id-ID')} m</span>
+                <span>${staEnd}</span>
+              </div>
+            </div>
+
+            ${chips.length > 0 ? `
+              <div class="pengawas-sld-chips">
+                ${chips.join('')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      showSldIntervalInfo(segId, segName, startM, endM, days, label) {
+        const len = endM - startM;
+        this.showToast(`📍 ${segName} [STA ${startM}m–${endM}m (${len}m)]: Usia ${days} Hari (${label})`, 'info');
       }
 
       // ─── DAFTAR TUGAS SPK ───
