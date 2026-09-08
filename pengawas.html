@@ -1851,42 +1851,123 @@
       }
 
       async init() {
-        // 1. Authenticate user
+        // 1. Authenticate user & RBAC Verification
         let user = api.getCurrentUser();
+        const isLocalDev = (
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1' ||
+          window.location.protocol === 'file:' ||
+          new URLSearchParams(window.location.search).has('demo')
+        );
+
         if (!user || user.role !== 'pengawas') {
-          // In local dev/demo, auto mock supervisor
-          user = {
-            id: 'USR-003',
-            name: 'winchez',
-            role: 'pengawas',
-            roleLabel: 'Pengawas Lapangan',
-            avatar: '👷',
-            email: 'wiwinailiaparwak@gmail.com'
-          };
-          api.setCurrentUser(user);
+          if (isLocalDev) {
+            // In local dev/demo, auto mock supervisor if not set
+            user = {
+              id: 'USR-003',
+              name: 'winchez',
+              username: 'winchez',
+              role: 'pengawas',
+              roleLabel: 'Pengawas Lapangan',
+              avatar: '👷',
+              email: 'wiwinailiaparwak@gmail.com',
+              token: 'demo-local-token-pengawas'
+            };
+            api.setCurrentUser(user);
+          } else {
+            console.warn('🔒 Akses ditolak: Sesi pengawas tidak valid. Mengalihkan ke login...');
+            window.location.href = './index.html';
+            return;
+          }
         }
         this.currentUser = user;
 
         // Update UI headers & Enterprise Hero Card
         const nameEl = document.getElementById('header-user-name');
-        if (nameEl) nameEl.textContent = user.name.split(' ')[0] || 'Pengawas';
+        if (nameEl) nameEl.textContent = (user.name || 'Pengawas').split(' ')[0];
         const heroName = document.getElementById('hero-name');
-        if (heroName) heroName.textContent = user.name;
+        if (heroName) heroName.textContent = user.name || 'Pengawas Lapangan';
         const heroEmail = document.getElementById('hero-email');
         if (heroEmail) heroEmail.textContent = user.email || 'wiwinailiaparwak@gmail.com';
         const heroUserId = document.getElementById('hero-user-id');
         if (heroUserId) heroUserId.textContent = user.id || 'USR-003';
 
-        // 2. Fetch fresh data
-        await this.refreshData();
+        // 2. Setup Real-time Event Stream Listener (BroadcastChannel & SSE)
+        this.setupRealtimeSync();
 
-        // 3. Init GIS Map on tab switch
+        // 3. Fetch fresh data from primary store
+        await this.refreshData({ silent: true });
+
+        // 4. Init GIS Map on tab switch
         this.initGisMap();
 
-        console.log('✅ Portal Pengawas Lapangan Berem Siap!');
+        console.log('✅ Portal Pengawas Lapangan Berem Siap & Tersinkronisasi!');
       }
 
-      async refreshData() {
+      /**
+       * Real-Time Event Listener: Mengintegrasikan BroadcastChannel lintas tab & Cloudflare SSE
+       */
+      setupRealtimeSync() {
+        if (api.syncStream) {
+          const originalHandler = api.syncStream.onEventReceived;
+          api.syncStream.onEventReceived = (eventType, payload) => {
+            if (typeof originalHandler === 'function') {
+              try { originalHandler(eventType, payload); } catch (_) { }
+            }
+            this.handleRealtimeEvent(eventType, payload);
+          };
+        }
+
+        // Cross-tab storage synchronization
+        window.addEventListener('storage', (e) => {
+          if (e.key && (e.key.includes('BEREM_') || e.key === 'berem_gis_user')) {
+            this.refreshData({ silent: true });
+          }
+        });
+
+        window.addEventListener('berem:data-updated', () => {
+          this.refreshData({ silent: true });
+        });
+
+        window.addEventListener('berem:settings-updated', () => {
+          this.refreshData({ silent: true });
+        });
+      }
+
+      handleRealtimeEvent(eventType, payload) {
+        console.log(`📡 [PengawasSync] Event diterima: ${eventType}`, payload);
+
+        const relevantEvents = [
+          'TASK_ASSIGNED', 'URGENT_HOTSPOT', 'TASK_UPDATED',
+          'SEGMENT_CREATED', 'SEGMENT_UPDATED',
+          'LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED',
+          'TEAM_CREATED', 'TEAM_UPDATED',
+          'DATA_MUTATED', 'DATA_UPDATED'
+        ];
+
+        if (relevantEvents.includes(eventType) || eventType.startsWith('DATA_')) {
+          this.refreshData({ silent: true });
+        }
+
+        // Contextual notifications for the supervisor
+        if (eventType === 'TASK_ASSIGNED' || eventType === 'URGENT_HOTSPOT') {
+          const myTeams = this.getMyTeams();
+          const myTeamIds = new Set(myTeams.map(t => t.id));
+          const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
+          const isForMe = payload && (myTeamIds.has(payload.teamId) || myTeamNames.has((payload.teamName || '').toLowerCase()));
+
+          if (isForMe || !payload?.teamId) {
+            this.showToast(`🚨 SPK Penugasan Baru: [${payload?.id || 'SPK'}] ${payload?.segmentName || ''}`, 'warning');
+          }
+        } else if (eventType === 'LOG_APPROVED') {
+          this.showToast('✅ Laporan fisik lapangan telah disetujui oleh QA/QC Pusat!', 'success');
+        } else if (eventType === 'LOG_REJECTED') {
+          this.showToast('⚠️ Laporan fisik lapangan memerlukan revisi dari QA/QC Pusat!', 'warning');
+        }
+      }
+
+      async refreshData(options = {}) {
+        const { silent = false } = options;
         try {
           this.activeSegments = await api.getSegments() || [];
           this.activeTasks = await api.getTasks() || [];
@@ -1897,14 +1978,19 @@
           this.renderSegments();
           this.renderTasks();
           this.renderMapSegments();
-          this.showToast('Data operasional diperbarui', 'info');
+          if (!silent) {
+            this.showToast('Data operasional pengawas diperbarui', 'info');
+          }
         } catch (err) {
-          console.error('Gagal memuat data:', err);
-          this.showToast('Gagal menyinkronkan data: ' + err.message, 'error');
+          console.error('Gagal memuat data pengawas:', err);
+          if (!silent) {
+            this.showToast('Gagal menyinkronkan data: ' + err.message, 'error');
+          }
         }
       }
 
-      // ─── FILTER DATA SESUAI PENGAWAS & ATURAN BISNIS ───
+      // ─── STRICT RBAC DATA ISOLATION (HANYA DATA MILIK PENGAWAS SENDIRI) ───
+
       // 1. Regu yang dipimpin oleh akun pengawas ini (1 Pengawas = 1 Regu)
       getMyTeams() {
         const u = this.currentUser;
@@ -1912,61 +1998,102 @@
         const uId = String(u.id || '').trim().toLowerCase();
         const uName = String(u.name || '').trim().toLowerCase();
         const uUsername = String(u.username || '').trim().toLowerCase();
+        const uEmail = String(u.email || '').trim().toLowerCase();
 
         return (this.activeTeams || []).filter(t => {
           const tSupId = String(t.supervisorId || '').trim().toLowerCase();
           const tSupName = String(t.supervisor || '').trim().toLowerCase();
           return (tSupId && tSupId === uId) ||
-            (tSupName && (tSupName === uName || tSupName === uUsername || tSupName.includes(uName) || uName.includes(tSupName)));
+            (tSupName && (
+              tSupName === uName ||
+              tSupName === uUsername ||
+              tSupName === uEmail ||
+              (uName && tSupName.includes(uName)) ||
+              (uUsername && tSupName.includes(uUsername))
+            ));
         });
       }
 
-      // 2. Ruas Jalur Rutin yang menjadi tanggung jawab regu pengawas ini (Muncul di tab "Jalur Saya")
+      // 2. Ruas Jalur Rutin yang menjadi tanggung jawab regu pengawas ini (Zero Leakage)
       getAssignedSegments() {
         const myTeams = this.getMyTeams();
         if (myTeams.length === 0) {
-          // Jika akun pengawas belum dikaitkan ke regu apapun di admin,
-          // tampilkan ruas rutin yang belum memiliki regu atau fallback aman
-          return (this.activeSegments || []).filter(s => !s.roadType || s.roadType === 'routine');
+          // STRICT RBAC: Tidak ada alokasi = kembalikan kosong (tidak bocor ke ruas lain)
+          return [];
         }
 
         const myTeamIds = new Set(myTeams.map(t => t.id));
         const myAssignedSegmentIds = new Set();
         myTeams.forEach(t => {
           if (Array.isArray(t.assignedSegments)) {
-            t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(sId));
+            t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(String(sId).trim()));
           } else if (t.assignedSegment && t.assignedSegment !== '-') {
             t.assignedSegment.split(',').forEach(sId => myAssignedSegmentIds.add(sId.trim()));
           }
         });
 
+        const uId = String(this.currentUser?.id || '').trim().toLowerCase();
+        const uName = String(this.currentUser?.name || '').trim().toLowerCase();
+
         return (this.activeSegments || []).filter(seg => {
-          // Harus ruas bertipe Rutin
           const isRoutine = !seg.roadType || seg.roadType === 'routine';
           if (!isRoutine) return false;
 
           const segTeamIds = Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : []);
           const hasTeamMatch = segTeamIds.some(tId => myTeamIds.has(tId));
           const hasSegmentMatch = myAssignedSegmentIds.has(seg.id);
+          const hasDirectSupMatch = (seg.supervisorId && String(seg.supervisorId).trim().toLowerCase() === uId) ||
+            (seg.supervisor && String(seg.supervisor).trim().toLowerCase() === uName);
 
-          return hasTeamMatch || hasSegmentMatch;
+          return hasTeamMatch || hasSegmentMatch || hasDirectSupMatch;
         });
       }
 
-      // 3. Tugas SPK / Penugasan Lapangan untuk regu pengawas ini (Muncul di tab "Tugas SPK")
+      // 3. Tugas SPK / Penugasan Lapangan khusus regu pengawas ini (Zero Leakage)
       getAssignedTasks() {
         const myTeams = this.getMyTeams();
         if (myTeams.length === 0) {
-          return this.activeTasks || [];
+          // STRICT RBAC: Tidak ada alokasi = kembalikan kosong (tidak bocor ke tugas lain)
+          return [];
         }
 
         const myTeamIds = new Set(myTeams.map(t => t.id));
         const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
+        const mySegments = this.getAssignedSegments();
+        const mySegmentIds = new Set(mySegments.map(s => s.id));
+        const uId = String(this.currentUser?.id || '').trim().toLowerCase();
+        const uName = String(this.currentUser?.name || '').trim().toLowerCase();
 
         return (this.activeTasks || []).filter(t => {
           const tTeamId = t.teamId;
           const tTeamName = (t.teamName || '').toLowerCase();
-          return myTeamIds.has(tTeamId) || myTeamNames.has(tTeamName);
+          const hasTeamIdMatch = tTeamId && myTeamIds.has(tTeamId);
+          const hasTeamNameMatch = tTeamName && myTeamNames.has(tTeamName);
+          const hasSegmentMatch = t.segmentId && mySegmentIds.has(t.segmentId);
+          const hasSupMatch = (t.supervisorId && String(t.supervisorId).trim().toLowerCase() === uId) ||
+            (t.supervisor && String(t.supervisor).trim().toLowerCase() === uName);
+
+          return hasTeamIdMatch || hasTeamNameMatch || hasSegmentMatch || hasSupMatch;
+        });
+      }
+
+      // 4. Log pengerjaan khusus regu binaan pengawas ini
+      getMyLogs() {
+        const myTeams = this.getMyTeams();
+        const myTeamIds = new Set(myTeams.map(t => t.id));
+        const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
+        const uId = String(this.currentUser?.id || '').trim().toLowerCase();
+        const uName = String(this.currentUser?.name || '').trim().toLowerCase();
+
+        return (this.activeLogs || []).filter(l => {
+          const lTeamId = l.teamId;
+          const lTeamName = (l.teamName || '').toLowerCase();
+          const lSupId = String(l.supervisorId || '').trim().toLowerCase();
+          const lSupName = String(l.supervisor || '').trim().toLowerCase();
+          return myTeamIds.has(lTeamId) ||
+            myTeamNames.has(lTeamName) ||
+            (lSupId && lSupId === uId) ||
+            (lSupName && (lSupName === uName || lSupName.includes(uName)));
         });
       }
 
@@ -2002,7 +2129,7 @@
       renderKinerja() {
         const segments = this.getAssignedSegments();
         const tasks = this.getAssignedTasks();
-        const logs = this.activeLogs;
+        const logs = this.getMyLogs();
 
         // Total Panjang Koridor
         const totalMeter = segments.reduce((sum, s) => sum + (Number(s.lengthMeter) || 0), 0);
@@ -2037,7 +2164,7 @@
         // Render Teams (Hanya regu yang dipimpin oleh akun pengawas ini)
         const containerTeams = document.getElementById('pengawas-teams-container');
         const myTeams = this.getMyTeams();
-        const displayTeams = myTeams.length > 0 ? myTeams : this.activeTeams;
+        const displayTeams = myTeams;
 
         if (containerTeams) {
           const badgeTeams = document.getElementById('badge-teams-count');
@@ -2046,7 +2173,13 @@
           if (heroTeam) heroTeam.textContent = `${displayTeams.length} Regu Lapangan`;
 
           if (displayTeams.length === 0) {
-            containerTeams.innerHTML = '<div class="text-xs text-muted text-center py-4">Belum ada regu operasional yang dipimpin oleh akun Anda. Hubungi Administrator untuk menetapkan regu.</div>';
+            containerTeams.innerHTML = `
+              <div style="padding: 24px 16px; text-align: center; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255,255,255,0.1); border-radius: 12px; grid-column: 1 / -1;">
+                <div style="font-size: 1.6rem; margin-bottom: 6px;">👥</div>
+                <div style="font-size: 0.86rem; font-weight: 700; color: #fff; margin-bottom: 3px;">Belum Ada Regu Binaan Dialokasikan</div>
+                <div style="font-size: 0.70rem; color: #94a3b8;">Hubungi Administrator Pusat Kendali untuk menetapkan regu lapangan kepada akun Anda.</div>
+              </div>
+            `;
           } else {
             containerTeams.innerHTML = displayTeams.map(team => `
               <div class="pengawas-card">
@@ -2079,8 +2212,8 @@
         const segments = this.getAssignedSegments();
         const tasks = this.getAssignedTasks();
         const myTeams = this.getMyTeams();
-        const displayTeams = myTeams.length > 0 ? myTeams : this.activeTeams;
-        const logs = this.activeLogs || [];
+        const displayTeams = myTeams;
+        const logs = this.getMyLogs() || [];
 
         // 1. Chart Progress (Preservation Completion)
         const totalMeter = segments.reduce((sum, s) => sum + (Number(s.lengthMeter) || 0), 0);
@@ -3389,6 +3522,8 @@
           segmentName: target?.segName || 'Ruas Jalan Kota',
           teamId: activeTeam.id,
           teamName: activeTeam.name,
+          supervisorId: this.currentUser?.id || 'USR-003',
+          supervisor: this.currentUser?.name || 'winchez',
           category: target?.category || 'Potong Rumput',
           distanceMeters: distanceMeters,
           calculatedDistanceMeters: distanceMeters,

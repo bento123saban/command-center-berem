@@ -157,6 +157,21 @@ const DEFAULT_INITIAL_DATA = {
       "createdAt": "2026-09-04 13:00:00",
       "lastLogin": "",
       "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
+    },
+    {
+      "id": "USR-003",
+      "username": "winchez",
+      "name": "winchez",
+      "role": "pengawas",
+      "roleLabel": "Pengawas Lapangan",
+      "email": "wiwinailiaparwak@gmail.com",
+      "phone": "0812-4411-0003",
+      "status": "active",
+      "avatar": "👷",
+      "department": "Preservasi Lapangan PUPR",
+      "createdAt": "2026-08-10 08:00:00",
+      "lastLogin": "2026-09-08 08:00:00",
+      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
     }
 
   ],
@@ -170,6 +185,26 @@ class BeremEnterpriseAPI {
     this.dbPromise = this.initDB();
     this.syncStream = new BeremSyncStream();
     this.syncStream.connect();
+  }
+
+  /**
+   * Enterprise RBAC Guard: Memastikan hanya Admin & Super Admin yang dapat mengeksekusi operasi master
+   */
+  assertAdminOrSuperAdmin(actionDesc = 'Aksi ini') {
+    const user = this.getCurrentUser();
+    if (user && user.role === 'pengawas') {
+      throw new Error(`Akses Ditolak: Pengawas Lapangan tidak memiliki izin untuk ${actionDesc}.`);
+    }
+  }
+
+  /**
+   * Enterprise RBAC Guard: Khusus operasi Super Admin (kelola user sistem)
+   */
+  assertSuperAdmin(actionDesc = 'Aksi ini') {
+    const user = this.getCurrentUser();
+    if (user && user.role !== 'super_admin') {
+      throw new Error(`Akses Ditolak: Hanya Super Administrator yang dapat ${actionDesc}.`);
+    }
   }
 
   /**
@@ -470,6 +505,16 @@ class BeremEnterpriseAPI {
           resolve();
         };
       });
+    } else {
+      // Self-healing: pastikan akun pengawas USR-003 terdaftar di database users
+      const hasPengawas = users.some(u => u.role === 'pengawas' || u.id === 'USR-003' || u.username === 'winchez');
+      if (!hasPengawas) {
+        const pengawasUser = DEFAULT_INITIAL_DATA.users.find(u => u.id === 'USR-003');
+        if (pengawasUser) {
+          await this.putToStore(db, 'users', pengawasUser);
+          console.log('👷 [Migration] Akun Pengawas Lapangan USR-003 berhasil disinkronkan ke IndexedDB');
+        }
+      }
     }
   }
 
@@ -514,6 +559,7 @@ class BeremEnterpriseAPI {
   }
 
   async updateSettings(settingsData) {
+    this.assertAdminOrSuperAdmin('mengubah konfigurasi sistem');
     const db = await this.getDB();
     const current = await this.getSettings();
 
@@ -835,6 +881,7 @@ class BeremEnterpriseAPI {
   // =========================================================================
 
   async resetData() {
+    this.assertAdminOrSuperAdmin('mereset basis data sistem');
     const db = await this.getDB();
     await this.clearStore(db, 'segments');
     await this.clearStore(db, 'teams');
@@ -902,6 +949,7 @@ class BeremEnterpriseAPI {
   }
 
   async createSegment(segmentData) {
+    this.assertAdminOrSuperAdmin('menambah ruas jalan baru');
     const db = await this.getDB();
     const segments = await this.getAllFromStore(db, 'segments');
     const newId = this.generateNextId('SEG', segments);
@@ -965,6 +1013,15 @@ class BeremEnterpriseAPI {
   }
 
   async updateSegment(id, updateFields) {
+    const user = this.getCurrentUser();
+    if (user && user.role === 'pengawas') {
+      const allowed = ['status', 'lastUpdate', 'condition', 'notes', 'remarks'];
+      const keys = Object.keys(updateFields || {});
+      if (!keys.every(k => allowed.includes(k))) {
+        throw new Error('Akses Ditolak: Pengawas Lapangan tidak diizinkan mengubah geometri atau konfigurasi master ruas jalan.');
+      }
+    }
+
     const db = await this.getDB();
     const seg = await this.getFromStore(db, 'segments', id);
     if (!seg) return null;
@@ -1018,6 +1075,7 @@ class BeremEnterpriseAPI {
   }
 
   async deleteSegment(id) {
+    this.assertAdminOrSuperAdmin('menghapus ruas jalan');
     const db = await this.getDB();
     const seg = await this.getFromStore(db, 'segments', id);
     if (!seg) return false;
@@ -1083,6 +1141,7 @@ class BeremEnterpriseAPI {
   }
 
   async createTeam(teamData) {
+    this.assertAdminOrSuperAdmin('membuat regu operasional baru');
     const db = await this.getDB();
     const teams = await this.getAllFromStore(db, 'teams');
     
@@ -1104,6 +1163,7 @@ class BeremEnterpriseAPI {
       id: newId,
       name: teamData.name ? teamData.name.trim() : `Regu ${newId}`,
       supervisor: teamData.supervisor ? teamData.supervisor.trim() : 'Pengawas Lapangan',
+      supervisorId: teamData.supervisorId ? teamData.supervisorId.trim() : '',
       contact: teamData.contact ? teamData.contact.trim() : '-',
       membersCount: Number(teamData.membersCount) || 6,
       memberRoster: teamData.memberRoster || '',
@@ -1154,6 +1214,7 @@ class BeremEnterpriseAPI {
   }
 
   async updateTeam(id, updateData) {
+    this.assertAdminOrSuperAdmin('mengubah profil regu operasional');
     const db = await this.getDB();
     const existing = await this.getFromStore(db, 'teams', id);
     if (!existing) {
@@ -1217,6 +1278,7 @@ class BeremEnterpriseAPI {
   }
 
   async deleteTeam(id) {
+    this.assertAdminOrSuperAdmin('menghapus regu operasional');
     const db = await this.getDB();
     const existing = await this.getFromStore(db, 'teams', id);
     if (!existing) {
@@ -1306,6 +1368,7 @@ class BeremEnterpriseAPI {
   }
 
   async createTask(taskData) {
+    this.assertAdminOrSuperAdmin('menerbitkan SPK penugasan baru');
     const db = await this.getDB();
     const tasks = await this.getAllFromStore(db, 'tasks');
     const newId = this.generateNextId('TSK', tasks);
@@ -1602,6 +1665,7 @@ class BeremEnterpriseAPI {
   }
 
   async approveWorkLog(id, verifiedBy = null, notes = null) {
+    this.assertAdminOrSuperAdmin('menyetujui laporan fisik QA/QC');
     const db = await this.getDB();
     const log = await this.getFromStore(db, 'workLogs', id);
     if (!log) return null;
@@ -1660,6 +1724,7 @@ class BeremEnterpriseAPI {
   }
 
   async rejectWorkLog(id, reason = "Pekerjaan kurang rapi", verifier = null) {
+    this.assertAdminOrSuperAdmin('menolak laporan fisik QA/QC');
     const db = await this.getDB();
     const log = await this.getFromStore(db, 'workLogs', id);
     if (!log) return null;
@@ -1749,6 +1814,7 @@ class BeremEnterpriseAPI {
   }
 
   async createUser(userData) {
+    this.assertSuperAdmin('menambah akun pengguna baru');
     const db = await this.getDB();
     const users = await this.getUsers();
 
