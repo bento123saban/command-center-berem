@@ -23,12 +23,15 @@ export class BeremSyncStream {
 
     // KV polling state
     this._pollTimer = null;
-    this._pollIntervalMs = options.pollIntervalMs || 60000; // default 1 menit
+    this._pollIntervalMs = options.pollIntervalMs || 120000; // default hemat kuota: 2 menit (bukan 1 menit)
+    this._basePollIntervalMs = this._pollIntervalMs;
     this._lastPollTimestamp = Date.now(); // hanya ambil event setelah ini
     this._pollingActive = false;
+    this._isUserIdle = false;
 
     this.initBroadcastChannel();
     this.initNetworkListeners();
+    this.initVisibilityAndIdleListeners();
   }
 
   // 1. Cross-Tab Synchronization via BroadcastChannel
@@ -61,6 +64,54 @@ export class BeremSyncStream {
       console.log('[SyncStream] ⚠️ Network offline. Local-first mode active.');
       this.updateStatus('offline');
     });
+  }
+
+  // 2b. Page Visibility & User Idle Listeners (Hemat Kuota Request Server Hingga 90%)
+  initVisibilityAndIdleListeners() {
+    if (typeof document === 'undefined') return;
+
+    // A. Page Visibility API: Hentikan polling sepenuhnya saat tab di background
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        // Tab diminimize / tidak aktif: bersihkan timer polling untuk menghemat request
+        if (this._pollTimer) {
+          clearTimeout(this._pollTimer);
+          this._pollTimer = null;
+        }
+      } else {
+        // Tab aktif kembali: jika dalam mode polling, jalankan sinkronisasi cepat
+        if (this._pollingActive) {
+          const elapsed = Date.now() - (this._lastPollTimestamp || 0);
+          if (elapsed > 45000) {
+            this._doPoll();
+          } else {
+            this._schedulePoll();
+          }
+        }
+      }
+    });
+
+    // B. User Idle Detection: Perlambat interval polling ke 5 menit jika user tidak aktif
+    let idleTimeout = null;
+    const resetIdle = () => {
+      this._isUserIdle = false;
+      if (this._pollIntervalMs > this._basePollIntervalMs && (!this._consecutivePollErrors || this._consecutivePollErrors < 2)) {
+        this._pollIntervalMs = this._basePollIntervalMs; // Kembalikan ke normal 2 menit
+      }
+      clearTimeout(idleTimeout);
+      idleTimeout = setTimeout(() => {
+        this._isUserIdle = true;
+        // Jika user idle > 3 menit, naikkan interval polling ke 5 menit (300.000 ms)
+        if (this._pollingActive) {
+          this._pollIntervalMs = 300000;
+        }
+      }, 180000); // 3 menit tanpa interaksi
+    };
+
+    ['mousemove', 'keydown', 'touchstart', 'scroll', 'click'].forEach(evt => {
+      window.addEventListener(evt, resetIdle, { passive: true });
+    });
+    resetIdle();
   }
 
   // 3. Connect to Cloudflare Worker Server-Sent Events (SSE) Endpoint
@@ -308,17 +359,26 @@ export class BeremSyncStream {
 
   _schedulePoll() {
     if (!this._pollingActive) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      // Tab di background: jangan jalankan poll timer (hemat kuota request)
+      return;
+    }
+    if (this._pollTimer) {
+      clearTimeout(this._pollTimer);
+    }
     this._pollTimer = setTimeout(() => this._doPoll(), this._pollIntervalMs);
   }
 
   async _doPoll() {
     if (!this._pollingActive) return;
+    if (typeof document !== 'undefined' && document.hidden) return; // Tab tidak terlihat di layar
+
     try {
       const since = this._lastPollTimestamp;
       const res = await fetch(`${this.pollEndpoint}?since=${since}`, { cache: 'no-store' });
       if (res.ok) {
         this._consecutivePollErrors = 0;
-        this._pollIntervalMs = 60000;
+        this._pollIntervalMs = this._isUserIdle ? 300000 : this._basePollIntervalMs;
         const events = await res.json();
         if (Array.isArray(events) && events.length > 0) {
           // Update timestamp ke event terbaru yang diterima
@@ -329,9 +389,9 @@ export class BeremSyncStream {
         }
       } else {
         this._consecutivePollErrors = (this._consecutivePollErrors || 0) + 1;
-        // Jika server mengembalikan non-OK (misal 500/404), perlambat polling ke 120 detik
+        // Jika server mengembalikan non-OK, perlambat polling ke 4 menit
         if (this._consecutivePollErrors >= 2) {
-          this._pollIntervalMs = 120000;
+          this._pollIntervalMs = 240000;
         }
       }
     } catch (err) {

@@ -410,6 +410,18 @@ class BeremEnterpriseAPI {
     }
   }
 
+  debouncedPushToCloudflare(storeName, delayMs = 1500) {
+    if (!this._pushTimers) this._pushTimers = new Map();
+    if (this._pushTimers.has(storeName)) {
+      clearTimeout(this._pushTimers.get(storeName));
+    }
+    const timer = setTimeout(() => {
+      this._pushTimers.delete(storeName);
+      this.pushToCloudflare(storeName);
+    }, delayMs);
+    this._pushTimers.set(storeName, timer);
+  }
+
   async pushToCloudflare(storeName) {
     if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
     
@@ -750,7 +762,7 @@ class BeremEnterpriseAPI {
       const req = store.put(item);
       req.onsuccess = () => {
         this.notifyChange();
-        this.pushToCloudflare(storeName);
+        this.debouncedPushToCloudflare(storeName);
         resolve(item);
       };
       req.onerror = () => reject(req.error);
@@ -764,7 +776,7 @@ class BeremEnterpriseAPI {
       const req = store.delete(key);
       req.onsuccess = () => {
         this.notifyChange();
-        this.pushToCloudflare(storeName);
+        this.debouncedPushToCloudflare(storeName);
         resolve(true);
       };
       req.onerror = () => reject(req.error);
