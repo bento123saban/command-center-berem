@@ -1485,6 +1485,20 @@
       box-shadow: 0 0 16px rgba(245, 158, 11, 0.3);
     }
 
+    .btn-submission-card.locked {
+      opacity: 0.45;
+      cursor: not-allowed;
+      border-color: rgba(239, 68, 68, 0.25) !important;
+      background: rgba(15, 23, 42, 0.4) !important;
+      filter: grayscale(0.5);
+    }
+
+    .btn-submission-card.locked:hover {
+      transform: none !important;
+      border-color: rgba(239, 68, 68, 0.3) !important;
+      box-shadow: none !important;
+    }
+
     .worklog-segmented-tabs {
       display: flex;
       background: rgba(15, 23, 42, 0.9);
@@ -2670,7 +2684,7 @@
                   onclick="window.pengawasApp.setWorklogSubmissionType('final_completion')">
                   <div style="font-size: 1.1rem; margin-bottom: 2px;">🏁</div>
                   <div style="font-weight: 800; font-size: 0.80rem; color: #fbbf24;">Selesai 100%</div>
-                  <div style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Serah terima akhir</div>
+                  <div id="btn-type-final-sub" style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Serah terima akhir</div>
                 </button>
               </div>
             </div>
@@ -5123,6 +5137,23 @@
       }
 
       setWorklogSubmissionType(type) {
+        if (type === 'final_completion') {
+          const target = this.activeSelectedTarget;
+          const task = target?.task;
+          const seg = target?.seg;
+          const targetLen = Math.max(1, Number(task?.targetLengthMeter) || (Number(seg?.lengthMeter) || (Number(target?.targetLength) || 500)));
+          const prevProgress = Number(task?.progressLengthMeter) || 0;
+          const todayDist = Math.max(0, Math.round(this.calculatedDistanceMeters || 0));
+          const totalAccum = prevProgress + todayDist;
+          const isFullyCovered = totalAccum >= targetLen;
+
+          if (!isFullyCovered) {
+            const remaining = Math.max(0, targetLen - totalAccum);
+            this.showToast(`⚠️ Selesai 100% hanya dapat dipilih jika seluruh jalur sudah tercover penuh! (Kurang ${remaining.toLocaleString('id-ID')}m)`, 'warning');
+            type = 'daily_progress';
+          }
+        }
+
         this.worklogSubmissionType = type;
         const btnDaily = document.getElementById('btn-type-daily');
         const btnFinal = document.getElementById('btn-type-final');
@@ -5171,11 +5202,13 @@
         const targetLen = Math.max(1, Number(task?.targetLengthMeter) || (Number(seg?.lengthMeter) || (Number(target?.targetLength) || 500)));
         const prevProgress = Number(task?.progressLengthMeter) || 0;
         const todayDist = Math.max(0, Math.round(this.calculatedDistanceMeters || 0));
-        const totalAccum = Math.min(targetLen, prevProgress + todayDist);
-        const totalPct = Math.min(100, Math.round((totalAccum / targetLen) * 100));
+        const actualAccum = prevProgress + todayDist;
+        const totalAccum = Math.min(targetLen, actualAccum);
+        const isFullyCovered = actualAccum >= targetLen;
+        const totalPct = Math.min(100, Math.round((actualAccum / targetLen) * 100));
         const prevPct = Math.min(100, Math.round((prevProgress / targetLen) * 100));
         const todayPct = Math.min(Math.max(0, 100 - prevPct), Math.round((todayDist / targetLen) * 100));
-        const remaining = Math.max(0, targetLen - totalAccum);
+        const remaining = Math.max(0, targetLen - actualAccum);
 
         const pctEl = document.getElementById('progress-hud-pct');
         const barPrev = document.getElementById('progress-hud-bar-previous');
@@ -5192,6 +5225,29 @@
         if (prevEl) prevEl.textContent = `${prevProgress.toLocaleString('id-ID')}m`;
         if (todayEl) todayEl.textContent = `+${todayDist.toLocaleString('id-ID')}m`;
         if (remEl) remEl.textContent = `${remaining.toLocaleString('id-ID')}m`;
+
+        // Update state & status tombol Selesai 100%
+        const btnFinal = document.getElementById('btn-type-final');
+        const btnFinalSub = document.getElementById('btn-type-final-sub');
+        if (btnFinal) {
+          if (!isFullyCovered) {
+            btnFinal.classList.add('locked');
+            if (btnFinalSub) {
+              btnFinalSub.innerHTML = `🔒 Sisa ${remaining.toLocaleString('id-ID')}m`;
+              btnFinalSub.style.color = '#f87171';
+            }
+            if (this.worklogSubmissionType === 'final_completion') {
+              this.setWorklogSubmissionType('daily_progress');
+              return;
+            }
+          } else {
+            btnFinal.classList.remove('locked');
+            if (btnFinalSub) {
+              btnFinalSub.innerHTML = `🏁 100% Tercover`;
+              btnFinalSub.style.color = '#34d399';
+            }
+          }
+        }
       }
 
       resumeFromPreviousFinishPoint() {
@@ -6373,6 +6429,30 @@
         // 4. Validasi Tim / Regu Lapangan
         const myTeams = this.getMyTeams();
         const activeTeam = myTeams.length > 0 ? myTeams[0] : (task?.teamId ? { id: task.teamId, name: task.teamName } : { id: 'TM-001', name: 'Regu Lapangan' });
+
+        // 5. Validasi Pilihan Selesai 100% (Harus Tercover Penuh)
+        if (this.worklogSubmissionType === 'final_completion') {
+          const targetLen = Math.max(1, Number(task?.targetLengthMeter) || (Number(seg?.lengthMeter) || (Number(target?.targetLength) || 500)));
+          const prevProgress = Number(task?.progressLengthMeter) || 0;
+          const totalAccum = prevProgress + distanceMeters;
+          const remaining = Math.max(0, targetLen - totalAccum);
+
+          if (totalAccum < targetLen) {
+            this.showCustomAlert({
+              title: 'Jalur Belum Tercover Penuh',
+              message: `Pilihan "Selesai 100%" hanya dapat digunakan jika seluruh target panjang penugasan/ruas telah tertangani penuh. Akumulasi saat ini baru mencapai ${totalAccum.toLocaleString('id-ID')}m dari total target ${targetLen.toLocaleString('id-ID')}m. Silakan pilih "Progres Harian" untuk pelaporan bertahap.`,
+              type: 'warning',
+              badge: 'BELUM 100% TERCOVER',
+              details: [
+                { label: 'Target Jalur', value: `${targetLen.toLocaleString('id-ID')} m` },
+                { label: 'Progres Akumulasi', value: `${totalAccum.toLocaleString('id-ID')} m (${Math.round((totalAccum / targetLen) * 100)}%)` },
+                { label: 'Sisa Belum Dikerjakan', value: `${remaining.toLocaleString('id-ID')} m` },
+                { label: 'Saran Tindakan', value: 'Pilih Mode "Progres Harian"' }
+              ]
+            });
+            return { valid: false };
+          }
+        }
 
         return {
           valid: true,
