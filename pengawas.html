@@ -3189,13 +3189,33 @@
         if (eventType === 'TASK_DELETED') {
           const deletedTaskId = payload?.id || payload?.taskId;
           if (deletedTaskId) {
-            // Hapus dari IndexedDB lokal seketika
-            api.deleteTaskLocally(deletedTaskId).catch(e => console.warn('[PengawasSync] Gagal deleteTaskLocally:', e));
+            // Hapus dari IndexedDB lokal seketika (termasuk cascade delete workLogs)
+            api.deleteTaskLocally(deletedTaskId, payload?.deletedLogIds).catch(e => console.warn('[PengawasSync] Gagal deleteTaskLocally:', e));
             // Hapus langsung dari memori aktif
             this.activeTasks = (this.activeTasks || []).filter(t => String(t.id) !== String(deletedTaskId));
+            const dLogIds = new Set(payload?.deletedLogIds || []);
+            this.activeLogs = (this.activeLogs || []).filter(l => 
+              String(l.taskId || l.task_id || '').trim().toLowerCase() !== String(deletedTaskId).trim().toLowerCase() &&
+              !dLogIds.has(l.id)
+            );
           }
-          // Tarik snapshot tasks dari Cloudflare KV di latar belakang
-          api.pullStoreFromCloudflare('tasks').then(() => {
+          // Tarik snapshot tasks dan workLogs dari Cloudflare KV di latar belakang
+          Promise.all([
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('workLogs')
+          ]).then(() => {
+            this.debouncedRefreshData({ silent: true });
+          }).catch(() => { });
+        } else if (eventType === 'LOG_DELETED' || eventType === 'WORKLOG_DELETED') {
+          const deletedLogId = payload?.id || payload?.logId;
+          if (deletedLogId) {
+            api.deleteWorkLogLocally(deletedLogId).catch(() => {});
+            this.activeLogs = (this.activeLogs || []).filter(l => String(l.id) !== String(deletedLogId));
+          }
+          Promise.all([
+            api.pullStoreFromCloudflare('workLogs'),
+            api.pullStoreFromCloudflare('tasks')
+          ]).then(() => {
             this.debouncedRefreshData({ silent: true });
           }).catch(() => { });
         } else if (eventType === 'TASK_ASSIGNED' || eventType === 'TASK_UPDATED' || eventType.startsWith('TASK_')) {
@@ -3222,7 +3242,7 @@
             this.debouncedRefreshData({ silent: true });
           }).catch(() => { });
         } else if (eventType.startsWith('WORKLOG_') || eventType.startsWith('LOG_')) {
-          api.pullStoreFromCloudflare('worklogs').then(() => {
+          api.pullStoreFromCloudflare('workLogs').then(() => {
             this.debouncedRefreshData({ silent: true });
           }).catch(() => { });
         } else if (eventType.startsWith('SETTINGS_')) {

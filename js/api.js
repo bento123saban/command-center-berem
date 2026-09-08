@@ -630,11 +630,18 @@ class BeremEnterpriseAPI {
    */
   async pullStoreFromCloudflare(storeName) {
     if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return false;
+    const storeMap = {
+      'worklogs': 'workLogs',
+      'work_logs': 'workLogs',
+      'auditlogs': 'auditLogs',
+      'audit_logs': 'auditLogs'
+    };
+    const targetStore = storeMap[storeName?.toLowerCase()] || storeName;
     try {
       const authHeader = this.getAuthHeader();
-      const res = await fetch(`/api/data/${storeName}`, { headers: authHeader });
+      const res = await fetch(`/api/data/${targetStore}`, { headers: authHeader });
       if (res.status === 401) {
-        console.warn(`🔒 Sesi otentikasi ditolak saat pull store ${storeName} (401).`);
+        console.warn(`🔒 Sesi otentikasi ditolak saat pull store ${targetStore} (401).`);
         return false;
       }
       if (res.ok) {
@@ -642,8 +649,8 @@ class BeremEnterpriseAPI {
         const db = await this.getDB();
         if (cloudData && Array.isArray(cloudData)) {
           await new Promise((resolve, reject) => {
-            const tx = db.transaction(storeName, 'readwrite');
-            const store = tx.objectStore(storeName);
+            const tx = db.transaction(targetStore, 'readwrite');
+            const store = tx.objectStore(targetStore);
             store.clear();
             for (const item of cloudData) {
               store.put(item);
@@ -653,10 +660,10 @@ class BeremEnterpriseAPI {
           });
           this.notifyChange();
           return true;
-        } else if (cloudData && typeof cloudData === 'object' && storeName === 'settings') {
+        } else if (cloudData && typeof cloudData === 'object' && targetStore === 'settings') {
           await new Promise((resolve, reject) => {
-            const tx = db.transaction(storeName, 'readwrite');
-            tx.objectStore(storeName).put(cloudData);
+            const tx = db.transaction(targetStore, 'readwrite');
+            tx.objectStore(targetStore).put(cloudData);
             tx.oncomplete = () => resolve();
             tx.onerror = () => reject(tx.error);
           });
@@ -2169,39 +2176,125 @@ class BeremEnterpriseAPI {
     const db = await this.getDB();
     const task = await this.getFromStore(db, 'tasks', taskId);
     if (!task) return false;
-    await this.deleteFromStore(db, 'tasks', taskId);
-    await this.addAuditLog("Hapus Penugasan", `Menghapus SPK [${taskId}] (${task.segmentName || task.segmentId})`, null, "PENUGASAN");
-    
-    // Push seketika ke Cloudflare KV tanpa delay debounce agar langsung tersimpan di Cloud
-    await this.pushToCloudflare('tasks');
 
-    // Broadcast lokal (lintas tab pada browser/perangkat yang sama)
-    if (this.syncStream) {
-      this.syncStream.broadcast('TASK_DELETED', { id: taskId, taskId });
+    // 1. Cari seluruh log kerja terkait di IndexedDB store 'workLogs'
+    const allLogs = await this.getAllFromStore(db, 'workLogs');
+    const normalizedTaskId = String(taskId).trim().toLowerCase();
+    const taskLogIdsSet = new Set(Array.isArray(task.logs) ? task.logs.map(l => (typeof l === 'string' ? l : l?.id)).filter(Boolean) : []);
+
+    const relatedLogs = allLogs.filter(l => {
+      if (!l) return false;
+      const tId = String(l.taskId || l.task_id || '').trim().toLowerCase();
+      return (tId && tId === normalizedTaskId) || taskLogIdsSet.has(l.id);
+    });
+
+    const deletedLogIds = [];
+    let teamsModified = false;
+
+    for (const log of relatedLogs) {
+      await this.deleteFromStore(db, 'workLogs', log.id);
+      deletedLogIds.push(log.id);
+
+      // Koreksi akumulasi completedKm regu jika log yang dihapus sebelumnya berstatus approved
+      if (log.teamId && log.status === 'approved') {
+        const team = await this.getFromStore(db, 'teams', log.teamId);
+        if (team) {
+          const removedKm = (Number(log.distanceMeters) || 0) / 1000;
+          team.completedKm = Math.max(0, Number(((team.completedKm || 0) - removedKm).toFixed(3)));
+          await this.putToStore(db, 'teams', team);
+          teamsModified = true;
+        }
+      }
     }
 
-    // Broadcast lintas perangkat (ke HP Pengawas Lapangan) melalui Cloudflare Worker
-    await this.notifyCloudflare('TASK_DELETED', { id: taskId, taskId, segmentId: task.segmentId, teamId: task.teamId });
+    // 2. Hapus entitas penugasan itu sendiri dari store 'tasks'
+    await this.deleteFromStore(db, 'tasks', taskId);
 
-    return true;
+    // 3. Jejak Audit Penugasan & QA/QC
+    const activeUser = this.getCurrentUser();
+    const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Admin Operasional";
+    const logInfo = deletedLogIds.length > 0 ? ` beserta ${deletedLogIds.length} berkas log kerja terkait secara permanen` : '';
+    await this.addAuditLog("Hapus Penugasan", `Menghapus SPK [${taskId}] (${task.segmentName || task.segmentId})${logInfo}`, operatorName, "PENUGASAN");
+
+    // 4. Push seketika ke Cloudflare KV tanpa delay debounce agar langsung tersimpan di Cloud
+    await this.pushToCloudflare('tasks');
+    if (deletedLogIds.length > 0) {
+      await this.pushToCloudflare('workLogs');
+    }
+    if (teamsModified) {
+      await this.pushToCloudflare('teams');
+    }
+
+    const payload = {
+      id: taskId,
+      taskId,
+      deletedLogIds,
+      segmentId: task.segmentId,
+      teamId: task.teamId
+    };
+
+    // 5. Broadcast lokal (lintas tab pada browser/perangkat yang sama)
+    if (this.syncStream) {
+      this.syncStream.broadcast('TASK_DELETED', payload);
+      if (deletedLogIds.length > 0) {
+        deletedLogIds.forEach(lId => {
+          this.syncStream.broadcast('LOG_DELETED', { id: lId, logId: lId, taskId });
+        });
+      }
+    }
+
+    // 6. Broadcast lintas perangkat (ke HP Pengawas Lapangan) melalui Cloudflare Worker
+    await this.notifyCloudflare('TASK_DELETED', payload);
+
+    return { success: true, deletedLogCount: deletedLogIds.length };
   }
 
   /**
    * Hapus penugasan dari IndexedDB lokal tanpa validasi role (khusus menangani event remote)
+   * Sekaligus cascade delete seluruh berkas log pengerjaan yang terikat pada SPK ini.
    */
-  async deleteTaskLocally(taskId) {
+  async deleteTaskLocally(taskId, deletedLogIds = []) {
     if (!taskId) return false;
     const db = await this.getDB();
-    return new Promise((resolve, reject) => {
+
+    // 1. Hapus task dari store 'tasks'
+    await new Promise((resolve, reject) => {
       const tx = db.transaction('tasks', 'readwrite');
       const store = tx.objectStore('tasks');
       const req = store.delete(taskId);
-      req.onsuccess = () => {
-        this.notifyChange();
-        resolve(true);
-      };
+      req.onsuccess = () => resolve(true);
       req.onerror = () => reject(req.error);
     });
+
+    // 2. Cascade delete seluruh berkas log terkait dari store 'workLogs'
+    try {
+      const allLogs = await this.getAllFromStore(db, 'workLogs');
+      const normalizedTaskId = String(taskId).trim().toLowerCase();
+      const explicitIds = new Set(Array.isArray(deletedLogIds) ? deletedLogIds : []);
+
+      const relatedLogs = allLogs.filter(l => {
+        if (!l) return false;
+        const tId = String(l.taskId || l.task_id || '').trim().toLowerCase();
+        return (tId && tId === normalizedTaskId) || explicitIds.has(l.id);
+      });
+
+      if (relatedLogs.length > 0) {
+        await new Promise((resolve, reject) => {
+          const txLogs = db.transaction('workLogs', 'readwrite');
+          const storeLogs = txLogs.objectStore('workLogs');
+          for (const rLog of relatedLogs) {
+            storeLogs.delete(rLog.id);
+          }
+          txLogs.oncomplete = () => resolve(true);
+          txLogs.onerror = () => reject(txLogs.error);
+        });
+      }
+    } catch (e) {
+      console.warn('[api] Error cascade deleting workLogs locally for taskId:', taskId, e);
+    }
+
+    this.notifyChange();
+    return true;
   }
 
   getTaskTypeBadge(taskType) {

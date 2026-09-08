@@ -769,13 +769,21 @@ class BeremEnterpriseApp {
         } else if (type === 'TASK_DELETED') {
           const deletedTaskId = payload?.id || payload?.taskId;
           if (deletedTaskId) {
-            api.deleteTaskLocally(deletedTaskId).catch(() => {});
+            api.deleteTaskLocally(deletedTaskId, payload?.deletedLogIds).catch(() => {});
             this.activeTasks = (this.activeTasks || []).filter(t => String(t.id) !== String(deletedTaskId));
+            const dLogIds = new Set(payload?.deletedLogIds || []);
+            this.activeLogs = (this.activeLogs || []).filter(l => 
+              String(l.taskId || l.task_id || '').trim().toLowerCase() !== String(deletedTaskId).trim().toLowerCase() &&
+              !dLogIds.has(l.id)
+            );
             if (this.ui?.currentSelectedDetailTask && String(this.ui.currentSelectedDetailTask.id) === String(deletedTaskId)) {
               this.closeTaskDetailSidePanel();
             }
           }
-          api.pullStoreFromCloudflare('tasks').then(() => {
+          Promise.all([
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('workLogs')
+          ]).then(() => {
             this.debouncedRefreshData(50);
           }).catch(() => {});
         } else if (type === 'TASK_ASSIGNED' || type === 'TASK_UPDATED') {
@@ -3326,6 +3334,14 @@ class BeremEnterpriseApp {
       return;
     }
 
+    // Hitung seluruh log terkait yang akan ikut terhapus secara permanen
+    const taskLogIdsSet = new Set(Array.isArray(task.logs) ? task.logs.map(l => (typeof l === 'string' ? l : l?.id)).filter(Boolean) : []);
+    const relatedLogs = (this.activeLogs || []).filter(l => {
+      if (!l) return false;
+      const tId = String(l.taskId || l.task_id || '').trim().toLowerCase();
+      return (tId && tId === String(task.id).trim().toLowerCase()) || taskLogIdsSet.has(l.id);
+    });
+
     const detailsHtml = `
       <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 12px; padding: 14px 16px; font-size: 0.84rem;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -3340,21 +3356,25 @@ class BeremEnterpriseApp {
           <span style="color: #94a3b8; font-weight: 500;">Regu Ditugaskan:</span>
           <span style="color: #e2e8f0; font-weight: 500;">${this.ui.escapeHtml(task.teamName || task.teamId || '-')}</span>
         </div>
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
           <span style="color: #94a3b8; font-weight: 500;">Status Terakhir:</span>
           <span style="color: #f59e0b; font-weight: 600; text-transform: uppercase; font-size: 0.78rem;">${this.ui.escapeHtml(task.status || '-')}</span>
         </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <span style="color: #94a3b8; font-weight: 500;">Log Terkait:</span>
+          <span style="color: ${relatedLogs.length > 0 ? '#ef4444' : '#10b981'}; font-weight: 700; font-size: 0.8rem;">${relatedLogs.length} Berkas Fisik (Akan Dihapus Permanen)</span>
+        </div>
         <div style="padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.15); color: #fca5a5; font-size: 0.76rem; display: flex; align-items: flex-start; gap: 8px; line-height: 1.45;">
           <span style="font-size: 0.9rem; flex-shrink: 0;">⚠️</span>
-          <span>Tindakan ini permanen. Seluruh pencatatan penugasan ini akan dihapus dari papan Kanban dan Cloudflare KV.</span>
+          <span>Tindakan ini permanen. Kartu SPK dan <strong>seluruh (${relatedLogs.length}) berkas log kerja terkait</strong> akan dihapus permanen dari sistem, database lokal, dan Cloudflare KV.</span>
         </div>
       </div>
     `;
 
     const confirmed = await this.ui.showConfirmModal({
-      title: 'Hapus Kartu SPK Kanban',
-      message: 'Apakah Anda yakin ingin menghapus kartu penugasan SPK berikut dari sistem?',
-      confirmText: '🗑️ Ya, Hapus SPK',
+      title: 'Hapus Kartu SPK Kanban & Seluruh Log',
+      message: 'Apakah Anda yakin ingin menghapus kartu penugasan SPK berikut beserta seluruh berkas log pengerjaan terkait secara permanen?',
+      confirmText: '🗑️ Ya, Hapus SPK & Log',
       cancelText: 'Batal',
       confirmColor: 'linear-gradient(135deg, #ef4444, #dc2626)',
       icon: '🗑️',
@@ -3363,12 +3383,28 @@ class BeremEnterpriseApp {
 
     if (confirmed) {
       try {
-        await api.deleteTask(task.id);
+        const deleteRes = await api.deleteTask(task.id);
+        const deletedLogCount = (typeof deleteRes === 'object' && deleteRes?.deletedLogCount !== undefined) 
+          ? deleteRes.deletedLogCount 
+          : relatedLogs.length;
+
+        // Bersihkan seketika dari memori aktif
+        this.activeTasks = (this.activeTasks || []).filter(t => String(t.id) !== String(task.id));
+        this.activeLogs = (this.activeLogs || []).filter(l => {
+          if (!l) return false;
+          const tId = String(l.taskId || l.task_id || '').trim().toLowerCase();
+          return tId !== String(task.id).trim().toLowerCase() && !taskLogIdsSet.has(l.id);
+        });
+
         this.closeTaskDetailSidePanel();
         const assignModal = document.getElementById('modal-task-assign');
         if (assignModal) assignModal.classList.remove('active', 'open');
         this.ui.currentEditingTaskId = null;
-        this.ui.showToast(`Penugasan [${task.id}] berhasil dihapus.`, 'success');
+
+        const logMsg = deletedLogCount > 0 
+          ? ` beserta ${deletedLogCount} berkas log kerja terkait berhasil dihapus permanen.` 
+          : ` berhasil dihapus.`;
+        this.ui.showToast(`Penugasan [${task.id}]${logMsg}`, 'success');
         await this.refreshData();
       } catch (err) {
         console.error("[App] Gagal menghapus penugasan:", err);
