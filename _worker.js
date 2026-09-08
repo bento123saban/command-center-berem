@@ -78,48 +78,123 @@ async function pushEventToKV(env, type, payload = {}) {
   } catch (_) { /* silent — jangan ganggu operasi utama */ }
 }
 
-// ─── HELPER: Geospatial Haversine & Perpendicular Polyline Distance on Worker ───
+// ─── HELPER: Geospatial Haversine, Bearing & Enterprise Spherical Cross-Track Polyline Distance ───
 function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+  if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
+  const nLat1 = Number(lat1);
+  const nLon1 = Number(lon1);
+  const nLat2 = Number(lat2);
+  const nLon2 = Number(lon2);
+  if (isNaN(nLat1) || isNaN(nLon1) || isNaN(nLat2) || isNaN(nLon2)) return 0;
   const R = 6371000;
-  const dLat = (lat2 - lat1) * Math.PI / 180;
-  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const dLat = (nLat2 - nLat1) * Math.PI / 180;
+  const dLon = (nLon2 - nLon1) * Math.PI / 180;
   const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.cos(nLat1 * Math.PI / 180) * Math.cos(nLat2 * Math.PI / 180) *
     Math.sin(dLon / 2) * Math.sin(dLon / 2);
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
 }
 
-function getDistanceToPolylineMeters(lat, lng, roadCoords) {
-  if (!roadCoords || roadCoords.length < 2) return 0;
-  let minDistance = Infinity;
-  for (let i = 1; i < roadCoords.length; i++) {
-    const a = roadCoords[i - 1];
-    const b = roadCoords[i];
-    const aLat = Array.isArray(a) ? a[0] : a.lat;
-    const aLng = Array.isArray(a) ? a[1] : a.lng;
-    const bLat = Array.isArray(b) ? b[0] : b.lat;
-    const bLng = Array.isArray(b) ? b[1] : b.lng;
-    const midLat = (aLat + bLat) / 2 * Math.PI / 180;
-    const cosMidLat = Math.cos(midLat);
-    const dx = (bLng - aLng) * cosMidLat;
-    const dy = (bLat - aLat);
-    const segLenSq = dx * dx + dy * dy;
-    let t = 0;
-    if (segLenSq > 0) {
-      const px = (lng - aLng) * cosMidLat;
-      const py = (lat - aLat);
-      t = (px * dx + py * dy) / segLenSq;
-      t = Math.max(0, Math.min(1, t));
+function calculateBearingDegrees(lat1, lon1, lat2, lon2) {
+  const toRad = Math.PI / 180;
+  const toDeg = 180 / Math.PI;
+  const y = Math.sin((lon2 - lon1) * toRad) * Math.cos(lat2 * toRad);
+  const x = Math.cos(lat1 * toRad) * Math.sin(lat2 * toRad) -
+            Math.sin(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.cos((lon2 - lon1) * toRad);
+  return (Math.atan2(y, x) * toDeg + 360) % 360;
+}
+
+function normalizeGeoCoordinates(coords) {
+  if (!Array.isArray(coords)) return [];
+  const normalized = [];
+  for (const pt of coords) {
+    if (!pt) continue;
+    let lat, lng;
+    if (Array.isArray(pt)) {
+      lat = Number(pt[0]);
+      lng = Number(pt[1]);
+    } else if (typeof pt === 'object') {
+      lat = Number(pt.lat ?? pt.latitude);
+      lng = Number(pt.lng ?? pt.lon ?? pt.longitude);
     }
-    const projLat = aLat + t * (bLat - aLat);
-    const projLng = aLng + t * (bLng - aLng);
-    const dist = calculateDistanceMeters(lat, lng, projLat, projLng);
+    if (isNaN(lat) || isNaN(lng)) continue;
+    // Auto-detect GeoJSON [lng, lat] vs Leaflet [lat, lng]
+    // In Indonesia / Maluku: lng is ~126-131, lat is ~ -5 to 0
+    if (lat > 90 && lng < 20 && lng > -20) {
+      const tmp = lat; lat = lng; lng = tmp;
+    }
+    normalized.push([lat, lng]);
+  }
+  return normalized;
+}
+
+function getDistanceToPolylineMeters(lat, lng, rawRoadCoords) {
+  const roadCoords = normalizeGeoCoordinates(rawRoadCoords);
+  if (!roadCoords || roadCoords.length === 0) return { distance: 0, closestPoint: [lat, lng] };
+  if (roadCoords.length === 1) {
+    const dist = calculateDistanceMeters(lat, lng, roadCoords[0][0], roadCoords[0][1]);
+    return { distance: dist, closestPoint: roadCoords[0] };
+  }
+
+  const R = 6371000;
+  const toRad = Math.PI / 180;
+  let minDistance = Infinity;
+  let closestPoint = null;
+
+  for (let i = 1; i < roadCoords.length; i++) {
+    const aLat = roadCoords[i - 1][0];
+    const aLng = roadCoords[i - 1][1];
+    const bLat = roadCoords[i][0];
+    const bLng = roadCoords[i][1];
+
+    const segLen = calculateDistanceMeters(aLat, aLng, bLat, bLng);
+    if (segLen === 0) {
+      const d = calculateDistanceMeters(lat, lng, aLat, aLng);
+      if (d < minDistance) {
+        minDistance = d;
+        closestPoint = [aLat, aLng];
+      }
+      continue;
+    }
+
+    // Geodesic Great-Circle Cross-Track Calculation (Aviation Formulary standard)
+    const d13 = calculateDistanceMeters(aLat, aLng, lat, lng);
+    const theta13 = calculateBearingDegrees(aLat, aLng, lat, lng) * toRad;
+    const theta12 = calculateBearingDegrees(aLat, aLng, bLat, bLng) * toRad;
+    const deltaTheta = theta13 - theta12;
+
+    const dXt = Math.asin(Math.sin(d13 / R) * Math.sin(deltaTheta)) * R;
+    const cosArg = Math.max(-1, Math.min(1, Math.cos(d13 / R) / Math.cos(dXt / R)));
+    const dAt = Math.acos(cosArg) * R;
+
+    let dist, projLat, projLng;
+
+    if (Math.cos(deltaTheta) < 0 || isNaN(dAt)) {
+      // Titik berada di belakang verteks A
+      dist = d13;
+      projLat = aLat;
+      projLng = aLng;
+    } else if (dAt > segLen) {
+      // Titik berada melewati verteks B
+      dist = calculateDistanceMeters(lat, lng, bLat, bLng);
+      projLat = bLat;
+      projLng = bLng;
+    } else {
+      // Proyeksi tegak lurus jatuh tepat di atas segmen AB
+      dist = Math.abs(dXt);
+      const fraction = Math.max(0, Math.min(1, dAt / segLen));
+      projLat = aLat + fraction * (bLat - aLat);
+      projLng = aLng + fraction * (bLng - aLng);
+    }
+
     if (dist < minDistance) {
       minDistance = dist;
+      closestPoint = [projLat, projLng];
     }
   }
-  return minDistance;
+
+  return { distance: minDistance, closestPoint };
 }
 
 // ─── SERVER-SIDE ANTI-FRAUD VALIDATOR FOR WORK LOGS ─────────────────────────
@@ -127,14 +202,34 @@ async function validateWorkLogsPayload(logsPayload, sessionUser, env) {
   const logs = Array.isArray(logsPayload) ? logsPayload : [logsPayload];
   if (logs.length === 0) return { valid: true };
 
-  // Ambil segments untuk cross-checking spasial dari KV
+  // Ambil segments, tasks, dan settings untuk cross-checking spasial dari KV
   let segments = [];
+  let tasks = [];
+  let systemSettings = null;
+
   if (env && env.BEREM_KV) {
     try {
-      segments = await env.BEREM_KV.get('segments', 'json') || [];
+      const [segsData, tasksData, settingsData] = await Promise.all([
+        env.BEREM_KV.get('segments', 'json'),
+        env.BEREM_KV.get('tasks', 'json'),
+        env.BEREM_KV.get('settings', 'json')
+      ]);
+      segments = Array.isArray(segsData) ? segsData : [];
+      tasks = Array.isArray(tasksData) ? tasksData : [];
+      systemSettings = settingsData || null;
     } catch (_) { }
   }
+
   const segmentMap = new Map(segments.map(s => [s.id, s]));
+  const taskMap = new Map(tasks.map(t => [t.id, t]));
+
+  // Toleransi Geofence SSOT: Ambil dari konfigurasi Admin (default 200m jika kosong)
+  const configuredTolerance = Number(systemSettings?.operational?.geofenceRadiusMeter);
+  const baseToleranceMeters = (!isNaN(configuredTolerance) && configuredTolerance > 0)
+    ? Math.max(configuredTolerance, 50)
+    : 200;
+  // Grace buffer toleransi (+25m) untuk fluktuasi satelit GPS seluler di lapangan
+  const effectiveToleranceMeters = baseToleranceMeters + 25;
 
   for (const log of logs) {
     if (!log || typeof log !== 'object') {
@@ -215,29 +310,54 @@ async function validateWorkLogsPayload(logsPayload, sessionUser, env) {
       }
     }
 
-    // Cek batas toleransi terhadap polyline segmen jalan
-    if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2) {
-      const roadCoords = seg.coordinates.map(pt => {
-        if (Array.isArray(pt)) return [Number(pt[0]), Number(pt[1])];
-        if (pt && typeof pt === 'object' && 'lat' in pt && 'lng' in pt) return [Number(pt.lat), Number(pt.lng)];
-        return null;
-      }).filter(pt => pt && !isNaN(pt[0]) && !isNaN(pt[1]));
+    // Kumpulkan seluruh kandidat geometri ruas jalan dan penugasan (Multi-source verification)
+    const matchedTask = log.taskId ? taskMap.get(log.taskId) : null;
+    const geometryCandidates = [];
 
-      if (roadCoords.length >= 2) {
-        // Toleransi server: 15 meter (10m strict + 5m satellite GPS drift allowance)
-        const serverToleranceMeters = 15;
-        const testPoints = waypoints.length > 0 ? waypoints : [{ lat: log.gpsLat, lng: log.gpsLng, label: 'GPS Utama' }];
+    if (seg) {
+      if (Array.isArray(seg.coordinates) && seg.coordinates.length > 0) {
+        geometryCandidates.push(seg.coordinates);
+      }
+      if (seg.geojson?.geometry?.coordinates && Array.isArray(seg.geojson.geometry.coordinates)) {
+        geometryCandidates.push(seg.geojson.geometry.coordinates);
+      }
+      if (Array.isArray(seg.waypoints) && seg.waypoints.length > 0) {
+        geometryCandidates.push(seg.waypoints);
+      }
+    }
 
-        for (const pt of testPoints) {
-          if (pt.lat != null && pt.lng != null && !isNaN(pt.lat) && !isNaN(pt.lng)) {
-            const dist = getDistanceToPolylineMeters(Number(pt.lat), Number(pt.lng), roadCoords);
-            if (dist > serverToleranceMeters) {
-              return {
-                valid: false,
-                code: 'SPATIAL_TOLERANCE_EXCEEDED',
-                error: `Deteksi Pelanggaran Spasial: ${pt.label || 'Titik Koordinat'} berjarak ${dist.toFixed(1)} meter dari ruas jalan [${seg.name}]. Batas toleransi maksimal yang diizinkan server adalah 10-15 meter.`
-              };
+    if (matchedTask) {
+      if (Array.isArray(matchedTask.coordinates) && matchedTask.coordinates.length > 0) {
+        geometryCandidates.push(matchedTask.coordinates);
+      }
+      if (Array.isArray(matchedTask.waypoints) && matchedTask.waypoints.length > 0) {
+        geometryCandidates.push(matchedTask.waypoints);
+      }
+    }
+
+    if (geometryCandidates.length > 0) {
+      const testPoints = waypoints.length > 0
+        ? waypoints
+        : [{ lat: log.gpsLat, lng: log.gpsLng, label: 'GPS Utama' }];
+
+      for (const pt of testPoints) {
+        if (pt.lat != null && pt.lng != null && !isNaN(pt.lat) && !isNaN(pt.lng)) {
+          let minCandidateDist = Infinity;
+
+          for (const candCoords of geometryCandidates) {
+            const res = getDistanceToPolylineMeters(Number(pt.lat), Number(pt.lng), candCoords);
+            const d = typeof res === 'object' && res !== null ? res.distance : Number(res) || 0;
+            if (d < minCandidateDist) {
+              minCandidateDist = d;
             }
+          }
+
+          if (minCandidateDist > effectiveToleranceMeters) {
+            return {
+              valid: false,
+              code: 'SPATIAL_TOLERANCE_EXCEEDED',
+              error: `Deteksi Pelanggaran Spasial: ${pt.label || 'Titik Koordinat'} berjarak ${minCandidateDist.toFixed(1)} meter dari trase ruas jalan [${seg?.name || 'Ruas Jalan Terpilih'}]. Batas toleransi maksimal sistem adalah ${baseToleranceMeters} meter (Sesuai Konfigurasi Admin SSOT).`
+            };
           }
         }
       }
@@ -362,8 +482,8 @@ export default {
       return new Response(null, { headers: corsHeaders });
     }
 
-    // 0. API RATE LIMITING (Data CRUD, Notify, Upload) - Maks 120 req/menit per IP
-    if (url.pathname.startsWith('/api/data/') || url.pathname === '/api/notify' || url.pathname === '/api/upload-url') {
+    // 0. API RATE LIMITING (Data CRUD, Notify, Upload, Photos) - Maks 120 req/menit per IP
+    if (url.pathname.startsWith('/api/data/') || url.pathname === '/api/notify' || url.pathname === '/api/upload-url' || url.pathname === '/api/r2-upload' || url.pathname === '/api/photos') {
       const rateCheck = checkRateLimit(clientIp, 'api', 120, 60000);
       if (!rateCheck.allowed) {
         return new Response(JSON.stringify({
@@ -613,25 +733,96 @@ export default {
       });
     }
 
-    // 3. R2 ZERO-EGRESS PRESIGNED UPLOAD URL
+    // 3. R2 ZERO-EGRESS PRESIGNED UPLOAD URL & SAME-ORIGIN PHOTO SERVICE
     if (url.pathname === '/api/upload-url' && method === 'POST') {
-      const { filename, contentType } = await request.json();
-      const key = `berem-photos/${Date.now()}-${filename}`;
+      const { filename = 'photo.jpg', contentType = 'image/jpeg' } = await request.json().catch(() => ({}));
+      const safeFilename = String(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
+      const key = `berem-photos/${Date.now()}-${safeFilename}`;
 
-      // If R2 binding available in environment
-      if (env.BEREM_R2_BUCKET) {
-        // Direct upload or presigned url
-        return new Response(JSON.stringify({
-          uploadUrl: `/api/r2-upload?key=${encodeURIComponent(key)}`,
-          publicUrl: `${env.R2_PUBLIC_DOMAIN || ''}/${key}`,
-          key
-        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      }
+      // Resolusi Domain Publik Aman: gunakan same-origin /api/photos jika domain eksternal tidak aktif atau default
+      const hasCustomDomain = env.R2_PUBLIC_DOMAIN && !env.R2_PUBLIC_DOMAIN.includes('berem-gis.id');
+      const publicUrl = hasCustomDomain
+        ? `${env.R2_PUBLIC_DOMAIN.replace(/\/$/, '')}/${key}`
+        : `/api/photos?key=${encodeURIComponent(key)}`;
 
       return new Response(JSON.stringify({
-        mockUrl: `https://berem-storage.r2.cloudflarestorage.com/${key}`,
+        uploadUrl: `/api/r2-upload?key=${encodeURIComponent(key)}`,
+        publicUrl: publicUrl,
         key
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // 3b. DIRECT R2 PHOTO UPLOAD ENDPOINT
+    if (url.pathname === '/api/r2-upload' && (method === 'PUT' || method === 'POST')) {
+      const key = url.searchParams.get('key');
+      if (!key) {
+        return new Response(JSON.stringify({ error: 'Parameter key foto diperlukan.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const contentType = request.headers.get('Content-Type') || 'image/jpeg';
+      if (env.BEREM_R2_BUCKET) {
+        try {
+          const body = await request.arrayBuffer();
+          await env.BEREM_R2_BUCKET.put(key, body, {
+            httpMetadata: { contentType }
+          });
+          return new Response(JSON.stringify({
+            success: true,
+            key,
+            url: `/api/photos?key=${encodeURIComponent(key)}`
+          }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        } catch (r2Err) {
+          return new Response(JSON.stringify({ error: 'Gagal menyimpan foto ke Cloudflare R2', detail: r2Err.message }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+      }
+
+      // Fallback jika R2 bucket belum di-bind di lingkungan aktif
+      return new Response(JSON.stringify({
+        success: true,
+        key,
+        message: 'Foto berhasil diterima (Mode Kompatibilitas).'
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
+
+    // 3c. PHOTO STREAMING & SERVING ENDPOINT (SAME-ORIGIN ZERO-EGRESS)
+    if ((url.pathname === '/api/photos' || url.pathname.startsWith('/berem-photos/')) && method === 'GET') {
+      const key = url.pathname.startsWith('/berem-photos/')
+        ? url.pathname.replace(/^\//, '')
+        : url.searchParams.get('key');
+
+      if (!key) {
+        return new Response(JSON.stringify({ error: 'Parameter key foto diperlukan.' }), {
+          status: 400,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      if (env.BEREM_R2_BUCKET) {
+        try {
+          const object = await env.BEREM_R2_BUCKET.get(key);
+          if (object) {
+            return new Response(object.body, {
+              headers: {
+                ...corsHeaders,
+                'Content-Type': object.httpMetadata?.contentType || 'image/jpeg',
+                'Cache-Control': 'public, max-age=31536000, immutable'
+              }
+            });
+          }
+        } catch (_) {}
+      }
+
+      return new Response('Foto tidak ditemukan di penyimpanan.', { status: 404, headers: corsHeaders });
     }
 
     

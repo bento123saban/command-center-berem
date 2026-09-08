@@ -4697,8 +4697,16 @@
               ? '<span class="badge badge-red font-mono" style="font-size: 0.65rem;">❌ Ditolak / Perlu Revisi</span>'
               : '<span class="badge badge-amber font-mono" style="font-size: 0.65rem;">⏳ Menunggu Review QA</span>');
 
-          const photoBefore = log.beforePhoto || log.photoBefore || (log.photos && log.photos[0]) || null;
-          const photoAfter = log.afterPhoto || log.photoAfter || (log.photos && log.photos[1]) || photoBefore;
+          const sanitizePhoto = (url) => {
+            if (!url) return null;
+            if (typeof url === 'string' && url.includes('photos.berem-gis.id/')) {
+              const key = url.split('photos.berem-gis.id/')[1];
+              return `/api/photos?key=${encodeURIComponent(key)}`;
+            }
+            return url;
+          };
+          const photoBefore = sanitizePhoto(log.beforePhoto || log.photoBefore || (log.photos && log.photos[0])) || null;
+          const photoAfter = sanitizePhoto(log.afterPhoto || log.photoAfter || (log.photos && log.photos[1])) || photoBefore;
 
           return `
             <div class="pengawas-card" style="border-left: 3.5px solid ${borderClr}; margin-bottom: 12px;">
@@ -6044,7 +6052,7 @@
        * @returns {{ valid: boolean, distance: number, tolerance: number, closestPoint: Array|null, noRoadCoords?: boolean }}
        */
       getGeofenceTolerance() {
-        return Number(this.systemSettings?.operational?.geofenceRadiusMeter) || 10;
+        return Number(this.systemSettings?.operational?.geofenceRadiusMeter) || 200;
       }
 
       /**

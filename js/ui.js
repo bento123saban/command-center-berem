@@ -546,8 +546,16 @@ export class BeremUI {
   }
 
   createInteractiveSliderHTML(beforeImg, afterImg, height = 240) {
-    const bImg = beforeImg || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' fill='%23222'><text x='50' y='150' fill='%23666'>Foto Before</text></svg>";
-    const aImg = afterImg || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' fill='%23111'><text x='50' y='150' fill='%23666'>Foto After</text></svg>";
+    const sanitizePhoto = (url) => {
+      if (!url) return '';
+      if (typeof url === 'string' && url.includes('photos.berem-gis.id/')) {
+        const key = url.split('photos.berem-gis.id/')[1];
+        return `/api/photos?key=${encodeURIComponent(key)}`;
+      }
+      return url;
+    };
+    const bImg = sanitizePhoto(beforeImg) || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' fill='%23222'><text x='50' y='150' fill='%23666'>Foto Before</text></svg>";
+    const aImg = sanitizePhoto(afterImg) || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' fill='%23111'><text x='50' y='150' fill='%23666'>Foto After</text></svg>";
 
     return `
       <div class="interactive-slider-wrapper" style="height: ${height}px;">

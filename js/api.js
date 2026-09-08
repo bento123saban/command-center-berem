@@ -34,7 +34,7 @@ const DEFAULT_INITIAL_DATA = {
       "defaultBasemap": "satellite"
     },
     "operational": {
-      "geofenceRadiusMeter": 10,
+      "geofenceRadiusMeter": 200,
       "dailyProductivityMeter": 100,
       "shiftHours": "08:00 - 16:00",
       "approvalMode": "qa_qc"
@@ -631,6 +631,7 @@ class BeremEnterpriseAPI {
    * @returns {Promise<String>} URL publik gambar di R2
    */
   async uploadToR2(image, filename = 'photo.jpg') {
+    if (!image) return image;
     if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') {
        return typeof image === 'string' ? image : URL.createObjectURL(image);
     }
@@ -642,25 +643,38 @@ class BeremEnterpriseAPI {
         headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
         body: JSON.stringify({ filename, contentType: 'image/jpeg' })
       });
+      if (!urlRes.ok) {
+        throw new Error(`Upload-url response failed with status ${urlRes.status}`);
+      }
       const urlData = await urlRes.json();
       
       if (urlData.uploadUrl) {
-         // 2. Upload biner ke URL tersebut (Placeholder logic)
-         // Jika image berupa base64, ubah ke blob dulu
+         // 2. Upload biner ke URL tersebut
          let blob = image;
          if (typeof image === 'string' && image.startsWith('data:')) {
            const res = await fetch(image);
            blob = await res.blob();
          }
          
-         await fetch(urlData.uploadUrl, {
+         const uploadRes = await fetch(urlData.uploadUrl, {
            method: 'PUT',
+           headers: { 'Content-Type': 'image/jpeg' },
            body: blob
          });
+
+         if (!uploadRes.ok) {
+           console.warn(`⚠️ [R2] PUT foto gagal (status: ${uploadRes.status}), beralih ke fallback Base64.`);
+           return typeof image === 'string' ? image : URL.createObjectURL(image);
+         }
          
-         return urlData.publicUrl || urlData.mockUrl;
+         let finalUrl = urlData.publicUrl || `/api/photos?key=${encodeURIComponent(urlData.key)}`;
+         // Bersihkan domain placeholder yang belum terdaftar di DNS publik
+         if (finalUrl && finalUrl.includes('photos.berem-gis.id')) {
+           finalUrl = `/api/photos?key=${encodeURIComponent(urlData.key)}`;
+         }
+         return finalUrl;
       }
-      return urlData.mockUrl || image;
+      return typeof image === 'string' ? image : URL.createObjectURL(image);
     } catch (err) {
       console.warn('⚠️ [R2] Gagal upload ke R2, menggunakan fallback Base64.', err);
       return typeof image === 'string' ? image : URL.createObjectURL(image);

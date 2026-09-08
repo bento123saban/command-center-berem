@@ -14,5 +14,5 @@ binding = "BEREM_R2_BUCKET"
 bucket_name = "berem-field-photos"
 
 [vars]
-R2_PUBLIC_DOMAIN = "https://photos.berem-gis.id"
+R2_PUBLIC_DOMAIN = ""
 ENVIRONMENT = "production"

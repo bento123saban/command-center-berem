@@ -87,59 +87,142 @@ export class BeremAnalyticsEngine {
     return R * c;
   }
 
-  getDistanceToPolylineMeters(lat, lng, roadCoords) {
-    if (!roadCoords || roadCoords.length < 2) return { distance: 0, closestPoint: [lat, lng] };
+  calculateBearingDegrees(lat1, lon1, lat2, lon2) {
+    const toRad = Math.PI / 180;
+    const toDeg = 180 / Math.PI;
+    const y = Math.sin((lon2 - lon1) * toRad) * Math.cos(lat2 * toRad);
+    const x = Math.cos(lat1 * toRad) * Math.sin(lat2 * toRad) -
+              Math.sin(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.cos((lon2 - lon1) * toRad);
+    return (Math.atan2(y, x) * toDeg + 360) % 360;
+  }
+
+  normalizeGeoCoordinates(coords) {
+    if (!Array.isArray(coords)) return [];
+    const normalized = [];
+    for (const pt of coords) {
+      if (!pt) continue;
+      let lat, lng;
+      if (Array.isArray(pt)) {
+        lat = Number(pt[0]);
+        lng = Number(pt[1]);
+      } else if (typeof pt === 'object') {
+        lat = Number(pt.lat ?? pt.latitude);
+        lng = Number(pt.lng ?? pt.lon ?? pt.longitude);
+      }
+      if (isNaN(lat) || isNaN(lng)) continue;
+      // Auto-detect GeoJSON [lng, lat] vs Leaflet [lat, lng]
+      if (lat > 90 && lng < 20 && lng > -20) {
+        const tmp = lat; lat = lng; lng = tmp;
+      }
+      normalized.push([lat, lng]);
+    }
+    return normalized;
+  }
+
+  getDistanceToPolylineMeters(lat, lng, rawRoadCoords) {
+    const roadCoords = this.normalizeGeoCoordinates(rawRoadCoords);
+    if (!roadCoords || roadCoords.length === 0) return { distance: 0, closestPoint: [lat, lng] };
+    if (roadCoords.length === 1) {
+      const dist = this.calculateDistanceMeters(lat, lng, roadCoords[0][0], roadCoords[0][1]);
+      return { distance: dist, closestPoint: roadCoords[0] };
+    }
+
+    const R = 6371000;
+    const toRad = Math.PI / 180;
     let minDistance = Infinity;
     let closestPoint = null;
+
     for (let i = 1; i < roadCoords.length; i++) {
-      const a = roadCoords[i - 1];
-      const b = roadCoords[i];
-      const aLat = Array.isArray(a) ? a[0] : a.lat;
-      const aLng = Array.isArray(a) ? a[1] : a.lng;
-      const bLat = Array.isArray(b) ? b[0] : b.lat;
-      const bLng = Array.isArray(b) ? b[1] : b.lng;
-      const midLat = (aLat + bLat) / 2 * Math.PI / 180;
-      const cosMidLat = Math.cos(midLat);
-      const dx = (bLng - aLng) * cosMidLat;
-      const dy = (bLat - aLat);
-      const segLenSq = dx * dx + dy * dy;
-      let t = 0;
-      if (segLenSq > 0) {
-        const px = (lng - aLng) * cosMidLat;
-        const py = (lat - aLat);
-        t = (px * dx + py * dy) / segLenSq;
-        t = Math.max(0, Math.min(1, t));
+      const aLat = roadCoords[i - 1][0];
+      const aLng = roadCoords[i - 1][1];
+      const bLat = roadCoords[i][0];
+      const bLng = roadCoords[i][1];
+
+      const segLen = this.calculateDistanceMeters(aLat, aLng, bLat, bLng);
+      if (segLen === 0) {
+        const d = this.calculateDistanceMeters(lat, lng, aLat, aLng);
+        if (d < minDistance) {
+          minDistance = d;
+          closestPoint = [aLat, aLng];
+        }
+        continue;
       }
-      const projLat = aLat + t * (bLat - aLat);
-      const projLng = aLng + t * (bLng - aLng);
-      const dist = this.calculateDistanceMeters(lat, lng, projLat, projLng);
+
+      // Geodesic Great-Circle Cross-Track Calculation (Aviation Formulary standard)
+      const d13 = this.calculateDistanceMeters(aLat, aLng, lat, lng);
+      const theta13 = this.calculateBearingDegrees(aLat, aLng, lat, lng) * toRad;
+      const theta12 = this.calculateBearingDegrees(aLat, aLng, bLat, bLng) * toRad;
+      const deltaTheta = theta13 - theta12;
+
+      const dXt = Math.asin(Math.sin(d13 / R) * Math.sin(deltaTheta)) * R;
+      const cosArg = Math.max(-1, Math.min(1, Math.cos(d13 / R) / Math.cos(dXt / R)));
+      const dAt = Math.acos(cosArg) * R;
+
+      let dist, projLat, projLng;
+
+      if (Math.cos(deltaTheta) < 0 || isNaN(dAt)) {
+        // Titik berada di belakang verteks A
+        dist = d13;
+        projLat = aLat;
+        projLng = aLng;
+      } else if (dAt > segLen) {
+        // Titik berada melewati verteks B
+        dist = this.calculateDistanceMeters(lat, lng, bLat, bLng);
+        projLat = bLat;
+        projLng = bLng;
+      } else {
+        // Proyeksi tegak lurus jatuh tepat di atas segmen AB
+        dist = Math.abs(dXt);
+        const fraction = Math.max(0, Math.min(1, dAt / segLen));
+        projLat = aLat + fraction * (bLat - aLat);
+        projLng = aLng + fraction * (bLng - aLng);
+      }
+
       if (dist < minDistance) {
         minDistance = dist;
         closestPoint = [projLat, projLng];
       }
     }
+
     return { distance: minDistance, closestPoint };
   }
 
-  validateCoordinateOnSegment(lat, lng, segment, toleranceMeters = 10) {
+  validateCoordinateOnSegment(lat, lng, segment, toleranceMeters = 200) {
     if (lat == null || lng == null || isNaN(lat) || isNaN(lng)) {
       return { valid: false, distance: Infinity, tolerance: toleranceMeters, reason: 'invalid_coords' };
     }
-    let roadCoords = segment?.coordinates;
-    if (!roadCoords || roadCoords.length < 2) {
+    
+    // Multi-source candidates dari objek segment
+    const geometryCandidates = [];
+    if (segment) {
+      if (Array.isArray(segment.coordinates) && segment.coordinates.length > 0) {
+        geometryCandidates.push(segment.coordinates);
+      }
+      if (segment.geojson?.geometry?.coordinates && Array.isArray(segment.geojson.geometry.coordinates)) {
+        geometryCandidates.push(segment.geojson.geometry.coordinates);
+      }
+      if (Array.isArray(segment.waypoints) && segment.waypoints.length > 0) {
+        geometryCandidates.push(segment.waypoints);
+      }
+    }
+
+    if (geometryCandidates.length === 0) {
       return { valid: true, distance: 0, tolerance: toleranceMeters, noRoadCoords: true, seg: segment };
     }
-    roadCoords = roadCoords.map(pt => {
-      if (Array.isArray(pt)) return [Number(pt[0]), Number(pt[1])];
-      if (pt && typeof pt === 'object' && 'lat' in pt && 'lng' in pt) return [Number(pt.lat), Number(pt.lng)];
-      return null;
-    }).filter(pt => pt && !isNaN(pt[0]) && !isNaN(pt[1]));
-    if (roadCoords.length < 2) {
-      return { valid: true, distance: 0, tolerance: toleranceMeters, noRoadCoords: true, seg: segment };
+
+    let minDistance = Infinity;
+    let bestClosestPoint = null;
+
+    for (const candCoords of geometryCandidates) {
+      const { distance, closestPoint } = this.getDistanceToPolylineMeters(Number(lat), Number(lng), candCoords);
+      if (distance < minDistance) {
+        minDistance = distance;
+        bestClosestPoint = closestPoint;
+      }
     }
-    const { distance, closestPoint } = this.getDistanceToPolylineMeters(Number(lat), Number(lng), roadCoords);
-    const isValid = distance <= toleranceMeters;
-    return { valid: isValid, distance, tolerance: toleranceMeters, closestPoint, seg: segment };
+
+    const isValid = minDistance <= toleranceMeters;
+    return { valid: isValid, distance: minDistance, tolerance: toleranceMeters, closestPoint: bestClosestPoint, seg: segment };
   }
 
   getMeterPositionOnRoad(point, roadCoords, totalLen) {
