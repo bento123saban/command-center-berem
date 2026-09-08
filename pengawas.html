@@ -66,15 +66,101 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* ── Header Mobile App Bar - HIDDEN to maximize vertical workspace ── */
-    .pengawas-app-header {
-      display: none !important;
-      height: 0 !important;
-      min-height: 0 !important;
-      padding: 0 !important;
-      margin: 0 !important;
-      border: none !important;
-      overflow: hidden !important;
+    /* ── Sticky Top App Header (Simple, Clean & Enterprise) ── */
+    .pengawas-sticky-header {
+      position: sticky;
+      top: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: calc(48px + env(safe-area-inset-top, 0px));
+      padding: env(safe-area-inset-top, 0px) 16px 0 16px;
+      z-index: 990;
+      background: rgba(2, 8, 23, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-sizing: border-box;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      user-select: none;
+    }
+
+    .header-brand-icon {
+      font-size: 1.15rem;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 2px 6px rgba(16, 185, 129, 0.3));
+      flex-shrink: 0;
+    }
+
+    .header-brand-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: linear-gradient(135deg, #ffffff 40%, #94a3b8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .header-live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 9999px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      font-size: 0.70rem;
+      color: #34d399;
+      line-height: 1;
+    }
+
+    .header-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 6px #10b981;
+      animation: headerDotPulse 2s infinite ease-in-out;
+      flex-shrink: 0;
+    }
+
+    @keyframes headerDotPulse {
+      0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 6px #10b981; }
+      50% { transform: scale(1.25); opacity: 0.75; box-shadow: 0 0 10px #34d399; }
+    }
+
+    .header-user-name {
+      font-weight: 600;
+      color: #e2e8f0;
+      letter-spacing: -0.01em;
+      max-width: 110px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .pengawas-hero-actions {
@@ -925,12 +1011,24 @@
 </head>
 <body>
 
-  <!-- HIDDEN APP HEADER CONTAINER FOR SCRIPT COMPATIBILITY -->
-  <div style="display: none !important;" aria-hidden="true">
-    <span class="pengawas-user-name" id="header-user-name">Pengawas</span>
-  </div>
+  <!-- ========================================================================= -->
+  <!-- STICKY TOP APP HEADER (SIMPLE, MODERN & ENTERPRISE)                      -->
+  <!-- ========================================================================= -->
+  <header class="pengawas-sticky-header">
+    <div class="header-brand">
+      <span class="header-brand-icon">🛣️</span>
+      <span class="header-brand-title">COMMAND CENTER BEREM</span>
+    </div>
 
-  <!-- MAIN VIEW CONTAINER (100% Fullscreen, Zero Header) -->
+    <div class="header-right">
+      <div class="header-live-badge" title="Sistem Aktif & Terhubung">
+        <span class="header-live-dot"></span>
+        <span class="header-user-name font-mono" id="header-user-name">winchez</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEW CONTAINER -->
   <main class="pengawas-content-wrapper">
 
     <!-- ========================================================================= -->
