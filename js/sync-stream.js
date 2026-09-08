@@ -317,6 +317,8 @@ export class BeremSyncStream {
       const since = this._lastPollTimestamp;
       const res = await fetch(`${this.pollEndpoint}?since=${since}`, { cache: 'no-store' });
       if (res.ok) {
+        this._consecutivePollErrors = 0;
+        this._pollIntervalMs = 60000;
         const events = await res.json();
         if (Array.isArray(events) && events.length > 0) {
           // Update timestamp ke event terbaru yang diterima
@@ -324,6 +326,12 @@ export class BeremSyncStream {
           events.forEach(evt => {
             this.handleIncomingEvent(evt.type, evt.payload || {}, 'kv-poll');
           });
+        }
+      } else {
+        this._consecutivePollErrors = (this._consecutivePollErrors || 0) + 1;
+        // Jika server mengembalikan non-OK (misal 500/404), perlambat polling ke 120 detik
+        if (this._consecutivePollErrors >= 2) {
+          this._pollIntervalMs = 120000;
         }
       }
     } catch (err) {

@@ -66,6 +66,15 @@ async function pushEventToKV(env, type, payload = {}) {
     const key = `evtq_${ts}_${uid}`;
     const obj = { type, payload, timestamp: ts, isoTime: new Date(ts).toISOString() };
     await env.BEREM_KV.put(key, JSON.stringify(obj), { expirationTtl: 300 });
+
+    // Update rolling buffer 'evtq_recent' (maksimal 30 event terbaru dalam 1 key tunggal)
+    try {
+      let recent = await env.BEREM_KV.get('evtq_recent', 'json');
+      if (!Array.isArray(recent)) recent = [];
+      recent.push(obj);
+      if (recent.length > 30) recent = recent.slice(-30);
+      await env.BEREM_KV.put('evtq_recent', JSON.stringify(recent), { expirationTtl: 600 });
+    } catch (_) { }
   } catch (_) { /* silent — jangan ganggu operasi utama */ }
 }
 
@@ -402,30 +411,57 @@ export default {
     // Client: GET /api/events-poll?since=<unix_ms>
     // Mengembalikan semua event KV yang terjadi setelah timestamp 'since'
     if (url.pathname === '/api/events-poll' && method === 'GET') {
-      if (!env.BEREM_KV) {
-        return new Response(JSON.stringify([]), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      }
-
-      const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
-      const listResult = await env.BEREM_KV.list({ prefix: 'evtq_' });
-      const events = [];
-
-      for (const key of listResult.keys) {
-        // Key format: evtq_<timestamp>_<uid> → ambil timestamp dari nama key
-        const parts = key.name.split('_');
-        const keyTs = parseInt(parts[1] || '0', 10);
-        if (keyTs > sinceMs) {
-          const raw = await env.BEREM_KV.get(key.name, 'json');
-          if (raw) events.push(raw);
+      try {
+        if (!env.BEREM_KV) {
+          return new Response(JSON.stringify([]), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
         }
+
+        const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
+        let events = [];
+
+        // Prioritas 1: Ambil dari rolling buffer 'evtq_recent' (1 subrequest, super hemat & cepat)
+        try {
+          const recent = await env.BEREM_KV.get('evtq_recent', 'json');
+          if (Array.isArray(recent) && recent.length > 0) {
+            events = recent.filter(e => (e.timestamp || 0) > sinceMs);
+          }
+        } catch (_) { }
+
+        // Prioritas 2: Fallback ke list jika buffer kosong atau belum terisi
+        if (events.length === 0) {
+          try {
+            const listResult = await env.BEREM_KV.list({ prefix: 'evtq_' });
+            const keys = (listResult && Array.isArray(listResult.keys)) ? listResult.keys : [];
+            const filteredKeys = keys.filter(k => {
+              if (k.name === 'evtq_recent') return false;
+              const parts = (k.name || '').split('_');
+              const keyTs = parseInt(parts[1] || '0', 10);
+              return keyTs > sinceMs;
+            }).slice(-15); // Maksimal 15 key agar tidak melanggar subrequest limit Cloudflare
+
+            for (const key of filteredKeys) {
+              try {
+                const raw = await env.BEREM_KV.get(key.name, 'json');
+                if (raw) events.push(raw);
+              } catch (_) { }
+            }
+          } catch (_) { }
+        }
+
+        // Urutkan ascending berdasarkan timestamp
+        events.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+        return new Response(JSON.stringify(events), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      } catch (fatalErr) {
+        // Fallback aman ke array kosong dengan status 200 OK agar console klien tidak menampilkan 500
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
       }
-
-      // Urutkan ascending berdasarkan timestamp
-      events.sort((a, b) => a.timestamp - b.timestamp);
-
-      return new Response(JSON.stringify(events), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-      });
     }
 
     // 2c. [SUPER ADVANCE] ATOMIC TASK ACTION ENDPOINT (START WORK IN FIELD)
