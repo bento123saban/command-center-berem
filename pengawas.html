@@ -2094,85 +2094,149 @@
       gap: 8px;
     }
 
-    /* ─── ENTERPRISE LAPORAN TABLE & STATS STYLING ─── */
+    /* ─── SLEEK MINIMALIST LAPORAN LEDGER STYLING ─── */
     @keyframes pulse-glow {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(1.2); }
+      50% { opacity: 0.4; transform: scale(1.25); }
     }
 
-    .laporan-stat-chip {
-      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-      position: relative;
-      overflow: hidden;
+    .laporan-seg-btn {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #94a3b8;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
       user-select: none;
       -webkit-tap-highlight-color: transparent;
     }
-    .laporan-stat-chip:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
-      filter: brightness(1.12);
+    .laporan-seg-btn:hover {
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.04);
     }
-    .laporan-stat-chip:active {
-      transform: translateY(0);
-      filter: brightness(0.95);
+    .laporan-seg-btn.active {
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(56, 189, 248, 0.15);
+    }
+    .laporan-seg-count {
+      font-size: 0.60rem;
+      font-family: monospace;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      font-weight: 700;
+    }
+    .laporan-seg-btn.active .laporan-seg-count {
+      background: rgba(56, 189, 248, 0.25);
+      color: #38bdf8;
     }
 
-    #pengawas-laporan-container {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(56, 189, 248, 0.3) rgba(15, 23, 42, 0.5);
-    }
-    #pengawas-laporan-container::-webkit-scrollbar {
-      height: 6px;
-    }
-    #pengawas-laporan-container::-webkit-scrollbar-track {
+    .laporan-ledger-card {
       background: rgba(15, 23, 42, 0.5);
-      border-radius: 4px;
-    }
-    #pengawas-laporan-container::-webkit-scrollbar-thumb {
-      background: rgba(56, 189, 248, 0.3);
-      border-radius: 4px;
-    }
-
-    #pengawas-laporan-container table {
-      border-radius: 12px;
-      overflow: hidden;
-      background: rgba(15, 23, 42, 0.7);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
-    }
-
-    #pengawas-laporan-container th {
-      background: rgba(15, 23, 42, 0.95);
-      position: sticky;
-      top: 0;
-      z-index: 2;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-left: 3.5px solid #64748b;
+      border-radius: 11px;
+      margin-bottom: 8px;
+      padding: 11px 13px;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+      position: relative;
     }
+    .laporan-ledger-card:hover {
+      background: rgba(15, 23, 42, 0.78);
+      border-color: rgba(255, 255, 255, 0.14);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    }
+    .laporan-ledger-card.status-approved { border-left-color: #10b981; }
+    .laporan-ledger-card.status-pending { border-left-color: #f59e0b; }
+    .laporan-ledger-card.status-rejected { border-left-color: #ef4444; }
 
-    #pengawas-laporan-container td {
-      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    .laporan-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
     }
+    .dot-approved { background: #10b981; box-shadow: 0 0 8px rgba(16, 185, 129, 0.5); }
+    .dot-pending { background: #f59e0b; box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); }
+    .dot-rejected { background: #ef4444; box-shadow: 0 0 8px rgba(239, 68, 68, 0.5); }
 
-    .laporan-table-row {
-      transition: background 0.15s ease;
+    .laporan-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2.5px 7px;
+      border-radius: 999px;
+      font-size: 0.60rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
     }
-    .laporan-table-row:hover {
-      background: rgba(56, 189, 248, 0.08) !important;
-    }
+    .pill-approved { background: rgba(16, 185, 129, 0.12); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+    .pill-pending { background: rgba(245, 158, 11, 0.12); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); }
+    .pill-rejected { background: rgba(239, 68, 68, 0.12); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
 
-    #laporan-pagination button {
+    .laporan-avatar-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 1.5px solid rgba(15, 23, 42, 0.9);
+      background: #0b1121;
+      flex-shrink: 0;
+      margin-left: -6px;
+      transition: transform 0.15s ease;
+    }
+    .laporan-avatar-thumb:first-child { margin-left: 0; }
+    .laporan-avatar-thumb:hover { transform: scale(1.15); z-index: 2; }
+    .laporan-avatar-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    .laporan-pg-btn {
+      padding: 4px 9px;
+      border-radius: 7px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(15, 23, 42, 0.6);
+      color: #94a3b8;
       transition: all 0.15s ease;
-      min-width: 30px;
-      height: 30px;
+      min-width: 28px;
+      height: 28px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
     }
-    #laporan-pagination button:hover:not(:disabled) {
+    .laporan-pg-btn:hover:not(:disabled) {
+      color: #fff;
+      border-color: rgba(56, 189, 248, 0.4);
+      background: rgba(56, 189, 248, 0.12);
       transform: translateY(-1px);
-      box-shadow: 0 3px 10px rgba(56, 189, 248, 0.25);
+    }
+    .laporan-pg-btn.active {
+      color: #38bdf8;
+      border-color: rgba(56, 189, 248, 0.6);
+      background: rgba(56, 189, 248, 0.18);
+    }
+    .laporan-pg-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
     }
   </style>
 </head>
@@ -2485,122 +2549,126 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- TAB 4: RIWAYAT LAPORAN & AUDIT VERIFIKASI QA/QC — ENTERPRISE TABLE v2 -->
+    <!-- TAB 4: RIWAYAT LAPORAN & AUDIT VERIFIKASI QA/QC — MINIMALIST ADVANCE LEDGER -->
     <!-- ========================================================================= -->
     <section id="pane-laporan" class="pengawas-tab-pane">
 
-      <!-- Header Row -->
-      <div class="pengawas-view-header" style="margin-bottom:10px;">
-        <div>
-          <h2 class="pengawas-view-title">Riwayat Laporan Fisik</h2>
-          <p class="pengawas-view-desc">Audit &amp; verifikasi QA/QC lapangan real-time</p>
-        </div>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <div id="laporan-sync-indicator" style="display:flex;align-items:center;gap:4px;font-size:0.65rem;color:#38bdf8;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.2);border-radius:20px;padding:3px 8px;white-space:nowrap;">
-            <span id="laporan-sync-dot" style="width:6px;height:6px;border-radius:50%;background:#38bdf8;display:inline-block;animation:pulse-glow 2s infinite;"></span>
-            <span id="laporan-sync-text">Live</span>
+      <!-- Minimalist Header Bar -->
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <h2 style="font-size: 1.15rem; font-weight: 800; color: #fff; margin: 0; letter-spacing: -0.02em;">Laporan Fisik</h2>
+          <div id="laporan-sync-indicator" style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.65rem; color: #38bdf8; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.22); border-radius: 999px; padding: 2.5px 8px;">
+            <span id="laporan-sync-dot" style="width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; animation: pulse-glow 2s infinite;"></span>
+            <span id="laporan-sync-text" style="font-weight: 600;">Live Sync</span>
           </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px;">
           <button type="button" id="btn-laporan-refresh"
-            style="padding:5px 10px;font-size:0.68rem;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);color:#38bdf8;border-radius:8px;cursor:pointer;white-space:nowrap;"
-            onclick="window.pengawasApp.forceLaporanSync()">🔄 Sync</button>
+            style="width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #94a3b8; cursor: pointer; transition: all .15s;"
+            onclick="window.pengawasApp.forceLaporanSync()" title="Sinkronkan Data Cloud">
+            🔄
+          </button>
           <button type="button" class="btn-pengawas-action btn-pengawas-primary"
-            style="padding:6px 12px;font-size:0.72rem;white-space:nowrap;"
-            onclick="window.pengawasApp.openWorkLogModal()">📸 Lapor Baru</button>
-        </div>
-      </div>
-
-      <!-- Summary Stats Bar -->
-      <div id="laporan-stats-bar" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;">
-        <div class="laporan-stat-chip" data-stat="all" onclick="window.pengawasApp.setLaporanFilter('all',document.querySelector('[data-laporan-filter=all]'))" style="cursor:pointer;padding:10px;border-radius:10px;background:rgba(30,41,59,0.8);border:1px solid rgba(255,255,255,0.09);text-align:center;">
-          <div class="laporan-stat-num" id="count-laporan-all" style="font-size:1.35rem;font-weight:800;font-family:monospace;color:#fff;">0</div>
-          <div style="font-size:0.58rem;color:#94a3b8;margin-top:2px;font-weight:600;">TOTAL</div>
-        </div>
-        <div class="laporan-stat-chip" data-stat="pending" onclick="window.pengawasApp.setLaporanFilter('pending_approval',document.querySelector('[data-laporan-filter=pending_approval]'))" style="cursor:pointer;padding:10px;border-radius:10px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.25);text-align:center;">
-          <div class="laporan-stat-num" id="count-laporan-pending" style="font-size:1.35rem;font-weight:800;font-family:monospace;color:#f59e0b;">0</div>
-          <div style="font-size:0.58rem;color:#d97706;margin-top:2px;font-weight:600;">⏳ MENUNGGU</div>
-        </div>
-        <div class="laporan-stat-chip" data-stat="approved" onclick="window.pengawasApp.setLaporanFilter('approved',document.querySelector('[data-laporan-filter=approved]'))" style="cursor:pointer;padding:10px;border-radius:10px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);text-align:center;">
-          <div class="laporan-stat-num" id="count-laporan-approved" style="font-size:1.35rem;font-weight:800;font-family:monospace;color:#10b981;">0</div>
-          <div style="font-size:0.58rem;color:#059669;margin-top:2px;font-weight:600;">✅ DISETUJUI</div>
-        </div>
-        <div class="laporan-stat-chip" data-stat="rejected" onclick="window.pengawasApp.setLaporanFilter('rejected',document.querySelector('[data-laporan-filter=rejected]'))" style="cursor:pointer;padding:10px;border-radius:10px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.25);text-align:center;">
-          <div class="laporan-stat-num" id="count-laporan-rejected" style="font-size:1.35rem;font-weight:800;font-family:monospace;color:#ef4444;">0</div>
-          <div style="font-size:0.58rem;color:#dc2626;margin-top:2px;font-weight:600;">❌ DITOLAK</div>
-        </div>
-      </div>
-
-      <!-- Advanced Filter Bar -->
-      <div style="background:rgba(15,23,42,0.7);border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:10px 12px;margin-bottom:10px;">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <!-- Search -->
-          <div style="flex:1;min-width:140px;position:relative;">
-            <span style="position:absolute;left:9px;top:50%;transform:translateY(-50%);font-size:0.75rem;color:#64748b;pointer-events:none;">🔍</span>
-            <input id="laporan-search" type="text" placeholder="Cari ID, ruas, regu..."
-              style="width:100%;padding:7px 8px 7px 28px;background:rgba(30,41,59,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:0.72rem;outline:none;box-sizing:border-box;"
-              oninput="window.pengawasApp.onLaporanSearchInput(this.value)">
-          </div>
-          <!-- Date From -->
-          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-            <label style="font-size:0.62rem;color:#64748b;white-space:nowrap;">Dari</label>
-            <input id="laporan-date-from" type="date"
-              style="padding:6px 7px;background:rgba(30,41,59,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:0.68rem;outline:none;"
-              onchange="window.pengawasApp.renderLaporan()">
-          </div>
-          <!-- Date To -->
-          <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-            <label style="font-size:0.62rem;color:#64748b;white-space:nowrap;">S/D</label>
-            <input id="laporan-date-to" type="date"
-              style="padding:6px 7px;background:rgba(30,41,59,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:0.68rem;outline:none;"
-              onchange="window.pengawasApp.renderLaporan()">
-          </div>
-          <!-- Sort -->
-          <select id="laporan-sort" onchange="window.pengawasApp.renderLaporan()"
-            style="padding:6px 8px;background:rgba(30,41,59,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:0.68rem;outline:none;flex-shrink:0;">
-            <option value="date_desc">⬇ Terbaru</option>
-            <option value="date_asc">⬆ Terlama</option>
-            <option value="distance_desc">📏 Jarak ↓</option>
-            <option value="distance_asc">📏 Jarak ↑</option>
-          </select>
-          <!-- Per Page -->
-          <select id="laporan-per-page" onchange="window.pengawasApp.onLaporanPerPageChange(this.value)"
-            style="padding:6px 8px;background:rgba(30,41,59,0.9);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#fff;font-size:0.68rem;outline:none;flex-shrink:0;">
-            <option value="10">10 / hal</option>
-            <option value="25">25 / hal</option>
-            <option value="50">50 / hal</option>
-          </select>
-          <!-- Reset -->
-          <button type="button" onclick="window.pengawasApp.clearLaporanFilter()"
-            style="padding:6px 10px;background:rgba(239,68,68,0.10);border:1px solid rgba(239,68,68,0.2);border-radius:8px;color:#f87171;font-size:0.65rem;cursor:pointer;white-space:nowrap;flex-shrink:0;">
-            ✕ Reset
+            style="padding: 6px 13px; font-size: 0.74rem; font-weight: 700; border-radius: 8px; box-shadow: 0 2px 10px rgba(56, 189, 248, 0.25);"
+            onclick="window.pengawasApp.openWorkLogModal()">
+            <span>📸</span> Lapor Baru
           </button>
         </div>
       </div>
 
-      <!-- Status Pills -->
-      <div class="pengawas-filter-pills" style="margin-bottom:10px;">
-        <button type="button" class="pengawas-pill-btn active" data-laporan-filter="all"
-          onclick="window.pengawasApp.setLaporanFilter('all',this)">Semua</button>
-        <button type="button" class="pengawas-pill-btn" data-laporan-filter="pending_approval"
-          onclick="window.pengawasApp.setLaporanFilter('pending_approval',this)">⏳ Menunggu</button>
-        <button type="button" class="pengawas-pill-btn" data-laporan-filter="approved"
-          onclick="window.pengawasApp.setLaporanFilter('approved',this)">✅ Disetujui</button>
-        <button type="button" class="pengawas-pill-btn" data-laporan-filter="rejected"
-          onclick="window.pengawasApp.setLaporanFilter('rejected',this)">❌ Ditolak</button>
+      <!-- Segmented Status Filter Bar (Minimalist Apple/Linear Style) -->
+      <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 4px; display: flex; gap: 4px; margin-bottom: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch;">
+        <button type="button" class="laporan-seg-btn active" data-laporan-filter="all"
+          onclick="window.pengawasApp.setLaporanFilter('all', this)">
+          Semua <span class="laporan-seg-count" id="count-laporan-all">0</span>
+        </button>
+        <button type="button" class="laporan-seg-btn" data-laporan-filter="pending_approval"
+          onclick="window.pengawasApp.setLaporanFilter('pending_approval', this)">
+          ⏳ Menunggu <span class="laporan-seg-count" id="count-laporan-pending" style="color: #fbbf24;">0</span>
+        </button>
+        <button type="button" class="laporan-seg-btn" data-laporan-filter="approved"
+          onclick="window.pengawasApp.setLaporanFilter('approved', this)">
+          ✅ Disetujui <span class="laporan-seg-count" id="count-laporan-approved" style="color: #34d399;">0</span>
+        </button>
+        <button type="button" class="laporan-seg-btn" data-laporan-filter="rejected"
+          onclick="window.pengawasApp.setLaporanFilter('rejected', this)">
+          ❌ Ditolak <span class="laporan-seg-count" id="count-laporan-rejected" style="color: #f87171;">0</span>
+        </button>
       </div>
 
-      <!-- Result Info Row -->
-      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.65rem;color:#64748b;margin-bottom:8px;padding:0 2px;">
+      <!-- Unified Minimalist Search & Filter Ribbon -->
+      <div style="display: flex; gap: 6px; align-items: center; margin-bottom: 8px;">
+        <div style="flex: 1; position: relative;">
+          <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 0.72rem; color: #64748b; pointer-events: none;">🔍</span>
+          <input id="laporan-search" type="text" placeholder="Cari ruas, regu, SPK, ID..."
+            style="width: 100%; box-sizing: border-box; padding: 7px 28px 7px 28px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 9px; color: #fff; font-size: 0.74rem; outline: none; transition: border-color .15s;"
+            oninput="window.pengawasApp.onLaporanSearchInput(this.value)">
+          <button id="laporan-search-clear" type="button" onclick="window.pengawasApp.clearLaporanSearch()"
+            style="display: none; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: none; border: none; color: #64748b; font-size: 0.75rem; cursor: pointer; padding: 0;">✕</button>
+        </div>
+
+        <button type="button" id="btn-toggle-laporan-drawer"
+          style="padding: 7px 11px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 9px; color: #94a3b8; font-size: 0.72rem; cursor: pointer; display: flex; align-items: center; gap: 4px; white-space: nowrap; transition: all .15s;"
+          onclick="window.pengawasApp.toggleLaporanFilterDrawer()">
+          <span>⚙️</span> <span>Filter</span>
+          <span id="laporan-filter-badge" style="display: none; width: 6px; height: 6px; border-radius: 50%; background: #38bdf8;"></span>
+        </button>
+
+        <select id="laporan-sort" onchange="window.pengawasApp.renderLaporan()"
+          style="padding: 7px 8px; background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 9px; color: #94a3b8; font-size: 0.72rem; outline: none; cursor: pointer;">
+          <option value="date_desc">Terbaru</option>
+          <option value="date_asc">Terlama</option>
+          <option value="distance_desc">Jarak ↓</option>
+          <option value="distance_asc">Jarak ↑</option>
+        </select>
+      </div>
+
+      <!-- Collapsible Minimalist Filter Drawer -->
+      <div id="laporan-filter-drawer" style="display: none; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 11px; padding: 10px 12px; margin-bottom: 10px; backdrop-filter: blur(10px);">
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;">
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <span style="font-size: 0.65rem; color: #64748b;">Dari:</span>
+              <input id="laporan-date-from" type="date"
+                style="padding: 4px 6px; background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: #fff; font-size: 0.68rem; outline: none;"
+                onchange="window.pengawasApp.onDateFilterChange()">
+            </div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <span style="font-size: 0.65rem; color: #64748b;">S/D:</span>
+              <input id="laporan-date-to" type="date"
+                style="padding: 4px 6px; background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: #fff; font-size: 0.68rem; outline: none;"
+                onchange="window.pengawasApp.onDateFilterChange()">
+            </div>
+            <div style="display: flex; align-items: center; gap: 5px;">
+              <span style="font-size: 0.65rem; color: #64748b;">Baris:</span>
+              <select id="laporan-per-page" onchange="window.pengawasApp.onLaporanPerPageChange(this.value)"
+                style="padding: 4px 6px; background: rgba(30, 41, 59, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; color: #fff; font-size: 0.68rem; outline: none;">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" onclick="window.pengawasApp.clearLaporanFilter()"
+            style="padding: 4px 10px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 6px; color: #f87171; font-size: 0.65rem; cursor: pointer;">
+            ✕ Reset Filter
+          </button>
+        </div>
+      </div>
+
+      <!-- Minimalist Metadata Strip -->
+      <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.67rem; color: #64748b; margin-bottom: 8px; padding: 0 4px;">
         <span id="laporan-result-text">Menampilkan semua laporan</span>
-        <span id="laporan-total-meter" style="color:#38bdf8;font-family:monospace;font-weight:700;"></span>
+        <span id="laporan-total-meter" style="color: #38bdf8; font-family: monospace; font-weight: 700;"></span>
       </div>
 
-      <!-- Table Container -->
-      <div id="pengawas-laporan-container" style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
-        <!-- Populated by renderLaporan() -->
+      <!-- Sleek Ledger Container -->
+      <div id="pengawas-laporan-container">
+        <!-- Populated by JS -->
       </div>
 
-      <!-- Pagination Bar -->
-      <div id="laporan-pagination" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;flex-wrap:wrap;padding-bottom:4px;">
+      <!-- Minimalist Pagination Bar -->
+      <div id="laporan-pagination" style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding: 4px 6px; font-size: 0.72rem; color: #64748b;">
         <!-- Populated by JS -->
       </div>
 
@@ -4958,27 +5026,56 @@
         }
       }
 
-      // ─── RIWAYAT LAPORAN PENGAWAS & VERIFIKASI QA/QC ───
-      // ─── LAPORAN STATE ──────────────────────────────────────────────────────
-      // currentLaporanFilter, laporanPage, laporanPerPage, laporanSearchQ, laporanSearchTimer
-      // sudah dideklarasikan di constructor sebagai default values
-
+      // ─── RIWAYAT LAPORAN PENGAWAS & VERIFIKASI QA/QC — MINIMALIST LEDGER ───
       setLaporanFilter(filter, el) {
         this.currentLaporanFilter = filter || 'all';
-        this.laporanPage = 1; // Reset ke halaman 1 saat ganti filter
+        this.laporanPage = 1;
         document.querySelectorAll('[data-laporan-filter]').forEach(b => b.classList.remove('active'));
         if (el) el.classList.add('active');
         this.renderLaporan();
       }
 
+      toggleLaporanFilterDrawer() {
+        const drawer = document.getElementById('laporan-filter-drawer');
+        const btn = document.getElementById('btn-toggle-laporan-drawer');
+        if (!drawer) return;
+        const isOpen = drawer.style.display !== 'none';
+        drawer.style.display = isOpen ? 'none' : 'block';
+        if (btn) {
+          btn.style.background = isOpen ? 'rgba(15, 23, 42, 0.6)' : 'rgba(56, 189, 248, 0.15)';
+          btn.style.borderColor = isOpen ? 'rgba(255, 255, 255, 0.08)' : 'rgba(56, 189, 248, 0.4)';
+          btn.style.color = isOpen ? '#94a3b8' : '#38bdf8';
+        }
+      }
+
       onLaporanSearchInput(val) {
-        // Debounce 300ms agar tidak re-render setiap keystroke
+        const clearBtn = document.getElementById('laporan-search-clear');
+        if (clearBtn) clearBtn.style.display = (val && val.length > 0) ? 'inline-block' : 'none';
         clearTimeout(this._laporanSearchTimer);
         this._laporanSearchTimer = setTimeout(() => {
           this.laporanSearchQ = (val || '').trim().toLowerCase();
           this.laporanPage = 1;
           this.renderLaporan();
-        }, 300);
+        }, 250);
+      }
+
+      clearLaporanSearch() {
+        const input = document.getElementById('laporan-search');
+        const clearBtn = document.getElementById('laporan-search-clear');
+        if (input) input.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
+        this.laporanSearchQ = '';
+        this.laporanPage = 1;
+        this.renderLaporan();
+      }
+
+      onDateFilterChange() {
+        const dateFrom = document.getElementById('laporan-date-from')?.value;
+        const dateTo = document.getElementById('laporan-date-to')?.value;
+        const badge = document.getElementById('laporan-filter-badge');
+        if (badge) badge.style.display = (dateFrom || dateTo) ? 'inline-block' : 'none';
+        this.laporanPage = 1;
+        this.renderLaporan();
       }
 
       onLaporanPerPageChange(val) {
@@ -4992,13 +5089,19 @@
         this.laporanPage = 1;
         this.laporanSearchQ = '';
         const search = document.getElementById('laporan-search');
+        const clearBtn = document.getElementById('laporan-search-clear');
         const dateFrom = document.getElementById('laporan-date-from');
         const dateTo = document.getElementById('laporan-date-to');
         const sort = document.getElementById('laporan-sort');
+        const perPage = document.getElementById('laporan-per-page');
+        const badge = document.getElementById('laporan-filter-badge');
         if (search) search.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
         if (dateFrom) dateFrom.value = '';
         if (dateTo) dateTo.value = '';
         if (sort) sort.value = 'date_desc';
+        if (perPage) perPage.value = '10';
+        if (badge) badge.style.display = 'none';
         document.querySelectorAll('[data-laporan-filter]').forEach(b => b.classList.remove('active'));
         const allPill = document.querySelector('[data-laporan-filter="all"]');
         if (allPill) allPill.classList.add('active');
@@ -5009,7 +5112,7 @@
         const btn = document.getElementById('btn-laporan-refresh');
         const dot = document.getElementById('laporan-sync-dot');
         const txt = document.getElementById('laporan-sync-text');
-        if (btn) { btn.disabled = true; btn.textContent = '⏳...'; }
+        if (btn) { btn.disabled = true; btn.textContent = '⏳'; }
         if (dot) dot.style.background = '#f59e0b';
         if (txt) txt.textContent = 'Sync...';
         try {
@@ -5021,19 +5124,19 @@
           this.showToast('Laporan berhasil disinkronkan dari server', 'success');
         } catch (e) {
           if (dot) dot.style.background = '#ef4444';
-          if (txt) txt.textContent = 'Error';
+          if (txt) txt.textContent = 'Offline';
         } finally {
-          if (btn) { btn.disabled = false; btn.textContent = '🔄 Sync'; }
+          if (btn) { btn.disabled = false; btn.textContent = '🔄'; }
           setTimeout(() => {
             if (dot) dot.style.background = '#38bdf8';
-            if (txt) txt.textContent = 'Live';
-          }, 3000);
+            if (txt) txt.textContent = 'Live Sync';
+          }, 2500);
         }
       }
 
       _sanitizePhotoUrl(url) {
         if (!url || typeof url !== 'string') return null;
-        if (url.startsWith('data:')) return null; // Strip base64 dari tampilan
+        if (url.startsWith('data:')) return null;
         if (url.includes('photos.berem-gis.id/')) {
           const key = url.split('photos.berem-gis.id/')[1];
           return `/api/photos?key=${encodeURIComponent(key)}`;
@@ -5059,17 +5162,17 @@
         const paginationEl = document.getElementById('laporan-pagination');
         if (!container) return;
 
-        // ── Init state defaults jika belum ada ─────────────────────────────
         if (!this.laporanPage) this.laporanPage = 1;
         if (!this.laporanPerPage) this.laporanPerPage = 10;
         if (!this.laporanSearchQ) this.laporanSearchQ = '';
 
         const allLogs = this.getMyLogs() || [];
 
-        // ── Hitung badge counts (dari total, bukan dari filter) ─────────────
+        // Hitung count status untuk segmented tabs
         const pendingCount = allLogs.filter(l => l.status === 'pending_approval' || l.status === 'waiting_approval').length;
         const approvedCount = allLogs.filter(l => l.status === 'approved' || l.status === 'completed').length;
         const rejectedCount = allLogs.filter(l => l.status === 'rejected').length;
+
         const elAll = document.getElementById('count-laporan-all');
         const elPending = document.getElementById('count-laporan-pending');
         const elApproved = document.getElementById('count-laporan-approved');
@@ -5079,7 +5182,7 @@
         if (elApproved) elApproved.textContent = approvedCount;
         if (elRejected) elRejected.textContent = rejectedCount;
 
-        // ── Baca filter state ───────────────────────────────────────────────
+        // Baca filter
         const filter = this.currentLaporanFilter || 'all';
         const searchQ = this.laporanSearchQ || '';
         const dateFrom = document.getElementById('laporan-date-from')?.value || '';
@@ -5088,13 +5191,11 @@
         const perPage = this.laporanPerPage || 10;
         const page = this.laporanPage || 1;
 
-        // ── Filter by status ────────────────────────────────────────────────
         let list = [...allLogs];
         if (filter === 'pending_approval') list = list.filter(l => l.status === 'pending_approval' || l.status === 'waiting_approval');
         else if (filter === 'approved') list = list.filter(l => l.status === 'approved' || l.status === 'completed');
         else if (filter === 'rejected') list = list.filter(l => l.status === 'rejected');
 
-        // ── Filter by search query ──────────────────────────────────────────
         if (searchQ) {
           list = list.filter(l => {
             const haystack = [l.id, l.segmentName, l.segmentId, l.teamName, l.staClaim, l.taskId, l.submissionType].join(' ').toLowerCase();
@@ -5102,189 +5203,193 @@
           });
         }
 
-        // ── Filter by date range ────────────────────────────────────────────
         if (dateFrom) {
-          list = list.filter(l => {
-            const ts = (l.timestamp || l.startTime || '').substring(0, 10);
-            return ts >= dateFrom;
-          });
+          list = list.filter(l => (l.timestamp || l.startTime || '').substring(0, 10) >= dateFrom);
         }
         if (dateTo) {
-          list = list.filter(l => {
-            const ts = (l.timestamp || l.startTime || '').substring(0, 10);
-            return ts <= dateTo;
-          });
+          list = list.filter(l => (l.timestamp || l.startTime || '').substring(0, 10) <= dateTo);
         }
 
-        // ── Sort ────────────────────────────────────────────────────────────
         list.sort((a, b) => {
           if (sortVal === 'date_asc') return (a.timestamp || '').localeCompare(b.timestamp || '');
           if (sortVal === 'distance_desc') return (Number(b.distanceMeters) || 0) - (Number(a.distanceMeters) || 0);
           if (sortVal === 'distance_asc') return (Number(a.distanceMeters) || 0) - (Number(b.distanceMeters) || 0);
-          return (b.timestamp || '').localeCompare(a.timestamp || ''); // date_desc default
+          return (b.timestamp || '').localeCompare(a.timestamp || '');
         });
 
-        // ── Result info bar ─────────────────────────────────────────────────
         const totalFiltered = list.length;
         const totalMeter = list.reduce((s, l) => s + (Number(l.distanceMeters) || 0), 0);
+
         const resultText = document.getElementById('laporan-result-text');
         const totalMeterEl = document.getElementById('laporan-total-meter');
-        if (resultText) resultText.textContent = `${totalFiltered} laporan${searchQ || dateFrom || dateTo ? ' (difilter)' : ''}`;
-        if (totalMeterEl) totalMeterEl.textContent = totalMeter > 0 ? `📏 Total: ${totalMeter.toLocaleString('id-ID')} m` : '';
+        if (resultText) resultText.textContent = `${totalFiltered} laporan${searchQ || dateFrom || dateTo ? ' difilter' : ''}`;
+        if (totalMeterEl) totalMeterEl.textContent = totalMeter > 0 ? `Total ${totalMeter.toLocaleString('id-ID')} m` : '';
 
-        // ── Pagination slice ────────────────────────────────────────────────
         const totalPages = Math.max(1, Math.ceil(totalFiltered / perPage));
         const currentPage = Math.min(page, totalPages);
         if (currentPage !== this.laporanPage) this.laporanPage = currentPage;
         const startIdx = (currentPage - 1) * perPage;
         const pageItems = list.slice(startIdx, startIdx + perPage);
 
-        // ── Empty state ─────────────────────────────────────────────────────
+        // Empty state — Minimalist & clean
         if (pageItems.length === 0) {
           const hasActiveFilter = searchQ || dateFrom || dateTo || filter !== 'all';
           container.innerHTML = `
-            <div style="padding:40px 16px;text-align:center;background:rgba(15,23,42,0.4);border:1px dashed rgba(255,255,255,0.1);border-radius:12px;">
-              <div style="font-size:2rem;margin-bottom:8px;">${hasActiveFilter ? '🔍' : '📑'}</div>
-              <div style="font-size:0.85rem;font-weight:700;color:#fff;margin-bottom:4px;">${hasActiveFilter ? 'Tidak Ada Hasil Filter' : 'Belum Ada Laporan'}</div>
-              <div style="font-size:0.72rem;color:#94a3b8;margin-bottom:${hasActiveFilter ? '12px' : '0'};">${hasActiveFilter ? 'Coba ubah kata kunci atau hapus filter yang aktif.' : 'Laporan pengerjaan fisik yang disubmit akan ditampilkan di sini.'}</div>
-              ${hasActiveFilter ? `<button onclick="window.pengawasApp.clearLaporanFilter()" style="padding:6px 14px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.3);border-radius:8px;color:#38bdf8;font-size:0.7rem;cursor:pointer;">✕ Hapus Filter</button>` : ''}
+            <div style="padding: 40px 16px; text-align: center; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255, 255, 255, 0.08); border-radius: 12px;">
+              <div style="font-size: 1.8rem; margin-bottom: 6px; opacity: 0.7;">${hasActiveFilter ? '🔍' : '📑'}</div>
+              <div style="font-size: 0.85rem; font-weight: 700; color: #fff; margin-bottom: 3px;">${hasActiveFilter ? 'Tidak ada laporan yang cocok' : 'Belum ada laporan fisik'}</div>
+              <div style="font-size: 0.70rem; color: #64748b; margin-bottom: ${hasActiveFilter ? '10px' : '0'};">${hasActiveFilter ? 'Silakan sesuaikan kata kunci pencarian atau tanggal.' : 'Laporan yang disubmit akan tampil secara otomatis di sini.'}</div>
+              ${hasActiveFilter ? `<button onclick="window.pengawasApp.clearLaporanFilter()" style="padding: 5px 12px; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 7px; color: #38bdf8; font-size: 0.68rem; cursor: pointer;">✕ Hapus Semua Filter</button>` : ''}
             </div>`;
           if (paginationEl) paginationEl.innerHTML = '';
           return;
         }
 
-        // ── Render TABLE ────────────────────────────────────────────────────
         const STATUS_META = {
-          approved:         { label: '✅ Disetujui',  clr: '#10b981', bg: 'rgba(16,185,129,0.12)',  border: 'rgba(16,185,129,0.3)'  },
-          completed:        { label: '✅ Disetujui',  clr: '#10b981', bg: 'rgba(16,185,129,0.12)',  border: 'rgba(16,185,129,0.3)'  },
-          rejected:         { label: '❌ Ditolak',   clr: '#ef4444', bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.3)'   },
-          pending_approval: { label: '⏳ Menunggu',  clr: '#f59e0b', bg: 'rgba(245,158,11,0.12)',  border: 'rgba(245,158,11,0.3)'  },
-          waiting_approval: { label: '⏳ Menunggu',  clr: '#f59e0b', bg: 'rgba(245,158,11,0.12)',  border: 'rgba(245,158,11,0.3)'  },
+          approved:         { label: 'Disetujui',  clr: '#34d399', pillClass: 'pill-approved', dotClass: 'dot-approved', statusClass: 'status-approved' },
+          completed:        { label: 'Disetujui',  clr: '#34d399', pillClass: 'pill-approved', dotClass: 'dot-approved', statusClass: 'status-approved' },
+          rejected:         { label: 'Perlu Revisi', clr: '#f87171', pillClass: 'pill-rejected', dotClass: 'dot-rejected', statusClass: 'status-rejected' },
+          pending_approval: { label: 'Menunggu QA', clr: '#fbbf24', pillClass: 'pill-pending',  dotClass: 'dot-pending',  statusClass: 'status-pending'  },
+          waiting_approval: { label: 'Menunggu QA', clr: '#fbbf24', pillClass: 'pill-pending',  dotClass: 'dot-pending',  statusClass: 'status-pending'  },
         };
-        const getStatus = (log) => STATUS_META[log.status] || { label: log.status || '?', clr: '#94a3b8', bg: 'rgba(148,163,184,0.1)', border: 'rgba(148,163,184,0.2)' };
+        const getStatus = (log) => STATUS_META[log.status] || { label: log.status || 'Pending', clr: '#94a3b8', pillClass: 'pill-pending', dotClass: 'dot-pending', statusClass: 'status-pending' };
 
-        const rowsHtml = pageItems.map((log, rowIdx) => {
+        const cardsHtml = pageItems.map((log, rowIdx) => {
           const sm = getStatus(log);
           const photos = this._extractLogPhotos(log);
           const dist = Number(log.distanceMeters || log.calculatedDistanceMeters) || 0;
-          const dateStr = (log.timestamp || log.startTime || '-').substring(0, 10);
-          const timeStr = (log.timestamp || log.startTime || '-').substring(11, 16) || '';
+          const tsRaw = log.timestamp || log.startTime || '';
+          const dateStr = tsRaw.substring(0, 10);
+          const timeStr = tsRaw.substring(11, 16);
           const isRejected = log.status === 'rejected';
           const isApproved = log.status === 'approved' || log.status === 'completed';
           const globalIdx = startIdx + rowIdx;
-
-          // Thumbnail baris pertama (max 3)
-          const thumbsHtml = photos.slice(0, 3).map((p, pi) => {
-            const safe = p.replace(/'/g, "\\'");
-            return `<div onclick="event.stopPropagation();window.pengawasApp.previewPhotoModal('${safe}',${pi+1})"
-              style="width:32px;height:32px;border-radius:5px;overflow:hidden;border:1px solid rgba(255,255,255,0.15);cursor:pointer;flex-shrink:0;background:#0b1121;">
-              <img src="${p}" alt="#${pi+1}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentElement.style.display='none'">
-            </div>`;
-          }).join('');
-          const photoCell = photos.length > 0
-            ? `<div style="display:flex;gap:3px;align-items:center;">${thumbsHtml}${photos.length > 3 ? `<span style="font-size:0.58rem;color:#64748b;margin-left:2px;">+${photos.length-3}</span>` : ''}</div>`
-            : `<span style="font-size:0.65rem;color:#334155;">—</span>`;
-
-          // Expandable detail row
           const detailId = `log-detail-${globalIdx}`;
-          const detailHtml = `
-            <tr id="${detailId}" style="display:none;">
-              <td colspan="7" style="padding:0;">
-                <div style="padding:12px 14px;background:rgba(15,23,42,0.8);border-top:1px solid rgba(255,255,255,0.05);">
-                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-                    <div>
-                      <div style="font-size:0.6rem;color:#64748b;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;">Detail Laporan</div>
-                      <table style="width:100%;border-collapse:collapse;font-size:0.68rem;">
-                        <tr><td style="color:#94a3b8;padding:2px 0;white-space:nowrap;">ID Log</td><td style="color:#38bdf8;font-family:monospace;padding:2px 0 2px 8px;">${log.id}</td></tr>
-                        <tr><td style="color:#94a3b8;padding:2px 0;">Ruas</td><td style="color:#fff;padding:2px 0 2px 8px;">${log.segmentName || log.segmentId || '-'}</td></tr>
-                        <tr><td style="color:#94a3b8;padding:2px 0;">SPK / Tugas</td><td style="color:#fff;padding:2px 0 2px 8px;">${log.taskId || 'Rutin'}</td></tr>
-                        <tr><td style="color:#94a3b8;padding:2px 0;">Regu</td><td style="color:#fff;padding:2px 0 2px 8px;">${log.teamName || '-'}</td></tr>
-                        <tr><td style="color:#94a3b8;padding:2px 0;">STA Awal–Akhir</td><td style="color:#fff;padding:2px 0 2px 8px;">${log.staClaim || '-'}</td></tr>
-                        <tr><td style="color:#94a3b8;padding:2px 0;">Jenis Submit</td><td style="color:#fff;padding:2px 0 2px 8px;">${log.submissionType === 'final_completion' ? '🏁 Final' : '📅 Harian'}</td></tr>
-                        <tr><td style="color:#94a3b8;padding:2px 0;">Waktu</td><td style="color:#fff;font-family:monospace;padding:2px 0 2px 8px;">${log.timestamp || log.startTime || '-'}</td></tr>
-                        ${isApproved ? `<tr><td style="color:#94a3b8;padding:2px 0;">Disetujui oleh</td><td style="color:#10b981;padding:2px 0 2px 8px;">${log.verifiedBy || 'Admin QA/QC'} ${log.verifiedAt ? `(${log.verifiedAt})` : ''}</td></tr>` : ''}
-                        ${isRejected ? `<tr><td style="color:#94a3b8;padding:2px 0;">Ditolak oleh</td><td style="color:#ef4444;padding:2px 0 2px 8px;">${log.verifiedBy || 'Admin'}</td></tr>` : ''}
-                      </table>
-                    </div>
-                    <div>
-                      <div style="font-size:0.6rem;color:#64748b;font-weight:700;margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px;">Foto Dokumentasi (${photos.length})</div>
-                      ${photos.length > 0 ? `
-                        <div style="display:grid;grid-template-columns:repeat(${Math.min(photos.length,3)},1fr);gap:5px;">
-                          ${photos.map((p,pi) => {
-                            const safe = p.replace(/'/g,"\\'");
-                            return `<div onclick="window.pengawasApp.previewPhotoModal('${safe}',${pi+1})" style="border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,0.12);cursor:pointer;height:60px;background:#0b1121;position:relative;">
-                              <img src="${p}" style="width:100%;height:100%;object-fit:cover;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%2260%22><rect fill=%22%231e293b%22 width=%22100%22 height=%2260%22/><text x=%228%22 y=%2236%22 fill=%22%2394a3b8%22 font-size=%2211%22>foto</text></svg>'">
-                              <span style="position:absolute;bottom:2px;left:3px;font-size:0.5rem;font-family:monospace;background:rgba(0,0,0,0.8);color:#38bdf8;padding:1px 4px;border-radius:2px;">#${pi+1}</span>
-                            </div>`;
-                          }).join('')}
-                        </div>` : `<div style="font-size:0.68rem;color:#334155;padding:8px 0;">Tidak ada foto</div>`}
-                    </div>
-                  </div>
-                  ${isRejected ? `
-                    <div style="padding:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:8px;margin-bottom:8px;">
-                      <div style="font-size:0.68rem;font-weight:800;color:#f87171;margin-bottom:4px;">⚠️ CATATAN PENOLAKAN QA/QC:</div>
-                      <div style="font-size:0.72rem;color:#fff;line-height:1.4;margin-bottom:6px;">${log.approvalNotes || log.verificationNotes || log.remarks || 'Hasil pengerjaan belum memenuhi standar QA/QC.'}</div>
-                      <button type="button" onclick="window.pengawasApp.reworkRejectedLog('${log.segmentId}','${log.taskId}')"
-                        style="padding:6px 14px;background:#ef4444;border:none;border-radius:7px;color:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;width:100%;">
-                        🔄 Perbaiki &amp; Kirim Laporan Ulang
-                      </button>
-                    </div>` : ''}
-                </div>
-              </td>
-            </tr>`;
+
+          // Photo avatars (overlapping modern stack)
+          let photoStackHtml = '';
+          if (photos.length > 0) {
+            const thumbs = photos.slice(0, 3).map((p, pi) => {
+              const safe = p.replace(/'/g, "\\'");
+              return `<div class="laporan-avatar-thumb" onclick="event.stopPropagation();window.pengawasApp.previewPhotoModal('${safe}',${pi+1})">
+                <img src="${p}" alt="#${pi+1}" onerror="this.parentElement.style.display='none'">
+              </div>`;
+            }).join('');
+            photoStackHtml = `
+              <div style="display: flex; align-items: center;">
+                <div style="display: flex; align-items: center;">${thumbs}</div>
+                <span style="font-size: 0.62rem; color: #94a3b8; margin-left: 6px; font-weight: 600;">${photos.length} Foto</span>
+              </div>`;
+          } else {
+            photoStackHtml = `<span style="font-size: 0.62rem; color: #475569;">📷 Tanpa Foto</span>`;
+          }
 
           return `
-            <tr class="laporan-table-row" onclick="window.pengawasApp._toggleLaporanDetailRow('${detailId}', this)"
-              style="cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.06);transition:background 0.15s;"
-              onmouseenter="this.style.background='rgba(56,189,248,0.05)'"
-              onmouseleave="this.style.background=''">
-              <td style="padding:9px 8px 9px 12px;font-family:monospace;font-size:0.65rem;color:#38bdf8;white-space:nowrap;">${log.id?.slice(-8) || '—'}</td>
-              <td style="padding:9px 8px;font-size:0.72rem;color:#e2e8f0;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${log.segmentName || log.segmentId || ''}">${log.segmentName || log.segmentId || '—'}</td>
-              <td style="padding:9px 8px;font-size:0.68rem;color:#cbd5e1;white-space:nowrap;">${log.teamName || '—'}</td>
-              <td style="padding:9px 8px;font-family:monospace;font-size:0.7rem;color:#fff;white-space:nowrap;text-align:right;">${dist > 0 ? dist.toLocaleString('id-ID') : '—'} <span style="font-size:0.55rem;color:#64748b;">m</span></td>
-              <td style="padding:9px 8px;text-align:center;">
-                <span style="display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:20px;font-size:0.6rem;font-weight:700;background:${sm.bg};color:${sm.clr};border:1px solid ${sm.border};white-space:nowrap;">${sm.label}</span>
-              </td>
-              <td style="padding:9px 8px;font-size:0.65rem;color:#94a3b8;white-space:nowrap;">${dateStr}<br><span style="color:#64748b;">${timeStr}</span></td>
-              <td style="padding:9px 8px;">${photoCell}</td>
-            </tr>
-            ${detailHtml}`;
+            <div class="laporan-ledger-card ${sm.statusClass}" onclick="window.pengawasApp._toggleLaporanDetail('${detailId}', this)">
+              <!-- Top Line: Ruas Jalan + Status Pill -->
+              <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+                <div style="display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0;">
+                  <span class="laporan-status-dot ${sm.dotClass}"></span>
+                  <h4 style="margin: 0; font-size: 0.88rem; font-weight: 700; color: #fff; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    ${log.segmentName || log.segmentId || 'Ruas Jalan Kota'}
+                  </h4>
+                  ${log.staClaim ? `<span style="font-size: 0.62rem; font-family: monospace; color: #38bdf8; background: rgba(56,189,248,0.1); padding: 1px 5px; border-radius: 4px; white-space: nowrap;">${log.staClaim}</span>` : ''}
+                </div>
+                <span class="laporan-pill ${sm.pillClass}">
+                  ${sm.label}
+                </span>
+              </div>
+
+              <!-- Mid Line: Meta tags & Realisasi Meters -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
+                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 0.66rem; color: #94a3b8;">
+                  <span style="font-family: monospace; color: #38bdf8; background: rgba(255,255,255,0.05); padding: 1px 5px; border-radius: 4px;">${log.id?.slice(-8) || log.id}</span>
+                  ${log.teamName ? `<span>👥 ${log.teamName}</span>` : ''}
+                  ${log.taskId ? `<span style="color: #64748b;">• SPK: <strong style="color: #cbd5e1;">${log.taskId}</strong></span>` : ''}
+                  <span style="color: #64748b;">• ${dateStr}${timeStr ? `, ${timeStr}` : ''}</span>
+                </div>
+                <div style="font-family: monospace; font-size: 0.88rem; font-weight: 800; color: #38bdf8; white-space: nowrap; letter-spacing: -0.01em;">
+                  ${dist > 0 ? dist.toLocaleString('id-ID') : '0'} <span style="font-size: 0.62rem; color: #64748b; font-weight: 400;">m</span>
+                </div>
+              </div>
+
+              <!-- Bottom Line: Photo Avatars + Minimal Detail Trigger -->
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.04);">
+                ${photoStackHtml}
+                <div style="display: flex; align-items: center; gap: 4px; font-size: 0.65rem; color: #38bdf8; font-weight: 600;">
+                  <span>Detail &amp; Audit</span>
+                  <span id="arr-${detailId}" style="transition: transform 0.2s; display: inline-block;">▾</span>
+                </div>
+              </div>
+
+              <!-- High-Tech Expandable Drawer Sheet -->
+              <div id="${detailId}" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.08);" onclick="event.stopPropagation()">
+                <!-- Grid Metadata -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.68rem; margin-bottom: 8px; background: rgba(0,0,0,0.25); padding: 8px 10px; border-radius: 8px;">
+                  <div><span style="color: #64748b;">ID Laporan:</span> <strong class="font-mono text-cyan">${log.id}</strong></div>
+                  <div><span style="color: #64748b;">Jenis:</span> <strong style="color: #fff;">${log.submissionType === 'final_completion' ? '🏁 Final SPK' : '📅 Progres Harian'}</strong></div>
+                  <div><span style="color: #64748b;">STA Realisasi:</span> <strong style="color: #fff;">${log.staClaim || '-'}</strong></div>
+                  <div><span style="color: #64748b;">Waktu Lengkap:</span> <strong style="color: #fff; font-family: monospace;">${tsRaw || '-'}</strong></div>
+                  ${isApproved ? `<div style="grid-column: span 2; color: #10b981;">✓ Diverifikasi oleh: <strong style="color: #fff;">${log.verifiedBy || 'Admin Pusat'}</strong> ${log.verifiedAt ? `(${log.verifiedAt})` : ''}</div>` : ''}
+                </div>
+
+                <!-- Rejection Banner if Rejected -->
+                ${isRejected ? `
+                  <div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;">
+                    <div style="font-size: 0.68rem; font-weight: 800; color: #f87171; margin-bottom: 3px;">⚠️ CATATAN REVISI DARI ADMIN QA/QC:</div>
+                    <div style="font-size: 0.74rem; color: #fff; line-height: 1.35; margin-bottom: 6px;">${log.approvalNotes || log.verificationNotes || log.remarks || 'Laporan belum memenuhi standar pengerjaan QA/QC.'}</div>
+                    <div style="font-size: 0.62rem; color: #94a3b8; margin-bottom: 6px;">Ditolak oleh: <span style="color: #fff;">${log.verifiedBy || 'Admin QA/QC'}</span></div>
+                    <button type="button" onclick="window.pengawasApp.reworkRejectedLog('${log.segmentId}','${log.taskId}')"
+                      style="width: 100%; padding: 6px 12px; background: #ef4444; border: none; border-radius: 7px; color: #fff; font-size: 0.72rem; font-weight: 700; cursor: pointer;">
+                      🔄 Perbaiki &amp; Kirim Laporan Ulang
+                    </button>
+                  </div>` : ''}
+
+                <!-- Full Photo Thumbnails -->
+                ${photos.length > 0 ? `
+                  <div style="margin-top: 6px;">
+                    <div style="font-size: 0.64rem; color: #64748b; margin-bottom: 5px; font-weight: 600;">FOTO DOKUMENTASI (KLIK UNTUK ZOOM):</div>
+                    <div style="display: grid; grid-template-columns: repeat(${Math.min(photos.length, 4)}, 1fr); gap: 6px;">
+                      ${photos.map((p, pi) => {
+                        const safe = p.replace(/'/g, "\\'");
+                        return `
+                          <div style="height: 64px; border-radius: 6px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,0.12); cursor: pointer; position: relative;"
+                            onclick="window.pengawasApp.previewPhotoModal('${safe}', ${pi+1})">
+                            <img src="${p}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%2264%22><rect fill=%22%231e293b%22 width=%22100%22 height=%2264%22/><text x=%228%22 y=%2238%22 fill=%22%2394a3b8%22 font-size=%2211%22>Foto #${pi+1}</text></svg>'">
+                            <span style="position: absolute; bottom: 2px; left: 3px; font-size: 0.52rem; font-family: monospace; background: rgba(0,0,0,0.8); color: #38bdf8; padding: 1px 4px; border-radius: 3px;">#${pi+1}</span>
+                          </div>`;
+                      }).join('')}
+                    </div>
+                  </div>` : ''}
+              </div>
+            </div>`;
         }).join('');
 
-        container.innerHTML = `
-          <table style="width:100%;border-collapse:collapse;min-width:520px;">
-            <thead>
-              <tr style="border-bottom:2px solid rgba(56,189,248,0.2);">
-                <th style="padding:8px 8px 8px 12px;font-size:0.6rem;font-weight:700;color:#64748b;text-align:left;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">ID Log</th>
-                <th style="padding:8px;font-size:0.6rem;font-weight:700;color:#64748b;text-align:left;text-transform:uppercase;letter-spacing:.5px;">Ruas Jalan</th>
-                <th style="padding:8px;font-size:0.6rem;font-weight:700;color:#64748b;text-align:left;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">Regu</th>
-                <th style="padding:8px;font-size:0.6rem;font-weight:700;color:#64748b;text-align:right;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;">Realisasi</th>
-                <th style="padding:8px;font-size:0.6rem;font-weight:700;color:#64748b;text-align:center;text-transform:uppercase;letter-spacing:.5px;">Status</th>
-                <th style="padding:8px;font-size:0.6rem;font-weight:700;color:#64748b;text-align:left;text-transform:uppercase;letter-spacing:.5px;">Tanggal</th>
-                <th style="padding:8px;font-size:0.6rem;font-weight:700;color:#64748b;text-align:left;text-transform:uppercase;letter-spacing:.5px;">Foto</th>
-              </tr>
-            </thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>`;
+        container.innerHTML = cardsHtml;
 
-        // ── Pagination nav ──────────────────────────────────────────────────
+        // Minimalist Pagination Footer
         if (paginationEl) {
           if (totalPages <= 1) {
-            paginationEl.innerHTML = '';
+            paginationEl.innerHTML = `<span style="font-size: 0.68rem; color: #64748b;">${totalFiltered} laporan</span><span></span>`;
           } else {
-            const btnStyle = (active) => `padding:5px 9px;border-radius:7px;font-size:0.68rem;font-weight:700;cursor:pointer;border:1px solid ${active ? 'rgba(56,189,248,0.6)' : 'rgba(255,255,255,0.1)'};background:${active ? 'rgba(56,189,248,0.15)' : 'rgba(15,23,42,0.6)'};color:${active ? '#38bdf8' : '#94a3b8'};`;
-            let pages = [];
-            pages.push(`<button style="${btnStyle(false)}" onclick="window.pengawasApp._gotoLaporanPage(${Math.max(1,currentPage-1)})" ${currentPage===1?'disabled style="opacity:.3;cursor:not-allowed;"':''}>‹</button>`);
+            let pageBtns = [];
+            pageBtns.push(`<button class="laporan-pg-btn" onclick="window.pengawasApp._gotoLaporanPage(${Math.max(1, currentPage - 1)})" ${currentPage === 1 ? 'disabled' : ''}>‹</button>`);
             for (let p = 1; p <= totalPages; p++) {
               if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
-                pages.push(`<button style="${btnStyle(p===currentPage)}" onclick="window.pengawasApp._gotoLaporanPage(${p})">${p}</button>`);
+                pageBtns.push(`<button class="laporan-pg-btn ${p === currentPage ? 'active' : ''}" onclick="window.pengawasApp._gotoLaporanPage(${p})">${p}</button>`);
               } else if (Math.abs(p - currentPage) === 2) {
-                pages.push(`<span style="color:#475569;font-size:0.7rem;align-self:center;">…</span>`);
+                pageBtns.push(`<span style="color: #475569; font-size: 0.68rem; align-self: center;">…</span>`);
               }
             }
-            pages.push(`<button style="${btnStyle(false)}" onclick="window.pengawasApp._gotoLaporanPage(${Math.min(totalPages,currentPage+1)})" ${currentPage===totalPages?'disabled style="opacity:.3;cursor:not-allowed;"':''}>›</button>`);
-            pages.push(`<span style="font-size:0.62rem;color:#64748b;align-self:center;">Hal ${currentPage} / ${totalPages}</span>`);
-            paginationEl.innerHTML = pages.join('');
+            pageBtns.push(`<button class="laporan-pg-btn" onclick="window.pengawasApp._gotoLaporanPage(${Math.min(totalPages, currentPage + 1)})" ${currentPage === totalPages ? 'disabled' : ''}>›</button>`);
+
+            paginationEl.innerHTML = `
+              <span style="font-size: 0.68rem; color: #64748b;">
+                Hal <strong style="color: #cbd5e1;">${currentPage}</strong> dari <strong style="color: #cbd5e1;">${totalPages}</strong> (${totalFiltered} log)
+              </span>
+              <div style="display: flex; gap: 4px; align-items: center;">
+                ${pageBtns.join('')}
+              </div>`;
           }
         }
       }
@@ -5292,18 +5397,17 @@
       _gotoLaporanPage(p) {
         this.laporanPage = p;
         this.renderLaporan();
-        // Scroll ke atas container laporan
         const el = document.getElementById('pengawas-laporan-container');
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
 
-      _toggleLaporanDetailRow(detailId, rowEl) {
+      _toggleLaporanDetail(detailId, cardEl) {
         const detail = document.getElementById(detailId);
+        const arr = document.getElementById('arr-' + detailId);
         if (!detail) return;
         const isOpen = detail.style.display !== 'none';
-        detail.style.display = isOpen ? 'none' : 'table-row';
-        // Visual indicator di baris header
-        rowEl.style.background = isOpen ? '' : 'rgba(56,189,248,0.07)';
+        detail.style.display = isOpen ? 'none' : 'block';
+        if (arr) arr.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
       }
 
       reworkRejectedLog(segmentId, taskId) {
@@ -7518,7 +7622,7 @@
 
           // Highlight atau scroll ke kartu laporan terbaru di tab laporan
           setTimeout(() => {
-            const firstLogCard = document.querySelector('#pengawas-laporan-container .pengawas-card');
+            const firstLogCard = document.querySelector('#pengawas-laporan-container .laporan-ledger-card, #pengawas-laporan-container .pengawas-card');
             if (firstLogCard) {
               firstLogCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
               firstLogCard.style.outline = '2px solid #38bdf8';
