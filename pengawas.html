@@ -2563,12 +2563,12 @@
             </div>
           </div>
 
-          <!-- 4. Foto Dokumentasi Lapangan (Maksimal 4 Foto via Kamera Langsung) -->
+          <!-- 4. Foto Dokumentasi Lapangan (Minimal 2 Foto, Maksimal 4 Foto via Kamera Langsung) -->
           <div>
             <div class="modal-section-title">
-              <span>4. Foto Dokumentasi Lapangan</span>
-              <span id="photo-count-badge" class="badge badge-cyan font-mono"
-                style="font-size: 0.65rem; padding: 2px 7px;">0 / 4 Foto</span>
+              <span>4. Foto Dokumentasi Lapangan (Min. 2 Foto)</span>
+              <span id="photo-count-badge" class="badge badge-amber font-mono"
+                style="font-size: 0.65rem; padding: 2px 7px;">0 / 4 Foto (Min 2)</span>
             </div>
 
             <!-- Direct Native Camera Input (Capture Single or Multiple) -->
@@ -5186,8 +5186,8 @@
         const count = this.worklogPhotos.length;
 
         if (countBadge) {
-          countBadge.textContent = `${count} / 4 Foto`;
-          countBadge.className = count >= 4 ? 'badge badge-green font-mono' : 'badge badge-cyan font-mono';
+          countBadge.textContent = `${count} / 4 Foto (Min 2)`;
+          countBadge.className = count >= 2 ? 'badge badge-green font-mono' : 'badge badge-amber font-mono';
         }
 
         let html = '';
@@ -5331,16 +5331,18 @@
           return { valid: false };
         }
 
-        // 3. Validasi Foto Dokumentasi Pengerjaan Lapangan (Minimal 1 Foto)
-        if (!this.worklogPhotos || this.worklogPhotos.length === 0) {
+        // 3. Validasi Foto Dokumentasi Pengerjaan Lapangan (Wajib Minimal 2 Foto)
+        const photoCount = (this.worklogPhotos || []).length;
+        if (photoCount < 2) {
           this.showCustomAlert({
-            title: 'Foto Dokumentasi Wajib Dilampirkan',
-            message: 'Laporan fisik pengerjaan wajib menyertakan minimal 1 foto bukti kondisi lapangan langsung dari kamera.',
+            title: 'Foto Dokumentasi Kurang (Minimal 2 Foto)',
+            message: 'Laporan fisik pengerjaan wajib menyertakan minimal 2 foto dokumentasi lapangan langsung dari kamera (misalnya: kondisi awal & kondisi selesai pengerjaan).',
             type: 'warning',
-            badge: 'FOTO WAJIB ADA',
+            badge: 'MINIMAL 2 FOTO',
             details: [
-              { label: 'Foto Terlampir', value: '0 / 4 Foto' },
-              { label: 'Syarat Minimal', value: '1 Foto Kamera Langsung' }
+              { label: 'Foto Terlampir', value: `${photoCount} / 4 Foto` },
+              { label: 'Syarat Minimal', value: '2 Foto Kamera Langsung' },
+              { label: 'Kekurangan', value: `${2 - photoCount} Foto lagi` }
             ]
           });
           return { valid: false };
