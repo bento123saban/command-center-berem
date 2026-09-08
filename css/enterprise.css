@@ -109,19 +109,39 @@
 .sidebar-nav-menu {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 8px;
+  overflow-x: hidden;
+  padding: 10px 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.sidebar-nav-menu::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebar-nav-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-nav-menu::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+}
+
+.sidebar-nav-menu::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.4);
 }
 
 .nav-section-title {
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   font-weight: 700;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  padding: 10px 12px 4px 12px;
+  padding: 10px 10px 3px 10px;
   white-space: nowrap;
 }
 
@@ -132,8 +152,8 @@
 .nav-tab-item {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 8px 12px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
   text-decoration: none;
@@ -141,7 +161,7 @@
   font-weight: 600;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
   white-space: nowrap;
   position: relative;
 }
@@ -193,11 +213,16 @@
   font-size: 0.55rem;
 }
 
-/* Sidebar Footer */
+/* Sidebar Footer HUD & Session Control */
 .sidebar-footer {
-  padding: 12px 14px;
-  border-top: 1px solid var(--border-color);
-  background: rgba(7, 11, 19, 0.8);
+  padding: 10px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(11, 17, 33, 0.9) 0%, rgba(7, 11, 19, 0.98) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+  position: relative;
 }
 
 .system-health-box {
@@ -239,38 +264,124 @@
   display: none;
 }
 
-/* Sidebar User & Telemetry Widget */
-.sidebar-user-box {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+/* Unified Telemetry & Edge Sync Card HUD */
+.sidebar-telemetry-card {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  border-radius: 8px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
-.sidebar-telemetry-row {
+.telemetry-card-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  margin-bottom: 8px;
 }
 
+.sidebar-telemetry-card .live-status-pill,
 .sidebar-telemetry-row .live-status-pill {
-  flex: 1;
-  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
   font-size: 0.65rem;
-  padding: 3px 6px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(16, 185, 129, 0.1);
+  color: #34d399;
 }
 
+.sidebar-telemetry-card .live-status-pill .status-dot,
+.sidebar-telemetry-row .live-status-pill .status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 6px #10b981;
+}
+
+.sidebar-telemetry-card .live-clock-badge,
 .sidebar-telemetry-row .live-clock-badge {
-  font-size: 0.65rem;
-  padding: 3px 8px;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  border-radius: 6px;
-  color: var(--accent-cyan);
-  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent-cyan, #38bdf8);
+  letter-spacing: 0.04em;
+  background: rgba(15, 23, 42, 0.85);
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(56, 189, 248, 0.18);
+}
+
+.telemetry-card-sync {
+  display: flex;
+  align-items: center;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.telemetry-card-sync .nav-cloud-sync-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 6px;
+}
+
+.cloud-sync-indicator-pill {
+  flex: 1;
+  font-size: 0.68rem;
+  color: #94a3b8;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+  padding: 3px 7px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-cloud-sync-trigger {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #60a5fa;
+  cursor: pointer;
+  font-size: 0.78rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.btn-cloud-sync-trigger:hover {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #93c5fd;
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+}
+
+/* User Profile & Session Controls */
+.sidebar-session-dock,
+.sidebar-user-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
 }
 
 .sidebar-user-pill {
@@ -278,47 +389,176 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
+  gap: 8px;
+  padding: 6px 9px;
   background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  border: 1px solid rgba(56, 189, 248, 0.22);
   border-radius: 8px;
   cursor: pointer;
   transition: all 0.2s ease;
   position: relative;
+  text-align: left;
 }
 
 .sidebar-user-pill:hover {
   background: rgba(30, 41, 59, 0.95);
-  border-color: rgba(56, 189, 248, 0.6);
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+  border-color: rgba(56, 189, 248, 0.55);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.22);
 }
 
-.enterprise-sidebar.collapsed .sidebar-user-box .sidebar-telemetry-row,
-.enterprise-sidebar.collapsed .sidebar-user-box .user-pill-info,
-.enterprise-sidebar.collapsed .sidebar-user-box .user-pill-caret {
+.user-pill-avatar {
+  font-size: 1.05rem;
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.user-pill-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.user-pill-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-pill-role {
+  font-size: 0.62rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  display: inline-block;
+  width: fit-content;
+  margin-top: 1px;
+}
+
+.user-pill-caret {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+/* User Profile Dropdown in Sidebar Footer */
+.sidebar-footer .user-profile-dropdown-menu,
+.sidebar-session-dock .user-profile-dropdown-menu,
+.sidebar-user-box .user-profile-dropdown-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  right: 0;
+  width: 100%;
+  box-sizing: border-box;
+  z-index: 1200;
+}
+
+/* Quick Logout Button */
+.btn-sidebar-logout {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  color: #fca5a5;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  letter-spacing: 0.02em;
+}
+
+.btn-sidebar-logout:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.6);
+  color: #fee2e2;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.25);
+}
+
+.sidebar-logout-icon {
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Collapsed Sidebar Rules */
+.enterprise-sidebar.collapsed .sidebar-header {
+  padding: 0 8px;
+  justify-content: center;
+}
+
+.enterprise-sidebar.collapsed .sidebar-title-wrap {
+  display: none;
+}
+
+.enterprise-sidebar.collapsed .sidebar-footer {
+  padding: 10px 8px;
+}
+
+.enterprise-sidebar.collapsed .sidebar-telemetry-card {
+  padding: 6px 4px;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  align-items: center;
+}
+
+.enterprise-sidebar.collapsed .sidebar-telemetry-card .telemetry-card-top {
+  justify-content: center;
+  width: 100%;
+}
+
+.enterprise-sidebar.collapsed .sidebar-telemetry-card .live-status-pill,
+.enterprise-sidebar.collapsed .sidebar-telemetry-row .live-status-pill {
+  padding: 6px;
+  border-radius: 50%;
+  justify-content: center;
+}
+
+.enterprise-sidebar.collapsed .sidebar-telemetry-card .live-status-pill .status-text,
+.enterprise-sidebar.collapsed .sidebar-telemetry-card .live-clock-badge,
+.enterprise-sidebar.collapsed .sidebar-telemetry-card .telemetry-card-sync,
+.enterprise-sidebar.collapsed .sidebar-telemetry-row,
+.enterprise-sidebar.collapsed .sidebar-user-pill .user-pill-info,
+.enterprise-sidebar.collapsed .sidebar-user-pill .user-pill-caret,
+.enterprise-sidebar.collapsed .sidebar-logout-label {
   display: none !important;
 }
 
 .enterprise-sidebar.collapsed .sidebar-user-pill {
-  padding: 6px;
+  padding: 6px 0;
   justify-content: center;
 }
 
-/* User Profile Dropdown Menu in Sidebar */
-.sidebar-user-box .user-profile-dropdown-menu {
-  position: absolute;
-  bottom: calc(100% + 12px);
-  left: 10px;
-  right: auto;
-  top: auto;
-  width: 280px;
-  z-index: 1200;
+.enterprise-sidebar.collapsed .btn-sidebar-logout {
+  padding: 7px 0;
+  justify-content: center;
 }
 
+.enterprise-sidebar.collapsed .sidebar-footer .user-profile-dropdown-menu,
+.enterprise-sidebar.collapsed .sidebar-session-dock .user-profile-dropdown-menu,
 .enterprise-sidebar.collapsed .sidebar-user-box .user-profile-dropdown-menu {
-  left: 70px;
-  bottom: 10px;
+  left: 76px;
+  bottom: 8px;
+  width: 260px;
 }
 
 /* ==========================================================================
