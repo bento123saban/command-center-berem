@@ -459,6 +459,60 @@ export class BeremMap {
     return result;
   }
 
+  // Linear Referencing: Project a lat/lng point onto road coordinates and calculate meter offset [0, totalLen]
+  getMeterPositionOnRoad(point, roadCoords, totalLen) {
+    if (!point || !roadCoords || roadCoords.length < 2) return 0;
+    const pLat = Array.isArray(point) ? Number(point[0]) : Number(point.lat);
+    const pLng = Array.isArray(point) ? Number(point[1]) : Number(point.lng);
+    if (isNaN(pLat) || isNaN(pLng)) return 0;
+
+    let totalCalc = 0;
+    const cumDist = [0];
+    for (let i = 1; i < roadCoords.length; i++) {
+      const pA = roadCoords[i - 1];
+      const pB = roadCoords[i];
+      const latA = Array.isArray(pA) ? Number(pA[0]) : Number(pA.lat);
+      const lngA = Array.isArray(pA) ? Number(pA[1]) : Number(pA.lng);
+      const latB = Array.isArray(pB) ? Number(pB[0]) : Number(pB.lat);
+      const lngB = Array.isArray(pB) ? Number(pB[1]) : Number(pB.lng);
+      const d = this.getHaversineDistance(latA, lngA, latB, lngB);
+      totalCalc += d;
+      cumDist.push(totalCalc);
+    }
+    if (totalCalc <= 0) return 0;
+    const roadLen = Math.max(1, totalLen || totalCalc);
+    const scale = roadLen / totalCalc;
+    let bestMeter = 0;
+    let minDistanceToSegment = Infinity;
+
+    for (let i = 1; i < roadCoords.length; i++) {
+      const pA = roadCoords[i - 1];
+      const pB = roadCoords[i];
+      const latA = Array.isArray(pA) ? Number(pA[0]) : Number(pA.lat);
+      const lngA = Array.isArray(pA) ? Number(pA[1]) : Number(pA.lng);
+      const latB = Array.isArray(pB) ? Number(pB[0]) : Number(pB.lat);
+      const lngB = Array.isArray(pB) ? Number(pB[1]) : Number(pB.lng);
+
+      const dx = lngB - lngA;
+      const dy = latB - latA;
+      const segLenSq = dx * dx + dy * dy;
+      let t = 0;
+      if (segLenSq > 0) {
+        t = ((pLng - lngA) * dx + (pLat - latA) * dy) / segLenSq;
+        t = Math.max(0, Math.min(1, t));
+      }
+      const projLat = latA + t * dy;
+      const projLng = lngA + t * dx;
+      const distToProj = this.getHaversineDistance(pLat, pLng, projLat, projLng);
+      if (distToProj < minDistanceToSegment) {
+        minDistanceToSegment = distToProj;
+        const segMeter = (cumDist[i - 1] + (cumDist[i] - cumDist[i - 1]) * t) * scale;
+        bestMeter = Math.max(0, Math.min(roadLen, segMeter));
+      }
+    }
+    return bestMeter;
+  }
+
   // 1D Interval Partitioning: Slices the road into contiguous intervals with timestamps & degradation colors
   // workLogs: flat approved workLogs array injected from app state — unified source of truth
   partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays = 0, workLogs = null) {
@@ -484,19 +538,30 @@ export class BeremMap {
 
     // ── UNIFIED LOG SOURCE ─────────────────────────────────────────────────
     // Priority 1: flat workLogs array (injected from api.getWorkLogs) — most complete
-    // Priority 2: task.logs[] embedded in task object (legacy / empty in most deployments)
+    // Priority 2: window.beremApp?.activeLogs or this.currentWorkLogs
+    // Priority 3: task.logs[] embedded in task object (legacy / empty in most deployments)
     // ONLY 'approved' or 'completed' logs reset the SLD degradation slice.
     let logs = [];
-    if (workLogs && workLogs.length > 0) {
-      logs = workLogs.filter(l => {
-        const matchSegment = l.segmentId === segment.id;
-        const matchTask = l.taskId && (tasks || []).some(t => t.id === l.taskId && t.segmentId === segment.id);
+    const sourceLogs = (workLogs && Array.isArray(workLogs) && workLogs.length > 0)
+      ? workLogs
+      : ((typeof window !== 'undefined' && window.beremApp?.activeLogs && window.beremApp.activeLogs.length > 0)
+          ? window.beremApp.activeLogs
+          : (this.currentWorkLogs || []));
+
+    if (sourceLogs && sourceLogs.length > 0) {
+      logs = sourceLogs.filter(l => {
+        if (!l) return false;
+        const matchSegment = String(l.segmentId) === String(segment.id);
+        const matchTask = l.taskId && (
+          l.taskId === `RUTIN-${segment.id}` ||
+          (tasks || []).some(t => String(t.id) === String(l.taskId) && String(t.segmentId) === String(segment.id))
+        );
         const isValid = l.status === 'approved' || l.status === 'completed';
         return (matchSegment || matchTask) && isValid;
       });
     } else {
       // Fallback: embedded task.logs (always empty in current architecture, kept for safety)
-      const segTask = (tasks || []).find(t => t.segmentId === segment.id);
+      const segTask = (tasks || []).find(t => String(t.segmentId) === String(segment.id));
       const embedded = segTask ? (segTask.logs || []) : [];
       logs = embedded.filter(l => !l.status || l.status === 'approved' || l.status === 'completed');
     }
@@ -531,13 +596,36 @@ export class BeremMap {
       log: null
     }];
 
+    let runningSequentialOffset = 0;
+
     sortedLogs.forEach(log => {
       let lStart = Number(log.startMeter);
       let lEnd = Number(log.endMeter);
+      let hasExplicitBounds = !isNaN(lStart) && !isNaN(lEnd) && lEnd > lStart;
 
-      if (isNaN(lStart) || isNaN(lEnd) || lEnd <= lStart) {
-        lStart = 0;
-        lEnd = Math.min(totalLen, Number(log.distanceMeters) || totalLen);
+      // 1. GPS Cross-Track Projection if segment has coordinates
+      if (!hasExplicitBounds && segment.coordinates && segment.coordinates.length >= 2) {
+        const startPt = log.startCoords || (log.waypoints && log.waypoints[0] && [log.waypoints[0].lat, log.waypoints[0].lng]);
+        const endPt = log.endCoords || (log.waypoints && log.waypoints[log.waypoints.length - 1] && [log.waypoints[log.waypoints.length - 1].lat, log.waypoints[log.waypoints.length - 1].lng]);
+        if (startPt && endPt) {
+          const mA = this.getMeterPositionOnRoad(startPt, segment.coordinates, totalLen);
+          const mB = this.getMeterPositionOnRoad(endPt, segment.coordinates, totalLen);
+          if (Math.abs(mA - mB) >= 10) {
+            lStart = Math.min(mA, mB);
+            lEnd = Math.max(mA, mB);
+            hasExplicitBounds = true;
+          }
+        }
+      }
+
+      // 2. Sequential linear progression along corridor
+      if (!hasExplicitBounds) {
+        const dist = Math.max(1, Number(log.distanceMeters) || totalLen);
+        lStart = runningSequentialOffset;
+        lEnd = Math.min(totalLen, lStart + dist);
+        runningSequentialOffset = (lEnd >= totalLen) ? 0 : lEnd;
+      } else {
+        runningSequentialOffset = Math.min(totalLen, lEnd);
       }
 
       lStart = Math.max(0, Math.min(lStart, totalLen));
@@ -576,8 +664,8 @@ export class BeremMap {
     return intervals.map(inv => {
       const colorInfo = this.calculateDegradationColor(inv.daysElapsed, cycleConfig);
       return {
-        startM: inv.startM,
-        endM: inv.endM,
+        startM: Math.round(inv.startM),
+        endM: Math.round(inv.endM),
         lengthM: Math.round(inv.endM - inv.startM),
         daysElapsed: inv.daysElapsed,
         color: colorInfo.color,

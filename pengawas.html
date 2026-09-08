@@ -4301,13 +4301,38 @@
           daysElapsed: baselineDays
         }];
 
+        let runningSequentialOffset = 0;
+
         sortedLogs.forEach(log => {
           let lStart = Number(log.startMeter);
           let lEnd = Number(log.endMeter);
-          if (isNaN(lStart) || isNaN(lEnd) || lEnd <= lStart) {
-            lStart = 0;
-            lEnd = Math.min(totalLen, Number(log.distanceMeters) || totalLen);
+          let hasExplicitBounds = !isNaN(lStart) && !isNaN(lEnd) && lEnd > lStart;
+
+          // 1. GPS Cross-Track Projection if segment has coordinates
+          if (!hasExplicitBounds && seg.coordinates && seg.coordinates.length >= 2) {
+            const startPt = log.startCoords || (log.waypoints && log.waypoints[0] && [log.waypoints[0].lat, log.waypoints[0].lng]);
+            const endPt = log.endCoords || (log.waypoints && log.waypoints[log.waypoints.length - 1] && [log.waypoints[log.waypoints.length - 1].lat, log.waypoints[log.waypoints.length - 1].lng]);
+            if (startPt && endPt) {
+              const mA = analyticsEngine.getMeterPositionOnRoad(startPt, seg.coordinates, totalLen);
+              const mB = analyticsEngine.getMeterPositionOnRoad(endPt, seg.coordinates, totalLen);
+              if (Math.abs(mA - mB) >= 10) {
+                lStart = Math.min(mA, mB);
+                lEnd = Math.max(mA, mB);
+                hasExplicitBounds = true;
+              }
+            }
           }
+
+          // 2. Sequential linear progression along corridor
+          if (!hasExplicitBounds) {
+            const dist = Math.max(1, Number(log.distanceMeters) || totalLen);
+            lStart = runningSequentialOffset;
+            lEnd = Math.min(totalLen, lStart + dist);
+            runningSequentialOffset = (lEnd >= totalLen) ? 0 : lEnd;
+          } else {
+            runningSequentialOffset = Math.min(totalLen, lEnd);
+          }
+
           lStart = Math.max(0, Math.min(lStart, totalLen));
           lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
 
@@ -6868,6 +6893,27 @@
         const defaultFallbackPhoto = "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80";
         const submissionType = this.worklogSubmissionType || 'daily_progress';
 
+        const segTotalLen = Math.max(1, Number(seg?.lengthMeter) || distanceMeters || 100);
+        let logStartMeter = 0;
+        let logEndMeter = distanceMeters;
+        if (seg?.coordinates && seg.coordinates.length >= 2 && validPoints.length >= 2) {
+          try {
+            const ptA = [validPoints[0].lat, validPoints[0].lng];
+            const ptB = [validPoints[validPoints.length - 1].lat, validPoints[validPoints.length - 1].lng];
+            const mA = analyticsEngine.getMeterPositionOnRoad(ptA, seg.coordinates, segTotalLen);
+            const mB = analyticsEngine.getMeterPositionOnRoad(ptB, seg.coordinates, segTotalLen);
+            if (Math.abs(mA - mB) >= 10) {
+              logStartMeter = Math.min(mA, mB);
+              logEndMeter = Math.max(mA, mB);
+            } else {
+              logStartMeter = Math.round(mA);
+              logEndMeter = Math.min(segTotalLen, logStartMeter + distanceMeters);
+            }
+          } catch (e) {
+            console.warn('[WorkLog] GPS linear projection fallback:', e);
+          }
+        }
+
         const newLog = {
           taskId: isRoutine ? `RUTIN-${segId}` : selectedVal,
           sourceType: this.worklogSourceType,
@@ -6881,6 +6927,8 @@
           category: target?.category || 'Potong Rumput',
           distanceMeters: distanceMeters,
           calculatedDistanceMeters: distanceMeters,
+          startMeter: Math.round(logStartMeter),
+          endMeter: Math.round(logEndMeter),
           waypoints: validPoints.map((wp, i) => ({
             order: i + 1,
             type: wp.type,

@@ -819,8 +819,11 @@ export class BeremUI {
     const segmentCardsData = eligibleSegments.map(segment => {
       // Slices calculation via map engine partition or fallback
       let intervals = [];
+      const sldWorkLogs = (mapInstance && mapInstance.currentWorkLogs && mapInstance.currentWorkLogs.length > 0)
+        ? mapInstance.currentWorkLogs
+        : (window.beremApp?.activeLogs || []);
       if (mapInstance && mapInstance.partitionRoadIntoIntervals) {
-        intervals = mapInstance.partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays, mapInstance.currentWorkLogs);
+        intervals = mapInstance.partitionRoadIntoIntervals(segment, tasks, timeTravelOffsetDays, sldWorkLogs);
       } else {
         // Fallback: tanpa map engine — hitung dari lastWorkDate dan gunakan systemSettings sebagai acuan
         const dc = (this.systemSettings && this.systemSettings.degradationCycles) || {};
@@ -1769,8 +1772,12 @@ export class BeremUI {
     const timeTravelOffsetDays = (mapInstance && mapInstance.timeTravelOffsetDays) ? mapInstance.timeTravelOffsetDays : 0;
 
     let intervals = [];
+    const allWorkLogs = (window.beremApp?.activeLogs && window.beremApp.activeLogs.length > 0)
+      ? window.beremApp.activeLogs
+      : (mapInstance && mapInstance.currentWorkLogs ? mapInstance.currentWorkLogs : []);
+
     if (mapInstance && mapInstance.partitionRoadIntoIntervals) {
-      intervals = mapInstance.partitionRoadIntoIntervals(seg, tasks, timeTravelOffsetDays);
+      intervals = mapInstance.partitionRoadIntoIntervals(seg, tasks, timeTravelOffsetDays, allWorkLogs);
     } else {
       intervals = [{
         startM: 0,
@@ -4328,8 +4335,12 @@ export class BeremUI {
     const timeTravelOffsetDays = (mapInstance && mapInstance.timeTravelOffsetDays) ? mapInstance.timeTravelOffsetDays : 0;
 
     let intervals = [];
+    const allWorkLogs = (window.beremApp?.activeLogs && window.beremApp.activeLogs.length > 0)
+      ? window.beremApp.activeLogs
+      : (mapInstance && mapInstance.currentWorkLogs ? mapInstance.currentWorkLogs : []);
+
     if (mapInstance && mapInstance.partitionRoadIntoIntervals) {
-      intervals = mapInstance.partitionRoadIntoIntervals(seg, tasks, timeTravelOffsetDays);
+      intervals = mapInstance.partitionRoadIntoIntervals(seg, tasks, timeTravelOffsetDays, allWorkLogs);
     } else {
       intervals = [{
         startM: 0,
