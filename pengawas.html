@@ -6,13 +6,13 @@
     // 🔒 AUTH GUARD & LOCAL DEMO MODE — Pengawas Portal
     (function () {
       const isLocalDev = window.location.hostname === 'localhost' ||
-                         window.location.hostname === '127.0.0.1' ||
-                         window.location.protocol === 'file:' ||
-                         new URLSearchParams(window.location.search).has('demo');
+        window.location.hostname === '127.0.0.1' ||
+        window.location.protocol === 'file:' ||
+        new URLSearchParams(window.location.search).has('demo');
 
       let userStr = sessionStorage.getItem('berem_gis_user');
       let user = null;
-      try { if (userStr) user = JSON.parse(userStr); } catch (_) {}
+      try { if (userStr) user = JSON.parse(userStr); } catch (_) { }
 
       if (isLocalDev) {
         // Mode Demo Lokal: auto-seed sesi Pengawas jika belum ada atau peran berbeda
@@ -344,6 +344,7 @@
       box-sizing: border-box;
       margin: 0;
       padding: clamp(14px, 3vw, 24px);
+      min-height: 100vh;
     }
 
     .pengawas-tab-pane {
