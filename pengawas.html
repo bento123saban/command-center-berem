@@ -1779,17 +1779,21 @@
       .modal-advance-header {
         padding: 10px 12px;
       }
+
       .modal-advance-body {
         padding: 10px 10px 18px 10px;
         gap: 10px;
       }
+
       .worklog-card-section {
         padding: 10px 10px;
         gap: 6px;
       }
+
       .btn-submission-card {
         padding: 8px 6px;
       }
+
       .worklog-hud-stats-grid {
         grid-template-columns: repeat(2, 1fr);
         row-gap: 5px;
@@ -1797,10 +1801,12 @@
         text-align: left;
         font-size: 0.62rem;
       }
+
       .modal-advance-footer {
         padding: 8px 10px;
         gap: 8px;
       }
+
       .realtime-metric-hud {
         padding: 7px 9px;
       }
@@ -2607,10 +2613,13 @@
             📋
           </div>
           <div style="min-width: 0;">
-            <h3 style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #fff; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <h3
+              style="margin: 0; font-size: 0.95rem; font-weight: 800; color: #fff; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
               Lapor Pengerjaan Fisik
             </h3>
-            <span style="font-size: 0.66rem; color: #94a3b8; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Verifikasi GPS & Foto Lapangan</span>
+            <span
+              style="font-size: 0.66rem; color: #94a3b8; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Verifikasi
+              GPS & Foto Lapangan</span>
           </div>
         </div>
         <button type="button" onclick="window.pengawasApp.closeWorkLogModal()"
@@ -2721,7 +2730,7 @@
             <div class="mini-map-picker-container" id="modal-map-wrap">
               <div id="modal-worklog-map"></div>
               <div class="mini-map-floating-bar">
-                <span class="mini-map-pill">
+                <span class="mini-map-pill" style="visibility: hidden !important;">
                   <span>🗺️</span> Peta Lintasan
                 </span>
                 <button type="button" class="mini-map-pill" style="cursor: pointer;"
@@ -2772,10 +2781,12 @@
 
           <!-- KARTU 5: MODE PELAPORAN & KONTROL AKHIR -->
           <div class="worklog-card-section" id="worklog-final-mode-section">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
+            <div
+              style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px;">
               <span class="modal-section-title" style="margin: 0;">5. Mode Laporan (Wajib Pilih)</span>
               <span id="label-submission-type-status" class="badge font-mono"
-                style="font-size: 0.60rem; background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3);">⚠️ Belum Dipilih</span>
+                style="font-size: 0.60rem; background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3);">⚠️
+                Belum Dipilih</span>
             </div>
 
             <!-- Dynamic Cumulative Progress HUD -->
@@ -2818,7 +2829,8 @@
                   onclick="window.pengawasApp.setWorklogSubmissionType('final_completion')">
                   <div style="font-size: 1.1rem; margin-bottom: 2px;">🏁</div>
                   <div style="font-weight: 800; font-size: 0.80rem; color: #fbbf24;">Selesai 100%</div>
-                  <div id="btn-type-final-sub" style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Serah terima akhir</div>
+                  <div id="btn-type-final-sub" style="font-size: 0.62rem; color: #94a3b8; margin-top: 2px;">Serah terima
+                    akhir</div>
                 </button>
               </div>
             </div>
