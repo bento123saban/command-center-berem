@@ -333,15 +333,21 @@
   position: relative;
 }
 
-/* Top Navigation Bar / HUD - HIDDEN to maximize vertical screen space */
+/* Top Navigation Bar / HUD */
 .enterprise-top-nav {
-  display: none !important;
-  height: 0 !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: none !important;
-  overflow: hidden !important;
+  height: 62px;
+  min-height: 62px;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(10, 15, 29, 0.98) 100%);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(56, 189, 248, 0.16);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  gap: 16px;
+  z-index: 1000;
+  position: relative;
 }
 
 /* Left Section: Breadcrumb & Region Identity */
@@ -633,7 +639,7 @@
   flex: 1;
   display: none !important;
   overflow: hidden;
-  height: 100vh;
+  height: calc(100vh - 62px);
   position: relative;
 }
 
