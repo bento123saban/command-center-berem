@@ -290,6 +290,10 @@ class BeremEnterpriseApp {
         this.ui.setSettings(this.activeSettings);
       }
 
+      // Tandai sinkronisasi selesai sebelum rendering view agar tidak memicu skeleton loading permanen
+      this.isSyncing = false;
+      this.updateSyncStatusUI(false);
+
       this.applyFiltersAndRefresh(true);
     } catch (err) {
       console.error("Gagal sinkronisasi data:", err);
@@ -2442,6 +2446,7 @@ class BeremEnterpriseApp {
     if (confirmed) {
       try {
         await api.deleteWorkLog(logId);
+        this.activeLogs = (this.activeLogs || []).filter(l => String(l.id) !== String(logId));
         this.ui.showToast(`Berkas log [${logId}] berhasil dihapus permanen.`, 'success');
         this.ui.closeModal('modal-log-detail');
         await this.refreshData();

@@ -785,7 +785,7 @@ export class BeremUI {
     }
 
     if (!eligibleSegments || eligibleSegments.length === 0) {
-      if (window.beremApp?.isSyncing) {
+      if (window.beremApp?.isSyncing && !segments) {
         container.innerHTML = `
           <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; padding: 20px;">
             <div class="skeleton-kanban-card" style="height: 120px;"></div>
@@ -1105,7 +1105,7 @@ export class BeremUI {
 
     // Filter out completed/approved tasks
     const rawList = Array.isArray(tasks) ? tasks : [];
-    if (window.beremApp?.isSyncing && rawList.length === 0) {
+    if (window.beremApp?.isSyncing && !tasks) {
       this.renderKanbanSkeleton();
       return;
     }
@@ -2393,7 +2393,7 @@ export class BeremUI {
 
     // 6. Render Table Content & Empty / Skeleton State
     if (filtered.length === 0) {
-      if (window.beremApp?.isSyncing) {
+      if (window.beremApp?.isSyncing && !workLogs) {
         this.renderTableSkeleton(tbody, 9, 8);
         return;
       }
@@ -2403,16 +2403,30 @@ export class BeremUI {
         pageSize: pagination.pageSize || 10,
         scopeName: 'log'
       });
+
+      const isFilteredOut = totalLogs > 0;
       tbody.innerHTML = `
         <tr>
           <td colspan="9" style="padding: 36px 16px; text-align: center !important;">
             <div class="table-empty-state-card">
-              <div style="font-size: 1.8rem; margin-bottom: 8px;">🔍</div>
-              <div style="font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px;">Tidak Ada Log Sesuai Kriteria Filter</div>
-              <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px; line-height: 1.4;">Data log kerja tidak ditemukan berdasarkan kata kunci pencarian atau filter kolom aktif.</div>
-              <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="window.beremApp.resetColumnFilters('worklogs')">
-                <span>↺</span> Reset Seluruh Filter
-              </button>
+              <div style="font-size: 1.8rem; margin-bottom: 8px;">${isFilteredOut ? '🔍' : '📝'}</div>
+              <div style="font-size: 0.95rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px;">
+                ${isFilteredOut ? 'Tidak Ada Log Sesuai Kriteria Filter' : 'Belum Ada Berkas Log Pengerjaan'}
+              </div>
+              <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px; line-height: 1.4;">
+                ${isFilteredOut 
+                  ? 'Data log kerja tidak ditemukan berdasarkan kata kunci pencarian atau filter kolom aktif.' 
+                  : 'Seluruh berkas log telah dihapus atau belum ada laporan baru dari regu lapangan.'}
+              </div>
+              ${isFilteredOut ? `
+                <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" onclick="window.beremApp.resetColumnFilters('worklogs')">
+                  <span>↺</span> Reset Seluruh Filter
+                </button>
+              ` : `
+                <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399;" onclick="window.beremApp.openPetugasSimulatorModal()">
+                  <span>📱</span> + Input Log Lapangan
+                </button>
+              `}
             </div>
           </td>
         </tr>
@@ -2578,7 +2592,7 @@ export class BeremUI {
     if (clearBtn) clearBtn.style.display = keyword ? 'block' : 'none';
 
     if (filtered.length === 0) {
-      if (window.beremApp?.isSyncing) {
+      if (window.beremApp?.isSyncing && !workLogs) {
         this.renderApprovalSkeleton(container, 4);
         return;
       }
@@ -3143,7 +3157,7 @@ export class BeremUI {
 
     // 4. Handle Empty State & Skeleton Loading
     if (segmentList.length === 0) {
-      if (window.beremApp?.isSyncing) {
+      if (window.beremApp?.isSyncing && !segments) {
         this.renderTableSkeleton(tbody, 10, 8);
         return;
       }
