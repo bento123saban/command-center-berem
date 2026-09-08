@@ -430,14 +430,30 @@ class BeremEnterpriseAPI {
       if (res.status === 401) {
         console.warn(`🔒 [CloudSync] Push ${storeName} ditolak server Cloudflare (401 Unauthorized).`);
         this.handleUnauthorizedSession();
-        return;
+        return false;
+      }
+
+      if (res.status === 422) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error(`🛡️ [CloudSync] Push ${storeName} ditolak Cloudflare Anti-Fraud:`, errorData.error);
+        if (typeof window !== 'undefined' && window.pengawasApp && typeof window.pengawasApp.showCustomAlert === 'function') {
+          window.pengawasApp.showCustomAlert({
+            title: 'Verifikasi Server Cloudflare Gagal',
+            message: errorData.error || 'Data pengerjaan fisik ditolak oleh server pusat karena tidak memenuhi standar integritas.',
+            type: 'error',
+            badge: errorData.code || 'DITOLAK SERVER'
+          });
+        }
+        return false;
       }
 
       if (res.ok) {
         console.log(`☁️ [CloudSync] Push ${storeName} ke Cloudflare berhasil.`);
+        return true;
       }
     } catch (err) {
       console.warn(`⚠️ [CloudSync] Gagal push ${storeName} ke Cloudflare:`, err);
+      return false;
     }
   }
 

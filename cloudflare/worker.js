@@ -69,6 +69,193 @@ async function pushEventToKV(env, type, payload = {}) {
   } catch (_) { /* silent — jangan ganggu operasi utama */ }
 }
 
+// ─── HELPER: Geospatial Haversine & Perpendicular Polyline Distance on Worker ───
+function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+function getDistanceToPolylineMeters(lat, lng, roadCoords) {
+  if (!roadCoords || roadCoords.length < 2) return 0;
+  let minDistance = Infinity;
+  for (let i = 1; i < roadCoords.length; i++) {
+    const a = roadCoords[i - 1];
+    const b = roadCoords[i];
+    const aLat = Array.isArray(a) ? a[0] : a.lat;
+    const aLng = Array.isArray(a) ? a[1] : a.lng;
+    const bLat = Array.isArray(b) ? b[0] : b.lat;
+    const bLng = Array.isArray(b) ? b[1] : b.lng;
+    const midLat = (aLat + bLat) / 2 * Math.PI / 180;
+    const cosMidLat = Math.cos(midLat);
+    const dx = (bLng - aLng) * cosMidLat;
+    const dy = (bLat - aLat);
+    const segLenSq = dx * dx + dy * dy;
+    let t = 0;
+    if (segLenSq > 0) {
+      const px = (lng - aLng) * cosMidLat;
+      const py = (lat - aLat);
+      t = (px * dx + py * dy) / segLenSq;
+      t = Math.max(0, Math.min(1, t));
+    }
+    const projLat = aLat + t * (bLat - aLat);
+    const projLng = aLng + t * (bLng - aLng);
+    const dist = calculateDistanceMeters(lat, lng, projLat, projLng);
+    if (dist < minDistance) {
+      minDistance = dist;
+    }
+  }
+  return minDistance;
+}
+
+// ─── SERVER-SIDE ANTI-FRAUD VALIDATOR FOR WORK LOGS ─────────────────────────
+async function validateWorkLogsPayload(logsPayload, sessionUser, env) {
+  const logs = Array.isArray(logsPayload) ? logsPayload : [logsPayload];
+  if (logs.length === 0) return { valid: true };
+
+  // Ambil segments untuk cross-checking spasial dari KV
+  let segments = [];
+  if (env && env.BEREM_KV) {
+    try {
+      segments = await env.BEREM_KV.get('segments', 'json') || [];
+    } catch (_) { }
+  }
+  const segmentMap = new Map(segments.map(s => [s.id, s]));
+
+  for (const log of logs) {
+    if (!log || typeof log !== 'object') {
+      return { valid: false, code: 'INVALID_FORMAT', error: 'Format data log tidak valid.' };
+    }
+
+    // 1. RBAC & Anti-Spoofing: Pengawas tidak boleh approve/reject diri sendiri
+    if (sessionUser && sessionUser.role === 'pengawas') {
+      if (log.status === 'approved' || log.status === 'rejected') {
+        return { 
+          valid: false, 
+          code: 'UNAUTHORIZED_STATUS', 
+          error: `Akses Ditolak: Pengawas [${sessionUser.username || sessionUser.name}] tidak memiliki hak akses mengubah status approval laporan ke '${log.status}'.` 
+        };
+      }
+      if (!log.status) log.status = 'pending_approval';
+    }
+
+    // 2. Validasi Dasar Penugasan & Ruas
+    if (!log.segmentId) {
+      return { valid: false, code: 'MISSING_SEGMENT', error: 'Data ruas jalan (segmentId) wajib disertakan dalam setiap laporan fisik.' };
+    }
+
+    const seg = segmentMap.get(log.segmentId);
+
+    // 3. Validasi Bukti Dokumentasi Foto (Minimal 2 Foto + Anti-Duplikasi)
+    const photos = Array.isArray(log.photos) && log.photos.length > 0 
+      ? log.photos 
+      : (Array.isArray(log.documentationPhotos) && log.documentationPhotos.length > 0 ? log.documentationPhotos : [log.beforePhoto, log.afterPhoto].filter(Boolean));
+
+    if (!photos || photos.length < 2) {
+      return { 
+        valid: false, 
+        code: 'INSUFFICIENT_PHOTOS', 
+        error: `Deteksi Integritas Server: Laporan [${log.id || 'Draft'}] wajib melampirkan minimal 2 foto dokumentasi fisik lapangan (Diterima: ${photos ? photos.length : 0} foto).` 
+      };
+    }
+
+    // Anti-Fraud: Cek foto kembar/duplikat identik
+    if (photos.length >= 2 && photos[0] && photos[1] && photos[0] === photos[1] && !photos[0].includes('unsplash') && !photos[0].includes('placeholder') && !photos[0].includes('svg')) {
+      return {
+        valid: false,
+        code: 'DUPLICATE_PHOTOS',
+        error: `Deteksi Penipuan Data: Foto #1 dan Foto #2 teridentifikasi identik (duplikasi gambar). Foto awal dan akhir pengerjaan harus merupakan tangkapan fisik yang berbeda.`
+      };
+    }
+
+    // 4. Validasi Titik Koordinat Spasial GPS & Toleransi 10-15 Meter
+    const waypoints = Array.isArray(log.waypoints) ? log.waypoints : [];
+    if (waypoints.length < 2) {
+      if ((!log.startCoords || !log.endCoords) && (!log.gpsLat || !log.gpsLng)) {
+        return {
+          valid: false,
+          code: 'INSUFFICIENT_COORDINATES',
+          error: `Deteksi Integritas Server: Laporan fisik wajib memiliki minimal 2 titik koordinat GPS (Titik Awal & Titik Akhir).`
+        };
+      }
+    }
+
+    // Cek koordinat kosong / out-of-bounds
+    for (let i = 0; i < waypoints.length; i++) {
+      const wp = waypoints[i];
+      if (wp.lat == null || wp.lng == null || isNaN(wp.lat) || isNaN(wp.lng) || (wp.lat === 0 && wp.lng === 0)) {
+        return {
+          valid: false,
+          code: 'EMPTY_WAYPOINT_COORDS',
+          error: `Deteksi Integritas Server: Koordinat pada ${wp.label || `Titik #${i + 1}`} bernilai kosong atau tidak valid.`
+        };
+      }
+      
+      // Validasi Bounding Box Maluku / Ambon (Lat -5.0 s/d -2.0, Lng 126.0 s/d 131.0)
+      if (wp.lat < -5.0 || wp.lat > -2.0 || wp.lng < 126.0 || wp.lng > 131.0) {
+        return {
+          valid: false,
+          code: 'OUT_OF_BOUNDS_COORDS',
+          error: `Deteksi Penipuan GPS: Koordinat [${wp.lat}, ${wp.lng}] berada di luar batas wilayah operasional Maluku / Kota Ambon.`
+        };
+      }
+    }
+
+    // Cek batas toleransi terhadap polyline segmen jalan
+    if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2) {
+      const roadCoords = seg.coordinates.map(pt => {
+        if (Array.isArray(pt)) return [Number(pt[0]), Number(pt[1])];
+        if (pt && typeof pt === 'object' && 'lat' in pt && 'lng' in pt) return [Number(pt.lat), Number(pt.lng)];
+        return null;
+      }).filter(pt => pt && !isNaN(pt[0]) && !isNaN(pt[1]));
+
+      if (roadCoords.length >= 2) {
+        // Toleransi server: 15 meter (10m strict + 5m satellite GPS drift allowance)
+        const serverToleranceMeters = 15;
+        const testPoints = waypoints.length > 0 ? waypoints : [{ lat: log.gpsLat, lng: log.gpsLng, label: 'GPS Utama' }];
+
+        for (const pt of testPoints) {
+          if (pt.lat != null && pt.lng != null && !isNaN(pt.lat) && !isNaN(pt.lng)) {
+            const dist = getDistanceToPolylineMeters(Number(pt.lat), Number(pt.lng), roadCoords);
+            if (dist > serverToleranceMeters) {
+              return {
+                valid: false,
+                code: 'SPATIAL_TOLERANCE_EXCEEDED',
+                error: `Deteksi Pelanggaran Spasial: ${pt.label || 'Titik Koordinat'} berjarak ${dist.toFixed(1)} meter dari ruas jalan [${seg.name}]. Batas toleransi maksimal yang diizinkan server adalah 10-15 meter.`
+              };
+            }
+          }
+        }
+      }
+    }
+
+    // 5. Validasi Realisasi Jarak (> 0 meter dan <= batas wajar segmen)
+    const distanceMeters = Number(log.distanceMeters) || Number(log.calculatedDistanceMeters) || 0;
+    if (distanceMeters <= 0) {
+      return {
+        valid: false,
+        code: 'ZERO_DISTANCE',
+        error: `Deteksi Integritas Server: Realisasi panjang pengerjaan tidak boleh 0 meter.`
+      };
+    }
+
+    if (seg && seg.lengthMeter && distanceMeters > (Number(seg.lengthMeter) * 1.5)) {
+      return {
+        valid: false,
+        code: 'DISTANCE_EXCEEDED_SEGMENT',
+        error: `Deteksi Manipulasi Volume: Jarak pengerjaan (${distanceMeters}m) melampaui 150% panjang total fisik ruas jalan (${seg.lengthMeter}m).`
+      };
+    }
+  }
+
+  return { valid: true };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -404,6 +591,22 @@ export default {
 
       if (method === 'PUT' || method === 'POST') {
         const data = await request.json();
+
+        // Server-Side Anti-Fraud & Data Integrity Verification for Work Logs
+        if (key === 'workLogs') {
+          const validation = await validateWorkLogsPayload(data, sessionUser, env);
+          if (!validation.valid) {
+            return new Response(JSON.stringify({
+              error: validation.error,
+              code: validation.code,
+              securityNotice: '🛡️ Cloudflare Zero-Trust Anti-Fraud Defense: Data pengerjaan fisik ditolak karena tidak memenuhi standar integritas sistem.'
+            }), {
+              status: 422,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+            });
+          }
+        }
+
         await env.BEREM_KV.put(key, JSON.stringify(data));
 
         // Broadcast ke SSE clients dalam isolate ini
