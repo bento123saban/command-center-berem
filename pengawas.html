@@ -3097,39 +3097,72 @@
       }
 
       /**
-       * Real-Time Event Listener: Mengintegrasikan BroadcastChannel lintas tab & Cloudflare SSE
+       * Real-Time Event Listener: Mengintegrasikan BroadcastChannel lintas tab, DOM Event Bus, & Cloudflare SSE
        */
       setupRealtimeSync() {
+        // 1. Hook ke api.syncStream (jika tersedia)
         if (api.syncStream) {
           const originalHandler = api.syncStream.onEventReceived;
-          api.syncStream.onEventReceived = (eventType, payload) => {
+          api.syncStream.onEventReceived = (eventType, payload, source) => {
             if (typeof originalHandler === 'function') {
-              try { originalHandler(eventType, payload); } catch (_) { }
+              try { originalHandler(eventType, payload, source); } catch (_) { }
             }
             this.handleRealtimeEvent(eventType, payload);
           };
         }
 
-        // Cross-tab storage synchronization
-        window.addEventListener('storage', (e) => {
-          if (e.key && (e.key.includes('BEREM_') || e.key === 'berem_gis_user')) {
-            this.refreshData({ silent: true });
+        // 2. Direct native BroadcastChannel listener (Garansi lintas tab & multi-jendela 100%)
+        if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+          try {
+            this.broadcastBus = new BroadcastChannel('berem-enterprise-bus');
+            this.broadcastBus.onmessage = (e) => {
+              if (e.data && e.data.type) {
+                this.handleRealtimeEvent(e.data.type, e.data.payload);
+              }
+            };
+          } catch (err) {
+            console.warn('[PengawasSync] Direct BroadcastChannel listener setup warning:', err);
           }
+        }
+
+        // 3. Local DOM custom events from api.js notifyChange() & syncStream
+        window.addEventListener('berem:data-changed', () => {
+          this.debouncedRefreshData({ silent: true });
         });
 
         window.addEventListener('berem:data-updated', () => {
-          this.refreshData({ silent: true });
+          this.debouncedRefreshData({ silent: true });
+        });
+
+        window.addEventListener('berem:remote-event', (e) => {
+          if (e.detail && e.detail.type) {
+            this.handleRealtimeEvent(e.detail.type, e.detail.payload);
+          }
+        });
+
+        // 4. Cross-tab storage synchronization
+        window.addEventListener('storage', (e) => {
+          if (e.key && (e.key.includes('BEREM_') || e.key === 'berem_gis_user')) {
+            this.debouncedRefreshData({ silent: true });
+          }
         });
 
         window.addEventListener('berem:settings-updated', () => {
           console.log('⚙️ [PengawasSync] Event window berem:settings-updated terdeteksi');
-          this.refreshData({ silent: true });
+          this.debouncedRefreshData({ silent: true });
         });
 
         window.addEventListener('berem:settings-changed', () => {
           console.log('⚙️ [PengawasSync] Event window berem:settings-changed terdeteksi');
-          this.refreshData({ silent: true });
+          this.debouncedRefreshData({ silent: true });
         });
+      }
+
+      debouncedRefreshData(options = {}) {
+        clearTimeout(this._refreshDebounceTimer);
+        this._refreshDebounceTimer = setTimeout(() => {
+          this.refreshData(options);
+        }, 80);
       }
 
       handleRealtimeEvent(eventType, payload) {
@@ -3144,11 +3177,11 @@
           'DATA_MUTATED', 'DATA_UPDATED'
         ];
 
-        if (relevantEvents.includes(eventType) || eventType.startsWith('DATA_') || eventType.startsWith('SETTINGS_')) {
-          this.refreshData({ silent: true });
+        if (relevantEvents.includes(eventType) || eventType.startsWith('DATA_') || eventType.startsWith('SETTINGS_') || eventType.startsWith('TASK_') || eventType.startsWith('SEGMENT_')) {
+          this.debouncedRefreshData({ silent: true });
         }
 
-        // Contextual notifications for the supervisor
+        // Contextual notifications & modal updates for the supervisor
         if (eventType === 'TASK_ASSIGNED' || eventType === 'URGENT_HOTSPOT') {
           const myTeams = this.getMyTeams();
           const myTeamIds = new Set(myTeams.map(t => t.id));
@@ -3157,6 +3190,26 @@
 
           if (isForMe || !payload?.teamId) {
             this.showToast(`🚨 SPK Penugasan Baru: [${payload?.id || 'SPK'}] ${payload?.segmentName || ''}`, 'warning');
+          }
+        } else if (eventType === 'TASK_DELETED') {
+          const deletedTaskId = payload?.id || payload?.taskId;
+          // Cek jika modal pelaporan sedang terbuka untuk penugasan yang dihapus ini
+          const modal = document.getElementById('modal-submit-worklog');
+          const isModalOpen = modal && (modal.classList.contains('active') || modal.style.display === 'flex');
+          const taskSelect = document.getElementById('log-task-select');
+
+          if (isModalOpen && taskSelect && String(taskSelect.value) === String(deletedTaskId)) {
+            this.closeWorkLogModal();
+            this.showToast(`⚠️ Penugasan SPK [${deletedTaskId}] telah dihapus oleh Admin. Form pelaporan otomatis ditutup.`, 'warning');
+          } else {
+            this.showToast(`🗑️ SPK Penugasan [${deletedTaskId || ''}] telah dihapus oleh Admin`, 'info');
+          }
+        } else if (eventType === 'TASK_UPDATED') {
+          const myTeams = this.getMyTeams();
+          const myTeamIds = new Set(myTeams.map(t => t.id));
+          const isForMe = payload && (myTeamIds.has(payload.teamId) || !payload.teamId);
+          if (isForMe) {
+            this.showToast(`🔄 Konfigurasi SPK [${payload?.id || ''}] diperbarui oleh Admin: ${payload?.segmentName || ''}`, 'info');
           }
         } else if (eventType === 'LOG_APPROVED') {
           this.showToast('✅ Laporan fisik lapangan telah disetujui oleh QA/QC Pusat!', 'success');
@@ -3183,6 +3236,25 @@
           this.renderLaporan();
           this.renderMapSegments();
           this.updateDockBadges();
+
+          // Live update modal pelaporan jika sedang aktif terbuka
+          const worklogModal = document.getElementById('modal-submit-worklog');
+          if (worklogModal && (worklogModal.classList.contains('active') || worklogModal.style.display === 'flex')) {
+            const select = document.getElementById('log-task-select');
+            const currentVal = select ? select.value : null;
+            if (this.worklogSourceType === 'spk') {
+              const stillExists = (this.activeTasks || []).some(t => String(t.id) === String(currentVal));
+              if (currentVal && !stillExists) {
+                this.closeWorkLogModal();
+                this.showToast(`⚠️ SPK [${currentVal}] telah dihapus oleh Admin. Form pelaporan ditutup.`, 'warning');
+              } else {
+                this.setWorklogSourceType('spk', currentVal);
+              }
+            } else if (this.worklogSourceType === 'routine') {
+              this.setWorklogSourceType('routine', currentVal);
+            }
+          }
+
           if (!silent) {
             this.showToast('Data operasional pengawas diperbarui', 'info');
           }
