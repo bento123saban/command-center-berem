@@ -147,12 +147,11 @@ export class BeremUI {
     if (lineHotspot) {
       lineHotspot.style.background = colors.hotspot || '#ec4899';
       lineHotspot.style.boxShadow = `0 0 8px ${colors.hotspot || '#ec4899'}`;
-    // Custom Spatial line legend
+    }
     const lineCustom = document.getElementById('legend-custom-spatial');
     if (lineCustom) {
       lineCustom.style.background = colors.customSpatial || '#a855f7';
       lineCustom.style.boxShadow = `0 0 8px ${colors.customSpatial || '#a855f7'}`;
-    }
     }
 
     // 2. Update Barometer KPI Card Titles & Glow Indicators in #view-cycles

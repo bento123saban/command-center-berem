@@ -1087,6 +1087,25 @@
                   </button>
                 </div>
 
+                <!-- Peruntukan Jalur Filter Pill (Semua / Rutin / Non-Rutin) -->
+                <div class="dock-map-controls-group" id="dock-roadtype-filter-group">
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; padding: 0 4px 0 8px; display: inline-flex; align-items: center; gap: 4px;">
+                    🛣️
+                  </span>
+                  <button type="button" class="btn-dock-filter active" id="btn-map-filter-all"
+                    data-roadtype="all" title="Tampilkan Semua Jalur (Rutin & Non-Rutin)">
+                    Semua
+                  </button>
+                  <button type="button" class="btn-dock-filter" id="btn-map-filter-routine"
+                    data-roadtype="routine" title="Filter Khusus Jalur Rutin">
+                    🔄 Rutin
+                  </button>
+                  <button type="button" class="btn-dock-filter" id="btn-map-filter-non-routine"
+                    data-roadtype="non_routine" title="Filter Khusus Jalur Non-Rutin & Kustom">
+                    ⚡ Non-Rutin
+                  </button>
+                </div>
+
                 <!-- Single Unified Target & Analytics Dock Button -->
                 <div class="dock-panel-tab-group">
                   <button type="button" class="btn-dock-tab" id="btn-tab-unified"
@@ -1150,6 +1169,7 @@
                   </button>
                 </div>
                 <div class="legend-popup-body" id="map-legend-body">
+                  <div style="font-size: 0.65rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Kondisi & Siklus Hari</div>
                   <div class="legend-item">
                     <span class="legend-line" id="legend-line-fresh" style="background:#10B981;"></span>
                     <span id="legend-label-fresh">Bersih (0–5 Hari)</span>
@@ -1166,17 +1186,20 @@
                     <span class="legend-line" id="legend-line-overdue" style="background:#EF4444;"></span>
                     <span id="legend-label-overdue">Kritis (≥15 Hari)</span>
                   </div>
-                  <div class="legend-item"
-                    style="border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 5px; margin-top: 4px;">
-                    <span class="legend-line" id="legend-line-hotspot"
-                      style="background: #ec4899; box-shadow: 0 0 8px rgba(236, 72, 153, 0.8);"></span>
-                    <span id="legend-label-hotspot" style="color: #f472b6; font-weight: 700;">🔥 Urgensi Pimpinan
-                      (Hotspot)</span>
-                  </div>
-                  <div class="map-legend-row" id="legend-custom-spatial-row" style="display: flex; align-items: center; gap: 8px;">
-                    <span class="legend-line" id="legend-custom-spatial"
-                      style="background: #a855f7; box-shadow: 0 0 8px rgba(168, 85, 247, 0.8); border-style: dashed;"></span>
-                    <span style="color: #c084fc; font-weight: 700;">&#x1F5FA;&#xFE0F; Koridor Kustom Manual</span>
+                  <div style="border-top: 1px dashed rgba(255,255,255,0.12); padding-top: 6px; margin-top: 6px;">
+                    <div style="font-size: 0.65rem; font-weight: 700; color: #94a3b8; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Peruntukan & Gaya Garis</div>
+                    <div class="legend-item" style="margin-bottom: 4px;">
+                      <span class="legend-line" style="background: #38bdf8; border-radius: 2px;"></span>
+                      <span style="color: #cbd5e1;">Garis Solid: <strong>Jalur Rutin</strong></span>
+                    </div>
+                    <div class="legend-item" style="margin-bottom: 4px;">
+                      <span class="legend-line" style="background: transparent; border-top: 2px dashed #38bdf8; height: 0; border-radius: 0;"></span>
+                      <span style="color: #cbd5e1;">Garis Putus-putus: <strong>Non-Rutin / Kustom</strong></span>
+                    </div>
+                    <div class="legend-item">
+                      <span style="font-size: 0.72rem; line-height: 1;">🔥</span>
+                      <span style="color: #cbd5e1;">Badge Tooltip: <strong>Hotspot Pimpinan</strong></span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -3174,7 +3197,7 @@
                     </div>
                   </div>
 
-                  <!-- Polyline Weight & Hotspot Color (2 Columns) -->
+                  <!-- Polyline Weight & Standar Warna Seragam (2 Columns) -->
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
                     <!-- Line Weight Stepper -->
                     <div class="deluxe-stepper-card">
@@ -3196,34 +3219,14 @@
                       </div>
                     </div>
 
-                    <!-- Hotspot Color Swatch -->
-                    <div class="deluxe-stepper-card">
+                    <!-- Penyeragaman Warna Siklus Hari -->
+                    <div class="deluxe-stepper-card" style="background: rgba(15, 23, 42, 0.65); border-color: rgba(56, 189, 248, 0.25);">
                       <div class="deluxe-stepper-header">
-                        <span class="deluxe-stepper-title">⚡ Hotspot Pimpinan</span>
-                        <span class="badge font-mono" id="lbl-color-hotspot"
-                          style="background: rgba(236, 72, 153, 0.2); color: #f472b6; border: 1px solid #ec4899; font-size: 0.6rem;">#EC4899</span>
+                        <span class="deluxe-stepper-title">🎨 Standar Warna Degradasi</span>
+                        <span class="badge badge-green font-mono" style="font-size: 0.6rem;">Seragam</span>
                       </div>
-                      <div class="deluxe-stepper-sub">Warna neon ruas urgensi darurat</div>
-                      <div class="deluxe-color-swatch-box" style="margin-top: 2px;">
-                        <span style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600;">Pilih Warna:</span>
-                        <input type="color" id="setting-color-hotspot" value="#ec4899" class="form-color-picker"
-                          style="width: 70px; height: 32px;">
-                      </div>
-                    </div>
-
-                    <!-- Custom Spatial / Manual SPK Color Swatch -->
-                    <div class="deluxe-stepper-card">
-                      <div class="deluxe-stepper-header">
-                        <span class="deluxe-stepper-title">&#x1F5FA;&#xFE0F; Koridor Kustom Manual</span>
-                        <span class="badge font-mono" id="lbl-color-custom-spatial"
-                          style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; font-size: 0.6rem;">#A855F7</span>
-                      </div>
-                      <div class="deluxe-stepper-sub">Warna garis SPK jalur manual (non-ruas master) di peta GIS</div>
-                      <div class="deluxe-color-swatch-box" style="margin-top: 2px;">
-                        <span style="font-size: 0.72rem; color: #cbd5e1; font-weight: 600;">Pilih Warna:</span>
-                        <input type="color" id="setting-color-custom-spatial" value="#a855f7" class="form-color-picker"
-                          style="width: 70px; height: 32px;"
-                          oninput="document.getElementById('lbl-color-custom-spatial').textContent = this.value.toUpperCase();">
+                      <div class="deluxe-stepper-sub" style="line-height: 1.45; margin-top: 4px; color: #cbd5e1;">
+                        Semua jalur (Rutin, Non-Rutin, Hotspot Pimpinan & Koridor Kustom SPK) seragam mengikuti 4 warna dasar siklus hari di bawah: 🟢 Bersih, 🟡 Menurun, 🟠 Atensi, dan 🔴 Kritis.
                       </div>
                     </div>
                   </div>

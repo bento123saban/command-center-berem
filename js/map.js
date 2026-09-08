@@ -30,6 +30,7 @@ export class BeremMap {
     this.hasFittedBounds = false;
     this.currentSegments = [];
     this.currentWaypoints = [];
+    this.roadTypeFilter = 'all';
     this.isInitialized = false;
   }
 
@@ -174,6 +175,37 @@ export class BeremMap {
         if (key) this.switchBasemap(key);
       };
     });
+
+    // Road Type Filter Buttons (Semua / Rutin / Non-Rutin)
+    const roadTypeButtons = document.querySelectorAll('.btn-dock-filter[data-roadtype]');
+    roadTypeButtons.forEach(btn => {
+      btn.onclick = (e) => {
+        e.preventDefault();
+        const type = btn.dataset.roadtype;
+        if (type) {
+          if (window.beremApp?.setMapRoadTypeFilter) {
+            window.beremApp.setMapRoadTypeFilter(type);
+          } else {
+            this.setRoadTypeFilter(type);
+          }
+        }
+      };
+    });
+  }
+
+  setRoadTypeFilter(type = 'all') {
+    this.roadTypeFilter = type;
+    this.updateRoadTypeFilterUI(type);
+    this.renderSegments(this.currentSegments, this.currentTasks, type);
+  }
+
+  updateRoadTypeFilterUI(type = 'all') {
+    const btnAll = document.getElementById('btn-map-filter-all');
+    const btnRoutine = document.getElementById('btn-map-filter-routine');
+    const btnNonRoutine = document.getElementById('btn-map-filter-non-routine');
+    if (btnAll) btnAll.classList.toggle('active', type === 'all');
+    if (btnRoutine) btnRoutine.classList.toggle('active', type === 'routine');
+    if (btnNonRoutine) btnNonRoutine.classList.toggle('active', type === 'non_routine');
   }
 
   switchBasemap(targetKey) {
@@ -557,11 +589,13 @@ export class BeremMap {
   }
 
 
-  // Main GIS Rendering: Multi-Segment Temporal Degradation Lines + Leadership Hotspots (Clean solid lines, zero borders)
-  renderSegments(segments, tasks) {
+  // Main GIS Rendering: Multi-Segment Temporal Degradation Lines (Clean solid lines, zero borders)
+  renderSegments(segments, tasks, roadTypeFilter = null) {
     if (!this.map) return;
     this.currentSegments = segments || [];
     if (tasks) this.currentTasks = tasks;
+    if (roadTypeFilter !== null) this.roadTypeFilter = roadTypeFilter;
+    const filter = this.roadTypeFilter || 'all';
 
     const lineWeight = (this.systemSettings && this.systemSettings.gis && this.systemSettings.gis.lineWeight)
       ? Number(this.systemSettings.gis.lineWeight)
@@ -581,13 +615,21 @@ export class BeremMap {
       if (!coords || coords.length === 0) return;
 
       const isRoutine = !seg.roadType || seg.roadType === 'routine';
+
+      // Filter peruntukan jalur: Rutin vs Non-Rutin
+      if (filter === 'routine' && !isRoutine) return;
+      if (filter === 'non_routine' && isRoutine) return;
+
       const activeTask = (this.currentTasks || []).find(t => {
         if (t.segmentId !== seg.id) return false;
         const st = (t.status || '').toLowerCase();
         return st !== 'approved' && st !== 'completed' && st !== 'selesai' && st !== 'valid';
       });
 
-      // 1. Partition segment into intervals based on supervisor logs & temporal degradation
+      const segTask = (this.currentTasks || []).find(t => t.segmentId === seg.id);
+      const hasExecutiveHotspot = segTask && segTask.executiveDirectives && segTask.executiveDirectives.hasDirective;
+
+      // 1. Partition segment into intervals based on supervisor logs & temporal degradation (Bersih, Menurun, Atensi, Kritis)
       const intervals = this.partitionRoadIntoIntervals(seg, this.currentTasks, this.timeTravelOffsetDays, this.currentWorkLogs);
       const subPolylines = [];
 
@@ -595,7 +637,7 @@ export class BeremMap {
         const subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, seg.lengthMeter || 100);
         if (!subCoords || subCoords.length < 2) return;
 
-        // Clean, crisp degradation polyline
+        // Clean, crisp degradation polyline (Semua jalur mengikuti warna siklus hari)
         const subLine = L.polyline(subCoords, {
           color: inv.color,
           weight: lineWeight,
@@ -612,12 +654,16 @@ export class BeremMap {
               ? `<span class="badge badge-purple" style="font-size:0.60rem; padding: 1px 5px; background: rgba(168,85,247,0.2); border: 1px solid #a855f7; color: #d8b4fe;">⚡ Non-Rutin (SPK: ${activeTask.id})</span>`
               : `<span class="badge badge-purple" style="font-size:0.60rem; padding: 1px 5px; background: rgba(168,85,247,0.15); border: 1px solid rgba(168,85,247,0.4); color: #c084fc;">⚡ Non-Rutin</span>`);
 
+        const hotspotBadge = hasExecutiveHotspot
+          ? `<span class="badge badge-red" style="font-size:0.60rem; padding: 1px 5px; background: rgba(239,68,68,0.25); border: 1px solid #ef4444; color: #fca5a5;">🔥 Hotspot (${segTask.executiveDirectives.issuedBy || 'Pimpinan'})</span>`
+          : '';
+
         // Hover Tooltip Telemetry
         const tooltipContent = `
           <div class="degradation-telemetry-tooltip">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px;">
               <div class="tooltip-title font-bold text-white">${seg.name}</div>
-              ${typeBadge}
+              <div style="display: flex; gap: 4px; align-items: center;">${typeBadge} ${hotspotBadge}</div>
             </div>
             <div class="tooltip-sta font-mono text-cyan">Panjang Segmen: ${inv.lengthM} m (${Math.round(inv.startM)}m - ${Math.round(inv.endM)}m)</div>
             <div class="tooltip-status" style="color: ${inv.color}; font-weight: 700; margin-top: 2px;">
@@ -651,44 +697,7 @@ export class BeremMap {
         subPolylines.push(subLine);
       });
 
-      // 2. Leadership Urgent Hotspots (Clean solid striped animated line on designated STA range)
-      const segTask = (this.currentTasks || []).find(t => t.segmentId === seg.id);
-      if (segTask && segTask.executiveDirectives && segTask.executiveDirectives.hasDirective) {
-        const d = segTask.executiveDirectives;
-        const hotspotCoords = coords;
-
-        const hotspotColor = (this.systemSettings && this.systemSettings.colors && this.systemSettings.colors.hotspot)
-          ? this.systemSettings.colors.hotspot
-          : '#ec4899';
-        const hotspotLine = L.polyline(hotspotCoords, {
-          color: hotspotColor, // Hot Neon Pink Solid
-          weight: Math.max(4, lineWeight + 1),
-          opacity: 1.0,
-          className: 'berem-hotspot-pulse',
-          lineCap: 'round',
-          lineJoin: 'round'
-        });
-
-        hotspotLine.bindTooltip(`
-          <div style="font-family: 'Plus Jakarta Sans', sans-serif;">
-            <div style="font-weight: 800; color: #ec4899;">🔥 URGENSI PIMPINAN (${d.issuedBy || 'Pimpinan'})</div>
-            <div style="font-size: 0.75rem; color: #fff;">${d.instructionNote || 'Prioritaskan pembersihan'}</div>
-            <div style="font-size: 0.7rem; color: #94a3b8; font-family: monospace;">Target: ${d.hotspotLocation || d.hotspotSTARange || d.targetDate || 'Segera'}</div>
-          </div>
-        `, { sticky: true, className: 'berem-custom-map-tooltip' });
-
-        hotspotLine.on('click', () => {
-          if (this.onSegmentClick) this.onSegmentClick(seg);
-        });
-
-        if (this.hotspotLayer) {
-          this.hotspotLayer.addLayer(hotspotLine);
-        } else {
-          this.segmentsLayer.addLayer(hotspotLine);
-        }
-      }
-
-      // 3. Floating Road Name Label Marker
+      // 2. Floating Road Name Label Marker
       const midIdx = Math.floor(coords.length / 2);
       const centerCoord = coords[midIdx];
       const kmText = (seg.lengthMeter / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
@@ -697,7 +706,7 @@ export class BeremMap {
         className: 'road-floating-label-wrapper',
         html: `
           <div class="road-name-floating-label" style="--road-color: #38bdf8;">
-            <span class="road-floating-title">${seg.name}</span>
+            <span class="road-floating-title">${hasExecutiveHotspot ? '🔥 ' : ''}${seg.name}</span>
             <span class="road-floating-meta">${seg.lengthMeter.toLocaleString('id-ID')} m (${kmText} km)</span>
           </div>
         `,
@@ -730,99 +739,126 @@ export class BeremMap {
       this.segmentLayersMap.set(seg.id, { subPolylines, labelMarker, seg });
     });
 
-    // 4. Render Manual / Custom Spatial Line Tasks on GIS Map
-    const customTasks = (this.currentTasks || []).filter(t => t.isCustomSpatial && t.coordinates && t.coordinates.length > 0);
-    customTasks.forEach(task => {
-      const coords = task.coordinates;
-      if (!coords || coords.length < 2) return;
+    // 3. Render Manual / Custom Spatial Line Tasks on GIS Map (Mengikuti Warna Dasar Siklus Hari Bersih/Menurun/Atensi/Kritis)
+    if (filter !== 'routine') {
+      const customTasks = (this.currentTasks || []).filter(t => t.isCustomSpatial && t.coordinates && t.coordinates.length > 0);
+      customTasks.forEach(task => {
+        const coords = task.coordinates;
+        if (!coords || coords.length < 2) return;
 
-      coords.forEach(c => bounds.extend(c));
+        coords.forEach(c => bounds.extend(c));
 
-      // ─── Custom Spatial Line Color from System Settings ──────────────────────
-      // Color is ALWAYS taken from systemSettings.colors.customSpatial (user-configurable
-      // in Pengaturan Sistem) to prevent collision with the 5 grass-degradation colors
-      // (fresh/growth/warning/overdue/hotspot). Task status is shown in the tooltip,
-      // NOT encoded as a separate line color — keeping the map visually unambiguous.
-      const taskColor = (this.systemSettings && this.systemSettings.colors && this.systemSettings.colors.customSpatial)
-        ? this.systemSettings.colors.customSpatial
-        : '#a855f7'; // default violet — safe fallback if settings not yet loaded
+        // Hitung degradasi hari untuk Koridor Kustom Manual berdasarkan siklus hari sistem
+        const now = Date.now() + ((this.timeTravelOffsetDays || 0) * 86400000);
+        let daysElapsed = 0;
 
-      // Glow Underlay
-      const glowLine = L.polyline(coords, {
-        color: taskColor,
-        weight: lineWeight + 4,
-        opacity: 0.35,
-        lineCap: 'round',
-        lineJoin: 'round'
-      });
-      this.glowLayer.addLayer(glowLine);
+        const taskLogs = (this.currentWorkLogs || []).filter(l => 
+          (l.taskId === task.id || (task.id && l.segmentId === task.id)) && 
+          (l.status === 'approved' || l.status === 'completed')
+        );
 
-      // Primary Custom Polyline (Dashed to signify custom/ad-hoc corridor)
-      const customPolyline = L.polyline(coords, {
-        color: taskColor,
-        weight: lineWeight,
-        opacity: 1.0,
-        dashArray: '8, 6',
-        lineCap: 'round',
-        lineJoin: 'round',
-        className: 'berem-custom-spatial-polyline'
-      });
+        if (taskLogs.length > 0) {
+          const latestLog = taskLogs.sort((a, b) => 
+            new Date(b.verifiedAt || b.timestamp || b.startTime || 0) - 
+            new Date(a.verifiedAt || a.timestamp || a.startTime || 0)
+          )[0];
+          const logTime = new Date(latestLog.verifiedAt || latestLog.timestamp || latestLog.startTime || now).getTime();
+          daysElapsed = Math.max(0, Math.floor((now - logTime) / 86400000));
+        } else {
+          const taskDateStr = task.lastWorkDate || task.assignedDate || task.startTime || task.createdAt;
+          if (taskDateStr) {
+            const parsed = new Date(taskDateStr).getTime();
+            if (!isNaN(parsed)) {
+              daysElapsed = Math.max(0, Math.floor((now - parsed) / 86400000));
+            } else {
+              daysElapsed = 15;
+            }
+          } else {
+            daysElapsed = 15;
+          }
+        }
 
-      const tooltipContent = `
-        <div class="degradation-telemetry-tooltip">
-          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px;">
-            <div class="tooltip-title font-bold text-white">${task.segmentName || task.hotspotLocation || 'Koridor Kustom Manual'}</div>
-            <span class="badge badge-amber" style="font-size:0.60rem; padding: 1px 5px;">⚡ Custom SPK</span>
+        // Warna dasar degradasi siklus hari: Bersih, Menurun, Atensi, Kritis
+        const colorInfo = this.calculateDegradationColor(daysElapsed, task.cycleConfig || null);
+        const taskColor = colorInfo.color;
+
+        // Glow Underlay
+        const glowLine = L.polyline(coords, {
+          color: taskColor,
+          weight: lineWeight + 4,
+          opacity: 0.35,
+          lineCap: 'round',
+          lineJoin: 'round'
+        });
+        this.glowLayer.addLayer(glowLine);
+
+        // Primary Custom Polyline (Dashed to signify custom/non-routine corridor)
+        const customPolyline = L.polyline(coords, {
+          color: taskColor,
+          weight: lineWeight,
+          opacity: 1.0,
+          dashArray: '8, 6',
+          lineCap: 'round',
+          lineJoin: 'round',
+          className: `berem-custom-spatial-polyline degradation-${colorInfo.statusKey} road-non-routine`
+        });
+
+        const tooltipContent = `
+          <div class="degradation-telemetry-tooltip">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 3px;">
+              <div class="tooltip-title font-bold text-white">${task.segmentName || task.hotspotLocation || 'Koridor Kustom Manual'}</div>
+              <span class="badge badge-purple" style="font-size:0.60rem; padding: 1px 5px; background: rgba(168,85,247,0.2); border: 1px solid #a855f7; color: #d8b4fe;">⚡ Non-Rutin (Kustom)</span>
+            </div>
+            <div class="tooltip-sta font-mono text-cyan">Target: ${task.targetLengthMeter || 0} m • SPK: ${task.id || '-'}</div>
+            <div class="tooltip-status" style="color: ${taskColor}; font-weight: 700; margin-top: 2px;">
+              ⏱️ ${daysElapsed} Hari Lalu • ${colorInfo.label}
+            </div>
+            <div class="tooltip-team text-xs text-muted">👥 ${task.teamName || 'Belum Ditugaskan'}</div>
           </div>
-          <div class="tooltip-sta font-mono text-cyan">Target: ${task.targetLengthMeter || 0} m • SPK: ${task.id || '-'}</div>
-          <div class="tooltip-status" style="color: ${taskColor}; font-weight: 700; margin-top: 2px;">
-            📋 Status: ${(task.status || 'TODO').toUpperCase()} • ${task.category || 'Pembersihan'}
-          </div>
-          <div class="tooltip-team text-xs text-muted">👥 ${task.teamName || 'Belum Ditugaskan'}</div>
-        </div>
-      `;
-      customPolyline.bindTooltip(tooltipContent, {
-        sticky: true,
-        direction: 'top',
-        className: 'berem-custom-map-tooltip',
-        offset: [0, -10]
-      });
+        `;
+        customPolyline.bindTooltip(tooltipContent, {
+          sticky: true,
+          direction: 'top',
+          className: 'berem-custom-map-tooltip',
+          offset: [0, -10]
+        });
 
-      customPolyline.on('click', () => {
-        if (window.beremApp?.openTaskDetailModal) {
-          window.beremApp.openTaskDetailModal(task.id);
+        customPolyline.on('click', () => {
+          if (window.beremApp?.openTaskDetailModal) {
+            window.beremApp.openTaskDetailModal(task.id);
+          }
+        });
+
+        this.segmentsLayer.addLayer(customPolyline);
+
+        // Custom Pin / Label Marker
+        const midIdx = Math.floor(coords.length / 2);
+        const centerCoord = coords[midIdx];
+        const customLabelIcon = L.divIcon({
+          className: 'road-floating-label-wrapper',
+          html: `
+            <div class="road-name-floating-label" style="--road-color: ${taskColor}; border-color: ${taskColor};">
+              <span class="road-floating-title">${task.segmentName || '📍 Koridor Kustom'}</span>
+              <span class="road-floating-meta">${(task.targetLengthMeter || 0).toLocaleString('id-ID')} m • ${task.teamName || 'Regu'}</span>
+            </div>
+          `,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+        const customMarker = L.marker(centerCoord, { icon: customLabelIcon, zIndexOffset: 850 });
+        customMarker.on('click', () => {
+          if (window.beremApp?.openTaskDetailModal) {
+            window.beremApp.openTaskDetailModal(task.id);
+          }
+        });
+
+        if (this.markerClusterLayer) {
+          this.markerClusterLayer.addLayer(customMarker);
+        } else {
+          this.segmentsLayer.addLayer(customMarker);
         }
       });
-
-      this.segmentsLayer.addLayer(customPolyline);
-
-      // Custom Pin / Label Marker
-      const midIdx = Math.floor(coords.length / 2);
-      const centerCoord = coords[midIdx];
-      const customLabelIcon = L.divIcon({
-        className: 'road-floating-label-wrapper',
-        html: `
-          <div class="road-name-floating-label" style="--road-color: ${taskColor}; border-color: ${taskColor};">
-            <span class="road-floating-title">${task.segmentName || '📍 Koridor Kustom'}</span>
-            <span class="road-floating-meta">${(task.targetLengthMeter || 0).toLocaleString('id-ID')} m • ${task.teamName || 'Regu'}</span>
-          </div>
-        `,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0]
-      });
-      const customMarker = L.marker(centerCoord, { icon: customLabelIcon, zIndexOffset: 850 });
-      customMarker.on('click', () => {
-        if (window.beremApp?.openTaskDetailModal) {
-          window.beremApp.openTaskDetailModal(task.id);
-        }
-      });
-
-      if (this.markerClusterLayer) {
-        this.markerClusterLayer.addLayer(customMarker);
-      } else {
-        this.segmentsLayer.addLayer(customMarker);
-      }
-    });
+    }
 
     if (bounds.isValid() && !this.hasFittedBounds) {
       this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 18 });

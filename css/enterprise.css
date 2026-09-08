@@ -791,7 +791,8 @@
   margin: 0 3px;
 }
 
-.btn-dock-basemap {
+.btn-dock-basemap,
+.btn-dock-filter {
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-secondary);
@@ -808,12 +809,14 @@
   user-select: none;
 }
 
-.btn-dock-basemap:hover {
+.btn-dock-basemap:hover,
+.btn-dock-filter:hover {
   color: #ffffff;
   background: rgba(255, 255, 255, 0.08);
 }
 
-.btn-dock-basemap.active {
+.btn-dock-basemap.active,
+.btn-dock-filter.active {
   background: linear-gradient(135deg, #0284c7, #0369a1);
   border-color: #38bdf8;
   color: #ffffff;

@@ -34,6 +34,7 @@ class BeremEnterpriseApp {
     this.cyclesSortMode = 'oldest';
     this.cyclesStatusFilter = 'all';
     this.cyclesRoadTypeFilter = 'all';
+    this.mapRoadTypeFilter = 'all';
     this.worklogsFilter = {
       keyword: '',
       team: 'all',
@@ -275,7 +276,7 @@ class BeremEnterpriseApp {
     if (this.map && this.map.setWorkLogs) {
       this.map.setWorkLogs(this.activeLogs);
     }
-    this.map.renderSegments(filteredSegments, this.activeTasks);
+    this.map.renderSegments(filteredSegments, this.activeTasks, this.mapRoadTypeFilter || 'all');
 
     // Update KPIs & Telemetry
     this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
@@ -552,6 +553,19 @@ class BeremEnterpriseApp {
       this.pagination.cycles,
       this.cyclesRoadTypeFilter
     );
+  }
+
+  setMapRoadTypeFilter(type = 'all') {
+    this.mapRoadTypeFilter = type;
+    if (this.map && typeof this.map.setRoadTypeFilter === 'function') {
+      this.map.setRoadTypeFilter(type);
+    }
+    const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
+    if (this.map && typeof this.map.renderSegments === 'function') {
+      this.map.renderSegments(filteredSegments, this.activeTasks, this.mapRoadTypeFilter);
+    }
+    const label = type === 'routine' ? 'Jalur Rutin' : type === 'non_routine' ? 'Jalur Non-Rutin & Kustom' : 'Semua Jalur';
+    this.ui.showToast(`Filter Peta GIS: Menampilkan ${label}`, 'info');
   }
 
   openPetugasSimulatorModal() {
@@ -1813,12 +1827,12 @@ class BeremEnterpriseApp {
             cycleDays
           },
           colors: {
-            fresh: document.getElementById('setting-color-fresh').value,
-            growth: document.getElementById('setting-color-growth').value,
-            warning: document.getElementById('setting-color-warning').value,
-            overdue: document.getElementById('setting-color-overdue').value,
-            hotspot: document.getElementById('setting-color-hotspot').value,
-            customSpatial: (document.getElementById('setting-color-custom-spatial') || {}).value || '#a855f7'
+            fresh: document.getElementById('setting-color-fresh')?.value || '#10b981',
+            growth: document.getElementById('setting-color-growth')?.value || '#eab308',
+            warning: document.getElementById('setting-color-warning')?.value || '#f97316',
+            overdue: document.getElementById('setting-color-overdue')?.value || '#ef4444',
+            hotspot: document.getElementById('setting-color-hotspot')?.value || '#ec4899',
+            customSpatial: document.getElementById('setting-color-custom-spatial')?.value || '#a855f7'
           },
           gis: {
             lineWeight: parseInt(document.getElementById('setting-line-weight').value) || 6,
