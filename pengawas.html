@@ -1695,10 +1695,6 @@
         </div>
 
         <div class="pengawas-hero-actions">
-          <button type="button" class="btn-hero-action" onclick="window.pengawasApp.openWorkLogModal()"
-            title="Lapor Pengerjaan Fisik Lapangan" style="background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: 1px solid #34d399; font-weight: 700; font-size: 0.74rem; padding: 6px 12px; border-radius: 8px; display: flex; align-items: center; gap: 5px; cursor: pointer; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35); flex: none;">
-            <span>📸</span> Lapor Fisik
-          </button>
           <button type="button" class="btn-hero-action btn-hero-refresh" onclick="window.pengawasApp.refreshData()"
             title="Segarkan Data Operasional" aria-label="Segarkan Data">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
@@ -3104,7 +3100,7 @@
                 <button type="button" class="btn-pengawas-action btn-pengawas-secondary" onclick="window.pengawasApp.panMapToSegment('${seg.id}')">
                   <span>🗺️</span> Lihat di Peta
                 </button>
-                <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${seg.id}')">
+                <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${seg.id}', null, 'routine')">
                   <span>📸</span> Lapor Pengerjaan
                 </button>
               </div>
@@ -3417,7 +3413,7 @@
                     ✅ Pengerjaan Tuntas &amp; Disetujui
                   </span>
                 ` : `
-                  <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}')">
+                  <button type="button" class="btn-pengawas-action btn-pengawas-primary" onclick="window.pengawasApp.openWorkLogModal('${task.segmentId}', '${task.id}', 'spk')">
                     <span>📸</span> Ambil Foto &amp; Lapor Realisasi
                   </button>
                 `}
@@ -3624,7 +3620,7 @@
                   <div>👥 <strong>Petugas/Regu:</strong> ${seg.assignedTo || 'Belum Ditugaskan'}</div>
                 </div>
                 <button type="button" style="width: 100%; padding: 6px 10px; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 700; font-size: 0.76rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;"
-                  onclick="window.pengawasApp.openWorkLogModal('${seg.id}')">
+                  onclick="window.pengawasApp.openWorkLogModal('${seg.id}', null, 'routine')">
                   <span>📸</span> Lapor Pengerjaan Ruas
                 </button>
               </div>
@@ -3827,7 +3823,7 @@
       }
 
       // ─── WORKLOG MODAL & SUPER ADVANCE GEODESIC TRAJECTORY BUILDER ───
-      openWorkLogModal(defaultSegmentId = null, defaultTaskId = null) {
+      openWorkLogModal(defaultSegmentId = null, defaultTaskId = null, forcedSourceType = null) {
         const modal = document.getElementById('modal-submit-worklog');
         if (!modal) {
           console.error('[PengawasApp] modal #modal-submit-worklog tidak ditemukan di DOM!');
@@ -3855,16 +3851,18 @@
         modal.style.visibility = 'visible';
         modal.style.pointerEvents = 'auto';
 
-        // Tentukan mode awal (SPK atau Rutin)
-        if (defaultTaskId) {
+        // Inisialisasi peta modal terlebih dahulu
+        this.initModalMiniMap();
+
+        // Tentukan mode awal secara eksplisit dan otomatis (SPK Khusus vs Ruas Rutin)
+        if (forcedSourceType === 'spk') {
+          this.setWorklogSourceType('spk', defaultTaskId || defaultSegmentId);
+        } else if (forcedSourceType === 'routine') {
+          this.setWorklogSourceType('routine', defaultSegmentId);
+        } else if (defaultTaskId) {
           this.setWorklogSourceType('spk', defaultTaskId);
         } else if (defaultSegmentId) {
-          const matchTask = (this.activeTasks || []).find(t => t.segmentId === defaultSegmentId);
-          if (matchTask) {
-            this.setWorklogSourceType('spk', matchTask.id);
-          } else {
-            this.setWorklogSourceType('routine', defaultSegmentId);
-          }
+          this.setWorklogSourceType('routine', defaultSegmentId);
         } else {
           const myTasks = this.getAssignedTasks();
           if (myTasks && myTasks.length > 0) {
@@ -3873,8 +3871,6 @@
             this.setWorklogSourceType('routine');
           }
         }
-
-        this.initModalMiniMap();
       }
 
       closeWorkLogModal() {
@@ -3922,8 +3918,20 @@
           }
         }
 
+        // Smart selection match by value or data-segment
         if (targetId) {
-          select.value = targetId;
+          let found = false;
+          for (let i = 0; i < select.options.length; i++) {
+            const opt = select.options[i];
+            if (opt.value === targetId || opt.getAttribute('data-segment') === targetId) {
+              select.selectedIndex = i;
+              found = true;
+              break;
+            }
+          }
+          if (!found && select.options.length > 1) {
+            select.selectedIndex = 1;
+          }
         } else if (select.options.length > 1) {
           select.selectedIndex = 1;
         }
