@@ -428,6 +428,108 @@ export default {
       });
     }
 
+    // 2c. [SUPER ADVANCE] ATOMIC TASK ACTION ENDPOINT (START WORK IN FIELD)
+    // POST /api/tasks/:id/start - Pengawas memulai kerja tanpa menimpa tabel master ruas atau seluruh tasks
+    const taskStartMatch = url.pathname.match(/^\/api\/tasks\/([^/]+)\/start$/);
+    if (taskStartMatch && method === 'POST') {
+      const taskId = decodeURIComponent(taskStartMatch[1]);
+      const authHeader = request.headers.get('Authorization');
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return new Response(JSON.stringify({ error: 'Akses Ditolak. Token otentikasi tidak ditemukan.' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const sessionToken = authHeader.replace('Bearer ', '').trim();
+      let sessionUser = null;
+      if (env.BEREM_KV) {
+        sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json');
+      }
+
+      if (!sessionUser && sessionToken.startsWith('demo_token_')) {
+        const parts = sessionToken.split('_');
+        const role = parts[2] || 'pengawas';
+        sessionUser = { role, name: 'Pengguna Demo', username: 'demo_' + role };
+      }
+
+      if (!sessionUser) {
+        return new Response(JSON.stringify({ error: 'Sesi tidak valid atau telah kadaluarsa.' }), {
+          status: 401,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      if (sessionUser.role !== 'pengawas' && sessionUser.role !== 'admin' && sessionUser.role !== 'super_admin') {
+        return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Pengawas atau Admin yang dapat memulai tugas.' }), {
+          status: 403,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      if (!env.BEREM_KV) {
+        return new Response(JSON.stringify({ error: 'Database KV belum terkonfigurasi.' }), {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const tasks = await env.BEREM_KV.get('tasks', 'json') || [];
+      const taskIndex = tasks.findIndex(t => t.id === taskId);
+      if (taskIndex === -1) {
+        return new Response(JSON.stringify({ error: `Tugas SPK [${taskId}] tidak ditemukan.` }), {
+          status: 404,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+        });
+      }
+
+      const task = tasks[taskIndex];
+
+      const now = new Date();
+      const timestamp = now.toISOString().replace('T', ' ').substring(0, 19);
+
+      // Atomic update of task status & timestamp (TIDAK menyentuh ruas jalan master)
+      task.status = 'in_progress';
+      task.actualStartTime = task.actualStartTime || timestamp;
+      task.lastUpdated = timestamp;
+      tasks[taskIndex] = task;
+
+      await env.BEREM_KV.put('tasks', JSON.stringify(tasks));
+
+      // Automatic server audit log
+      try {
+        const auditLogs = await env.BEREM_KV.get('auditLogs', 'json') || [];
+        auditLogs.unshift({
+          id: `AUD-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+          action: 'Mulai Kerja Lapangan',
+          detail: `SPK [${taskId}] (${task.segmentName || task.segmentId}) resmi dimulai di lapangan oleh ${sessionUser.name || 'Pengawas'}`,
+          actor: sessionUser.name || 'Pengawas Lapangan',
+          role: sessionUser.role || 'pengawas',
+          category: 'PENUGASAN',
+          timestamp: timestamp
+        });
+        if (auditLogs.length > 500) auditLogs.length = 500;
+        await env.BEREM_KV.put('auditLogs', JSON.stringify(auditLogs));
+      } catch (_) {}
+
+      // Broadcast real-time SSE event to all connected clients (Admin Command Center & Mobile apps)
+      const sseMsg = `event: TASK_UPDATED\ndata: ${JSON.stringify(task)}\n\n`;
+      const encoded = new TextEncoder().encode(sseMsg);
+      sseClients.forEach(c => {
+        try { c.enqueue(encoded); } catch (_) { sseClients.delete(c); }
+      });
+
+      // Push to KV polling queue
+      ctx.waitUntil(pushEventToKV(env, 'TASK_UPDATED', task));
+
+      return new Response(JSON.stringify({
+        success: true,
+        message: `Tugas [${taskId}] berhasil dimulai di lapangan.`,
+        task: task
+      }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+      });
+    }
 
     // 3. R2 ZERO-EGRESS PRESIGNED UPLOAD URL
     if (url.pathname === '/api/upload-url' && method === 'POST') {

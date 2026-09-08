@@ -413,6 +413,12 @@ class BeremEnterpriseAPI {
   async pushToCloudflare(storeName) {
     if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
     
+    // RBAC Safety: Pengawas hanya diizinkan push tabel langsung ke 'workLogs'
+    const user = this.getCurrentUser();
+    if (user && user.role === 'pengawas' && storeName !== 'workLogs') {
+      return true; // Bypass tanpa memicu HTTP 403 Forbidden
+    }
+
     try {
       const db = await this.getDB();
       let data = await this.getAllFromStore(db, storeName);
@@ -471,7 +477,10 @@ class BeremEnterpriseAPI {
       return { success: false, offline: true };
     }
 
-    const storesToPush = ['workLogs', 'tasks', 'segments', 'auditLogs'];
+    const user = this.getCurrentUser();
+    const storesToPush = (user && user.role === 'pengawas')
+      ? ['workLogs']
+      : ['workLogs', 'tasks', 'segments', 'auditLogs'];
     const results = {};
     let allOk = true;
 
@@ -1710,6 +1719,9 @@ class BeremEnterpriseAPI {
 
   /**
    * Supervisor Action: Transition SPK to 'in_progress' when crew arrives at corridor
+   * ZERO MUTATION ON MASTER SEGMENTS:
+   * Pengawas tidak memodifikasi data master ruas jalan. Ruas jalan hanya terupdate otomatis
+   * saat laporan fisik disetujui (approved) oleh QA/QC Admin pusat.
    */
   async startTaskBySupervisor(taskId) {
     const db = await this.getDB();
@@ -1721,19 +1733,32 @@ class BeremEnterpriseAPI {
 
     const updates = {
       status: 'in_progress',
-      actualStartTime: timestamp,
+      actualStartTime: task.actualStartTime || timestamp,
       lastUpdated: timestamp
     };
 
     const updatedTask = { ...task, ...updates };
+
+    // 1. Simpan ke IndexedDB lokal
     await this.putToStore(db, 'tasks', updatedTask);
 
-    if (task.segmentId) {
-      await this.updateSegment(task.segmentId, {
-        status: 'in_progress',
-        assignedTo: task.teamName || 'Regu Lapangan',
-        lastUpdate: timestamp
-      });
+    // 2. Hubungi Dedicated Atomic Server Endpoint jika online
+    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:' && navigator.onLine) {
+      try {
+        const res = await fetch(`/api/tasks/${encodeURIComponent(taskId)}/start`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() }
+        });
+        if (res.ok) {
+          const resData = await res.json().catch(() => ({}));
+          console.log(`🚀 [ServerAction] SPK [${taskId}] aktif 'in_progress' di Cloudflare:`, resData);
+        } else {
+          const errData = await res.json().catch(() => ({}));
+          console.warn(`⚠️ [ServerAction] Server merespon:`, errData.error || res.statusText);
+        }
+      } catch (netErr) {
+        console.warn('⚠️ [ServerAction] Offline/Network error saat kontak endpoint task/start:', netErr);
+      }
     }
 
     if (task.teamId) {
