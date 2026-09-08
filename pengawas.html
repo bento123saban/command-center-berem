@@ -1139,6 +1139,64 @@
       box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
     }
 
+    /* ── Floating Map Legend ── */
+    .map-floating-legend {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 500;
+      background: rgba(15, 23, 42, 0.90);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.70rem;
+      color: #cbd5e1;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+      max-width: 220px;
+    }
+
+    .map-floating-legend-title {
+      font-size: 0.65rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .map-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .map-legend-color {
+      width: 12px;
+      height: 6px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .pengawas-map-tooltip {
+      background: rgba(15, 23, 42, 0.95) !important;
+      border: 1px solid rgba(255, 255, 255, 0.15) !important;
+      color: #fff !important;
+      border-radius: 8px !important;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+      padding: 6px 10px !important;
+    }
+
     /* ── Geofence Radar Box ── */
     .geofence-radar-box {
       border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1648,6 +1706,8 @@
     <section id="pane-peta" class="pengawas-tab-pane">
       <div class="pengawas-map-wrapper">
         <div id="pengawas-gis-map"></div>
+        <!-- Floating Degradation & Hygiene Status Legend -->
+        <div class="map-floating-legend" id="pengawas-map-legend"></div>
         <div class="map-floating-controls">
           <button type="button" class="btn-map-fab" onclick="window.pengawasApp.locateSupervisorGPS()"
             title="Deteksi Lokasi GPS Saya">
@@ -2015,6 +2075,12 @@
         });
 
         window.addEventListener('berem:settings-updated', () => {
+          console.log('⚙️ [PengawasSync] Event window berem:settings-updated terdeteksi');
+          this.refreshData({ silent: true });
+        });
+
+        window.addEventListener('berem:settings-changed', () => {
+          console.log('⚙️ [PengawasSync] Event window berem:settings-changed terdeteksi');
           this.refreshData({ silent: true });
         });
       }
@@ -2027,10 +2093,11 @@
           'SEGMENT_CREATED', 'SEGMENT_UPDATED',
           'LOG_SUBMITTED', 'LOG_APPROVED', 'LOG_REJECTED',
           'TEAM_CREATED', 'TEAM_UPDATED',
+          'SETTINGS_UPDATED', 'SETTINGS_CHANGED',
           'DATA_MUTATED', 'DATA_UPDATED'
         ];
 
-        if (relevantEvents.includes(eventType) || eventType.startsWith('DATA_')) {
+        if (relevantEvents.includes(eventType) || eventType.startsWith('DATA_') || eventType.startsWith('SETTINGS_')) {
           this.refreshData({ silent: true });
         }
 
@@ -2362,11 +2429,18 @@
           });
         }
 
-        // 2. Chart Health (Status Ruas Binaan)
-        const freshCount = segments.filter(s => !s.status || s.status === 'fresh').length;
-        const growthCount = segments.filter(s => s.status === 'growth').length;
-        const warningCount = segments.filter(s => s.status === 'warning').length;
-        const overdueCount = segments.filter(s => s.status === 'overdue').length;
+        // 2. Chart Health (Status Ruas Binaan Dinamis Terhadap Pengaturan Sistem & Siklus Degradasi)
+        const sysColors = this.systemSettings?.colors || {};
+        const colFresh = sysColors.fresh || '#10b981';
+        const colGrowth = sysColors.growth || sysColors.growing || '#eab308';
+        const colWarning = sysColors.warning || '#f97316';
+        const colOverdue = sysColors.overdue || '#ef4444';
+
+        const evaluatedStatuses = segments.map(s => this.getSegmentOverallStatus(s));
+        const freshCount = evaluatedStatuses.filter(st => st === 'fresh').length;
+        const growthCount = evaluatedStatuses.filter(st => st === 'growth' || st === 'growing').length;
+        const warningCount = evaluatedStatuses.filter(st => st === 'warning').length;
+        const overdueCount = evaluatedStatuses.filter(st => st === 'overdue').length;
 
         const hTotalBadge = document.getElementById('chart-health-total-badge');
         if (hTotalBadge) hTotalBadge.textContent = `${segments.length} Ruas`;
@@ -2388,8 +2462,8 @@
               labels: ['Terawat / Bersih', 'Pertumbuhan Ringan', 'Perlu Atensi', 'Kritis / Terlewat'],
               datasets: [{
                 data: [freshCount, growthCount, warningCount, overdueCount],
-                backgroundColor: ['#10b981', '#eab308', '#f97316', '#ef4444'],
-                borderColor: ['#059669', '#ca8a04', '#c2410c', '#b91c1c'],
+                backgroundColor: [colFresh, colGrowth, colWarning, colOverdue],
+                borderColor: ['rgba(255,255,255,0.1)', 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.1)', 'rgba(255,255,255,0.1)'],
                 borderWidth: 1.5,
                 hoverOffset: 4
               }]
@@ -2560,11 +2634,11 @@
 
         let list = this.getAssignedSegments();
 
-        // Status filter
+        // Status filter dinamis berdasar siklus degradasi & pengaturan sistem
         if (this.currentSegmentFilter !== 'all') {
           list = list.filter(s => {
-            const st = (s.status || '').toLowerCase();
-            return st === this.currentSegmentFilter || (this.currentSegmentFilter === 'growth' && st === 'growing');
+            const st = this.getSegmentOverallStatus(s);
+            return st === this.currentSegmentFilter || (this.currentSegmentFilter === 'growth' && (st === 'growing' || st === 'growth'));
           });
         }
 
@@ -2587,16 +2661,23 @@
           return;
         }
 
+        const sysColors = this.systemSettings?.colors || {};
+        const colFresh = sysColors.fresh || '#10b981';
+        const colGrowth = sysColors.growth || sysColors.growing || '#eab308';
+        const colWarning = sysColors.warning || '#f97316';
+        const colOverdue = sysColors.overdue || '#ef4444';
+
         const statusBadges = {
-          fresh: '<span class="badge badge-green">🟢 Bersih</span>',
-          growth: '<span class="badge badge-amber">🟡 Menurun</span>',
-          growing: '<span class="badge badge-amber">🟡 Menurun</span>',
-          warning: '<span class="badge badge-amber">🟠 Atensi</span>',
-          overdue: '<span class="badge badge-red">🔴 Kritis</span>'
+          fresh: `<span class="badge font-mono" style="background: ${colFresh}22; color: ${colFresh}; border: 1px solid ${colFresh}66; font-size: 0.65rem;">🟢 Bersih</span>`,
+          growth: `<span class="badge font-mono" style="background: ${colGrowth}22; color: ${colGrowth}; border: 1px solid ${colGrowth}66; font-size: 0.65rem;">🟡 Menurun</span>`,
+          growing: `<span class="badge font-mono" style="background: ${colGrowth}22; color: ${colGrowth}; border: 1px solid ${colGrowth}66; font-size: 0.65rem;">🟡 Menurun</span>`,
+          warning: `<span class="badge font-mono" style="background: ${colWarning}22; color: ${colWarning}; border: 1px solid ${colWarning}66; font-size: 0.65rem;">🟠 Atensi</span>`,
+          overdue: `<span class="badge font-mono" style="background: ${colOverdue}22; color: ${colOverdue}; border: 1px solid ${colOverdue}66; font-size: 0.65rem;">🔴 Kritis</span>`
         };
 
         container.innerHTML = list.map(seg => {
-          const badge = statusBadges[seg.status] || '<span class="badge badge-neutral">⚪ Normal</span>';
+          const currentStatus = this.getSegmentOverallStatus(seg);
+          const badge = statusBadges[currentStatus] || `<span class="badge font-mono" style="background: ${colOverdue}22; color: ${colOverdue}; border: 1px solid ${colOverdue}66; font-size: 0.65rem;">🔴 Kritis</span>`;
           const roadTypeBadge = seg.roadType === 'non_routine'
             ? '<span class="badge badge-purple font-mono" style="font-size: 0.65rem;">⚡ Non-Rutin</span>'
             : '<span class="badge badge-cyan font-mono" style="font-size: 0.65rem;">🔄 Rutin</span>';
@@ -2637,42 +2718,55 @@
         }).join('');
       }
 
-      // ─── DIAGRAM SLD (STRAIGHT-LINE DIAGRAM) LINIER RUAS ───
+      // ─── DIAGRAM SLD & SIKLUS DEGRADASI SISTEM (GROUNDED KE PENGATURAN ADMIN) ───
+      getDegradationConfig(seg) {
+        const globalDc = this.systemSettings?.degradationCycles || {};
+        const isCustom = seg?.cycleConfig?.isCustom;
+        const segDc = seg?.cycleConfig || {};
+
+        const freshDays = Number(isCustom ? segDc.freshDays : (segDc.freshDays || globalDc.freshDays)) || 5;
+        const cycleDays = Number(isCustom ? segDc.cycleDays : (segDc.cycleDays || globalDc.cycleDays)) || 15;
+        const growthDays = Number(isCustom ? segDc.growthDays : (segDc.growthDays || globalDc.growthDays)) || Math.round(freshDays + (cycleDays - freshDays) * 0.4);
+        const warningDays = Number(isCustom ? segDc.warningDays : (segDc.warningDays || globalDc.warningDays)) || Math.round(freshDays + (cycleDays - freshDays) * 0.85);
+
+        const globalColors = this.systemSettings?.colors || {};
+        const colors = {
+          fresh: globalColors.fresh || '#10b981',
+          growth: globalColors.growth || globalColors.growing || '#eab308',
+          warning: globalColors.warning || '#f97316',
+          overdue: globalColors.overdue || '#ef4444'
+        };
+
+        return { freshDays, growthDays, warningDays, cycleDays, colors };
+      }
+
+      getColorInfo(days, seg) {
+        const { freshDays, growthDays, cycleDays, colors } = this.getDegradationConfig(seg);
+        const d = Math.max(0, Number(days) || 0);
+
+        if (d <= freshDays) {
+          return { color: colors.fresh, label: `Bersih (0–${freshDays}h)`, statusKey: 'fresh' };
+        }
+        if (d <= growthDays) {
+          return { color: colors.growth, label: `Menurun (${freshDays + 1}–${growthDays}h)`, statusKey: 'growth' };
+        }
+        if (d < cycleDays) {
+          return { color: colors.warning, label: `Atensi (${growthDays + 1}–${cycleDays - 1}h)`, statusKey: 'warning' };
+        }
+        return { color: colors.overdue, label: `Kritis (≥${cycleDays}h)`, statusKey: 'overdue' };
+      }
+
+      getSegmentOverallStatus(seg) {
+        const intervals = this.getIntervalsForSegment(seg);
+        if (!intervals || intervals.length === 0) return 'overdue';
+        if (intervals.some(i => i.statusKey === 'overdue')) return 'overdue';
+        if (intervals.some(i => i.statusKey === 'warning')) return 'warning';
+        if (intervals.some(i => i.statusKey === 'growth' || i.statusKey === 'growing')) return 'growth';
+        return 'fresh';
+      }
+
       getIntervalsForSegment(seg) {
         const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
-        const settings = this.systemSettings?.degradationCycles || {
-          growthDays: 5,
-          cycleDays: 15,
-          colors: {
-            fresh: '#10b981',
-            growing: '#eab308',
-            warning: '#f97316',
-            overdue: '#ef4444'
-          }
-        };
-
-        const growthDays = Number(seg.cycleConfig?.growthDays) || Number(settings.growthDays) || 5;
-        const cycleDays = Number(seg.cycleConfig?.cycleDays) || Number(settings.cycleDays) || 15;
-        const colors = settings.colors || {
-          fresh: '#10b981',
-          growing: '#eab308',
-          warning: '#f97316',
-          overdue: '#ef4444'
-        };
-
-        const getColorInfo = (days) => {
-          const d = Number(days) || 0;
-          if (d <= 2) {
-            return { color: colors.fresh, label: `Bersih (${d}h)`, statusKey: 'fresh' };
-          }
-          if (d <= growthDays) {
-            return { color: colors.growing, label: `Menurun (${d}h)`, statusKey: 'growing' };
-          }
-          if (d < cycleDays) {
-            return { color: colors.warning, label: `Atensi (${d}h)`, statusKey: 'warning' };
-          }
-          return { color: colors.overdue, label: `Kritis (≥${cycleDays}h)`, statusKey: 'overdue' };
-        };
 
         // Baseline usia kondisi ruas: gunakan lastWorkDate sebagai acuan tunggal pengerjaan terakhir
         let baselineDays = 20; // Default 20 hari lalu (Kritis) untuk data baru
@@ -2687,11 +2781,6 @@
           if (!isNaN(parsedDate)) {
             baselineDays = Math.max(0, Math.floor((Date.now() - parsedDate) / 86400000));
           }
-        } else {
-          if (seg.status === 'fresh') baselineDays = 1;
-          else if (seg.status === 'growth' || seg.status === 'growing') baselineDays = Math.floor(growthDays * 0.7);
-          else if (seg.status === 'warning') baselineDays = Math.floor((growthDays + cycleDays) / 2);
-          else if (seg.status === 'overdue') baselineDays = cycleDays + 5;
         }
 
         // Kumpulkan riwayat pengerjaan terkait ruas ini
@@ -2702,7 +2791,7 @@
         });
 
         if (segLogs.length === 0) {
-          const info = getColorInfo(baselineDays);
+          const info = this.getColorInfo(baselineDays, seg);
           return [{
             startM: 0,
             endM: totalLen,
@@ -2764,7 +2853,7 @@
         });
 
         return intervals.map(inv => {
-          const info = getColorInfo(inv.daysElapsed);
+          const info = this.getColorInfo(inv.daysElapsed, seg);
           return {
             startM: inv.startM,
             endM: inv.endM,
@@ -2780,6 +2869,7 @@
       renderCardSLD(seg) {
         const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
         const intervals = this.getIntervalsForSegment(seg);
+        const { colors } = this.getDegradationConfig(seg);
 
         let cleanedMeters = 0;
         let freshMeters = 0;
@@ -2791,7 +2881,7 @@
           if (inv.statusKey === 'fresh') {
             cleanedMeters += inv.lengthM;
             freshMeters += inv.lengthM;
-          } else if (inv.statusKey === 'growing') {
+          } else if (inv.statusKey === 'growing' || inv.statusKey === 'growth') {
             growingMeters += inv.lengthM;
           } else if (inv.statusKey === 'warning') {
             warningMeters += inv.lengthM;
@@ -2822,10 +2912,10 @@
         const staEnd = seg.staEnd ? `STA ${seg.staEnd}` : `${totalLen.toLocaleString('id-ID')} m`;
 
         const chips = [];
-        if (freshMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-fresh">🟢 ${freshMeters}m Bersih</span>`);
-        if (growingMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-growing">🟡 ${growingMeters}m Menurun</span>`);
-        if (warningMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-warning">🟠 ${warningMeters}m Atensi</span>`);
-        if (overdueMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-overdue">🔴 ${overdueMeters}m Kritis</span>`);
+        if (freshMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-fresh" style="border-left: 3px solid ${colors.fresh};">🟢 ${freshMeters}m Bersih</span>`);
+        if (growingMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-growing" style="border-left: 3px solid ${colors.growth};">🟡 ${growingMeters}m Menurun</span>`);
+        if (warningMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-warning" style="border-left: 3px solid ${colors.warning};">🟠 ${warningMeters}m Atensi</span>`);
+        if (overdueMeters > 0) chips.push(`<span class="pengawas-sld-chip chip-overdue" style="border-left: 3px solid ${colors.overdue};">🔴 ${overdueMeters}m Kritis</span>`);
 
         return `
           <div class="pengawas-sld-section">
@@ -2964,41 +3054,231 @@
         this.segmentLayersGroup = L.featureGroup().addTo(this.map);
       }
 
+      // ─── 1D HAVERSINE & LINEAR REFERENCING GIS ENGINE ───
+      getHaversineDistance(lat1, lon1, lat2, lon2) {
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
+      }
+
+      sliceCoordinatesByMeters(coordinates, startM, endM, totalDistanceM) {
+        if (!coordinates || coordinates.length < 2) return coordinates || [];
+        if (startM <= 0 && endM >= totalDistanceM) return coordinates;
+
+        const cumDist = [0];
+        let totalCalc = 0;
+        for (let i = 1; i < coordinates.length; i++) {
+          const d = this.getHaversineDistance(
+            coordinates[i - 1][0], coordinates[i - 1][1],
+            coordinates[i][0], coordinates[i][1]
+          );
+          totalCalc += d;
+          cumDist.push(totalCalc);
+        }
+
+        const scale = totalCalc > 0 ? (totalDistanceM / totalCalc) : 1;
+        const scaledCumDist = cumDist.map(d => d * scale);
+
+        const sM = Math.max(0, Math.min(startM, totalDistanceM));
+        const eM = Math.max(sM, Math.min(endM, totalDistanceM));
+
+        const result = [];
+
+        const interpolatePt = (idx, targetM) => {
+          const d0 = scaledCumDist[idx - 1];
+          const d1 = scaledCumDist[idx];
+          const ratio = d1 > d0 ? (targetM - d0) / (d1 - d0) : 0;
+          const p0 = coordinates[idx - 1];
+          const p1 = coordinates[idx];
+          return [
+            p0[0] + (p1[0] - p0[0]) * ratio,
+            p0[1] + (p1[1] - p0[1]) * ratio
+          ];
+        };
+
+        let started = false;
+
+        for (let i = 1; i < coordinates.length; i++) {
+          const d0 = scaledCumDist[i - 1];
+          const d1 = scaledCumDist[i];
+
+          if (!started && sM >= d0 && sM <= d1) {
+            result.push(interpolatePt(i, sM));
+            started = true;
+          }
+
+          if (started && d1 > sM && d1 < eM) {
+            result.push(coordinates[i]);
+          }
+
+          if (started && eM >= d0 && eM <= d1) {
+            result.push(interpolatePt(i, eM));
+            break;
+          }
+        }
+
+        if (result.length < 2) {
+          return [coordinates[0], coordinates[coordinates.length - 1]];
+        }
+
+        return result;
+      }
+
       renderMapSegments() {
         if (!this.map || !this.segmentLayersGroup) return;
         this.segmentLayersGroup.clearLayers();
 
         const segments = this.getAssignedSegments();
-        const statusColors = {
+        if (!segments || segments.length === 0) return;
+
+        const lineWeight = (this.systemSettings?.gis?.lineWeight)
+          ? Number(this.systemSettings.gis.lineWeight)
+          : 5;
+
+        segments.forEach(seg => {
+          const coords = seg.coordinates;
+          if (!coords || coords.length < 2) return;
+
+          const totalLen = Math.max(1, Number(seg.lengthMeter) || 100);
+          const intervals = this.getIntervalsForSegment(seg);
+          const isRoutine = !seg.roadType || seg.roadType === 'routine';
+
+          intervals.forEach(inv => {
+            const subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, totalLen);
+            if (!subCoords || subCoords.length < 2) return;
+
+            const polyline = L.polyline(subCoords, {
+              color: inv.color,
+              weight: lineWeight,
+              opacity: 0.95,
+              lineCap: 'round',
+              lineJoin: 'round',
+              dashArray: !isRoutine ? '6, 6' : undefined
+            });
+
+            // Hover tooltip telemetry
+            const tooltipHtml = `
+              <div style="font-family: inherit; font-size: 0.76rem; padding: 2px 4px;">
+                <div style="font-weight: 700; color: #fff;">${seg.name}</div>
+                <div style="color: #38bdf8; font-family: monospace; font-size: 0.7rem;">
+                  STA ${Math.round(inv.startM)}m – ${Math.round(inv.endM)}m (${inv.lengthM}m)
+                </div>
+                <div style="color: ${inv.color}; font-weight: 700; margin-top: 2px;">
+                  ⏱️ ${inv.daysElapsed} Hari Lalu • ${inv.label}
+                </div>
+              </div>
+            `;
+            polyline.bindTooltip(tooltipHtml, {
+              sticky: true,
+              direction: 'top',
+              offset: [0, -8],
+              className: 'pengawas-map-tooltip'
+            });
+
+            // Interactive Popup with Action Button
+            polyline.bindPopup(`
+              <div style="font-family: inherit; font-size: 0.82rem; color: #0f172a; min-width: 220px; line-height: 1.4;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 4px;">
+                  <strong style="font-size: 0.88rem; color: #020817;">${seg.name}</strong>
+                  <span style="font-size: 0.65rem; padding: 1px 6px; border-radius: 4px; background: ${inv.color}22; color: ${inv.color}; border: 1px solid ${inv.color}66; font-weight: 700;">
+                    ${inv.label}
+                  </span>
+                </div>
+                <div style="font-size: 0.72rem; color: #64748b; margin-bottom: 6px;">
+                  <span style="font-family: monospace; font-weight: 700; color: #0284c7;">${seg.id}</span> • 
+                  <span>${isRoutine ? '🔄 Rutin' : '⚡ Non-Rutin'}</span>
+                </div>
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; font-size: 0.74rem; margin-bottom: 8px;">
+                  <div>📏 <strong>Interval STA:</strong> ${Math.round(inv.startM)}m – ${Math.round(inv.endM)}m (${inv.lengthM} m)</div>
+                  <div>⏳ <strong>Usia Pengerjaan:</strong> ${inv.daysElapsed} Hari Lalu</div>
+                  <div>👥 <strong>Petugas/Regu:</strong> ${seg.assignedTo || 'Belum Ditugaskan'}</div>
+                </div>
+                <button type="button" style="width: 100%; padding: 6px 10px; background: #0284c7; color: #fff; border: none; border-radius: 6px; font-weight: 700; font-size: 0.76rem; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;"
+                  onclick="window.pengawasApp.openWorkLogModal('${seg.id}')">
+                  <span>📸</span> Lapor Pengerjaan Ruas
+                </button>
+              </div>
+            `);
+
+            this.segmentLayersGroup.addLayer(polyline);
+          });
+
+          // Start & End reference markers
+          const startPt = coords[0];
+          const endPt = coords[coords.length - 1];
+          if (startPt) {
+            const startMarker = L.circleMarker(startPt, {
+              radius: 4,
+              fillColor: '#10b981',
+              color: '#ffffff',
+              weight: 1.5,
+              fillOpacity: 1
+            }).bindTooltip(`STA Awal: ${seg.name}`, { direction: 'top' });
+            this.segmentLayersGroup.addLayer(startMarker);
+          }
+          if (endPt) {
+            const endMarker = L.circleMarker(endPt, {
+              radius: 4,
+              fillColor: '#ef4444',
+              color: '#ffffff',
+              weight: 1.5,
+              fillOpacity: 1
+            }).bindTooltip(`STA Akhir: ${seg.name}`, { direction: 'top' });
+            this.segmentLayersGroup.addLayer(endMarker);
+          }
+        });
+
+        // Dynamic Map Legend
+        this.renderMapLegend();
+      }
+
+      renderMapLegend() {
+        const legendEl = document.getElementById('pengawas-map-legend');
+        if (!legendEl) return;
+
+        const dc = this.systemSettings?.degradationCycles || {
+          freshDays: 5,
+          growthDays: 9,
+          warningDays: 14,
+          cycleDays: 15
+        };
+        const colors = this.systemSettings?.colors || {
           fresh: '#10b981',
           growth: '#eab308',
-          growing: '#eab308',
           warning: '#f97316',
           overdue: '#ef4444'
         };
+        const freshDays = Number(dc.freshDays) || 5;
+        const growthDays = Number(dc.growthDays) || 9;
+        const cycleDays = Number(dc.cycleDays) || 15;
 
-        segments.forEach(seg => {
-          if (!seg.coordinates || seg.coordinates.length < 2) return;
-          const color = statusColors[seg.status] || '#38bdf8';
-
-          const line = L.polyline(seg.coordinates, {
-            color: color,
-            weight: 5,
-            opacity: 0.9
-          });
-
-          line.bindPopup(`
-            <div style="font-family: inherit; font-size: 0.82rem; color: #020817;">
-              <strong style="font-size: 0.9rem;">${seg.name}</strong><br>
-              <span style="font-size: 0.74rem; color: #64748b;">[${seg.id}] • ${(seg.lengthMeter || 0)} meter</span><br>
-              <button style="margin-top: 6px; padding: 4px 10px; background: #10b981; color: #fff; border: none; border-radius: 4px; font-weight: 700; cursor: pointer;" onclick="window.pengawasApp.openWorkLogModal('${seg.id}')">
-                📸 Lapor Pengerjaan
-              </button>
-            </div>
-          `);
-
-          this.segmentLayersGroup.addLayer(line);
-        });
+        legendEl.innerHTML = `
+          <div class="map-floating-legend-title">
+            <span>Status Kebersihan</span>
+            <span style="font-size: 0.6rem; color: #38bdf8;">⚙️ Sync</span>
+          </div>
+          <div class="map-legend-item">
+            <span class="map-legend-color" style="background: ${colors.fresh || '#10b981'};"></span>
+            <span>Bersih (0–${freshDays}h)</span>
+          </div>
+          <div class="map-legend-item">
+            <span class="map-legend-color" style="background: ${colors.growth || colors.growing || '#eab308'};"></span>
+            <span>Menurun (${freshDays + 1}–${growthDays}h)</span>
+          </div>
+          <div class="map-legend-item">
+            <span class="map-legend-color" style="background: ${colors.warning || '#f97316'};"></span>
+            <span>Atensi (${growthDays + 1}–${cycleDays - 1}h)</span>
+          </div>
+          <div class="map-legend-item">
+            <span class="map-legend-color" style="background: ${colors.overdue || '#ef4444'};"></span>
+            <span>Kritis (≥${cycleDays}h)</span>
+          </div>
+        `;
       }
 
       toggleBasemap() {
@@ -3028,7 +3308,12 @@
         if (seg && seg.coordinates && seg.coordinates.length > 0 && this.map) {
           const latlngs = seg.coordinates;
           const bounds = L.latLngBounds(latlngs);
-          this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+          setTimeout(() => {
+            if (this.map) {
+              this.map.invalidateSize();
+              this.map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+            }
+          }, 200);
         }
       }
 
