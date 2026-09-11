@@ -58,10 +58,29 @@
     })();
   </script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Portal Pengawas Lapangan — Command Center Berem</title>
   <meta name="description"
     content="Dashboard Mobile Pengawas Lapangan untuk Manajemen Jalur, Penugasan SPK, dan Pelaporan Berbasis Web GIS">
+
+  <script>
+    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v11) ---
+    if (!localStorage.getItem('cache_migrated_smart_v11')) {
+      if ('caches' in window) {
+        caches.keys().then(names => {
+          names.forEach(n => caches.delete(n));
+        });
+      }
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          regs.forEach(reg => reg.unregister());
+        });
+      }
+      indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
+      localStorage.setItem('cache_migrated_smart_v11', 'true');
+      setTimeout(() => window.location.reload(true), 600);
+    }
+  </script>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -71,12 +90,11 @@
     rel="stylesheet">
 
   <!-- Leaflet GIS CSS -->
-
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 
   <!-- Core Stylesheets -->
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/enterprise.css?v=3.0">
+  <link rel="stylesheet" href="css/style.css?v=3.3">
+  <link rel="stylesheet" href="css/enterprise.css?v=3.3">
 
   <!-- Chart.js Engine for Field Analytics -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>

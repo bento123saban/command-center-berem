@@ -59,17 +59,17 @@
   </script>
 
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Command Center Perawatan Berem - Enterprise Web GIS Suite</title>
   <meta name="description"
     content="Sistem Informasi Manajemen Pengerjaan Berbasis Web GIS untuk Optimalisasi Pemantauan Perawatan Bahu Jalan (Berem)">
 
   <script>
-    // --- FINAL CACHE MIGRATION + DATA REFRESH ---
-    if (!localStorage.getItem('cache_migrated_smart_v9')) {
+    // --- FINAL CACHE MIGRATION + DATA REFRESH (v11) ---
+    if (!localStorage.getItem('cache_migrated_smart_v11')) {
       if ('caches' in window) {
         caches.keys().then(names => {
-          names.filter(n => n.startsWith('berem-assets-')).forEach(n => caches.delete(n));
+          names.forEach(n => caches.delete(n));
         });
       }
       if ('serviceWorker' in navigator) {
@@ -79,8 +79,8 @@
       }
       // Reset app database to load enterprise settings & real-time SSE sync stream
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v9', 'true');
-      setTimeout(() => window.location.reload(), 800);
+      localStorage.setItem('cache_migrated_smart_v11', 'true');
+      setTimeout(() => window.location.reload(true), 600);
     }
   </script>
 
@@ -106,8 +106,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 
   <!-- Core & Enterprise CSS -->
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/enterprise.css?v=3.1">
+  <link rel="stylesheet" href="css/style.css?v=3.3">
+  <link rel="stylesheet" href="css/enterprise.css?v=3.3">
   
 
   <!-- Super Advance RBAC Modal Styles -->
@@ -5621,7 +5621,7 @@
   </script>
 
   <!-- ES6 Modules Entry Point -->
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=3.3"></script>
   <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
   <script src="js/demo-mode.js"></script>
 

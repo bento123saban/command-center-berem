@@ -3,17 +3,17 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Command Center Berem</title>
   <meta name="description" content="Sistem Informasi Manajemen Perawatan Bahu Jalan Berbasis Web GIS">
   <meta name="theme-color" content="#020817">
 
   <script>
-    // --- CACHE MIGRATION & DATA SYNC ---
-    if (!localStorage.getItem('cache_migrated_smart_v3')) {
+    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v11) ---
+    if (!localStorage.getItem('cache_migrated_smart_v11')) {
       if ('caches' in window) {
         caches.keys().then(names => {
-          names.filter(n => n.startsWith('berem-assets-')).forEach(n => caches.delete(n));
+          names.forEach(n => caches.delete(n));
         });
       }
       if ('serviceWorker' in navigator) {
@@ -22,8 +22,8 @@
         });
       }
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v3', 'true');
-      setTimeout(() => window.location.reload(), 600);
+      localStorage.setItem('cache_migrated_smart_v11', 'true');
+      setTimeout(() => window.location.reload(true), 600);
     }
   </script>
 
