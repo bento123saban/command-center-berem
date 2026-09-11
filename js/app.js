@@ -1199,6 +1199,12 @@ class BeremEnterpriseApp {
           this.toggleWorklogsFilterFlyout(false);
         }
       }
+      const appFlyout = document.getElementById('approval-filter-flyout');
+      if (appFlyout && appFlyout.style.display === 'flex') {
+        if (!e.target.closest('#approval-filter-flyout') && !e.target.closest('#btn-toggle-approval-filter')) {
+          this.toggleApprovalFilterFlyout(false);
+        }
+      }
     });
 
     // Live Search & Clear
@@ -2691,6 +2697,13 @@ class BeremEnterpriseApp {
     const shouldOpen = forceState !== null ? forceState : (flyout.style.display !== 'flex');
     flyout.style.display = shouldOpen ? 'flex' : 'none';
     if (triggerBtn) triggerBtn.classList.toggle('active', shouldOpen);
+
+    if (shouldOpen) {
+      setTimeout(() => {
+        const inp = document.getElementById('worklogs-search-input');
+        if (inp) inp.focus();
+      }, 50);
+    }
   }
 
   setWorklogsFilter(key, val) {
@@ -2754,6 +2767,49 @@ class BeremEnterpriseApp {
     const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
     this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs, this.tableState.worklogs);
     this.ui.showToast('Semua filter log kerja direset', 'info');
+  }
+
+  // =========================================================================
+  // MEJA VERIFIKASI QA/QC ADVANCE FILTER HANDLERS
+  // =========================================================================
+  toggleApprovalFilterFlyout(forceState = null) {
+    const flyout = document.getElementById('approval-filter-flyout');
+    const triggerBtn = document.getElementById('btn-toggle-approval-filter');
+    if (!flyout) return;
+
+    const shouldOpen = forceState !== null ? forceState : (flyout.style.display !== 'flex');
+    flyout.style.display = shouldOpen ? 'flex' : 'none';
+    if (triggerBtn) triggerBtn.classList.toggle('active', shouldOpen);
+
+    if (shouldOpen) {
+      setTimeout(() => {
+        const inp = document.getElementById('approval-search-input');
+        if (inp) inp.focus();
+      }, 50);
+    }
+  }
+
+  resetApprovalFilters() {
+    this.approvalFilter = {
+      keyword: '',
+      preset: 'pending'
+    };
+    this.pagination.approval.page = 1;
+    const inp = document.getElementById('approval-search-input');
+    if (inp) inp.value = '';
+    const clr = document.getElementById('btn-clear-approval-search');
+    if (clr) clr.style.display = 'none';
+    this.ui.renderApprovalDesk(this.activeLogs, this.pagination.approval, this.approvalFilter);
+    this.toggleApprovalFilterFlyout(false);
+    this.ui.showToast('Filter Meja QA/QC direset ke antrean Menunggu', 'info');
+  }
+
+  removeApprovalFilter(key) {
+    if (key === 'keyword') {
+      this.clearApprovalSearch();
+    } else if (key === 'preset') {
+      this.setApprovalPreset('pending');
+    }
   }
 
   // =========================================================================

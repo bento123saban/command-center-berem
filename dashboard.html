@@ -2207,103 +2207,49 @@
            ===================================================================== -->
       <div class="workspace-view-container" id="view-worklogs">
         <div class="worklogs-workspace">
-          <!-- SUPER ADVANCE ENTERPRISE JURNAL LOG CONTROL DECK -->
-          <div class="worklogs-enterprise-deck">
-            <!-- Row 1: Executive Command Bar -->
-            <div class="worklogs-deck-header">
-              <!-- Left: Brand Identity & Live Status -->
-              <div class="worklogs-deck-brand">
-                <div class="worklogs-deck-icon">📝</div>
-                <div class="worklogs-deck-title-group">
-                  <div class="worklogs-deck-title-row">
-                    <h2 class="worklogs-deck-title">Jurnal Log Kerja Lapangan</h2>
-                    <span class="badge badge-emerald font-mono"
-                      style="font-size: 0.62rem; display: inline-flex; align-items: center; gap: 4px;">
-                      <span
-                        style="width: 6px; height: 6px; border-radius: 50%; background: #10b981; box-shadow: 0 0 6px #10b981;"></span>
-                      LIVE GEOTAG AUDIT
-                    </span>
-                  </div>
-                  <p class="worklogs-deck-sub">Rekapitulasi fisik bahu jalan, tracking GPS, dan riwayat pengerjaan regu</p>
+          <!-- Glassmorphism Command Header -->
+          <div class="cycles-header-glass-card worklogs-command-header">
+            <div class="cycles-command-top-row">
+              <div class="cycles-header-identity">
+                <div class="cycles-icon-badge"
+                  style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.05)); border-color: rgba(16, 185, 129, 0.35); box-shadow: 0 0 16px rgba(16, 185, 129, 0.2);">
+                  📝</div>
+                <div class="cycles-header-title-wrap">
+                  <h2 class="cycles-main-title">
+                    <span class="title-text-full">Jurnal Log Kerja Lapangan</span>
+                    <span class="title-text-short">Jurnal Log</span>
+                  </h2>
+                  <span class="badge badge-emerald cycles-identity-badge"
+                    style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Live Geotag</span>
                 </div>
               </div>
 
-              <!-- Right: Quick Export & Primary Action -->
-              <div class="worklogs-deck-actions">
-                <button type="button" class="btn-action-emerald"
-                  style="padding: 7px 14px; font-size: 0.78rem; font-weight: 700;"
-                  onclick="window.beremApp.exportWorkLogsToCSV()" title="Ekspor Seluruh Log ke Spreadsheet CSV">
-                  📊 Ekspor CSV
-                </button>
-                <button type="button" class="btn-action-primary"
-                  style="padding: 7px 16px; font-size: 0.78rem; font-weight: 800; background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399; box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);"
-                  onclick="window.beremApp.openPetugasSimulatorModal()"
-                  title="Simulasi Pengiriman Laporan Lapangan Baru">
-                  📱 + Input Log Lapangan
-                </button>
-              </div>
-            </div>
-
-            <!-- Row 2: Telemetry Barometer & Filter Command Strip -->
-            <div class="worklogs-deck-command-strip">
-              <!-- Integrated Search Box -->
-              <div class="worklogs-deck-search-box">
-                <span class="worklogs-deck-search-lens">🔍</span>
-                <input type="text" id="worklogs-search-input" class="worklogs-deck-search-input"
-                  placeholder="Cari ID log, nama ruas jalan, regu, catatan..." autocomplete="off">
-                <button type="button" class="worklogs-deck-search-clear" id="btn-clear-worklogs-search"
-                  style="display:none;" title="Bersihkan pencarian">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M18 6L6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <!-- Interactive Metric HUD Pills -->
-              <div class="worklogs-deck-presets-group">
-                <!-- Preset 1: Semua Log -->
-                <div class="worklogs-metric-hud-pill theme-all active" id="preset-worklog-all" role="button"
-                  tabindex="0" title="Tampilkan semua riwayat log kerja">
-                  <span class="pill-tag">📝 Semua:</span>
-                  <span class="pill-val" id="worklogs-stat-total">0 Log</span>
-                </div>
-
-                <!-- Preset 2: Realisasi Hari Ini -->
-                <div class="worklogs-metric-hud-pill theme-today" id="preset-worklog-today" role="button" tabindex="0"
-                  title="Filter realisasi pemeliharaan hari ini">
-                  <span class="pill-tag" style="color: #34d399;">⚡ Hari Ini:</span>
-                  <span class="pill-val" id="worklogs-stat-meters">0 m</span>
-                </div>
-
-                <!-- Preset 3: Menunggu QA -->
-                <div class="worklogs-metric-hud-pill theme-pending" id="preset-worklog-pending" role="button"
-                  tabindex="0" title="Filter log yang menunggu validasi QA/QC">
-                  <span class="pill-tag" style="color: #fde047;">⏳ Menunggu QA:</span>
-                  <span class="pill-val" id="worklogs-stat-pending">0 Menunggu</span>
-                </div>
-
-                <!-- Preset 4: Approved Valid -->
-                <div class="worklogs-metric-hud-pill theme-approved" id="preset-worklog-approved" role="button"
-                  tabindex="0" title="Filter log yang telah tervalidasi">
-                  <span class="pill-tag" style="color: #c084fc;">✅ Disetujui:</span>
-                  <span class="pill-val" id="worklogs-stat-approved">0 Valid</span>
-                </div>
-              </div>
-
-              <!-- Filter Trigger & Reset Tools -->
-              <div class="worklogs-deck-tools-group">
+              <!-- Right: Filter Trigger, Quick Reset, Export CSV & Primary Action -->
+              <div class="cycles-header-actions-group">
                 <button type="button" class="btn-cycles-header-tool" id="btn-toggle-worklogs-filter"
-                  style="padding: 6px 12px; font-size: 0.76rem; font-weight: 700;"
-                  title="Buka Filter Lanjutan Multi-Parameter">
+                  onclick="window.beremApp.toggleWorklogsFilterFlyout()"
+                  title="Buka Filter & Pencarian Log Kerja">
                   <span>🎛️</span>
-                  <span>Filter</span>
+                  <span class="btn-tool-label">Filter & Cari</span>
                   <span class="badge badge-cyan" id="worklogs-active-filter-badge"
                     style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
                 </button>
+
                 <button type="button" class="btn-action-neutral" id="btn-reset-worklogs-all-filters"
-                  style="padding: 6px 10px; font-size: 0.76rem;" title="Reset seluruh filter pencarian">
+                  onclick="window.beremApp.resetWorklogsFilters()" title="Reset seluruh filter pencarian">
                   ↺
+                </button>
+
+                <button type="button" class="btn-action-emerald btn-export-csv"
+                  onclick="window.beremApp.exportWorkLogsToCSV()" title="Ekspor Seluruh Log ke Spreadsheet CSV">
+                  📊 <span class="btn-text-full">Ekspor CSV</span><span class="btn-text-short">CSV</span>
+                </button>
+
+                <button type="button" class="btn-action-primary btn-input-log"
+                  style="background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399; box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);"
+                  onclick="window.beremApp.openPetugasSimulatorModal()"
+                  title="Simulasi Pengiriman Laporan Lapangan Baru">
+                  📱 <span class="btn-text-full">+ Input Log Lapangan</span><span class="btn-text-short">+ Log</span>
                 </button>
               </div>
             </div>
@@ -2315,66 +2261,107 @@
             <div class="chips-list" id="worklogs-active-chips-list"></div>
           </div>
 
-          <!-- Super Advance Filter Flyout Card -->
+          <!-- Super Advance Filter Flyout Card (With Embedded Search & Quick Presets) -->
           <div class="worklogs-filter-flyout" id="worklogs-filter-flyout" style="display:none;">
             <div class="flyout-header">
               <div class="flyout-title-wrap">
                 <span class="flyout-icon">🎛️</span>
-                <div>
-                  <h4 class="flyout-title">Filter Lanjutan Log Kerja Harian</h4>
-                  <p class="flyout-subtitle">Sesuaikan kriteria pencarian multi-parameter untuk analisis data spesifik</p>
+                <div class="flyout-title-text-group">
+                  <h4 class="flyout-title">Filter & Pencarian Log Kerja</h4>
                 </div>
               </div>
               <button type="button" class="btn-close-flyout" id="btn-close-worklogs-flyout" title="Tutup Filter">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                  stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M18 6L6 18M6 6l12 12" />
-                </svg>
+                ✕
               </button>
             </div>
 
             <div class="flyout-body">
-              <div class="flyout-grid">
-                <!-- Col 1: Regu Lapangan -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">👥 Regu Pelaksana Lapangan</label>
-                  <select id="worklogs-filter-team" class="form-control-custom">
-                    <option value="all">Semua Regu Lapangan</option>
-                  </select>
+              <!-- Section 1: Pencarian Cepat Log Kerja -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">🔍 Pencarian ID Log & Ruas Jalan</label>
+                <div class="unified-search-input-wrap flyout-search-wrap">
+                  <span class="search-icon">🔍</span>
+                  <input type="text" id="worklogs-search-input" class="search-input-field font-mono"
+                    placeholder="Cari ID log, nama ruas jalan, regu, catatan..." autocomplete="off">
+                  <button type="button" class="btn-clear-search" id="btn-clear-worklogs-search" style="display: none;">✕</button>
                 </div>
+              </div>
 
-                <!-- Col 2: Kategori -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">🏷️ Kategori Pengerjaan</label>
-                  <select id="worklogs-filter-category" class="form-control-custom">
-                    <option value="all">Semua Kategori</option>
-                    <option value="Potong Rumput">🌿 Potong Rumput</option>
-                    <option value="Cabut Rumput">🌱 Cabut Rumput</option>
-                    <option value="Bersihkan Lumut">🧼 Bersihkan Lumut</option>
-                  </select>
+              <!-- Section 2: Preset Filter Cepat & Barometer Metrik -->
+              <div class="flyout-section-box">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+                  <label class="flyout-label" style="margin-bottom:0;">⚡ Filter Cepat Status & Realisasi</label>
+                  <span class="flyout-field-caption">Klik kartu untuk filter instan</span>
                 </div>
-
-                <!-- Col 3: Status Validasi -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">⚡ Status Validasi QA/QC</label>
-                  <select id="worklogs-filter-status" class="form-control-custom">
-                    <option value="all">Semua Status Validasi</option>
-                    <option value="pending_approval">⏳ Menunggu Validasi (Pending QA)</option>
-                    <option value="approved">✅ Disetujui (Approved)</option>
-                    <option value="rejected">❌ Ditolak (Rejected)</option>
-                  </select>
+                <div class="flyout-pills-wrap">
+                  <button type="button" class="worklogs-metric-hud-pill theme-all active" id="preset-worklog-all"
+                    title="Tampilkan semua riwayat log kerja">
+                    <span class="pill-tag">📝 Semua:</span>
+                    <span class="pill-val" id="worklogs-stat-total">0 Log</span>
+                  </button>
+                  <button type="button" class="worklogs-metric-hud-pill theme-today" id="preset-worklog-today"
+                    title="Filter realisasi pemeliharaan hari ini">
+                    <span class="pill-tag" style="color: #34d399;">⚡ Hari Ini:</span>
+                    <span class="pill-val" id="worklogs-stat-meters">0 m</span>
+                  </button>
+                  <button type="button" class="worklogs-metric-hud-pill theme-pending" id="preset-worklog-pending"
+                    title="Filter log yang menunggu validasi QA/QC">
+                    <span class="pill-tag" style="color: #fde047;">⏳ Menunggu QA:</span>
+                    <span class="pill-val" id="worklogs-stat-pending">0 Menunggu</span>
+                  </button>
+                  <button type="button" class="worklogs-metric-hud-pill theme-approved" id="preset-worklog-approved"
+                    title="Filter log yang telah tervalidasi">
+                    <span class="pill-tag" style="color: #c084fc;">✅ Disetujui:</span>
+                    <span class="pill-val" id="worklogs-stat-approved">0 Valid</span>
+                  </button>
                 </div>
+              </div>
 
-                <!-- Col 4: Tanggal Mulai -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">📅 Dari Tanggal</label>
-                  <input type="date" id="worklogs-filter-date-start" class="form-control-custom">
-                </div>
+              <!-- Section 3: Filter Parameter Spesifik -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">🎯 Filter Parameter Spesifik</label>
+                <div class="flyout-grid">
+                  <!-- Col 1: Regu Lapangan -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-label">👥 Regu Pelaksana</label>
+                    <select id="worklogs-filter-team" class="form-control-custom">
+                      <option value="all">Semua Regu Lapangan</option>
+                    </select>
+                  </div>
 
-                <!-- Col 5: Tanggal Selesai -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">📅 Sampai Tanggal</label>
-                  <input type="date" id="worklogs-filter-date-end" class="form-control-custom">
+                  <!-- Col 2: Kategori -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-label">🏷️ Kategori</label>
+                    <select id="worklogs-filter-category" class="form-control-custom">
+                      <option value="all">Semua Kategori</option>
+                      <option value="Potong Rumput">🌿 Potong Rumput</option>
+                      <option value="Cabut Rumput">🌱 Cabut Rumput</option>
+                      <option value="Bersihkan Lumut">🧼 Bersihkan Lumut</option>
+                    </select>
+                  </div>
+
+                  <!-- Col 3: Status Validasi -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-label">⚡ Status Validasi</label>
+                    <select id="worklogs-filter-status" class="form-control-custom">
+                      <option value="all">Semua Status Validasi</option>
+                      <option value="pending_approval">⏳ Menunggu Validasi (Pending QA)</option>
+                      <option value="approved">✅ Disetujui (Approved)</option>
+                      <option value="rejected">❌ Ditolak (Rejected)</option>
+                    </select>
+                  </div>
+
+                  <!-- Col 4: Tanggal Mulai -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-label">📅 Dari Tanggal</label>
+                    <input type="date" id="worklogs-filter-date-start" class="form-control-custom">
+                  </div>
+
+                  <!-- Col 5: Tanggal Selesai -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-label">📅 Sampai Tanggal</label>
+                    <input type="date" id="worklogs-filter-date-end" class="form-control-custom">
+                  </div>
                 </div>
               </div>
             </div>
@@ -2501,89 +2488,125 @@
            ===================================================================== -->
       <div class="workspace-view-container" id="view-approval">
         <div class="worklogs-workspace">
-          <!-- SUPER ADVANCE ENTERPRISE QA/QC DESK CONTROL DECK -->
-          <div class="worklogs-enterprise-deck">
-            <!-- Row 1: Executive QA/QC Command Bar -->
-            <div class="worklogs-deck-header">
-              <!-- Left: Brand Identity & Live Status -->
-              <div class="worklogs-deck-brand">
-                <div class="worklogs-deck-icon" style="background: linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(202, 138, 4, 0.05)); border-color: rgba(234, 179, 8, 0.35);">⚖️</div>
-                <div class="worklogs-deck-title-group">
-                  <div class="worklogs-deck-title-row">
-                    <h2 class="worklogs-deck-title">Meja Verifikasi QA/QC</h2>
-                    <span class="badge badge-yellow font-mono blink"
-                      style="font-size: 0.62rem; display: inline-flex; align-items: center; gap: 4px;">
-                      <span
-                        style="width: 6px; height: 6px; border-radius: 50%; background: #eab308; box-shadow: 0 0 6px #eab308;"></span>
-                      QUALITY ASSURANCE & CONTROL
-                    </span>
-                  </div>
-                  <p class="worklogs-deck-sub">Audit bukti foto dokumentasi pengerjaan bahu jalan, verifikasi koordinat GPS, dan persetujuan SPK</p>
+          <!-- Glassmorphism Command Header -->
+          <div class="cycles-header-glass-card approval-command-header">
+            <div class="cycles-command-top-row">
+              <div class="cycles-header-identity">
+                <div class="cycles-icon-badge"
+                  style="background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(202, 138, 4, 0.05)); border-color: rgba(234, 179, 8, 0.35); box-shadow: 0 0 16px rgba(234, 179, 8, 0.2);">
+                  ⚖️</div>
+                <div class="cycles-header-title-wrap">
+                  <h2 class="cycles-main-title">
+                    <span class="title-text-full">Meja Verifikasi & Validasi QA/QC</span>
+                    <span class="title-text-short">Verifikasi QA/QC</span>
+                  </h2>
+                  <span class="badge badge-yellow cycles-identity-badge blink"
+                    style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">QA / QC Desk</span>
                 </div>
               </div>
 
-              <!-- Right: Quick Batch Actions -->
-              <div class="worklogs-deck-actions">
-                <button type="button" class="btn-action-primary" id="btn-approval-approve-all"
-                  style="padding: 7px 16px; font-size: 0.78rem; font-weight: 800; background: linear-gradient(135deg, #0284c7, #0369a1); border-color: var(--accent-cyan); box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);"
+              <!-- Right: Filter Trigger, Quick Reset, Refresh & Primary Batch Action -->
+              <div class="cycles-header-actions-group">
+                <button type="button" class="btn-cycles-header-tool" id="btn-toggle-approval-filter"
+                  onclick="window.beremApp.toggleApprovalFilterFlyout()"
+                  title="Buka Filter & Pencarian Antrean QA/QC">
+                  <span>🎛️</span>
+                  <span class="btn-tool-label">Filter & Cari</span>
+                  <span class="badge badge-cyan" id="approval-active-filter-badge"
+                    style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
+                </button>
+
+                <button type="button" class="btn-action-neutral" id="btn-reset-approval-all-filters"
+                  onclick="window.beremApp.resetApprovalFilters()" title="Reset seluruh filter QA/QC">
+                  ↺
+                </button>
+
+                <button type="button" class="btn-action-neutral btn-refresh-approval"
+                  onclick="window.beremApp.refreshData()" title="Muat ulang antrean laporan masuk">
+                  🔄 <span class="btn-text-full">Refresh</span>
+                </button>
+
+                <button type="button" class="btn-action-primary btn-approve-all" id="btn-approval-approve-all"
+                  style="background: linear-gradient(135deg, #0284c7, #0369a1); border-color: var(--accent-cyan); box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);"
                   onclick="window.beremApp.approveAllPendingLogs()"
                   title="Verifikasi dan setujui seluruh antrean log pending">
-                  ⚡ Setujui Semua Pending
-                </button>
-                <button type="button" class="btn-action-neutral"
-                  style="padding: 7px 12px; font-size: 0.78rem;"
-                  onclick="window.beremApp.refreshData()" title="Muat ulang antrean laporan masuk">
-                  🔄 Refresh
+                  ⚡ <span class="btn-text-full">Setujui Semua Pending</span><span class="btn-text-short">Setujui Semua</span>
                 </button>
               </div>
             </div>
+          </div>
 
-            <!-- Row 2: QA/QC Telemetry Barometer & Filter Command Strip -->
-            <div class="worklogs-deck-command-strip">
-              <!-- Integrated Search Box for QA/QC -->
-              <div class="worklogs-deck-search-box">
-                <span class="worklogs-deck-search-lens">🔍</span>
-                <input type="text" id="approval-search-input" class="worklogs-deck-search-input"
-                  placeholder="Cari ID log, nama ruas jalan, regu, catatan..." autocomplete="off"
-                  oninput="window.beremApp.handleApprovalSearch(this.value)">
-                <button type="button" class="worklogs-deck-search-clear" id="btn-clear-approval-search"
-                  style="display:none;" onclick="window.beremApp.clearApprovalSearch()" title="Bersihkan pencarian">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M18 6L6 18M6 6l12 12" />
-                  </svg>
-                </button>
+          <!-- Active Filter Chips Bar -->
+          <div class="worklogs-active-chips-row" id="approval-active-chips-row" style="display:none;">
+            <span class="chips-title">Filter Aktif:</span>
+            <div class="chips-list" id="approval-active-chips-list"></div>
+          </div>
+
+          <!-- Advance Filter Flyout Card (With Embedded Search & Status Presets) -->
+          <div class="worklogs-filter-flyout" id="approval-filter-flyout" style="display:none;">
+            <div class="flyout-header">
+              <div class="flyout-title-wrap">
+                <span class="flyout-icon">🎛️</span>
+                <div class="flyout-title-text-group">
+                  <h4 class="flyout-title">Filter & Pencarian Antrean QA/QC</h4>
+                </div>
+              </div>
+              <button type="button" class="btn-close-flyout" onclick="window.beremApp.toggleApprovalFilterFlyout(false)" title="Tutup Filter">
+                ✕
+              </button>
+            </div>
+
+            <div class="flyout-body">
+              <!-- Section 1: Pencarian Berkas & Kata Kunci -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">🔍 Pencarian Berkas & Kata Kunci</label>
+                <div class="unified-search-input-wrap flyout-search-wrap">
+                  <span class="search-icon">🔍</span>
+                  <input type="text" id="approval-search-input" class="search-input-field font-mono"
+                    placeholder="Cari ID log, nama ruas jalan, regu, catatan..." autocomplete="off"
+                    oninput="window.beremApp.handleApprovalSearch(this.value)">
+                  <button type="button" class="btn-clear-search" id="btn-clear-approval-search" style="display:none;" onclick="window.beremApp.clearApprovalSearch()">✕</button>
+                </div>
               </div>
 
-              <!-- Interactive Metric HUD Pills for QA/QC -->
-              <div class="worklogs-deck-presets-group">
-                <!-- Preset 1: Menunggu QA (Active by default) -->
-                <div class="worklogs-metric-hud-pill theme-pending active" id="preset-approval-pending" role="button"
-                  tabindex="0" onclick="window.beremApp.setApprovalPreset('pending')" title="Tampilkan log yang menunggu validasi QA/QC">
-                  <span class="pill-tag" style="color: #fde047;">⏳ Menunggu QA:</span>
-                  <span class="pill-val" id="approval-stat-pending">0 Berkas</span>
+              <!-- Section 2: Preset Status Berkas Verifikasi -->
+              <div class="flyout-section-box">
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+                  <label class="flyout-label" style="margin-bottom:0;">⚖️ Status Berkas Verifikasi</label>
+                  <span class="flyout-field-caption">Klik status untuk filter instan</span>
                 </div>
+                <div class="flyout-pills-wrap">
+                  <button type="button" class="worklogs-metric-hud-pill theme-pending active" id="preset-approval-pending"
+                    onclick="window.beremApp.setApprovalPreset('pending')" title="Tampilkan log yang menunggu validasi QA/QC">
+                    <span class="pill-tag" style="color: #fde047;">⏳ Menunggu QA:</span>
+                    <span class="pill-val" id="approval-stat-pending">0 Berkas</span>
+                  </button>
+                  <button type="button" class="worklogs-metric-hud-pill theme-approved" id="preset-approval-approved"
+                    onclick="window.beremApp.setApprovalPreset('approved')" title="Tampilkan log yang telah tervalidasi">
+                    <span class="pill-tag" style="color: #34d399;">✅ Disetujui:</span>
+                    <span class="pill-val" id="approval-stat-approved">0 Valid</span>
+                  </button>
+                  <button type="button" class="worklogs-metric-hud-pill theme-today" id="preset-approval-rejected"
+                    onclick="window.beremApp.setApprovalPreset('rejected')" title="Tampilkan log yang ditolak / minta perbaikan">
+                    <span class="pill-tag" style="color: #f87171;">❌ Ditolak:</span>
+                    <span class="pill-val" id="approval-stat-rejected">0 Ditolak</span>
+                  </button>
+                  <button type="button" class="worklogs-metric-hud-pill theme-all" id="preset-approval-all"
+                    onclick="window.beremApp.setApprovalPreset('all')" title="Tampilkan semua berkas masuk">
+                    <span class="pill-tag">⚖️ Total:</span>
+                    <span class="pill-val" id="approval-stat-total">0 Berkas</span>
+                  </button>
+                </div>
+              </div>
+            </div>
 
-                <!-- Preset 2: Disetujui (Approved) -->
-                <div class="worklogs-metric-hud-pill theme-approved" id="preset-approval-approved" role="button"
-                  tabindex="0" onclick="window.beremApp.setApprovalPreset('approved')" title="Tampilkan log yang telah tervalidasi">
-                  <span class="pill-tag" style="color: #34d399;">✅ Disetujui:</span>
-                  <span class="pill-val" id="approval-stat-approved">0 Valid</span>
-                </div>
-
-                <!-- Preset 3: Ditolak (Rejected) -->
-                <div class="worklogs-metric-hud-pill theme-today" id="preset-approval-rejected" role="button"
-                  tabindex="0" onclick="window.beremApp.setApprovalPreset('rejected')" title="Tampilkan log yang ditolak / minta perbaikan">
-                  <span class="pill-tag" style="color: #f87171;">❌ Ditolak:</span>
-                  <span class="pill-val" id="approval-stat-rejected">0 Ditolak</span>
-                </div>
-
-                <!-- Preset 4: Semua Berkas -->
-                <div class="worklogs-metric-hud-pill theme-all" id="preset-approval-all" role="button"
-                  tabindex="0" onclick="window.beremApp.setApprovalPreset('all')" title="Tampilkan semua berkas masuk">
-                  <span class="pill-tag">⚖️ Total:</span>
-                  <span class="pill-val" id="approval-stat-total">0 Berkas</span>
-                </div>
+            <div class="flyout-footer">
+              <div class="flyout-match-counter">
+                Status Terpilih: <span class="text-cyan font-bold font-mono" id="approval-filter-active-status">Menunggu QA</span>
+              </div>
+              <div class="flyout-footer-actions">
+                <button type="button" class="btn-action-neutral" onclick="window.beremApp.resetApprovalFilters()">↻ Reset</button>
+                <button type="button" class="btn-action-primary" onclick="window.beremApp.toggleApprovalFilterFlyout(false)">✓ Selesai</button>
               </div>
             </div>
           </div>

@@ -2148,10 +2148,12 @@
 /* ==========================================================================
    STREAMLINED EXECUTIVE COMMAND HEADER (KANBAN BOARD)
    ========================================================================== */
-.kanban-workspace .cycles-header-glass-card {
+.kanban-workspace .cycles-header-glass-card,
+.fleet-workspace .cycles-header-glass-card,
+.worklogs-workspace .cycles-header-glass-card {
   flex-shrink: 0;
   padding: 8px 14px;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   border-radius: 10px;
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(20, 30, 55, 0.9) 100%);
   border: 1px solid rgba(56, 189, 248, 0.25);
@@ -2160,7 +2162,17 @@
   gap: 0;
 }
 
-.kanban-workspace .cycles-command-top-row {
+.approval-command-header {
+  border-color: rgba(234, 179, 8, 0.35) !important;
+}
+
+.worklogs-command-header {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+.kanban-workspace .cycles-command-top-row,
+.fleet-workspace .cycles-command-top-row,
+.worklogs-workspace .cycles-command-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2168,7 +2180,9 @@
   flex-wrap: wrap;
 }
 
-.kanban-workspace .cycles-header-identity {
+.kanban-workspace .cycles-header-identity,
+.fleet-workspace .cycles-header-identity,
+.worklogs-workspace .cycles-header-identity {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -2176,7 +2190,9 @@
   flex: 1 1 auto;
 }
 
-.kanban-workspace .cycles-icon-badge {
+.kanban-workspace .cycles-icon-badge,
+.fleet-workspace .cycles-icon-badge,
+.worklogs-workspace .cycles-icon-badge {
   width: 34px;
   height: 34px;
   min-width: 34px;
@@ -2196,7 +2212,9 @@
   min-width: 0;
 }
 
-.kanban-workspace .cycles-main-title {
+.kanban-workspace .cycles-main-title,
+.fleet-workspace .cycles-main-title,
+.worklogs-workspace .cycles-main-title {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 800;
@@ -2205,7 +2223,9 @@
   line-height: 1.25;
 }
 
-.kanban-workspace .cycles-header-actions-group {
+.kanban-workspace .cycles-header-actions-group,
+.fleet-workspace .cycles-header-actions-group,
+.worklogs-workspace .cycles-header-actions-group {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2257,7 +2277,8 @@
 }
 
 .kanban-workspace .btn-cycles-header-tool,
-.fleet-workspace .btn-cycles-header-tool {
+.fleet-workspace .btn-cycles-header-tool,
+.worklogs-workspace .btn-cycles-header-tool {
   height: 30px;
   padding: 0 11px;
   font-size: 0.74rem;
@@ -2274,12 +2295,18 @@
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.fleet-workspace .btn-cycles-header-tool {
+.fleet-workspace .btn-cycles-header-tool,
+.approval-command-header .btn-cycles-header-tool {
   border-color: rgba(234, 179, 8, 0.35);
 }
 
+.worklogs-command-header .btn-cycles-header-tool {
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
 .kanban-workspace .btn-cycles-header-tool:hover,
-.fleet-workspace .btn-cycles-header-tool:hover {
+.fleet-workspace .btn-cycles-header-tool:hover,
+.worklogs-workspace .btn-cycles-header-tool:hover {
   background: rgba(30, 41, 59, 0.9);
   border-color: #38bdf8;
   color: #ffffff;
@@ -2287,26 +2314,41 @@
   transform: translateY(-1px);
 }
 
-.fleet-workspace .btn-cycles-header-tool:hover {
+.fleet-workspace .btn-cycles-header-tool:hover,
+.approval-command-header .btn-cycles-header-tool:hover {
   border-color: #facc15;
   box-shadow: 0 0 12px rgba(234, 179, 8, 0.25);
 }
 
+.worklogs-command-header .btn-cycles-header-tool:hover {
+  border-color: #34d399;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.25);
+}
+
 .kanban-workspace .btn-cycles-header-tool.active,
-.fleet-workspace .btn-cycles-header-tool.active {
+.fleet-workspace .btn-cycles-header-tool.active,
+.worklogs-workspace .btn-cycles-header-tool.active {
   background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(15, 23, 42, 0.95));
   border-color: #38bdf8;
   box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
 }
 
-.fleet-workspace .btn-cycles-header-tool.active {
+.fleet-workspace .btn-cycles-header-tool.active,
+.approval-command-header .btn-cycles-header-tool.active {
   background: linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(15, 23, 42, 0.95));
   border-color: #facc15;
   box-shadow: 0 0 14px rgba(234, 179, 8, 0.35);
 }
 
+.worklogs-command-header .btn-cycles-header-tool.active {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(15, 23, 42, 0.95));
+  border-color: #34d399;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+}
+
 .kanban-workspace .cycles-header-actions-group .btn-action-neutral,
-.fleet-workspace .cycles-header-actions-group .btn-action-neutral {
+.fleet-workspace .cycles-header-actions-group .btn-action-neutral,
+.worklogs-workspace .cycles-header-actions-group .btn-action-neutral {
   height: 30px;
   width: 30px;
   padding: 0;
@@ -2320,7 +2362,11 @@
 }
 
 .kanban-workspace .btn-create-spk,
-.fleet-workspace .btn-add-team {
+.fleet-workspace .btn-add-team,
+.worklogs-workspace .btn-export-csv,
+.worklogs-workspace .btn-input-log,
+.worklogs-workspace .btn-approve-all,
+.worklogs-workspace .btn-refresh-approval {
   height: 30px;
   padding: 0 12px;
   font-size: 0.76rem;
@@ -2332,15 +2378,22 @@
   white-space: nowrap;
 }
 
-/* Active Filter Chips in Kanban */
-.kanban-workspace .worklogs-active-chips-row {
+.worklogs-workspace .btn-refresh-approval {
+  width: auto !important;
+  padding: 0 10px !important;
+}
+
+/* Active Filter Chips in Kanban, Worklogs, and QA/QC */
+.kanban-workspace .worklogs-active-chips-row,
+.worklogs-workspace .worklogs-active-chips-row {
   flex-shrink: 0;
   padding: 2px 4px;
   margin-bottom: 6px !important;
 }
 
-/* Floating Overlay for Advance Filter Flyout in Kanban */
-.kanban-workspace .worklogs-filter-flyout {
+/* Floating Overlay for Advance Filter Flyout */
+.kanban-workspace .worklogs-filter-flyout,
+.worklogs-workspace .worklogs-filter-flyout {
   position: absolute;
   top: 54px;
   left: 14px;
@@ -2358,6 +2411,16 @@
   flex-direction: column;
   gap: 12px;
   animation: flyoutSlideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.approval-workspace .worklogs-filter-flyout {
+  border-color: rgba(234, 179, 8, 0.45) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 24px rgba(234, 179, 8, 0.25) !important;
+}
+
+.worklogs-workspace:not(.approval-workspace) .worklogs-filter-flyout {
+  border-color: rgba(16, 185, 129, 0.45) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 24px rgba(16, 185, 129, 0.25) !important;
 }
 
 @keyframes flyoutSlideDown {
@@ -3634,9 +3697,11 @@
   margin: 0 !important;
   padding: 0 !important;
   overflow: hidden;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  background: rgba(11, 17, 33, 0.88);
+  position: relative;
 }
 
 .enterprise-table-scroll-wrap {
@@ -3649,13 +3714,14 @@
   -webkit-overflow-scrolling: touch;
   background: rgba(11, 17, 33, 0.75);
   scrollbar-width: thin;
-  scrollbar-color: #38bdf8 rgba(15, 23, 42, 0.7);
+  scrollbar-color: #0284c7 rgba(15, 23, 42, 0.7);
+  position: relative;
 }
 
 /* Custom Sleek Dark Modern Scrollbar */
 .enterprise-table-scroll-wrap::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 .enterprise-table-scroll-wrap::-webkit-scrollbar-track {
@@ -3677,14 +3743,15 @@
 .enterprise-data-table {
   width: max-content;
   min-width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 0.78rem;
   text-align: left;
 }
 
 .enterprise-data-table th {
   background: #0b1121 !important;
-  padding: 12px 16px;
+  padding: 11px 14px;
   text-align: left;
   font-weight: 700;
   color: #38bdf8;
@@ -3700,8 +3767,8 @@
 }
 
 .enterprise-data-table td {
-  padding: 11px 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
   vertical-align: middle;
   line-height: 1.3;
   transition: background 0.15s ease;
@@ -3710,6 +3777,54 @@
 
 .enterprise-data-table tr:hover td {
   background: rgba(56, 189, 248, 0.09) !important;
+}
+
+/* Frozen Sticky Columns on Horizontal Overflow: First Column (ID) & Last Column (Action) */
+.enterprise-data-table th:first-child,
+.enterprise-data-table td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 15;
+  background: #090f1d !important;
+  box-shadow: 3px 0 8px rgba(0, 0, 0, 0.5);
+}
+
+.enterprise-data-table thead tr:first-child th:first-child {
+  z-index: 30 !important;
+  background: #0b1121 !important;
+}
+
+.enterprise-data-table thead tr.table-column-filter-row th:first-child {
+  z-index: 29 !important;
+  background: #080d1a !important;
+}
+
+.enterprise-data-table tr:hover td:first-child {
+  background: #0f1c38 !important;
+}
+
+.enterprise-data-table th:last-child,
+.enterprise-data-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 15;
+  background: #090f1d !important;
+  box-shadow: -3px 0 8px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.enterprise-data-table thead tr:first-child th:last-child {
+  z-index: 30 !important;
+  background: #0b1121 !important;
+}
+
+.enterprise-data-table thead tr.table-column-filter-row th:last-child {
+  z-index: 29 !important;
+  background: #080d1a !important;
+}
+
+.enterprise-data-table tr:hover td:last-child {
+  background: #0f1c38 !important;
 }
 
 .text-center {
@@ -6502,15 +6617,17 @@
    ========================================================================= */
 
 .worklogs-workspace {
-  padding: 16px 20px;
+  padding: 12px 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
   min-height: 0;
-  height: 100vh;
+  height: 100%;
+  max-height: 100%;
   overflow: hidden;
   box-sizing: border-box;
+  position: relative;
 }
 
 .worklogs-enterprise-deck {
@@ -7094,6 +7211,38 @@
 #worklogs-section-cards::-webkit-scrollbar-thumb {
   background: linear-gradient(180deg, #0284c7, #0369a1);
   border-radius: 4px;
+}
+
+#approval-section-cards {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  scrollbar-width: thin;
+  scrollbar-color: #f59e0b rgba(15, 23, 42, 0.7);
+}
+
+#approval-section-cards::-webkit-scrollbar {
+  width: 7px;
+}
+
+#approval-section-cards::-webkit-scrollbar-track {
+  background: rgba(11, 17, 33, 0.85);
+  border-radius: 4px;
+}
+
+#approval-section-cards::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #f59e0b, #d97706);
+  border-radius: 4px;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+#approval-section-cards::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
 }
 
 .settings-workspace {
@@ -12415,7 +12564,6 @@ body.sidebar-mobile-locked {
   }
 
   /* Workspaces interior scroll on mobile */
-  .worklogs-workspace,
   .analytics-workspace,
   .database-workspace,
   .settings-workspace,
@@ -12493,11 +12641,12 @@ body.sidebar-mobile-locked {
   }
 
   /* ─────────────────────────────────────────────────────────────
-     ULTRA-STREAMLINED KANBAN & FLEET HEADERS ON MOBILE (< 768px)
-     Compact 3-tier micro header saving >60% vertical viewport
+     ULTRA-STREAMLINED KANBAN, FLEET & WORKLOGS HEADERS ON MOBILE (< 768px)
+     Compact single-row micro header saving >60% vertical viewport
      ───────────────────────────────────────────────────────────── */
   .kanban-workspace,
-  .fleet-workspace {
+  .fleet-workspace,
+  .worklogs-workspace {
     padding: 8px 8px 6px 8px !important;
     overflow: hidden !important;
     display: flex !important;
@@ -12509,7 +12658,8 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .cycles-header-glass-card,
-  .fleet-workspace .cycles-header-glass-card {
+  .fleet-workspace .cycles-header-glass-card,
+  .worklogs-workspace .cycles-header-glass-card {
     padding: 6px 8px !important;
     gap: 5px !important;
     margin-bottom: 6px !important;
@@ -12519,35 +12669,43 @@ body.sidebar-mobile-locked {
   /* Responsive text visibility */
   .kanban-workspace .title-text-full,
   .fleet-workspace .title-text-full,
+  .worklogs-workspace .title-text-full,
   .kanban-workspace .mode-text-full,
   .fleet-workspace .mode-text-full,
   .kanban-workspace .btn-text-full,
-  .fleet-workspace .btn-text-full {
+  .fleet-workspace .btn-text-full,
+  .worklogs-workspace .btn-text-full {
     display: none !important;
   }
 
   .kanban-workspace .title-text-short,
   .fleet-workspace .title-text-short,
+  .worklogs-workspace .title-text-short,
   .kanban-workspace .mode-text-short,
   .fleet-workspace .mode-text-short,
   .kanban-workspace .btn-text-short,
-  .fleet-workspace .btn-text-short {
+  .fleet-workspace .btn-text-short,
+  .worklogs-workspace .btn-text-short {
     display: inline !important;
   }
 
   /* Hide subtitle and decorative badge on mobile */
   .kanban-workspace .cycles-sub-desc,
   .fleet-workspace .cycles-sub-desc,
+  .worklogs-workspace .cycles-sub-desc,
   .kanban-workspace .cycles-identity-badge,
   .fleet-workspace .cycles-identity-badge,
+  .worklogs-workspace .cycles-identity-badge,
   .kanban-workspace .cycles-header-identity .badge,
-  .fleet-workspace .cycles-header-identity .badge {
+  .fleet-workspace .cycles-header-identity .badge,
+  .worklogs-workspace .cycles-header-identity .badge {
     display: none !important;
   }
 
   /* Row 1: Header Top Row (Title + Switcher + Action in ONE compact line) */
   .kanban-workspace .cycles-command-top-row,
-  .fleet-workspace .cycles-command-top-row {
+  .fleet-workspace .cycles-command-top-row,
+  .worklogs-workspace .cycles-command-top-row {
     display: flex !important;
     flex-direction: row !important;
     align-items: center !important;
@@ -12558,7 +12716,8 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .cycles-header-identity,
-  .fleet-workspace .cycles-header-identity {
+  .fleet-workspace .cycles-header-identity,
+  .worklogs-workspace .cycles-header-identity {
     min-width: 0 !important;
     flex: 1 1 auto !important;
     display: flex !important;
@@ -12568,7 +12727,8 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .cycles-icon-badge,
-  .fleet-workspace .cycles-icon-badge {
+  .fleet-workspace .cycles-icon-badge,
+  .worklogs-workspace .cycles-icon-badge {
     width: 26px !important;
     height: 26px !important;
     min-width: 26px !important;
@@ -12578,7 +12738,8 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .cycles-main-title,
-  .fleet-workspace .cycles-main-title {
+  .fleet-workspace .cycles-main-title,
+  .worklogs-workspace .cycles-main-title {
     font-size: 0.78rem !important;
     font-weight: 800 !important;
     line-height: 1.2 !important;
@@ -12590,7 +12751,8 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .cycles-header-actions-group,
-  .fleet-workspace .cycles-header-actions-group {
+  .fleet-workspace .cycles-header-actions-group,
+  .worklogs-workspace .cycles-header-actions-group {
     width: auto !important;
     display: flex !important;
     align-items: center !important;
@@ -12627,7 +12789,8 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .btn-cycles-header-tool,
-  .fleet-workspace .btn-cycles-header-tool {
+  .fleet-workspace .btn-cycles-header-tool,
+  .worklogs-workspace .btn-cycles-header-tool {
     height: 26px !important;
     padding: 0 7px !important;
     font-size: 0.68rem !important;
@@ -12640,7 +12803,8 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .cycles-header-actions-group .btn-action-neutral,
-  .fleet-workspace .cycles-header-actions-group .btn-action-neutral {
+  .fleet-workspace .cycles-header-actions-group .btn-action-neutral,
+  .worklogs-workspace .cycles-header-actions-group .btn-action-neutral {
     height: 26px !important;
     width: 26px !important;
     padding: 0 !important;
@@ -12653,7 +12817,12 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .cycles-header-actions-group .btn-action-primary,
-  .fleet-workspace .cycles-header-actions-group .btn-action-primary {
+  .fleet-workspace .cycles-header-actions-group .btn-action-primary,
+  .worklogs-workspace .cycles-header-actions-group .btn-action-primary,
+  .worklogs-workspace .btn-export-csv,
+  .worklogs-workspace .btn-input-log,
+  .worklogs-workspace .btn-approve-all,
+  .worklogs-workspace .btn-refresh-approval {
     flex: 0 0 auto !important;
     height: 26px !important;
     padding: 0 8px !important;
@@ -12671,9 +12840,10 @@ body.sidebar-mobile-locked {
     display: none !important;
   }
 
-  /* Mobile Flyout Overlay for Kanban & Fleet */
+  /* Mobile Flyout Overlay for Kanban, Fleet & Worklogs */
   .kanban-workspace .worklogs-filter-flyout,
-  .fleet-workspace .worklogs-filter-flyout {
+  .fleet-workspace .worklogs-filter-flyout,
+  .worklogs-workspace .worklogs-filter-flyout {
     top: 42px !important;
     left: 6px !important;
     right: 6px !important;
@@ -12685,24 +12855,28 @@ body.sidebar-mobile-locked {
   }
 
   .kanban-workspace .worklogs-filter-flyout .flyout-grid,
-  .fleet-workspace .worklogs-filter-flyout .flyout-grid {
+  .fleet-workspace .worklogs-filter-flyout .flyout-grid,
+  .worklogs-workspace .worklogs-filter-flyout .flyout-grid {
     grid-template-columns: 1fr !important;
     gap: 8px !important;
   }
 
   .kanban-workspace .worklogs-filter-flyout .flyout-search-wrap,
-  .fleet-workspace .worklogs-filter-flyout .flyout-search-wrap {
+  .fleet-workspace .worklogs-filter-flyout .flyout-search-wrap,
+  .worklogs-workspace .worklogs-filter-flyout .flyout-search-wrap {
     height: 34px !important;
   }
 
   .kanban-workspace .worklogs-filter-flyout .flyout-section-box,
-  .fleet-workspace .worklogs-filter-flyout .flyout-section-box {
+  .fleet-workspace .worklogs-filter-flyout .flyout-section-box,
+  .worklogs-workspace .worklogs-filter-flyout .flyout-section-box {
     padding: 8px 10px !important;
     gap: 4px !important;
   }
 
   .kanban-workspace .flyout-footer,
-  .fleet-workspace .flyout-footer {
+  .fleet-workspace .flyout-footer,
+  .worklogs-workspace .flyout-footer {
     padding-top: 8px !important;
     flex-wrap: wrap !important;
     gap: 8px !important;
@@ -12932,19 +13106,22 @@ body.sidebar-mobile-locked {
     padding: 6px 10px !important;
   }
 
-  /* Kanban & Fleet header micro-optimizations (<= 480px) */
+  /* Kanban, Fleet & Worklogs header micro-optimizations (<= 480px) */
   .kanban-workspace .btn-tool-label,
-  .fleet-workspace .btn-tool-label {
+  .fleet-workspace .btn-tool-label,
+  .worklogs-workspace .btn-tool-label {
     display: none !important;
   }
 
   .kanban-workspace .btn-cycles-header-tool,
-  .fleet-workspace .btn-cycles-header-tool {
+  .fleet-workspace .btn-cycles-header-tool,
+  .worklogs-workspace .btn-cycles-header-tool {
     padding: 0 6px !important;
   }
 
   .kanban-workspace .cycles-main-title,
-  .fleet-workspace .cycles-main-title {
+  .fleet-workspace .cycles-main-title,
+  .worklogs-workspace .cycles-main-title {
     font-size: 0.74rem !important;
   }
 

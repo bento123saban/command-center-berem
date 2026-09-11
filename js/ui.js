@@ -2542,7 +2542,7 @@ export class BeremUI {
 
     // Update Active Filter Badge on Trigger Button
     const filterBadge = document.getElementById('worklogs-active-filter-badge');
-    const triggerBtn = document.getElementById('btn-smart-filter-trigger');
+    const triggerBtn = document.getElementById('btn-toggle-worklogs-filter') || document.getElementById('btn-smart-filter-trigger');
     const resetAllBtn = document.getElementById('btn-reset-worklogs-all-filters');
     const chipsRow = document.getElementById('worklogs-active-chips-row');
     const chipsList = document.getElementById('worklogs-active-chips-list');
@@ -2815,6 +2815,69 @@ export class BeremUI {
     // Toggle clear search button
     const clearBtn = document.getElementById('btn-clear-approval-search');
     if (clearBtn) clearBtn.style.display = keyword ? 'block' : 'none';
+
+    // Active Filters & Chips calculation for Meja QA/QC
+    let activeFilterCount = 0;
+    const activeChips = [];
+
+    if (keyword) {
+      activeFilterCount++;
+      activeChips.push({ key: 'keyword', label: `🔍 "${keyword}"` });
+    }
+    if (preset !== 'pending') {
+      activeFilterCount++;
+      const presetLabels = {
+        approved: '✅ Disetujui',
+        rejected: '❌ Ditolak',
+        all: '📋 Semua Berkas'
+      };
+      activeChips.push({ key: 'preset', label: `⚖️ ${presetLabels[preset] || preset}` });
+    }
+
+    // Update Active Filter Badge, Reset button, and active status display
+    const filterBadge = document.getElementById('approval-active-filter-badge');
+    const triggerBtn = document.getElementById('btn-toggle-approval-filter');
+    const resetAllBtn = document.getElementById('btn-reset-approval-all-filters');
+    const chipsRow = document.getElementById('approval-active-chips-row');
+    const chipsList = document.getElementById('approval-active-chips-list');
+    const activeStatusText = document.getElementById('approval-filter-active-status');
+
+    if (activeStatusText) {
+      const statusNames = {
+        pending: 'Menunggu QA',
+        approved: 'Disetujui',
+        rejected: 'Ditolak',
+        all: 'Semua Berkas'
+      };
+      activeStatusText.textContent = statusNames[preset] || 'Menunggu QA';
+    }
+
+    if (filterBadge) {
+      filterBadge.textContent = activeFilterCount;
+      filterBadge.style.display = activeFilterCount > 0 ? 'inline-block' : 'none';
+    }
+    if (triggerBtn) {
+      triggerBtn.classList.toggle('active', activeFilterCount > 0);
+    }
+    if (resetAllBtn) {
+      resetAllBtn.style.display = activeFilterCount > 0 ? 'inline-block' : 'none';
+    }
+
+    // Render Approval Chips
+    if (chipsRow && chipsList) {
+      if (activeChips.length > 0) {
+        chipsRow.style.display = 'flex';
+        chipsList.innerHTML = activeChips.map(c => `
+          <div class="worklog-chip">
+            <span>${c.label}</span>
+            <span class="worklog-chip-remove" onclick="window.beremApp.removeApprovalFilter('${c.key}')" title="Hapus filter ini">✕</span>
+          </div>
+        `).join('');
+      } else {
+        chipsRow.style.display = 'none';
+        chipsList.innerHTML = '';
+      }
+    }
 
     if (filtered.length === 0) {
       if (window.beremApp?.isSyncing && !workLogs) {
