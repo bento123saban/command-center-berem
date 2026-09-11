@@ -1802,54 +1802,92 @@
         <!-- SECTION 1: PAPAN ALUR KANBAN & DISPOSISI SPK -->
         <div id="ops-section-kanban" class="kanban-workspace" style="display: block; width: 100%; height: 100%; overflow-y: auto;">
           <!-- Glassmorphism Command Header -->
-          <div class="cycles-header-glass-card">
+          <!-- Glassmorphism Command Header -->
+          <div class="cycles-header-glass-card kanban-command-header">
             <div class="cycles-command-top-row">
               <div class="cycles-header-identity">
                 <div class="cycles-icon-badge"
                   style="background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(14, 165, 233, 0.05)); border-color: rgba(56, 189, 248, 0.35); box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);">
                   📋</div>
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">
-                      <span class="title-text-full">Papan Alur Kanban & Disposisi SPK Lapangan</span>
-                      <span class="title-text-short">Papan Alur Kanban</span>
-                    </h2>
-                    <span class="badge badge-cyan cycles-identity-badge"
-                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Live Dispatch Engine</span>
-                  </div>
-                  <p class="cycles-sub-desc">Pemantauan status alur kerja pemeliharaan jalan, penugasan mandor, dan audit SPK secara real-time</p>
+                <div class="cycles-header-title-wrap">
+                  <h2 class="cycles-main-title">
+                    <span class="title-text-full">Papan Alur Kanban & Disposisi SPK</span>
+                    <span class="title-text-short">Papan Kanban</span>
+                  </h2>
+                  <span class="badge badge-cyan cycles-identity-badge"
+                    style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Live Dispatch</span>
                 </div>
               </div>
 
-              <!-- Right: Mode Switcher & Create Task Action -->
-              <div class="cycles-header-actions-group" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <div class="dock-mode-switcher-group" style="margin-right: 4px;">
-                  <button type="button" class="btn-dock-mode btn-ops-mode-kanban active" onclick="window.beremApp.switchView('kanban')">
+              <!-- Right: Mode Switcher, Filter Trigger, Quick Reset & Create Task Action -->
+              <div class="cycles-header-actions-group">
+                <div class="dock-mode-switcher-group">
+                  <button type="button" class="btn-dock-mode btn-ops-mode-kanban active" onclick="window.beremApp.switchView('kanban')" title="Papan Alur Kanban">
                     📋 <span class="mode-text-full">Papan Kanban</span><span class="mode-text-short">Kanban</span>
                   </button>
-                  <button type="button" class="btn-dock-mode btn-ops-mode-fleet" onclick="window.beremApp.switchView('fleet')">
+                  <button type="button" class="btn-dock-mode btn-ops-mode-fleet" onclick="window.beremApp.switchView('fleet')" title="Manajemen Regu & Armada">
                     👥 <span class="mode-text-full">Regu & Armada</span><span class="mode-text-short">Regu</span>
                   </button>
                 </div>
-                <button type="button" class="btn-action-primary btn-create-spk" style="padding: 6px 14px; font-size: 0.78rem;"
+
+                <button type="button" class="btn-cycles-header-tool" id="btn-toggle-kanban-filter"
+                  onclick="window.beremApp.toggleKanbanFilterFlyout()"
+                  title="Buka Filter & Pencarian SPK">
+                  <span>🎛️</span>
+                  <span class="btn-tool-label">Filter & Cari</span>
+                  <span class="badge badge-cyan" id="kanban-active-filter-badge"
+                    style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
+                </button>
+
+                <button type="button" class="btn-action-neutral" id="btn-reset-kanban-all-filters"
+                  onclick="window.beremApp.resetKanbanFilters()" title="Reset seluruh filter pencarian">
+                  ↺
+                </button>
+
+                <button type="button" class="btn-action-primary btn-create-spk"
                   onclick="window.beremApp.openAssignModal()" title="Terbitkan Surat Perintah Kerja (SPK) Baru">
                   ➕ <span class="btn-text-full">Buat Penugasan</span><span class="btn-text-short">SPK</span>
                 </button>
               </div>
             </div>
+          </div>
 
-            <!-- Row 2: Search Bar & Preset Urgensi Filter HUD -->
-            <div class="worklogs-deck-bottom-row">
-              <!-- Search Input & Presets -->
-              <div class="worklogs-search-presets-wrap" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
-                <div class="unified-search-input-wrap">
+          <!-- Active Filter Chips Bar -->
+          <div class="worklogs-active-chips-row" id="kanban-active-chips-row" style="display:none;">
+            <span class="chips-title">Filter Aktif:</span>
+            <div class="chips-list" id="kanban-active-chips-list"></div>
+          </div>
+
+          <!-- Advance Filter Flyout Card (With Embedded Search & Quick Presets) -->
+          <div class="worklogs-filter-flyout" id="kanban-filter-flyout" style="display:none;">
+            <div class="flyout-header">
+              <div class="flyout-title-wrap">
+                <span class="flyout-icon">🎛️</span>
+                <div class="flyout-title-text-group">
+                  <h4 class="flyout-title">Filter & Pencarian Kanban</h4>
+                </div>
+              </div>
+              <button type="button" class="btn-close-flyout" onclick="window.beremApp.toggleKanbanFilterFlyout()" title="Tutup Filter">
+                ✕
+              </button>
+            </div>
+
+            <div class="flyout-body">
+              <!-- Section 1: Pencarian Cepat SPK -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">🔍 Pencarian SPK & Kata Kunci</label>
+                <div class="unified-search-input-wrap flyout-search-wrap">
                   <span class="search-icon">🔍</span>
                   <input type="text" id="kanban-filter-search" class="search-input-field font-mono"
-                    placeholder="Cari SPK, ruas, mandor..." autocomplete="off">
+                    placeholder="Cari SPK, ruas jalan, mandor, catatan..." autocomplete="off">
                   <button type="button" class="btn-clear-search" id="btn-clear-kanban-search" style="display: none;">✕</button>
                 </div>
+              </div>
 
-                <div class="worklogs-metric-hud-pills">
+              <!-- Section 2: Tombol Cepat Prioritas (Presets HUD) -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">⚡ Tombol Cepat Prioritas</label>
+                <div class="worklogs-metric-hud-pills flyout-pills-wrap">
                   <div class="worklogs-metric-hud-pill active" id="preset-kanban-all" role="button" tabindex="0" onclick="window.beremApp.setKanbanPreset('all')">
                     <span class="pill-tag">Semua:</span>
                     <span class="pill-val" id="kanban-stat-all">0 SPK</span>
@@ -1869,92 +1907,55 @@
                 </div>
               </div>
 
-              <!-- Filter Tool Buttons -->
-              <div class="worklogs-deck-tools-group">
-                <button type="button" class="btn-cycles-header-tool" id="btn-toggle-kanban-filter"
-                  style="padding: 5px 10px; font-size: 0.74rem; font-weight: 700;"
-                  onclick="window.beremApp.toggleKanbanFilterFlyout()"
-                  title="Buka Filter Lanjutan Multi-Parameter">
-                  <span>🎛️</span>
-                  <span class="btn-tool-label">Filter</span>
-                  <span class="badge badge-cyan" id="kanban-active-filter-badge"
-                    style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
-                </button>
-                <button type="button" class="btn-action-neutral" id="btn-reset-kanban-all-filters"
-                  style="padding: 5px 9px; font-size: 0.74rem;" onclick="window.beremApp.resetKanbanFilters()" title="Reset seluruh filter pencarian">
-                  ↺
-                </button>
-              </div>
-            </div>
-          </div>
+              <!-- Section 3: Parameter Lanjutan Grid -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">🎯 Parameter Lanjutan</label>
+                <div class="flyout-grid">
+                  <!-- Col 1: Urgensi -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Tingkat Urgensi SPK</label>
+                    <select id="kanban-filter-urgency" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('urgency', this.value)">
+                      <option value="all">Semua Tingkat Urgensi</option>
+                      <option value="kritis">🚨 Urgensi Kritis</option>
+                      <option value="tinggi">🔥 Prioritas Tinggi</option>
+                      <option value="normal">🟢 Prioritas Normal</option>
+                    </select>
+                  </div>
 
-          <!-- Active Filter Chips Bar -->
-          <div class="worklogs-active-chips-row" id="kanban-active-chips-row" style="display:none;">
-            <span class="chips-title">Filter Aktif:</span>
-            <div class="chips-list" id="kanban-active-chips-list"></div>
-          </div>
+                  <!-- Col 2: Regu Lapangan -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Regu Pelaksana</label>
+                    <select id="kanban-filter-team" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('team', this.value)">
+                      <option value="all">Semua Regu Pelaksana</option>
+                    </select>
+                  </div>
 
-          <!-- Advance Filter Flyout Card -->
-          <div class="worklogs-filter-flyout" id="kanban-filter-flyout" style="display:none;">
-            <div class="flyout-header">
-              <div class="flyout-title-wrap">
-                <span class="flyout-icon">🎛️</span>
-                <div>
-                  <h4 class="flyout-title">Filter Lanjutan Papan Alur Kanban</h4>
-                  <p class="flyout-subtitle">Sesuaikan kriteria pencarian tiket penugasan, regu, dan sumber legalitas</p>
-                </div>
-              </div>
-              <button type="button" class="btn-close-flyout" onclick="window.beremApp.toggleKanbanFilterFlyout()" title="Tutup Filter">
-                ✕
-              </button>
-            </div>
+                  <!-- Col 3: Sumber Penugasan -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Sumber Penugasan / Legalitas</label>
+                    <select id="kanban-filter-source" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('taskType', this.value)">
+                      <option value="all">Semua Sumber Penugasan</option>
+                      <option value="LEADERSHIP_URGENT">🏛️ Arahan Pimpinan</option>
+                      <option value="CITIZEN_REPORT">📢 Aduan Warga</option>
+                      <option value="EMERGENCY_BKO">⚡ Tanggap Darurat</option>
+                      <option value="INTER_AGENCY_REQUEST">🏢 Lintas Instansi</option>
+                      <option value="CITY_EVENT">🎪 Event Kota</option>
+                      <option value="ROUTINE_CORRIDOR">🔄 Siklus Rutin</option>
+                      <option value="OTHER_SOURCE">📌 Lainnya</option>
+                    </select>
+                  </div>
 
-            <div class="flyout-body">
-              <div class="flyout-grid">
-                <!-- Col 1: Urgensi -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">⚡ Tingkat Urgensi SPK</label>
-                  <select id="kanban-filter-urgency" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('urgency', this.value)">
-                    <option value="all">Semua Tingkat Urgensi</option>
-                    <option value="kritis">🚨 Urgensi Kritis</option>
-                    <option value="tinggi">🔥 Prioritas Tinggi</option>
-                    <option value="normal">🟢 Prioritas Normal</option>
-                  </select>
-                </div>
+                  <!-- Col 4: Tanggal Mulai -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Dari Tanggal</label>
+                    <input type="date" id="kanban-filter-date-start" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('dateStart', this.value)">
+                  </div>
 
-                <!-- Col 2: Regu Lapangan -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">👥 Regu Pelaksana</label>
-                  <select id="kanban-filter-team" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('team', this.value)">
-                    <option value="all">Semua Regu Pelaksana</option>
-                  </select>
-                </div>
-
-                <!-- Col 3: Sumber Penugasan -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">🎯 Sumber Penugasan / Legalitas</label>
-                  <select id="kanban-filter-source" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('taskType', this.value)">
-                    <option value="all">Semua Sumber Penugasan</option>
-                    <option value="LEADERSHIP_URGENT">🏛️ Arahan Pimpinan</option>
-                    <option value="CITIZEN_REPORT">📢 Aduan Warga</option>
-                    <option value="EMERGENCY_BKO">⚡ Tanggap Darurat</option>
-                    <option value="INTER_AGENCY_REQUEST">🏢 Lintas Instansi</option>
-                    <option value="CITY_EVENT">🎪 Event Kota</option>
-                    <option value="ROUTINE_CORRIDOR">🔄 Siklus Rutin</option>
-                    <option value="OTHER_SOURCE">📌 Lainnya</option>
-                  </select>
-                </div>
-
-                <!-- Col 4: Tanggal Mulai -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">📅 Dari Tanggal</label>
-                  <input type="date" id="kanban-filter-date-start" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('dateStart', this.value)">
-                </div>
-
-                <!-- Col 5: Tanggal Selesai -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">📅 Sampai Tanggal</label>
-                  <input type="date" id="kanban-filter-date-end" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('dateEnd', this.value)">
+                  <!-- Col 5: Tanggal Selesai -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Sampai Tanggal</label>
+                    <input type="date" id="kanban-filter-date-end" class="form-control-custom" onchange="window.beremApp.setKanbanFilter('dateEnd', this.value)">
+                  </div>
                 </div>
               </div>
             </div>
@@ -2042,57 +2043,95 @@
         <!-- MANAJEMEN REGU & ARMADA OPERASIONAL (100% FULL CONTAINER WORKSPACE) -->
         <div id="ops-section-fleet" class="fleet-workspace" style="display: flex; flex-direction: column; width: 100%; height: 100%; overflow-y: auto; padding: 16px 20px; box-sizing: border-box;">
           <!-- Glassmorphism Command Header -->
-          <div class="cycles-header-glass-card">
+          <div class="cycles-header-glass-card fleet-command-header">
             <div class="cycles-command-top-row">
               <div class="cycles-header-identity">
                 <div class="cycles-icon-badge"
                   style="background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(202, 138, 4, 0.05)); border-color: rgba(234, 179, 8, 0.35); box-shadow: 0 0 16px rgba(234, 179, 8, 0.2);">
                   👥</div>
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">
-                      <span class="title-text-full">Manajemen Regu & Profil Armada Operasional</span>
-                      <span class="title-text-short">Manajemen Regu</span>
-                    </h2>
-                    <span class="badge badge-amber cycles-identity-badge"
-                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Crew & Fleet Hub</span>
-                  </div>
-                  <p class="cycles-sub-desc">Profil regu kerja lapangan, kapasitas personel, armada operasional, kontak mandor, dan utilisasi kerja</p>
+                <div class="cycles-header-title-wrap">
+                  <h2 class="cycles-main-title">
+                    <span class="title-text-full">Manajemen Regu & Profil Armada</span>
+                    <span class="title-text-short">Manajemen Regu</span>
+                  </h2>
+                  <span class="badge badge-amber cycles-identity-badge"
+                    style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Fleet Hub</span>
                 </div>
               </div>
 
-              <!-- Right: Mode Switcher, Quick Stat Pill & Create Team Action -->
-              <div class="cycles-header-actions-group" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <div class="dock-mode-switcher-group" style="margin-right: 4px;">
-                  <button type="button" class="btn-dock-mode btn-ops-mode-kanban" onclick="window.beremApp.switchView('kanban')">
+              <!-- Right: Mode Switcher, Siaga Pill, Filter Trigger, Quick Reset & Create Team Action -->
+              <div class="cycles-header-actions-group">
+                <div class="dock-mode-switcher-group">
+                  <button type="button" class="btn-dock-mode btn-ops-mode-kanban" onclick="window.beremApp.switchView('kanban')" title="Papan Alur Kanban">
                     📋 <span class="mode-text-full">Papan Kanban</span><span class="mode-text-short">Kanban</span>
                   </button>
-                  <button type="button" class="btn-dock-mode btn-ops-mode-fleet active" onclick="window.beremApp.switchView('fleet')">
+                  <button type="button" class="btn-dock-mode btn-ops-mode-fleet active" onclick="window.beremApp.switchView('fleet')" title="Manajemen Regu & Armada">
                     👥 <span class="mode-text-full">Regu & Armada</span><span class="mode-text-short">Regu</span>
                   </button>
                 </div>
-                <span class="badge badge-green font-mono" id="fleet-siaga-pill" style="font-size: 0.76rem; padding: 6px 14px; border-radius: 6px; font-weight: 700;">
+
+                <span class="badge badge-green font-mono fleet-header-siaga-pill" id="fleet-siaga-pill">
                   🟢 4 Regu Operasional • Siaga 100%
                 </span>
-                <button type="button" class="btn-action-primary btn-add-team" style="padding: 6px 14px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;"
+
+                <button type="button" class="btn-cycles-header-tool" id="btn-toggle-fleet-filter"
+                  onclick="window.beremApp.toggleFleetFilterFlyout()"
+                  title="Buka Filter & Pencarian Profil Regu">
+                  <span>🎛️</span>
+                  <span class="btn-tool-label">Filter & Cari</span>
+                  <span class="badge badge-cyan" id="fleet-active-filter-badge"
+                    style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
+                </button>
+
+                <button type="button" class="btn-action-neutral" id="btn-reset-fleet-all-filters"
+                  onclick="window.beremApp.resetFleetFilters()" title="Reset seluruh filter pencarian">
+                  ↺
+                </button>
+
+                <button type="button" class="btn-action-primary btn-add-team"
                   onclick="window.beremApp.openCreateTeamModal()" title="Daftarkan Profil Regu & Armada Baru">
                   ➕ <span class="btn-text-full">Tambah Regu Baru</span><span class="btn-text-short">Regu</span>
                 </button>
               </div>
             </div>
+          </div>
 
-            <!-- Row 2: Search Bar & Preset Status Filter HUD -->
-            <div class="worklogs-deck-bottom-row">
-              <!-- Search Input & Presets -->
-              <div class="worklogs-search-presets-wrap" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
-                <div class="unified-search-input-wrap">
+          <!-- Active Filter Chips Bar -->
+          <div class="worklogs-active-chips-row" id="fleet-active-chips-row" style="display:none;">
+            <span class="chips-title">Filter Aktif:</span>
+            <div class="chips-list" id="fleet-active-chips-list"></div>
+          </div>
+
+          <!-- Advance Filter Flyout Card (With Embedded Search & Quick Presets) -->
+          <div class="worklogs-filter-flyout" id="fleet-filter-flyout" style="display:none;">
+            <div class="flyout-header">
+              <div class="flyout-title-wrap">
+                <span class="flyout-icon">🎛️</span>
+                <div class="flyout-title-text-group">
+                  <h4 class="flyout-title">Filter & Pencarian Profil Regu</h4>
+                </div>
+              </div>
+              <button type="button" class="btn-close-flyout" onclick="window.beremApp.toggleFleetFilterFlyout()" title="Tutup Filter">
+                ✕
+              </button>
+            </div>
+
+            <div class="flyout-body">
+              <!-- Section 1: Pencarian Cepat Regu -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">🔍 Pencarian Profil Regu & Mandor</label>
+                <div class="unified-search-input-wrap flyout-search-wrap">
                   <span class="search-icon">🔍</span>
                   <input type="text" id="fleet-filter-search" class="search-input-field font-mono"
-                    placeholder="Cari regu, mandor, armada..." autocomplete="off">
+                    placeholder="Cari nama regu, mandor, armada, keahlian..." autocomplete="off">
                   <button type="button" class="btn-clear-search" id="btn-clear-fleet-search" style="display: none;">✕</button>
                 </div>
+              </div>
 
-                <div class="worklogs-metric-hud-pills">
+              <!-- Section 2: Tombol Cepat Kesiapan (Presets HUD) -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">⚡ Tombol Cepat Kesiapan</label>
+                <div class="worklogs-metric-hud-pills flyout-pills-wrap">
                   <div class="worklogs-metric-hud-pill active" id="preset-fleet-all" role="button" tabindex="0" onclick="window.beremApp.setFleetPreset('all')">
                     <span class="pill-tag">Semua:</span>
                     <span class="pill-val" id="fleet-stat-all">0 Regu</span>
@@ -2108,78 +2147,41 @@
                 </div>
               </div>
 
-              <!-- Filter Tool Buttons -->
-              <div class="worklogs-deck-tools-group">
-                <button type="button" class="btn-cycles-header-tool" id="btn-toggle-fleet-filter"
-                  style="padding: 5px 10px; font-size: 0.74rem; font-weight: 700;"
-                  onclick="window.beremApp.toggleFleetFilterFlyout()"
-                  title="Buka Filter Lanjutan Multi-Parameter">
-                  <span>🎛️</span>
-                  <span class="btn-tool-label">Filter</span>
-                  <span class="badge badge-cyan" id="fleet-active-filter-badge"
-                    style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
-                </button>
-                <button type="button" class="btn-action-neutral" id="btn-reset-fleet-all-filters"
-                  style="padding: 5px 9px; font-size: 0.74rem;" onclick="window.beremApp.resetFleetFilters()" title="Reset seluruh filter pencarian">
-                  ↺
-                </button>
-              </div>
-            </div>
-          </div>
+              <!-- Section 3: Parameter Lanjutan Grid -->
+              <div class="flyout-section-box">
+                <label class="flyout-label">🎯 Parameter Kesiapan & Efisiensi</label>
+                <div class="flyout-grid">
+                  <!-- Col 1: Status Kesiapan -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Status Kesiapan Regu</label>
+                    <select id="fleet-filter-status" class="form-control-custom" onchange="window.beremApp.setFleetFilter('status', this.value)">
+                      <option value="all">Semua Status Kesiapan</option>
+                      <option value="standby">🟢 Siaga di Posko</option>
+                      <option value="active_duty">⚡ Sedang Bertugas di Lapangan</option>
+                      <option value="maintenance">🛠️ Perawatan Armada / Off</option>
+                    </select>
+                  </div>
 
-          <!-- Active Filter Chips Bar -->
-          <div class="worklogs-active-chips-row" id="fleet-active-chips-row" style="display:none;">
-            <span class="chips-title">Filter Aktif:</span>
-            <div class="chips-list" id="fleet-active-chips-list"></div>
-          </div>
+                  <!-- Col 2: Kapasitas Personel -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Kapasitas Personel</label>
+                    <select id="fleet-filter-members" class="form-control-custom" onchange="window.beremApp.setFleetFilter('minMembers', this.value)">
+                      <option value="all">Semua Kapasitas Personel</option>
+                      <option value=">=5">👤 Penuh (≥ 5 Orang)</option>
+                      <option value="<5">👤 Terbatas (&lt; 5 Orang)</option>
+                    </select>
+                  </div>
 
-          <!-- Advance Filter Flyout Card -->
-          <div class="worklogs-filter-flyout" id="fleet-filter-flyout" style="display:none;">
-            <div class="flyout-header">
-              <div class="flyout-title-wrap">
-                <span class="flyout-icon">🎛️</span>
-                <div>
-                  <h4 class="flyout-title">Filter Lanjutan Profil Regu & Armada</h4>
-                  <p class="flyout-subtitle">Sesuaikan kriteria filter kesiapan tugas, kapasitas personel, dan efisiensi regu</p>
-                </div>
-              </div>
-              <button type="button" class="btn-close-flyout" onclick="window.beremApp.toggleFleetFilterFlyout()" title="Tutup Filter">
-                ✕
-              </button>
-            </div>
-
-            <div class="flyout-body">
-              <div class="flyout-grid">
-                <!-- Col 1: Status Kesiapan -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">⚡ Status Kesiapan Regu</label>
-                  <select id="fleet-filter-status" class="form-control-custom" onchange="window.beremApp.setFleetFilter('status', this.value)">
-                    <option value="all">Semua Status Kesiapan</option>
-                    <option value="standby">🟢 Siaga di Posko</option>
-                    <option value="active_duty">⚡ Sedang Bertugas di Lapangan</option>
-                    <option value="maintenance">🛠️ Perawatan Armada / Off</option>
-                  </select>
-                </div>
-
-                <!-- Col 2: Kapasitas Personel -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">👥 Kapasitas Personel</label>
-                  <select id="fleet-filter-members" class="form-control-custom" onchange="window.beremApp.setFleetFilter('minMembers', this.value)">
-                    <option value="all">Semua Kapasitas Personel</option>
-                    <option value=">=5">👤 Penuh (≥ 5 Orang)</option>
-                    <option value="<5">👤 Terbatas (&lt; 5 Orang)</option>
-                  </select>
-                </div>
-
-                <!-- Col 3: Indeks Efisiensi -->
-                <div class="flyout-field-group">
-                  <label class="flyout-label">📈 Indeks Efisiensi Kinerja</label>
-                  <select id="fleet-filter-efficiency" class="form-control-custom" onchange="window.beremApp.setFleetFilter('minEfficiency', this.value)">
-                    <option value="all">Semua Indeks Efisiensi</option>
-                    <option value=">=90">🌟 Performa Tinggi (≥ 90%)</option>
-                    <option value="<90">📊 Performa Standar (&lt; 90%)</option>
-                    <option value="0">⏸️ Belum Ada Tugas (0%)</option>
-                  </select>
+                  <!-- Col 3: Indeks Efisiensi -->
+                  <div class="flyout-field-group">
+                    <label class="flyout-field-caption">Indeks Efisiensi Kinerja</label>
+                    <select id="fleet-filter-efficiency" class="form-control-custom" onchange="window.beremApp.setFleetFilter('minEfficiency', this.value)">
+                      <option value="all">Semua Indeks Efisiensi</option>
+                      <option value=">=90">🌟 Performa Tinggi (≥ 90%)</option>
+                      <option value="<90">📊 Performa Standar (&lt; 90%)</option>
+                      <option value="0">⏸️ Belum Ada Tugas (0%)</option>
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>

@@ -2145,102 +2145,218 @@
   position: relative;
 }
 
-/* Compact Glassmorphic Header Card in Kanban */
+/* ==========================================================================
+   STREAMLINED EXECUTIVE COMMAND HEADER (KANBAN BOARD)
+   ========================================================================== */
 .kanban-workspace .cycles-header-glass-card {
   flex-shrink: 0;
-  padding: 10px 14px;
-  margin-bottom: 12px;
+  padding: 8px 14px;
+  margin-bottom: 10px;
   border-radius: 10px;
-  gap: 8px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(20, 30, 55, 0.9) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(16px);
+  gap: 0;
+}
+
+.kanban-workspace .cycles-command-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.kanban-workspace .cycles-header-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .kanban-workspace .cycles-icon-badge {
   width: 34px;
   height: 34px;
+  min-width: 34px;
   font-size: 1.1rem;
   border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cycles-header-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .kanban-workspace .cycles-main-title {
+  margin: 0;
   font-size: 0.95rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.2px;
+  line-height: 1.25;
 }
 
-.kanban-workspace .cycles-sub-desc {
-  font-size: 0.72rem;
-  margin-top: 1px;
-}
-
-/* High-Density Row 2 (Search Bar + Pills + Actions) */
-.kanban-workspace .worklogs-deck-bottom-row {
-  margin-top: 6px !important;
-  padding-top: 6px !important;
-  display: flex;
+.kanban-workspace .cycles-header-actions-group {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: nowrap;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
-.kanban-workspace .unified-search-input-wrap {
-  width: 210px;
-  min-width: 170px;
-  height: 32px;
-  padding: 0 8px 0 30px;
-  border-radius: 6px;
+.kanban-workspace .dock-mode-switcher-group,
+.fleet-workspace .dock-mode-switcher-group {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  padding: 2px;
+  gap: 2px;
 }
 
-.kanban-workspace .unified-search-input-wrap:focus-within {
-  width: 250px;
-}
-
-.kanban-workspace .unified-search-input-wrap .search-icon {
-  left: 8px;
-  font-size: 0.78rem;
-}
-
-.kanban-workspace .unified-search-input-wrap .search-input-field {
-  font-size: 0.72rem !important;
-}
-
-.kanban-workspace .worklogs-metric-hud-pills {
+.kanban-workspace .dock-mode-switcher-group .btn-dock-mode,
+.fleet-workspace .dock-mode-switcher-group .btn-dock-mode {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  flex-wrap: nowrap;
+  white-space: nowrap;
+  transition: all 0.18s ease;
 }
 
-.kanban-workspace .worklogs-metric-hud-pill {
-  padding: 4px 8px;
+.kanban-workspace .dock-mode-switcher-group .btn-dock-mode:hover,
+.fleet-workspace .dock-mode-switcher-group .btn-dock-mode:hover {
+  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.kanban-workspace .dock-mode-switcher-group .btn-dock-mode.active,
+.fleet-workspace .dock-mode-switcher-group .btn-dock-mode.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(56, 189, 248, 0.12));
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+}
+
+.kanban-workspace .btn-cycles-header-tool,
+.fleet-workspace .btn-cycles-header-tool {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.fleet-workspace .btn-cycles-header-tool {
+  border-color: rgba(234, 179, 8, 0.35);
+}
+
+.kanban-workspace .btn-cycles-header-tool:hover,
+.fleet-workspace .btn-cycles-header-tool:hover {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
+  transform: translateY(-1px);
+}
+
+.fleet-workspace .btn-cycles-header-tool:hover {
+  border-color: #facc15;
+  box-shadow: 0 0 12px rgba(234, 179, 8, 0.25);
+}
+
+.kanban-workspace .btn-cycles-header-tool.active,
+.fleet-workspace .btn-cycles-header-tool.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(15, 23, 42, 0.95));
+  border-color: #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+}
+
+.fleet-workspace .btn-cycles-header-tool.active {
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.25), rgba(15, 23, 42, 0.95));
+  border-color: #facc15;
+  box-shadow: 0 0 14px rgba(234, 179, 8, 0.35);
+}
+
+.kanban-workspace .cycles-header-actions-group .btn-action-neutral,
+.fleet-workspace .cycles-header-actions-group .btn-action-neutral {
+  height: 30px;
+  width: 30px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.82rem;
+  font-weight: 700;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.kanban-workspace .btn-create-spk,
+.fleet-workspace .btn-add-team {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
-  border-radius: 5px;
-}
-
-.kanban-workspace .worklogs-metric-hud-pill .pill-tag {
-  font-size: 0.65rem;
-}
-
-.kanban-workspace .worklogs-metric-hud-pill .pill-val {
-  font-size: 0.70rem;
+  border-radius: 6px;
+  white-space: nowrap;
 }
 
 /* Active Filter Chips in Kanban */
 .kanban-workspace .worklogs-active-chips-row {
   flex-shrink: 0;
   padding: 2px 4px;
-  margin-bottom: 0 !important;
+  margin-bottom: 6px !important;
 }
 
 /* Floating Overlay for Advance Filter Flyout in Kanban */
 .kanban-workspace .worklogs-filter-flyout {
   position: absolute;
-  top: 105px;
-  left: 18px;
-  right: 18px;
+  top: 54px;
+  left: 14px;
+  right: 14px;
   z-index: 1200;
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 110px);
   overflow-y: auto;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 24px rgba(56, 189, 248, 0.25);
-  border-color: rgba(56, 189, 248, 0.45);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.98);
+  backdrop-filter: blur(20px);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   animation: flyoutSlideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -2727,101 +2843,209 @@
   position: relative;
 }
 
-/* Header Card in Fleet View (Fixed Top) */
+/* ==========================================================================
+   STREAMLINED EXECUTIVE COMMAND HEADER (FLEET & CREW HUB)
+   ========================================================================== */
 .fleet-workspace .cycles-header-glass-card {
   flex-shrink: 0;
-  padding: 10px 14px;
-  margin-bottom: 12px;
+  padding: 8px 14px;
+  margin-bottom: 10px;
   border-radius: 10px;
-  gap: 8px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(20, 30, 55, 0.9) 100%);
+  border: 1px solid rgba(234, 179, 8, 0.25);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(16px);
+  gap: 0;
+}
+
+.fleet-workspace .cycles-command-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fleet-workspace .cycles-header-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .fleet-workspace .cycles-icon-badge {
   width: 34px;
   height: 34px;
+  min-width: 34px;
   font-size: 1.1rem;
   border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
 .fleet-workspace .cycles-main-title {
+  margin: 0;
   font-size: 0.95rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.2px;
+  line-height: 1.25;
 }
 
-.fleet-workspace .cycles-sub-desc {
-  font-size: 0.72rem;
-  margin-top: 1px;
-}
-
-.fleet-workspace .worklogs-deck-bottom-row {
-  margin-top: 6px !important;
-  padding-top: 6px !important;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: nowrap;
-}
-
-.fleet-workspace .unified-search-input-wrap {
-  width: 210px;
-  min-width: 170px;
-  height: 32px;
-  padding: 0 8px 0 30px;
-  border-radius: 6px;
-}
-
-.fleet-workspace .unified-search-input-wrap:focus-within {
-  width: 250px;
-}
-
-.fleet-workspace .unified-search-input-wrap .search-icon {
-  left: 8px;
-  font-size: 0.78rem;
-}
-
-.fleet-workspace .unified-search-input-wrap .search-input-field {
-  font-size: 0.72rem !important;
-}
-
-.fleet-workspace .worklogs-metric-hud-pills {
+.fleet-workspace .cycles-header-actions-group {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  flex-wrap: nowrap;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
-.fleet-workspace .worklogs-metric-hud-pill {
-  padding: 4px 8px;
-  gap: 5px;
-  border-radius: 5px;
-}
-
-.fleet-workspace .worklogs-metric-hud-pill .pill-tag {
-  font-size: 0.65rem;
-}
-
-.fleet-workspace .worklogs-metric-hud-pill .pill-val {
-  font-size: 0.70rem;
+.fleet-header-siaga-pill {
+  font-size: 0.74rem;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.15);
 }
 
 .fleet-workspace .worklogs-active-chips-row {
   flex-shrink: 0;
   padding: 2px 4px;
-  margin-bottom: 0 !important;
+  margin-bottom: 6px !important;
 }
 
 /* Floating Overlay for Fleet Filter Flyout */
 .fleet-workspace .worklogs-filter-flyout {
   position: absolute;
-  top: 105px;
-  left: 18px;
-  right: 18px;
+  top: 54px;
+  left: 14px;
+  right: 14px;
   z-index: 1200;
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - 110px);
   overflow-y: auto;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9), 0 0 24px rgba(234, 179, 8, 0.25);
-  border-color: rgba(234, 179, 8, 0.45);
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.98);
+  backdrop-filter: blur(20px);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   animation: flyoutSlideDown 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Shared Flyout Modular Sections (Search & Presets embedded in Filter) */
+.flyout-section-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(30, 41, 59, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+}
+
+.flyout-section-box .flyout-label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #38bdf8;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.fleet-workspace .flyout-section-box .flyout-label {
+  color: #facc15;
+}
+
+.flyout-search-wrap {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 38px !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border-radius: 7px !important;
+  display: flex;
+  align-items: center;
+  padding: 0 10px 0 34px !important;
+  position: relative;
+  transition: all 0.2s ease;
+  box-sizing: border-box;
+}
+
+.fleet-workspace .flyout-search-wrap {
+  border-color: rgba(234, 179, 8, 0.3) !important;
+}
+
+.flyout-search-wrap:focus-within {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.3) !important;
+}
+
+.fleet-workspace .flyout-search-wrap:focus-within {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 14px rgba(234, 179, 8, 0.3) !important;
+}
+
+.flyout-search-wrap .search-icon {
+  position: absolute;
+  left: 10px;
+  font-size: 0.85rem;
+}
+
+.flyout-search-wrap .search-input-field {
+  width: 100%;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  font-size: 0.82rem;
+  outline: none;
+}
+
+.flyout-search-wrap .btn-clear-search {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 2px 6px;
+}
+
+.flyout-search-wrap .btn-clear-search:hover {
+  color: #f8fafc;
+}
+
+.flyout-pills-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.flyout-pills-wrap .worklogs-metric-hud-pill {
+  padding: 5px 10px;
+  font-size: 0.74rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  background: rgba(15, 23, 42, 0.7);
+}
+
+.flyout-field-caption {
+  font-size: 0.70rem;
+  font-weight: 600;
+  color: #94a3b8;
+  margin-bottom: 2px;
 }
 
 /* Scrollable Cards Grid Container: #fleet-cards-container (Grid Column 3) */
@@ -12402,6 +12626,32 @@ body.sidebar-mobile-locked {
     white-space: nowrap !important;
   }
 
+  .kanban-workspace .btn-cycles-header-tool,
+  .fleet-workspace .btn-cycles-header-tool {
+    height: 26px !important;
+    padding: 0 7px !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    border-radius: 6px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+  }
+
+  .kanban-workspace .cycles-header-actions-group .btn-action-neutral,
+  .fleet-workspace .cycles-header-actions-group .btn-action-neutral {
+    height: 26px !important;
+    width: 26px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 0.76rem !important;
+    border-radius: 6px !important;
+    flex-shrink: 0 !important;
+  }
+
   .kanban-workspace .cycles-header-actions-group .btn-action-primary,
   .fleet-workspace .cycles-header-actions-group .btn-action-primary {
     flex: 0 0 auto !important;
@@ -12421,135 +12671,51 @@ body.sidebar-mobile-locked {
     display: none !important;
   }
 
-  /* Row 2 & 3: High-Density Search, Tools & Preset HUD Bar */
-  .kanban-workspace .worklogs-deck-bottom-row,
-  .fleet-workspace .worklogs-deck-bottom-row {
-    display: grid !important;
-    grid-template-columns: 1fr auto !important;
-    align-items: center !important;
-    gap: 4px !important;
-    margin-top: 2px !important;
-    padding-top: 4px !important;
-    border-top: 1px solid rgba(255, 255, 255, 0.05) !important;
-  }
-
-  .kanban-workspace .worklogs-deck-bottom-row > div:first-child,
-  .fleet-workspace .worklogs-deck-bottom-row > div:first-child,
-  .kanban-workspace .worklogs-search-presets-wrap,
-  .fleet-workspace .worklogs-search-presets-wrap {
-    display: contents !important;
-  }
-
-  /* Row 2: Search Input (left) and Tools (right) */
-  .kanban-workspace .unified-search-input-wrap,
-  .fleet-workspace .unified-search-input-wrap {
-    grid-column: 1 !important;
-    grid-row: 1 !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    height: 30px !important;
-    border-radius: 6px !important;
-    padding: 0 8px 0 28px !important;
-    box-sizing: border-box !important;
-  }
-
-  .kanban-workspace .unified-search-input-wrap .search-icon,
-  .fleet-workspace .unified-search-input-wrap .search-icon {
-    left: 8px !important;
-    font-size: 0.72rem !important;
-  }
-
-  .kanban-workspace .unified-search-input-wrap .search-input-field,
-  .fleet-workspace .unified-search-input-wrap .search-input-field {
-    font-size: 0.72rem !important;
-  }
-
-  .kanban-workspace .unified-search-input-wrap .btn-clear-search,
-  .fleet-workspace .unified-search-input-wrap .btn-clear-search {
+  /* Mobile Flyout Overlay for Kanban & Fleet */
+  .kanban-workspace .worklogs-filter-flyout,
+  .fleet-workspace .worklogs-filter-flyout {
+    top: 42px !important;
+    left: 6px !important;
     right: 6px !important;
-    font-size: 0.70rem !important;
+    max-height: calc(100vh - 56px) !important;
+    padding: 12px 14px !important;
+    gap: 10px !important;
+    border-radius: 10px !important;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.95) !important;
   }
 
-  .kanban-workspace .worklogs-deck-tools-group,
-  .fleet-workspace .worklogs-deck-tools-group {
-    grid-column: 2 !important;
-    grid-row: 1 !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-end !important;
-    gap: 4px !important;
-    width: auto !important;
-    flex-shrink: 0 !important;
+  .kanban-workspace .worklogs-filter-flyout .flyout-grid,
+  .fleet-workspace .worklogs-filter-flyout .flyout-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
   }
 
-  .kanban-workspace .btn-cycles-header-tool,
-  .fleet-workspace .btn-cycles-header-tool {
-    height: 30px !important;
-    padding: 0 8px !important;
-    font-size: 0.70rem !important;
-    font-weight: 700 !important;
-    border-radius: 6px !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 4px !important;
-    white-space: nowrap !important;
+  .kanban-workspace .worklogs-filter-flyout .flyout-search-wrap,
+  .fleet-workspace .worklogs-filter-flyout .flyout-search-wrap {
+    height: 34px !important;
   }
 
-  .kanban-workspace .worklogs-deck-tools-group .btn-action-neutral,
-  .fleet-workspace .worklogs-deck-tools-group .btn-action-neutral {
-    height: 30px !important;
-    width: 30px !important;
-    padding: 0 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    justify-content: center !important;
-    font-size: 0.78rem !important;
-    border-radius: 6px !important;
-    flex-shrink: 0 !important;
-  }
-
-  /* Row 3: Metric HUD Presets horizontal scrolling chips */
-  .kanban-workspace .worklogs-metric-hud-pills,
-  .fleet-workspace .worklogs-metric-hud-pills {
-    grid-column: 1 / -1 !important;
-    grid-row: 2 !important;
-    display: flex !important;
-    align-items: center !important;
-    overflow-x: auto !important;
-    -webkit-overflow-scrolling: touch !important;
-    scrollbar-width: none !important;
-    width: 100% !important;
-    padding: 2px 0 !important;
+  .kanban-workspace .worklogs-filter-flyout .flyout-section-box,
+  .fleet-workspace .worklogs-filter-flyout .flyout-section-box {
+    padding: 8px 10px !important;
     gap: 4px !important;
   }
 
-  .kanban-workspace .worklogs-metric-hud-pills::-webkit-scrollbar,
-  .fleet-workspace .worklogs-metric-hud-pills::-webkit-scrollbar {
-    display: none !important;
+  .kanban-workspace .flyout-footer,
+  .fleet-workspace .flyout-footer {
+    padding-top: 8px !important;
+    flex-wrap: wrap !important;
+    gap: 8px !important;
   }
 
-  .kanban-workspace .worklogs-metric-hud-pill,
-  .fleet-workspace .worklogs-metric-hud-pill {
-    flex-shrink: 0 !important;
-    height: 24px !important;
-    padding: 2px 7px !important;
-    font-size: 0.65rem !important;
-    border-radius: 5px !important;
-    white-space: nowrap !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 4px !important;
-  }
-
-  .kanban-workspace .worklogs-metric-hud-pill .pill-tag,
-  .fleet-workspace .worklogs-metric-hud-pill .pill-tag {
-    font-size: 0.62rem !important;
-  }
-
-  .kanban-workspace .worklogs-metric-hud-pill .pill-val,
-  .fleet-workspace .worklogs-metric-hud-pill .pill-val {
-    font-size: 0.65rem !important;
+  /* Ultra-compact screen adaptation (< 520px) */
+  @media (max-width: 520px) {
+    .dock-mode-switcher-group .btn-dock-mode span {
+      display: none !important;
+    }
+    .btn-cycles-header-tool .btn-tool-label {
+      display: none !important;
+    }
   }
 
   /* Kanban Card Touch Optimizations */

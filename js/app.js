@@ -2766,6 +2766,12 @@ class BeremEnterpriseApp {
     const shouldOpen = forceState !== null ? forceState : (flyout.style.display !== 'flex');
     flyout.style.display = shouldOpen ? 'flex' : 'none';
     if (triggerBtn) triggerBtn.classList.toggle('active', shouldOpen);
+    if (shouldOpen) {
+      setTimeout(() => {
+        const inp = document.getElementById('kanban-filter-search');
+        if (inp) inp.focus();
+      }, 60);
+    }
   }
 
   setKanbanFilter(key, val) {
@@ -2854,6 +2860,12 @@ class BeremEnterpriseApp {
     const shouldOpen = forceState !== null ? forceState : (flyout.style.display !== 'flex');
     flyout.style.display = shouldOpen ? 'flex' : 'none';
     if (triggerBtn) triggerBtn.classList.toggle('active', shouldOpen);
+    if (shouldOpen) {
+      setTimeout(() => {
+        const inp = document.getElementById('fleet-filter-search');
+        if (inp) inp.focus();
+      }, 60);
+    }
   }
 
   setFleetFilter(key, val) {

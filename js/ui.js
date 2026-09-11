@@ -505,6 +505,10 @@ export class BeremUI {
       }
     });
 
+    // Update Dock Mode Switchers (Kanban & Fleet)
+    document.querySelectorAll('.btn-ops-mode-kanban').forEach(b => b.classList.toggle('active', viewId === 'kanban'));
+    document.querySelectorAll('.btn-ops-mode-fleet').forEach(b => b.classList.toggle('active', viewId === 'fleet'));
+
     // Update Breadcrumb Text & Icon
     const breadcrumb = document.getElementById('breadcrumb-current-view');
     const breadcrumbIcon = document.getElementById('breadcrumb-icon');
