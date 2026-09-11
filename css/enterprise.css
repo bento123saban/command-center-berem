@@ -7377,11 +7377,15 @@
 .assign-modal-body {
   flex: 1 !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
   overscroll-behavior: contain !important;
-  padding: 16px 20px !important;
+  padding: 12px 16px !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 14px !important;
+  gap: 10px !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
 }
 
 /* Custom Sleek Cyber Scrollbars */
@@ -7418,24 +7422,26 @@
   margin-bottom: 2px !important;
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.08) 100%) !important;
   border: 1px solid rgba(245, 158, 11, 0.4) !important;
-  border-radius: 10px !important;
-  padding: 10px 14px !important;
+  border-radius: 8px !important;
+  padding: 8px 12px !important;
   display: flex !important;
   align-items: flex-start !important;
-  gap: 10px !important;
+  gap: 8px !important;
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.1) !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
 }
 
 .assign-notice-icon {
-  font-size: 1.15rem !important;
+  font-size: 1.1rem !important;
   line-height: 1 !important;
   flex-shrink: 0 !important;
 }
 
 .assign-notice-content {
   flex: 1 !important;
-  font-size: 0.72rem !important;
-  line-height: 1.4 !important;
+  font-size: 0.70rem !important;
+  line-height: 1.35 !important;
   color: #fde68a !important;
 }
 
@@ -7449,10 +7455,13 @@
 .assign-section-box {
   background: rgba(15, 23, 42, 0.75) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 12px !important;
-  padding: 13px 16px !important;
+  border-radius: 10px !important;
+  padding: 10px 12px !important;
   width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
   transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
 }
@@ -7471,16 +7480,16 @@
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
-  font-size: 0.80rem !important;
+  font-size: 0.78rem !important;
   font-weight: 700 !important;
   color: #f8fafc !important;
-  margin-bottom: 10px !important;
+  margin-bottom: 8px !important;
   gap: 8px !important;
   flex-wrap: wrap !important;
 }
 
 .assign-section-title-label {
-  font-size: 0.80rem !important;
+  font-size: 0.78rem !important;
   font-weight: 800 !important;
   color: #ffffff !important;
   letter-spacing: 0.2px !important;
@@ -7490,8 +7499,8 @@
 }
 
 .assign-section-badge {
-  font-size: 0.62rem !important;
-  padding: 2px 8px !important;
+  font-size: 0.60rem !important;
+  padding: 2px 7px !important;
 }
 
 .assign-title-badges {
@@ -7502,7 +7511,7 @@
 }
 
 .assign-field-label {
-  font-size: 0.70rem !important;
+  font-size: 0.69rem !important;
   color: #94a3b8 !important;
   font-weight: 600 !important;
   display: block !important;
@@ -7510,19 +7519,21 @@
 }
 
 .assign-field-label-bold {
-  font-size: 0.73rem !important;
+  font-size: 0.72rem !important;
   font-weight: 700 !important;
   color: #f8fafc !important;
-  margin-bottom: 5px !important;
+  margin-bottom: 4px !important;
   display: block !important;
 }
 
 /* 1. Big High-Contrast Priority Hero Cards */
 .priority-hero-grid {
   display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
-  gap: 10px !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
   width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   box-sizing: border-box !important;
 }
 
@@ -7530,8 +7541,8 @@
   cursor: pointer !important;
   background: rgba(15, 23, 42, 0.75) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 10px !important;
-  padding: 12px 10px !important;
+  border-radius: 8px !important;
+  padding: 8px 6px !important;
   text-align: center !important;
   transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
   user-select: none !important;
@@ -7542,6 +7553,8 @@
   position: relative !important;
   box-sizing: border-box !important;
   overflow: hidden !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
 }
 
 .priority-hero-card::before {
@@ -7617,27 +7630,31 @@
 }
 
 .priority-hero-icon {
-  font-size: 1.5rem !important;
-  margin-bottom: 5px !important;
+  font-size: 1.3rem !important;
+  margin-bottom: 3px !important;
   line-height: 1 !important;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)) !important;
 }
 
 .priority-hero-name {
-  font-size: 0.85rem !important;
+  font-size: 0.80rem !important;
   font-weight: 800 !important;
   color: #ffffff !important;
   letter-spacing: 0.2px !important;
-  margin-bottom: 2px !important;
+  margin-bottom: 1px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
 }
 
 .priority-hero-badge {
   display: inline-block !important;
-  font-size: 0.58rem !important;
+  font-size: 0.54rem !important;
   font-weight: 800 !important;
-  padding: 2px 8px !important;
+  padding: 1px 6px !important;
   border-radius: 4px !important;
-  margin-top: 4px !important;
+  margin-top: 2px !important;
   text-transform: uppercase !important;
   letter-spacing: 0.5px !important;
 }
@@ -7661,9 +7678,11 @@
 /* 2. Compact Sumber Penugasan Radio Cards */
 .source-select-grid {
   display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 8px !important;
   width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   box-sizing: border-box !important;
 }
 
@@ -7671,7 +7690,8 @@
   background: rgba(30, 41, 59, 0.5) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 8px !important;
-  padding: 8px 10px !important;
+  padding: 6px 8px !important;
+  min-height: 36px !important;
   cursor: pointer !important;
   display: flex !important;
   align-items: center !important;
@@ -7680,6 +7700,9 @@
   transition: all 0.18s ease !important;
   user-select: none !important;
   box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
 }
 
 .source-radio-card:hover {
@@ -7742,22 +7765,27 @@
   align-items: center !important;
   gap: 6px !important;
   min-width: 0 !important;
-  flex: 1 !important;
+  max-width: 100% !important;
+  flex: 1 1 0% !important;
+  overflow: hidden !important;
 }
 
 .source-radio-card-icon {
   font-size: 1.05rem !important;
   flex-shrink: 0 !important;
+  line-height: 1 !important;
 }
 
 .source-radio-card-title {
-  font-size: 0.73rem !important;
+  font-size: 0.72rem !important;
   font-weight: 700 !important;
   color: #ffffff !important;
   line-height: 1.2 !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
+  min-width: 0 !important;
+  flex: 1 !important;
 }
 
 .source-radio-card .source-check-badge {
@@ -7814,50 +7842,66 @@
 
 /* Directive Custom Section */
 .assign-directive-section {
-  margin-top: 10px !important;
+  margin-top: 8px !important;
   background: rgba(239, 68, 68, 0.08) !important;
   border: 1.5px solid rgba(239, 68, 68, 0.45) !important;
-  border-radius: 10px !important;
-  padding: 12px 14px !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
   transition: all 0.25s ease !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
 }
 
 .assign-directive-header {
-  margin-bottom: 8px !important;
+  margin-bottom: 6px !important;
 }
 
 .assign-directive-grid {
   display: grid !important;
-  grid-template-columns: 1fr 1fr !important;
-  gap: 10px !important;
-  margin-bottom: 8px !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  margin-bottom: 6px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .assign-directive-notes-wrap textarea {
   resize: vertical !important;
-  min-height: 52px !important;
+  min-height: 42px !important;
 }
 
 /* 3. Category Multi-Select Cards */
 .category-select-grid {
   display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
-  gap: 10px !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
   width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
 }
 
 .category-select-card {
   cursor: pointer !important;
   background: rgba(30, 41, 59, 0.5) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 10px !important;
-  padding: 10px 12px !important;
+  border-radius: 8px !important;
+  padding: 7px 9px !important;
+  min-height: 36px !important;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
   user-select: none !important;
   display: flex !important;
   align-items: center !important;
   box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  position: relative !important;
 }
 
 .category-select-card:hover {
@@ -7878,38 +7922,44 @@
   align-items: center !important;
   justify-content: space-between !important;
   width: 100% !important;
-  gap: 8px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  gap: 6px !important;
 }
 
 .cat-icon {
-  font-size: 1.3rem !important;
+  font-size: 1.15rem !important;
   line-height: 1 !important;
   flex-shrink: 0 !important;
 }
 
 .cat-info {
-  flex: 1 !important;
+  flex: 1 1 0% !important;
   display: flex !important;
   flex-direction: column !important;
   min-width: 0 !important;
+  overflow: hidden !important;
 }
 
 .cat-title {
-  font-size: 0.78rem !important;
+  font-size: 0.74rem !important;
   font-weight: 700 !important;
   color: #ffffff !important;
   line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 .cat-check-badge {
-  width: 20px !important;
-  height: 20px !important;
+  width: 17px !important;
+  height: 17px !important;
   border-radius: 50% !important;
   border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 0.70rem !important;
+  font-size: 0.62rem !important;
   font-weight: 800 !important;
   color: transparent !important;
   background: rgba(255, 255, 255, 0.05) !important;
@@ -7961,13 +8011,16 @@
 }
 
 .multi-select-scroll-grid {
-  max-height: 280px !important;
+  max-height: 180px !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
   padding-right: 4px !important;
   display: grid !important;
-  grid-template-columns: repeat(2, 1fr) !important;
-  gap: 8px !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
   width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
   box-sizing: border-box !important;
 }
 
@@ -7975,17 +8028,19 @@
   background: rgba(30, 41, 59, 0.5) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 8px !important;
-  padding: 10px 12px !important;
+  padding: 7px 9px !important;
   cursor: pointer !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
-  gap: 6px !important;
+  gap: 4px !important;
   transition: all 0.18s ease !important;
   user-select: none !important;
   position: relative !important;
   box-sizing: border-box !important;
   min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
 }
 
 .road-select-card:hover {
@@ -8110,11 +8165,14 @@
 /* 5. Team Multi-Select Cards */
 .multi-team-grid {
   display: grid !important;
-  grid-template-columns: repeat(2, 1fr) !important;
-  gap: 8px !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
   width: 100% !important;
-  max-height: 280px !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  max-height: 170px !important;
   overflow-y: auto !important;
+  overflow-x: hidden !important;
   padding-right: 4px !important;
   box-sizing: border-box !important;
 }
@@ -8123,15 +8181,18 @@
   background: rgba(30, 41, 59, 0.5) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 8px !important;
-  padding: 10px 12px !important;
+  padding: 7px 9px !important;
   cursor: pointer !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 10px !important;
+  gap: 8px !important;
   transition: all 0.18s ease !important;
   user-select: none !important;
   box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
 }
 
 .assign-team-card:hover {
@@ -8148,10 +8209,11 @@
 }
 
 .assign-team-card-info {
-  flex: 1 !important;
+  flex: 1 1 0% !important;
   display: flex !important;
   flex-direction: column !important;
   min-width: 0 !important;
+  overflow: hidden !important;
 }
 
 .assign-team-card-title {
@@ -8197,9 +8259,11 @@
 /* 6. Schedule & Duration Presets */
 .assign-schedule-grid {
   display: grid !important;
-  grid-template-columns: 1fr 1fr !important;
-  gap: 12px !important;
-  margin-bottom: 10px !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-bottom: 8px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .assign-duration-input-group {
@@ -8257,13 +8321,15 @@
 .assign-eta-card {
   background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(16, 185, 129, 0.14)) !important;
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
-  border-radius: 10px !important;
-  padding: 10px 14px !important;
+  border-radius: 8px !important;
+  padding: 8px 12px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 10px !important;
+  gap: 8px !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .assign-eta-info-wrap {
@@ -8310,10 +8376,10 @@
 .assign-notes-textarea {
   width: 100% !important;
   font-size: 0.76rem !important;
-  padding: 8px 12px !important;
-  line-height: 1.4 !important;
+  padding: 6px 10px !important;
+  line-height: 1.35 !important;
   resize: vertical !important;
-  min-height: 60px !important;
+  min-height: 48px !important;
   box-sizing: border-box !important;
 }
 
@@ -8321,20 +8387,22 @@
 .assign-summary-hud-card {
   background: rgba(3, 7, 18, 0.9) !important;
   border: 1px solid rgba(56, 189, 248, 0.3) !important;
-  border-radius: 12px !important;
-  padding: 12px 14px !important;
+  border-radius: 10px !important;
+  padding: 8px 10px !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6) !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .assign-hud-header {
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
-  margin-bottom: 8px !important;
+  margin-bottom: 6px !important;
 }
 
 .assign-hud-title {
-  font-size: 0.68rem !important;
+  font-size: 0.66rem !important;
   font-weight: 700 !important;
   text-transform: uppercase !important;
   letter-spacing: 0.5px !important;
@@ -8343,8 +8411,8 @@
 
 .assign-hud-metrics-row {
   display: grid !important;
-  grid-template-columns: repeat(5, 1fr) !important;
-  gap: 8px !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 6px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
@@ -8352,11 +8420,11 @@
 .assign-hud-chip {
   background: rgba(15, 23, 42, 0.75) !important;
   border: 1px solid rgba(56, 189, 248, 0.18) !important;
-  border-radius: 8px !important;
-  padding: 8px 10px !important;
+  border-radius: 6px !important;
+  padding: 6px 8px !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 3px !important;
+  gap: 2px !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
   transition: border-color 0.2s ease !important;
@@ -8390,14 +8458,15 @@
 
 /* 9. Modal Footer */
 .assign-modal-footer {
-  padding: 12px 20px !important;
+  padding: 10px 16px !important;
   border-top: 1px solid rgba(56, 189, 248, 0.2) !important;
   background: rgba(10, 16, 30, 0.96) !important;
   flex-shrink: 0 !important;
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
-  gap: 10px !important;
+  gap: 8px !important;
+  box-sizing: border-box !important;
 }
 
 .assign-footer-left {
@@ -8462,9 +8531,55 @@
    RESPONSIVE BREAKPOINTS FOR TASK ASSIGN MODAL
    ========================================================================= */
 
-@media (max-width: 768px) {
+@media (max-width: 840px) {
+  .modal-task-assign-card {
+    max-width: 720px !important;
+  }
+
+  .source-select-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .source-radio-card {
+    padding: 6px 8px !important;
+    min-height: 34px !important;
+  }
+
+  .source-radio-card-title {
+    font-size: 0.70rem !important;
+  }
+
+  .category-select-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .category-select-card {
+    padding: 6px 8px !important;
+    min-height: 36px !important;
+  }
+
+  .cat-title {
+    font-size: 0.70rem !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    line-height: 1.15 !important;
+  }
+
+  .cat-icon {
+    font-size: 1.1rem !important;
+  }
+
+  .cat-check-badge {
+    width: 15px !important;
+    height: 15px !important;
+    font-size: 0.55rem !important;
+  }
+
   .assign-hud-metrics-row {
-    grid-template-columns: repeat(3, 1fr) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 6px !important;
   }
 }
 
@@ -8475,15 +8590,15 @@
     height: min(92dvh, calc(100dvh - 16px)) !important;
     max-height: calc(100dvh - 16px) !important;
     margin: auto !important;
-    border-radius: 14px !important;
+    border-radius: 12px !important;
   }
 
   .assign-modal-header {
-    padding: 10px 14px !important;
+    padding: 8px 12px !important;
   }
 
   #assign-modal-title {
-    font-size: 0.95rem !important;
+    font-size: 0.90rem !important;
   }
 
   .adv-modal-subtitle {
@@ -8491,37 +8606,105 @@
   }
 
   .assign-modal-body {
-    padding: 12px 12px !important;
-    gap: 10px !important;
+    padding: 8px 10px !important;
+    gap: 8px !important;
   }
 
   .assign-section-box {
-    padding: 10px 12px !important;
-    border-radius: 10px !important;
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+  }
+
+  .assign-section-title {
+    margin-bottom: 6px !important;
+    font-size: 0.74rem !important;
+    gap: 4px !important;
+  }
+
+  .assign-section-title-label {
+    font-size: 0.74rem !important;
+  }
+
+  .priority-hero-grid {
+    gap: 6px !important;
+  }
+
+  .priority-hero-card {
+    padding: 6px 4px !important;
+    min-height: 48px !important;
+  }
+
+  .priority-hero-icon {
+    font-size: 1.2rem !important;
+    margin-bottom: 2px !important;
+  }
+
+  .priority-hero-name {
+    font-size: 0.72rem !important;
+  }
+
+  .priority-hero-badge {
+    font-size: 0.50rem !important;
+    padding: 1px 4px !important;
   }
 
   .source-select-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .source-radio-card {
+    padding: 5px 6px !important;
+    min-height: 32px !important;
+  }
+
+  .source-radio-card-icon {
+    font-size: 0.95rem !important;
+  }
+
+  .source-radio-card-title {
+    font-size: 0.67rem !important;
+  }
+
+  .source-radio-card .source-check-badge {
+    width: 15px !important;
+    height: 15px !important;
+    font-size: 0.52rem !important;
+  }
+
+  .assign-directive-section {
+    padding: 6px 8px !important;
+    margin-top: 6px !important;
   }
 
   .assign-directive-grid {
     grid-template-columns: 1fr !important;
-    gap: 8px !important;
+    gap: 6px !important;
   }
 
   .multi-select-scroll-grid {
     grid-template-columns: 1fr !important;
-    max-height: 240px !important;
+    max-height: 140px !important;
+    gap: 5px !important;
+  }
+
+  .road-select-card {
+    padding: 6px 8px !important;
   }
 
   .multi-team-grid {
     grid-template-columns: 1fr !important;
-    max-height: 240px !important;
+    max-height: 130px !important;
+    gap: 5px !important;
+  }
+
+  .assign-team-card {
+    padding: 6px 8px !important;
   }
 
   .assign-schedule-grid {
     grid-template-columns: 1fr !important;
-    gap: 10px !important;
+    gap: 8px !important;
   }
 
   .assign-spatial-cta-row {
@@ -8533,13 +8716,31 @@
   .assign-btn-spatial {
     width: 100% !important;
     justify-content: center !important;
+    padding: 5px 10px !important;
+    font-size: 0.72rem !important;
+  }
+
+  .assign-hud-metrics-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+  }
+
+  .assign-eta-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+    padding: 6px 8px !important;
+  }
+
+  .assign-eta-badge-wrap {
+    align-self: flex-end !important;
   }
 
   .assign-modal-footer {
     flex-direction: column-reverse !important;
     align-items: stretch !important;
-    padding: 10px 12px !important;
-    gap: 8px !important;
+    padding: 8px 10px !important;
+    gap: 6px !important;
   }
 
   .assign-footer-left {
@@ -8552,69 +8753,146 @@
     flex: 1 !important;
     text-align: center !important;
     justify-content: center !important;
+    padding: 6px 10px !important;
+    font-size: 0.74rem !important;
   }
 
   .assign-btn-submit {
     width: 100% !important;
     justify-content: center !important;
-    padding: 10px 16px !important;
-    font-size: 0.85rem !important;
+    padding: 8px 14px !important;
+    font-size: 0.80rem !important;
   }
 }
 
-@media (max-width: 520px) {
+@media (max-width: 480px) {
   .priority-hero-grid {
-    gap: 6px !important;
+    gap: 4px !important;
   }
 
   .priority-hero-card {
-    padding: 8px 4px !important;
+    padding: 5px 2px !important;
+    min-height: 44px !important;
   }
 
   .priority-hero-icon {
-    font-size: 1.25rem !important;
-    margin-bottom: 2px !important;
+    font-size: 1.1rem !important;
+    margin-bottom: 1px !important;
   }
 
   .priority-hero-name {
-    font-size: 0.74rem !important;
+    font-size: 0.68rem !important;
   }
 
   .priority-hero-badge {
-    font-size: 0.52rem !important;
-    padding: 1px 5px !important;
+    font-size: 0.46rem !important;
+    padding: 1px 4px !important;
+  }
+
+  .source-select-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 4px !important;
+  }
+
+  .source-radio-card {
+    padding: 4px 5px !important;
+    min-height: 28px !important;
+    gap: 4px !important;
+  }
+
+  .source-radio-card-icon {
+    font-size: 0.88rem !important;
+  }
+
+  .source-radio-card-title {
+    font-size: 0.63rem !important;
+  }
+
+  .source-radio-card .source-check-badge {
+    width: 13px !important;
+    height: 13px !important;
+    font-size: 0.45rem !important;
   }
 
   .category-select-grid {
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 6px !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 4px !important;
   }
 
   .category-select-card {
-    padding: 8px 6px !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    padding: 6px 3px 4px 3px !important;
+    min-height: 52px !important;
+    position: relative !important;
+  }
+
+  .cat-card-body {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+    gap: 2px !important;
+    width: 100% !important;
+    min-width: 0 !important;
   }
 
   .cat-icon {
-    font-size: 1.1rem !important;
+    font-size: 1.15rem !important;
+    margin-bottom: 1px !important;
+  }
+
+  .cat-info {
+    width: 100% !important;
+    min-width: 0 !important;
+    text-align: center !important;
   }
 
   .cat-title {
-    font-size: 0.70rem !important;
+    font-size: 0.62rem !important;
+    line-height: 1.12 !important;
+    white-space: normal !important;
+    word-break: break-word !important;
+    text-align: center !important;
   }
 
-  .assign-hud-metrics-row {
-    grid-template-columns: repeat(2, 1fr) !important;
-    gap: 6px !important;
+  .cat-check-badge {
+    position: absolute !important;
+    top: 3px !important;
+    right: 3px !important;
+    width: 13px !important;
+    height: 13px !important;
+    font-size: 0.46rem !important;
   }
 
-  .assign-eta-card {
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    gap: 6px !important;
+  .multi-select-scroll-grid {
+    max-height: 120px !important;
   }
 
-  .assign-eta-badge-wrap {
-    align-self: flex-end !important;
+  .multi-team-grid {
+    max-height: 110px !important;
+  }
+
+  .assign-eta-icon {
+    font-size: 1.1rem !important;
+  }
+
+  .assign-eta-value {
+    font-size: 0.78rem !important;
+  }
+}
+
+@media (max-width: 350px) {
+  .source-select-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .priority-hero-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .category-select-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   }
 }
 
