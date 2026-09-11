@@ -7368,17 +7368,20 @@
 .assign-modal-form {
   display: flex !important;
   flex-direction: column !important;
-  flex: 1 !important;
+  flex: 1 1 auto !important;
   min-height: 0 !important;
+  height: 100% !important;
   overflow: hidden !important;
   margin: 0 !important;
 }
 
 .assign-modal-body {
-  flex: 1 !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   overscroll-behavior: contain !important;
+  -webkit-overflow-scrolling: touch !important;
   padding: 12px 16px !important;
   display: flex !important;
   flex-direction: column !important;
@@ -7386,6 +7389,14 @@
   box-sizing: border-box !important;
   max-width: 100% !important;
   min-width: 0 !important;
+}
+
+/* Ensure all modal body sections NEVER get squashed by flexbox compression */
+.assign-modal-body > * {
+  flex-shrink: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 /* Custom Sleek Cyber Scrollbars */
@@ -7430,6 +7441,7 @@
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.1) !important;
   box-sizing: border-box !important;
   max-width: 100% !important;
+  flex-shrink: 0 !important;
 }
 
 .assign-notice-icon {
@@ -7461,8 +7473,12 @@
   max-width: 100% !important;
   min-width: 0 !important;
   box-sizing: border-box !important;
-  overflow: hidden !important;
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  flex-shrink: 0 !important;
+  min-height: fit-content !important;
+  height: auto !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
 }
 
@@ -8587,14 +8603,18 @@
   #modal-task-assign .modal-task-assign-card {
     width: 96% !important;
     max-width: calc(100vw - 12px) !important;
-    height: min(92dvh, calc(100dvh - 16px)) !important;
+    height: min(94dvh, calc(100dvh - 16px)) !important;
     max-height: calc(100dvh - 16px) !important;
     margin: auto !important;
     border-radius: 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
   }
 
   .assign-modal-header {
     padding: 8px 12px !important;
+    flex-shrink: 0 !important;
   }
 
   #assign-modal-title {
@@ -8605,14 +8625,37 @@
     display: none !important;
   }
 
+  .assign-modal-form {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
   .assign-modal-body {
     padding: 8px 10px !important;
     gap: 8px !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .assign-modal-body > * {
+    flex-shrink: 0 !important;
   }
 
   .assign-section-box {
     padding: 8px 10px !important;
     border-radius: 8px !important;
+    flex-shrink: 0 !important;
+    min-height: fit-content !important;
+    height: auto !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
   }
 
   .assign-section-title {
@@ -8722,7 +8765,28 @@
 
   .assign-hud-metrics-row {
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+  }
+
+  .assign-hud-metrics-row .assign-hud-chip:nth-child(5) {
+    grid-column: 1 / -1 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 6px 10px !important;
+  }
+
+  .assign-hud-metrics-row .assign-hud-chip:nth-child(5) .assign-hud-chip-label {
+    display: flex !important;
+    align-items: center !important;
     gap: 4px !important;
+    margin-bottom: 0 !important;
+  }
+
+  .assign-hud-metrics-row .assign-hud-chip:nth-child(5) .assign-hud-chip-val {
+    font-size: 0.76rem !important;
+    font-weight: 800 !important;
+    color: #38bdf8 !important;
   }
 
   .assign-eta-card {
@@ -8741,6 +8805,7 @@
     align-items: stretch !important;
     padding: 8px 10px !important;
     gap: 6px !important;
+    flex-shrink: 0 !important;
   }
 
   .assign-footer-left {
@@ -8766,6 +8831,19 @@
 }
 
 @media (max-width: 480px) {
+  .assign-modal-body > * {
+    flex-shrink: 0 !important;
+  }
+
+  .assign-section-box {
+    padding: 7px 8px !important;
+    flex-shrink: 0 !important;
+    min-height: fit-content !important;
+    height: auto !important;
+    overflow-x: clip !important;
+    overflow-y: visible !important;
+  }
+
   .priority-hero-grid {
     gap: 4px !important;
   }
@@ -8871,6 +8949,14 @@
 
   .multi-team-grid {
     max-height: 110px !important;
+  }
+
+  .assign-hud-metrics-row .assign-hud-chip:nth-child(5) {
+    grid-column: 1 / -1 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    padding: 5px 8px !important;
   }
 
   .assign-eta-icon {
