@@ -59,7 +59,7 @@
   </script>
 
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Command Center Perawatan Berem - Enterprise Web GIS Suite</title>
   <meta name="description"
     content="Sistem Informasi Manajemen Pengerjaan Berbasis Web GIS untuk Optimalisasi Pemantauan Perawatan Bahu Jalan (Berem)">
@@ -107,7 +107,7 @@
 
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/enterprise.css?v=2.2">
+  <link rel="stylesheet" href="css/enterprise.css?v=3.1">
   
 
   <!-- Super Advance RBAC Modal Styles -->
@@ -827,6 +827,9 @@
        ========================================================================= -->
   <div class="enterprise-shell">
 
+    <!-- MOBILE SIDEBAR BACKDROP OVERLAY -->
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
     <!-- COLLAPSIBLE ENTERPRISE SIDEBAR -->
     <aside class="enterprise-sidebar" id="enterprise-sidebar">
       <div class="sidebar-header">
@@ -839,6 +842,9 @@
         </a>
         <button type="button" class="btn-toggle-sidebar" id="btn-toggle-sidebar" title="Ciutkan / Lebarkan Sidebar">
           ☰
+        </button>
+        <button type="button" class="btn-close-sidebar-mobile" id="btn-close-sidebar-mobile" title="Tutup Menu Navigasi" aria-label="Tutup Menu">
+          ✕
         </button>
       </div>
 
@@ -934,8 +940,18 @@
 
       <!-- TOP ENTERPRISE HUD NAV BAR -->
       <header class="enterprise-top-nav">
-        <!-- Left Section: Dynamic Navigation Title / Breadcrumb -->
+        <!-- Left Section: Dynamic Navigation Title / Breadcrumb / Mobile Toggle -->
         <div class="top-nav-left">
+          <button type="button" class="btn-mobile-nav-toggle" id="btn-mobile-nav-toggle" aria-label="Buka Menu Navigasi" title="Buka Menu Navigasi">
+            <span class="hamburger-icon">☰</span>
+          </button>
+          <div class="top-nav-brand-title">
+            <div class="header-brand-logo">🛣️</div>
+            <div class="header-brand-text">
+              <span class="header-brand-title">BEREM GIS</span>
+              <span class="header-brand-subtitle">COMMAND CENTER</span>
+            </div>
+          </div>
           <div class="view-breadcrumb">
             <div class="breadcrumb-badge">
               <span class="breadcrumb-icon" id="breadcrumb-icon">🌐</span>
@@ -1053,18 +1069,6 @@
 
             <!-- Floating Top Dock Toolbar on Map -->
             <div class="map-floating-dock-bar">
-              <!-- Left Dock: View Mode Switcher (Peta vs SLD) -->
-              <div class="dock-group-left">
-                <div class="dock-mode-switcher-group">
-                  <button type="button" class="btn-dock-mode active" id="btn-mode-gis-map" onclick="window.beremApp.switchView('gis')">
-                    🗺️ Peta Spasial
-                  </button>
-                  <button type="button" class="btn-dock-mode" id="btn-mode-gis-sld" onclick="window.beremApp.switchView('sld')">
-                    🔄 Diagram SLD
-                  </button>
-                </div>
-              </div>
-
               <!-- Center Dock: Unified Search & Filter Component -->
               <div class="dock-group-center">
                 <div class="unified-search-filter-wrapper">
@@ -1083,38 +1087,52 @@
                 </div>
               </div>
 
-              <!-- Right Dock: Combined Zoom Controls, Basemap Suite, and Side Panel Tabs -->
-              <div class="dock-group-right">
-                <!-- Unified Map Controls Pill: Zoom In/Out + Basemap Switcher -->
-                <div class="dock-map-controls-group">
-                  <button type="button" class="btn-dock-zoom" id="btn-map-zoom-in" title="Perbesar Peta (Zoom In)">
-                    ＋
-                  </button>
-                  <button type="button" class="btn-dock-zoom" id="btn-map-zoom-out" title="Perkecil Peta (Zoom Out)">
-                    －
-                  </button>
-                  <button type="button" class="btn-dock-zoom" id="btn-map-default-view" onclick="window.beremApp?.map?.resetToDefaultView()" title="Pusatkan Peta (Default Ambon: Lat -3.65739, Lng 128.19191, Zoom 12)">
-                    🎯
-                  </button>
-                  <div class="dock-divider"></div>
-                  <button type="button" class="btn-dock-basemap active" id="btn-basemap-satellite"
-                    data-basemap="satellite" title="Citra Satelit Esri (Default)">
-                    🛰️ Satelit
-                  </button>
-                  <button type="button" class="btn-dock-basemap" id="btn-basemap-osm" data-basemap="osm"
-                    title="OpenStreetMap Standar">
-                    🗺️ OSM
-                  </button>
+              <!-- Secondary Controls Row (Mode Switcher, Zoom, Basemaps, KPI Target) -->
+              <div class="dock-secondary-controls-row">
+                <!-- Left Dock: View Mode Switcher (Peta vs SLD) -->
+                <div class="dock-group-left">
+                  <div class="dock-mode-switcher-group">
+                    <button type="button" class="btn-dock-mode active" id="btn-mode-gis-map" onclick="window.beremApp.switchView('gis')">
+                      🗺️ Peta Spasial
+                    </button>
+                    <button type="button" class="btn-dock-mode" id="btn-mode-gis-sld" onclick="window.beremApp.switchView('sld')">
+                      🔄 Diagram SLD
+                    </button>
+                  </div>
                 </div>
 
+                <!-- Right Dock: Combined Zoom Controls, Basemap Suite, and Side Panel Tabs -->
+                <div class="dock-group-right">
+                  <!-- Unified Map Controls Pill: Zoom In/Out + Basemap Switcher -->
+                  <div class="dock-map-controls-group">
+                    <button type="button" class="btn-dock-zoom" id="btn-map-zoom-in" title="Perbesar Peta (Zoom In)">
+                      ＋
+                    </button>
+                    <button type="button" class="btn-dock-zoom" id="btn-map-zoom-out" title="Perkecil Peta (Zoom Out)">
+                      －
+                    </button>
+                    <button type="button" class="btn-dock-zoom" id="btn-map-default-view" onclick="window.beremApp?.map?.resetToDefaultView()" title="Pusatkan Peta (Default Ambon: Lat -3.65739, Lng 128.19191, Zoom 12)">
+                      🎯
+                    </button>
+                    <div class="dock-divider"></div>
+                    <button type="button" class="btn-dock-basemap active" id="btn-basemap-satellite"
+                      data-basemap="satellite" title="Citra Satelit Esri (Default)">
+                      🛰️ <span class="dock-basemap-label">Satelit</span>
+                    </button>
+                    <button type="button" class="btn-dock-basemap" id="btn-basemap-osm" data-basemap="osm"
+                      title="OpenStreetMap Standar">
+                      🗺️ <span class="dock-basemap-label">OSM</span>
+                    </button>
+                  </div>
 
-                <!-- Single Unified Target & Analytics Dock Button -->
-                <div class="dock-panel-tab-group">
-                  <button type="button" class="btn-dock-tab" id="btn-tab-unified"
-                    title="Buka / Tutup Panel Target & Analisis Status">
-                    <span>📊 Target & Analisis Status</span>
-                    <span class="badge badge-green" id="kpi-completion-rate-pill">0%</span>
-                  </button>
+                  <!-- Single Unified Target & Analytics Dock Button -->
+                  <div class="dock-panel-tab-group">
+                    <button type="button" class="btn-dock-tab" id="btn-tab-unified"
+                      title="Buka / Tutup Panel Target & Analisis Status">
+                      <span>📊 <span class="dock-tab-label">Target & Analisis</span></span>
+                      <span class="badge badge-green" id="kpi-completion-rate-pill">0%</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

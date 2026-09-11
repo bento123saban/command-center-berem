@@ -291,7 +291,9 @@ export class BeremUI {
       if (clockEl) {
         const now = new Date();
         const opts = { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
-        clockEl.textContent = `${now.toLocaleDateString('id-ID', opts)} WIB`;
+        const fullStr = `${now.toLocaleDateString('id-ID', opts)} WIB`;
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
+        clockEl.innerHTML = `<span class="clock-text-full">${fullStr}</span><span class="clock-text-short">${timeStr}</span>`;
       }
     };
     update();
@@ -300,12 +302,88 @@ export class BeremUI {
 
   setupSidebarToggle() {
     const toggleBtn = document.getElementById('btn-toggle-sidebar');
+    const mobileToggleBtn = document.getElementById('btn-mobile-nav-toggle');
+    const mobileCloseBtn = document.getElementById('btn-close-sidebar-mobile');
+    const backdrop = document.getElementById('sidebar-backdrop');
     const sidebar = document.getElementById('enterprise-sidebar');
-    if (toggleBtn && sidebar) {
-      toggleBtn.addEventListener('click', () => {
-        sidebar.classList.toggle('collapsed');
+
+    const openMobileSidebar = () => {
+      if (sidebar) sidebar.classList.add('mobile-open');
+      if (backdrop) backdrop.classList.add('active');
+      document.body.classList.add('sidebar-mobile-locked');
+    };
+
+    const closeMobileSidebar = () => {
+      if (sidebar) sidebar.classList.remove('mobile-open');
+      if (backdrop) backdrop.classList.remove('active');
+      document.body.classList.remove('sidebar-mobile-locked');
+    };
+
+    this.openMobileSidebar = openMobileSidebar;
+    this.closeMobileSidebar = closeMobileSidebar;
+
+    // Mobile Hamburger Button in Top Nav
+    if (mobileToggleBtn) {
+      mobileToggleBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (sidebar && sidebar.classList.contains('mobile-open')) {
+          closeMobileSidebar();
+        } else {
+          openMobileSidebar();
+        }
       });
     }
+
+    // Mobile Close 'X' Button in Sidebar Header
+    if (mobileCloseBtn) {
+      mobileCloseBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMobileSidebar();
+      });
+    }
+
+    // Backdrop Click to Close
+    if (backdrop) {
+      backdrop.addEventListener('click', () => {
+        closeMobileSidebar();
+      });
+    }
+
+    // Desktop Collapse Toggle Button in Sidebar
+    if (toggleBtn && sidebar) {
+      toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (window.innerWidth < 1024) {
+          closeMobileSidebar();
+        } else {
+          sidebar.classList.toggle('collapsed');
+          setTimeout(() => {
+            if (window.beremApp?.map?.map) {
+              window.beremApp.map.map.invalidateSize();
+            }
+          }, 300);
+        }
+      });
+    }
+
+    // Escape Key to Close Mobile Drawer
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeMobileSidebar();
+      }
+    });
+
+    // Auto-Close Mobile Drawer on Window Resize to Desktop & Invalidate Map Size
+    window.addEventListener('resize', () => {
+      if (window.innerWidth >= 1024) {
+        closeMobileSidebar();
+      }
+      if (window.beremApp?.map?.map) {
+        window.beremApp.map.map.invalidateSize();
+      }
+    });
   }
 
   setupViewTabs() {
@@ -315,6 +393,10 @@ export class BeremUI {
         e.preventDefault();
         const viewId = tab.getAttribute('data-view-tab');
         this.switchView(viewId);
+        // Automatically close drawer on mobile when navigation item is clicked
+        if (typeof this.closeMobileSidebar === 'function') {
+          this.closeMobileSidebar();
+        }
       });
     });
   }

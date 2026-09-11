@@ -10,8 +10,10 @@
 .enterprise-shell {
   display: flex;
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
   overflow: hidden;
+  position: relative;
   background-color: var(--bg-primary);
 }
 
@@ -569,14 +571,18 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
+  min-width: 0;
+  width: 100%;
   overflow: hidden;
   position: relative;
 }
 
 /* Top Navigation Bar / HUD */
 .enterprise-top-nav {
-  height: 62px;
-  min-height: 62px;
+  min-height: 56px;
+  height: auto;
+  flex-shrink: 0;
   background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(10, 15, 29, 0.98) 100%);
   backdrop-filter: blur(20px);
   border-bottom: 1px solid rgba(56, 189, 248, 0.16);
@@ -584,7 +590,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: 8px 20px;
   gap: 16px;
   z-index: 1000;
   position: relative;
@@ -879,12 +885,18 @@
   flex: 1;
   display: none !important;
   overflow: hidden;
-  height: calc(100vh - 62px);
+  height: auto;
+  min-height: 0;
+  width: 100%;
   position: relative;
 }
 
 .workspace-view-container.active {
   display: flex !important;
+  height: 100%;
+  max-height: 100%;
+  flex: 1;
+  min-height: 0;
   animation: fadeInView 0.25s ease;
 }
 
@@ -10203,5 +10215,574 @@ path.leaflet-interactive:hover,
 .kanban-photo-slot:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(56, 189, 248, 0.15);
+}
+
+/* ==========================================================================
+   BEREM GIS COMMAND CENTER — FULL RESPONSIVE SYSTEM (MOBILE, TABLET, DESKTOP)
+   ========================================================================== */
+
+/* Touch & Gesture Optimization on Map */
+#map {
+  touch-action: pan-x pan-y !important;
+}
+
+.leaflet-container {
+  touch-action: pan-x pan-y !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Prevent body scroll when mobile drawer is open */
+body.sidebar-mobile-locked {
+  overflow: hidden !important;
+}
+
+/* Base Workspaces Fluid Height & Zero Body Scrollbars */
+.workspace-view-container,
+.workspace-view-container.active,
+#view-gis.active,
+#view-sld.active,
+#view-kanban.active,
+#view-fleet.active,
+#view-worklogs.active,
+#view-approval.active,
+#view-analytics.active,
+#view-database.active,
+#view-users.active,
+#view-settings.active,
+#view-audit.active {
+  height: 100% !important;
+  max-height: 100% !important;
+  flex: 1 !important;
+  min-height: 0 !important;
+}
+
+/* Header Brand Title Component */
+.top-nav-brand-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.top-nav-brand-title .header-brand-logo {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  background: linear-gradient(135deg, #0284c7, #0f766e);
+  border: 1px solid var(--accent-cyan);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+}
+
+.top-nav-brand-title .header-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.top-nav-brand-title .header-brand-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #f8fafc, #38bdf8);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.top-nav-brand-title .header-brand-subtitle {
+  font-size: 0.62rem;
+  color: #94a3b8;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+/* Mobile Sidebar Backdrop */
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 8, 23, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  z-index: 2400;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-backdrop.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Mobile Hamburger & Close Buttons */
+.btn-mobile-nav-toggle {
+  display: none;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  color: #38bdf8;
+  font-size: 1.25rem;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.btn-mobile-nav-toggle:hover {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+}
+
+.btn-mobile-nav-toggle:active {
+  transform: scale(0.94);
+}
+
+.btn-close-sidebar-mobile {
+  display: none;
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  color: #fca5a5;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.btn-close-sidebar-mobile:hover {
+  background: rgba(239, 68, 68, 0.3);
+  color: #ffffff;
+}
+
+/* Secondary Dock Controls Row Wrapper */
+.dock-secondary-controls-row {
+  display: contents;
+}
+
+.clock-text-short {
+  display: none;
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   DESKTOP VIEWPORT (min-width: 1024px)
+   Persistent visible sidebar, persistent top header, 3-way map dock bar
+   ────────────────────────────────────────────────────────────────────────── */
+@media (min-width: 1024px) {
+  .enterprise-sidebar {
+    position: relative !important;
+    transform: none !important;
+    width: 260px;
+    min-width: 260px;
+    flex-shrink: 0;
+    z-index: 1100;
+  }
+
+  .enterprise-sidebar.collapsed {
+    width: 72px;
+    min-width: 72px;
+  }
+
+  .btn-mobile-nav-toggle {
+    display: none !important;
+  }
+
+  .btn-close-sidebar-mobile {
+    display: none !important;
+  }
+
+  .sidebar-backdrop {
+    display: none !important;
+  }
+
+  .top-nav-brand-title {
+    display: none !important;
+  }
+
+  .view-breadcrumb {
+    display: flex !important;
+  }
+
+  .dock-group-left {
+    order: 1;
+  }
+
+  .dock-group-center {
+    order: 2;
+  }
+
+  .dock-group-right {
+    order: 3;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   TABLET & MOBILE VIEWPORT (max-width: 1023px)
+   Slide-out off-canvas drawer, responsive top HUD bar, fluid map dock
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 1023px) {
+  /* Sidebar converted to off-canvas slide-out drawer */
+  .enterprise-sidebar {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    width: 290px !important;
+    max-width: 84vw !important;
+    min-width: 0 !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    z-index: 2500 !important;
+    transform: translateX(-105%) !important;
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease !important;
+    box-shadow: none !important;
+    border-right: 1px solid rgba(56, 189, 248, 0.25) !important;
+  }
+
+  .enterprise-sidebar.mobile-open {
+    transform: translateX(0) !important;
+    box-shadow: 14px 0 45px rgba(0, 0, 0, 0.85) !important;
+  }
+
+  .enterprise-sidebar.collapsed {
+    width: 290px !important; /* Cancel icon-only collapsed mode on mobile drawer */
+  }
+
+  .enterprise-sidebar.collapsed .nav-section-title,
+  .enterprise-sidebar.collapsed .nav-tab-label,
+  .enterprise-sidebar.collapsed .nav-tab-badge,
+  .enterprise-sidebar.collapsed .sidebar-title-wrap,
+  .enterprise-sidebar.collapsed .sidebar-footer,
+  .enterprise-sidebar.collapsed .system-health-box .health-meta,
+  .enterprise-sidebar.collapsed .sidebar-logout-label {
+    display: flex !important;
+    opacity: 1 !important;
+  }
+
+  .btn-mobile-nav-toggle {
+    display: inline-flex !important;
+  }
+
+  .btn-close-sidebar-mobile {
+    display: inline-flex !important;
+  }
+
+  .btn-toggle-sidebar {
+    display: none !important; /* Hide collapse button inside drawer on mobile */
+  }
+
+  .top-nav-brand-title {
+    display: flex !important;
+  }
+
+  .view-breadcrumb {
+    display: none !important;
+  }
+
+  /* Main viewport occupies 100% width on mobile/tablet */
+  .enterprise-main {
+    width: 100vw !important;
+    max-width: 100vw !important;
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+
+  /* Map Floating Dock Bar on Tablet & Mobile */
+  .map-floating-dock-bar {
+    position: absolute !important;
+    top: 10px !important;
+    left: 10px !important;
+    right: 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    width: auto !important;
+    pointer-events: none !important;
+  }
+
+  .dock-group-center {
+    width: 100% !important;
+    order: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  .unified-search-filter-wrapper {
+    width: 100% !important;
+  }
+
+  .unified-search-filter-bar {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 4px 6px 4px 14px !important;
+    height: 42px !important;
+  }
+
+  .unified-search-filter-bar input {
+    font-size: 0.8rem !important;
+    min-width: 0 !important;
+  }
+
+  .dock-secondary-controls-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 6px !important;
+    order: 2 !important;
+    pointer-events: auto !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    padding-bottom: 2px !important;
+  }
+
+  .dock-secondary-controls-row::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .dock-group-left,
+  .dock-group-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-shrink: 0 !important;
+    pointer-events: auto !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   MOBILE VIEWPORT (max-width: 767px)
+   Stacked 2-tier HUD header, compact controls, touch-friendly UI
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  .enterprise-top-nav {
+    padding: 6px 10px !important;
+    gap: 6px !important;
+    min-height: 52px !important;
+  }
+
+  .top-nav-left {
+    gap: 8px !important;
+    flex: 1 !important;
+    min-width: 0 !important;
+  }
+
+  .top-nav-brand-title .header-brand-logo {
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    font-size: 0.95rem !important;
+  }
+
+  .top-nav-brand-title .header-brand-title {
+    font-size: 0.82rem !important;
+  }
+
+  .top-nav-brand-title .header-brand-subtitle {
+    font-size: 0.58rem !important;
+  }
+
+  .top-nav-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+    justify-content: flex-end !important;
+  }
+
+  /* Telemetry Hub cleanly wraps underneath as Tier 2 status bar */
+  .nav-telemetry-hub {
+    order: 3 !important;
+    width: 100% !important;
+    justify-content: space-between !important;
+    padding: 3px 8px !important;
+    margin-top: 2px !important;
+    gap: 4px !important;
+    background: rgba(11, 17, 33, 0.9) !important;
+    border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  }
+
+  .live-status-pill {
+    padding: 2px 6px !important;
+    font-size: 0.64rem !important;
+  }
+
+  .live-clock-badge {
+    padding: 2px 6px !important;
+    font-size: 0.68rem !important;
+  }
+
+  .clock-text-full {
+    display: none !important;
+  }
+
+  .clock-text-short {
+    display: inline !important;
+  }
+
+  #cloud-sync-indicator {
+    font-size: 0.65rem !important;
+    padding: 2px 5px !important;
+  }
+
+  #btn-force-cloud-sync {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 0.75rem !important;
+  }
+
+  /* Top settings button: icon only */
+  .btn-top-settings {
+    height: 34px !important;
+    padding: 0 8px !important;
+    min-width: 34px !important;
+  }
+
+  .btn-top-settings .settings-text {
+    display: none !important;
+  }
+
+  /* User profile pill: compact avatar + short name */
+  .btn-user-profile-pill {
+    height: 34px !important;
+    padding: 3px 8px !important;
+    gap: 6px !important;
+  }
+
+  .btn-user-profile-pill .user-pill-avatar {
+    width: 26px !important;
+    height: 26px !important;
+    font-size: 0.95rem !important;
+  }
+
+  .btn-user-profile-pill .user-pill-role {
+    display: none !important;
+  }
+
+  .btn-user-profile-pill .user-pill-caret {
+    display: none !important;
+  }
+
+  .btn-user-profile-pill .user-pill-name {
+    font-size: 0.75rem !important;
+    max-width: 80px !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  /* Side panels on mobile become responsive modal sheets */
+  .side-panel-drawer.drawer-left,
+  .side-panel-drawer.drawer-right {
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: calc(100vw - 16px) !important;
+    top: 8px !important;
+    bottom: 8px !important;
+    z-index: 1500 !important;
+  }
+
+  /* Dock buttons compact styling */
+  .btn-dock-mode {
+    padding: 4px 8px !important;
+    font-size: 0.7rem !important;
+  }
+
+  .btn-dock-basemap {
+    padding: 4px 7px !important;
+    font-size: 0.7rem !important;
+  }
+
+  .dock-basemap-label {
+    display: none !important;
+  }
+
+  .dock-tab-label {
+    display: none !important;
+  }
+
+  .btn-dock-tab {
+    padding: 4px 10px !important;
+    font-size: 0.72rem !important;
+  }
+
+  .btn-integrated-filter {
+    padding: 4px 8px !important;
+    font-size: 0.7rem !important;
+  }
+
+  /* Workspaces interior scroll on mobile */
+  .kanban-workspace,
+  .fleet-workspace,
+  .worklogs-workspace,
+  .analytics-workspace,
+  .database-workspace,
+  .settings-workspace,
+  .audit-workspace,
+  .users-workspace {
+    padding: 10px 10px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   EXTRA SMALL MOBILE VIEWPORT (max-width: 480px)
+   Minimalist micro-HUD, max fluid search
+   ────────────────────────────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .top-nav-brand-title .header-brand-subtitle {
+    display: none !important;
+  }
+
+  .btn-user-profile-pill .user-pill-name {
+    max-width: 60px !important;
+  }
+
+  .map-floating-dock-bar {
+    top: 6px !important;
+    left: 6px !important;
+    right: 6px !important;
+    gap: 5px !important;
+  }
+
+  .unified-search-filter-bar {
+    height: 38px !important;
+    padding: 3px 5px 3px 10px !important;
+  }
+
+  .unified-search-filter-bar input {
+    font-size: 0.74rem !important;
+  }
+
+  .unified-search-filter-bar input::placeholder {
+    font-size: 0.72rem !important;
+  }
+
+  .btn-dock-zoom {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 0.78rem !important;
+  }
 }
 
