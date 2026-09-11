@@ -7309,27 +7309,162 @@
 .modal-task-assign-card {
   max-width: 860px !important;
   width: 95% !important;
-  max-height: 92vh !important;
-  border-radius: 12px !important;
-  background: #0d1527 !important;
+  max-height: 90vh !important;
+  border-radius: 16px !important;
+  background: radial-gradient(120% 120% at 50% 0%, #111d35 0%, #0a0f1d 75%, #050912 100%) !important;
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 30px rgba(56, 189, 248, 0.15) !important;
+  box-shadow: 0 25px 65px rgba(0, 0, 0, 0.85), 0 0 40px rgba(14, 165, 233, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
   display: flex !important;
   flex-direction: column !important;
+  overflow: hidden !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  position: relative !important;
 }
 
-.assign-section-box {
-  background: rgba(15, 23, 42, 0.85) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+/* 0. Top Header Area */
+.assign-modal-header {
+  padding: 14px 20px !important;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 16, 30, 0.8) 100%) !important;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.18) !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+}
+
+.assign-modal-title-text-wrap {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.adv-modal-main-title {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+#assign-modal-title {
+  font-size: 1.08rem !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  letter-spacing: 0.2px !important;
+  margin: 0 !important;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5) !important;
+}
+
+.adv-modal-subtitle {
+  font-size: 0.72rem !important;
+  color: #94a3b8 !important;
+  line-height: 1.35 !important;
+  margin: 0 !important;
+}
+
+/* Form Container & Scrollable Body */
+.assign-modal-form {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+}
+
+.assign-modal-body {
+  flex: 1 !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+  padding: 16px 20px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+}
+
+/* Custom Sleek Cyber Scrollbars */
+.assign-modal-body::-webkit-scrollbar,
+.multi-select-scroll-grid::-webkit-scrollbar,
+.multi-team-grid::-webkit-scrollbar {
+  width: 6px !important;
+  height: 6px !important;
+}
+
+.assign-modal-body::-webkit-scrollbar-track,
+.multi-select-scroll-grid::-webkit-scrollbar-track,
+.multi-team-grid::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6) !important;
+  border-radius: 4px !important;
+}
+
+.assign-modal-body::-webkit-scrollbar-thumb,
+.multi-select-scroll-grid::-webkit-scrollbar-thumb,
+.multi-team-grid::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.3) !important;
+  border-radius: 4px !important;
+  transition: background 0.2s ease !important;
+}
+
+.assign-modal-body::-webkit-scrollbar-thumb:hover,
+.multi-select-scroll-grid::-webkit-scrollbar-thumb:hover,
+.multi-team-grid::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.6) !important;
+}
+
+/* Edit Notice Banner */
+.assign-edit-notice-banner {
+  margin-bottom: 2px !important;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.08) 100%) !important;
+  border: 1px solid rgba(245, 158, 11, 0.4) !important;
   border-radius: 10px !important;
-  padding: 12px 16px !important;
+  padding: 10px 14px !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.1) !important;
+}
+
+.assign-notice-icon {
+  font-size: 1.15rem !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+.assign-notice-content {
+  flex: 1 !important;
+  font-size: 0.72rem !important;
+  line-height: 1.4 !important;
+  color: #fde68a !important;
+}
+
+.assign-notice-strong {
+  color: #fbbf24 !important;
+  display: inline !important;
+  margin-right: 4px !important;
+}
+
+/* Section Box Base */
+.assign-section-box {
+  background: rgba(15, 23, 42, 0.75) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 12px !important;
+  padding: 13px 16px !important;
   width: 100% !important;
   box-sizing: border-box !important;
-  transition: all 0.2s ease !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
 }
 
 .assign-section-box:hover {
   border-color: rgba(56, 189, 248, 0.3) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), 0 0 16px rgba(56, 189, 248, 0.06) !important;
+}
+
+.assign-section-priority {
+  border-color: rgba(56, 189, 248, 0.35) !important;
+  background: linear-gradient(180deg, rgba(17, 28, 52, 0.85) 0%, rgba(15, 23, 42, 0.75) 100%) !important;
 }
 
 .assign-section-title {
@@ -7339,14 +7474,54 @@
   font-size: 0.80rem !important;
   font-weight: 700 !important;
   color: #f8fafc !important;
-  margin-bottom: 8px !important;
+  margin-bottom: 10px !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
 }
 
-/* 1. Big High-Contrast Priority Hero Cards (Top of Modal) */
+.assign-section-title-label {
+  font-size: 0.80rem !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  letter-spacing: 0.2px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+
+.assign-section-badge {
+  font-size: 0.62rem !important;
+  padding: 2px 8px !important;
+}
+
+.assign-title-badges {
+  display: flex !important;
+  gap: 6px !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+}
+
+.assign-field-label {
+  font-size: 0.70rem !important;
+  color: #94a3b8 !important;
+  font-weight: 600 !important;
+  display: block !important;
+  margin-bottom: 4px !important;
+}
+
+.assign-field-label-bold {
+  font-size: 0.73rem !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+  margin-bottom: 5px !important;
+  display: block !important;
+}
+
+/* 1. Big High-Contrast Priority Hero Cards */
 .priority-hero-grid {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
-  gap: 12px !important;
+  gap: 10px !important;
   width: 100% !important;
   box-sizing: border-box !important;
 }
@@ -7354,9 +7529,9 @@
 .priority-hero-card {
   cursor: pointer !important;
   background: rgba(15, 23, 42, 0.75) !important;
-  border: 2px solid rgba(255, 255, 255, 0.12) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 10px !important;
-  padding: 14px 10px !important;
+  padding: 12px 10px !important;
   text-align: center !important;
   transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1) !important;
   user-select: none !important;
@@ -7366,13 +7541,25 @@
   justify-content: center !important;
   position: relative !important;
   box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.priority-hero-card::before {
+  content: '' !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  height: 3px !important;
+  background: transparent !important;
+  transition: background 0.2s ease !important;
 }
 
 .priority-hero-card:hover {
   transform: translateY(-2px) !important;
 }
 
-/* 1a. Normal Priority (Emerald Theme) */
+/* 1a. Normal Priority */
 .priority-hero-card.prio-hero-normal {
   border-color: rgba(16, 185, 129, 0.3) !important;
 }
@@ -7382,12 +7569,16 @@
 }
 .priority-hero-card.prio-hero-normal.active,
 .priority-hero-card.prio-hero-normal:has(input:checked) {
-  background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(5, 150, 105, 0.12) 100%) !important;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.25) 0%, rgba(5, 150, 105, 0.12) 100%) !important;
   border-color: #10b981 !important;
-  box-shadow: 0 0 22px rgba(16, 185, 129, 0.45), inset 0 0 12px rgba(16, 185, 129, 0.2) !important;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.4), inset 0 0 12px rgba(16, 185, 129, 0.18) !important;
+}
+.priority-hero-card.prio-hero-normal.active::before,
+.priority-hero-card.prio-hero-normal:has(input:checked)::before {
+  background: #10b981 !important;
 }
 
-/* 1b. Tinggi Priority (Amber-Orange Theme) */
+/* 1b. Tinggi Priority */
 .priority-hero-card.prio-hero-tinggi {
   border-color: rgba(245, 158, 11, 0.3) !important;
 }
@@ -7397,12 +7588,16 @@
 }
 .priority-hero-card.prio-hero-tinggi.active,
 .priority-hero-card.prio-hero-tinggi:has(input:checked) {
-  background: linear-gradient(180deg, rgba(245, 158, 11, 0.28) 0%, rgba(217, 119, 6, 0.12) 100%) !important;
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.25) 0%, rgba(217, 119, 6, 0.12) 100%) !important;
   border-color: #f59e0b !important;
-  box-shadow: 0 0 22px rgba(245, 158, 11, 0.45), inset 0 0 12px rgba(245, 158, 11, 0.2) !important;
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.4), inset 0 0 12px rgba(245, 158, 11, 0.18) !important;
+}
+.priority-hero-card.prio-hero-tinggi.active::before,
+.priority-hero-card.prio-hero-tinggi:has(input:checked)::before {
+  background: #f59e0b !important;
 }
 
-/* 1c. Kritis Priority (Crimson Red Pulsing Theme) */
+/* 1c. Kritis Priority */
 .priority-hero-card.prio-hero-kritis {
   border-color: rgba(239, 68, 68, 0.3) !important;
 }
@@ -7412,30 +7607,28 @@
 }
 .priority-hero-card.prio-hero-kritis.active,
 .priority-hero-card.prio-hero-kritis:has(input:checked) {
-  background: linear-gradient(180deg, rgba(239, 68, 68, 0.32) 0%, rgba(185, 28, 28, 0.16) 100%) !important;
+  background: linear-gradient(180deg, rgba(239, 68, 68, 0.28) 0%, rgba(185, 28, 28, 0.15) 100%) !important;
   border-color: #ef4444 !important;
-  box-shadow: 0 0 26px rgba(239, 68, 68, 0.6), inset 0 0 14px rgba(239, 68, 68, 0.25) !important;
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.5), inset 0 0 14px rgba(239, 68, 68, 0.22) !important;
+}
+.priority-hero-card.prio-hero-kritis.active::before,
+.priority-hero-card.prio-hero-kritis:has(input:checked)::before {
+  background: #ef4444 !important;
 }
 
 .priority-hero-icon {
-  font-size: 1.65rem !important;
-  margin-bottom: 6px !important;
+  font-size: 1.5rem !important;
+  margin-bottom: 5px !important;
   line-height: 1 !important;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.5)) !important;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.5)) !important;
 }
 
 .priority-hero-name {
-  font-size: 0.88rem !important;
+  font-size: 0.85rem !important;
   font-weight: 800 !important;
   color: #ffffff !important;
   letter-spacing: 0.2px !important;
   margin-bottom: 2px !important;
-}
-
-.priority-hero-desc {
-  font-size: 0.65rem !important;
-  color: #94a3b8 !important;
-  line-height: 1.2 !important;
 }
 
 .priority-hero-badge {
@@ -7444,7 +7637,7 @@
   font-weight: 800 !important;
   padding: 2px 8px !important;
   border-radius: 4px !important;
-  margin-top: 6px !important;
+  margin-top: 4px !important;
   text-transform: uppercase !important;
   letter-spacing: 0.5px !important;
 }
@@ -7465,7 +7658,7 @@
   border: 1px solid rgba(239, 68, 68, 0.5) !important;
 }
 
-/* 1d. Compact Sumber Penugasan Radio Cards (6 Domain Sources - No Sub-descriptions) */
+/* 2. Compact Sumber Penugasan Radio Cards */
 .source-select-grid {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
@@ -7474,16 +7667,10 @@
   box-sizing: border-box !important;
 }
 
-@media (max-width: 680px) {
-  .source-select-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
-  }
-}
-
 .source-radio-card {
   background: rgba(30, 41, 59, 0.5) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 6px !important;
+  border-radius: 8px !important;
   padding: 8px 10px !important;
   cursor: pointer !important;
   display: flex !important;
@@ -7501,70 +7688,53 @@
   transform: translateY(-1px) !important;
 }
 
-/* 1. Arahan Pimpinan (Red) */
-.source-radio-card.source-urgent:hover {
-  border-color: rgba(239, 68, 68, 0.5) !important;
-}
+/* Source theme variants */
+.source-radio-card.source-urgent:hover { border-color: rgba(239, 68, 68, 0.5) !important; }
 .source-radio-card.source-urgent.active,
 .source-radio-card.source-urgent:has(input:checked) {
   background: rgba(239, 68, 68, 0.16) !important;
   border-color: #ef4444 !important;
-  box-shadow: 0 0 10px rgba(239, 68, 68, 0.25) !important;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.28) !important;
 }
 
-/* 2. Aduan Masyarakat (Sky Blue) */
-.source-radio-card.source-citizen:hover {
-  border-color: rgba(14, 165, 233, 0.5) !important;
-}
+.source-radio-card.source-citizen:hover { border-color: rgba(14, 165, 233, 0.5) !important; }
 .source-radio-card.source-citizen.active,
 .source-radio-card.source-citizen:has(input:checked) {
   background: rgba(14, 165, 233, 0.16) !important;
   border-color: #0ea5e9 !important;
-  box-shadow: 0 0 10px rgba(14, 165, 233, 0.25) !important;
+  box-shadow: 0 0 12px rgba(14, 165, 233, 0.28) !important;
 }
 
-/* 3. Tanggap Darurat & BKO (Purple) */
-.source-radio-card.source-bko:hover {
-  border-color: rgba(168, 85, 247, 0.5) !important;
-}
+.source-radio-card.source-bko:hover { border-color: rgba(168, 85, 247, 0.5) !important; }
 .source-radio-card.source-bko.active,
 .source-radio-card.source-bko:has(input:checked) {
   background: rgba(168, 85, 247, 0.16) !important;
   border-color: #a855f7 !important;
-  box-shadow: 0 0 10px rgba(168, 85, 247, 0.25) !important;
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.28) !important;
 }
 
-/* 4. Sumber Lainnya (Teal / Cyan) */
-.source-radio-card.source-other:hover {
-  border-color: rgba(6, 182, 212, 0.5) !important;
-}
+.source-radio-card.source-other:hover { border-color: rgba(6, 182, 212, 0.5) !important; }
 .source-radio-card.source-other.active,
 .source-radio-card.source-other:has(input:checked) {
   background: rgba(6, 182, 212, 0.16) !important;
   border-color: #06b6d4 !important;
-  box-shadow: 0 0 10px rgba(6, 182, 212, 0.25) !important;
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.28) !important;
 }
 
-/* 5. Permohonan Lintas Instansi (Blue) */
-.source-radio-card.source-agency:hover {
-  border-color: rgba(59, 130, 246, 0.5) !important;
-}
+.source-radio-card.source-agency:hover { border-color: rgba(59, 130, 246, 0.5) !important; }
 .source-radio-card.source-agency.active,
 .source-radio-card.source-agency:has(input:checked) {
   background: rgba(59, 130, 246, 0.16) !important;
   border-color: #3b82f6 !important;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.25) !important;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.28) !important;
 }
 
-/* 6. Agenda & Event Kota (Indigo) */
-.source-radio-card.source-event:hover {
-  border-color: rgba(99, 102, 241, 0.5) !important;
-}
+.source-radio-card.source-event:hover { border-color: rgba(99, 102, 241, 0.5) !important; }
 .source-radio-card.source-event.active,
 .source-radio-card.source-event:has(input:checked) {
   background: rgba(99, 102, 241, 0.16) !important;
   border-color: #6366f1 !important;
-  box-shadow: 0 0 10px rgba(99, 102, 241, 0.25) !important;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.28) !important;
 }
 
 .source-radio-card-body {
@@ -7591,8 +7761,8 @@
 }
 
 .source-radio-card .source-check-badge {
-  width: 15px !important;
-  height: 15px !important;
+  width: 16px !important;
+  height: 16px !important;
   border-radius: 50% !important;
   border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
   display: flex !important;
@@ -7611,55 +7781,65 @@
   color: #ffffff !important;
 }
 
-.source-radio-card.source-routine:has(input:checked) .source-check-badge,
-.source-radio-card.source-routine.active .source-check-badge {
-  background: #10b981 !important;
-  border-color: #10b981 !important;
-}
-
 .source-radio-card.source-urgent:has(input:checked) .source-check-badge,
 .source-radio-card.source-urgent.active .source-check-badge {
   background: #ef4444 !important;
   border-color: #ef4444 !important;
 }
-
 .source-radio-card.source-citizen:has(input:checked) .source-check-badge,
 .source-radio-card.source-citizen.active .source-check-badge {
   background: #0ea5e9 !important;
   border-color: #0ea5e9 !important;
 }
-
 .source-radio-card.source-bko:has(input:checked) .source-check-badge,
 .source-radio-card.source-bko.active .source-check-badge {
   background: #a855f7 !important;
   border-color: #a855f7 !important;
 }
-
-.source-radio-card.source-weather:has(input:checked) .source-check-badge,
-.source-radio-card.source-weather.active .source-check-badge {
+.source-radio-card.source-other:has(input:checked) .source-check-badge,
+.source-radio-card.source-other.active .source-check-badge {
   background: #06b6d4 !important;
   border-color: #06b6d4 !important;
 }
-
 .source-radio-card.source-agency:has(input:checked) .source-check-badge,
 .source-radio-card.source-agency.active .source-check-badge {
   background: #3b82f6 !important;
   border-color: #3b82f6 !important;
 }
-
 .source-radio-card.source-event:has(input:checked) .source-check-badge,
 .source-radio-card.source-event.active .source-check-badge {
   background: #6366f1 !important;
   border-color: #6366f1 !important;
 }
 
-.source-radio-card.source-support:has(input:checked) .source-check-badge,
-.source-radio-card.source-support.active .source-check-badge {
-  background: #f59e0b !important;
-  border-color: #f59e0b !important;
+/* Directive Custom Section */
+.assign-directive-section {
+  margin-top: 10px !important;
+  background: rgba(239, 68, 68, 0.08) !important;
+  border: 1.5px solid rgba(239, 68, 68, 0.45) !important;
+  border-radius: 10px !important;
+  padding: 12px 14px !important;
+  transition: all 0.25s ease !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2) !important;
 }
 
-/* 2. Category Multi-Select Cards */
+.assign-directive-header {
+  margin-bottom: 8px !important;
+}
+
+.assign-directive-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 10px !important;
+  margin-bottom: 8px !important;
+}
+
+.assign-directive-notes-wrap textarea {
+  resize: vertical !important;
+  min-height: 52px !important;
+}
+
+/* 3. Category Multi-Select Cards */
 .category-select-grid {
   display: grid !important;
   grid-template-columns: repeat(3, 1fr) !important;
@@ -7671,12 +7851,13 @@
   cursor: pointer !important;
   background: rgba(30, 41, 59, 0.5) !important;
   border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 8px !important;
+  border-radius: 10px !important;
   padding: 10px 12px !important;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
   user-select: none !important;
   display: flex !important;
   align-items: center !important;
+  box-sizing: border-box !important;
 }
 
 .category-select-card:hover {
@@ -7689,7 +7870,7 @@
 .category-select-card:has(input:checked) {
   background: rgba(16, 185, 129, 0.16) !important;
   border-color: #10b981 !important;
-  box-shadow: 0 0 14px rgba(16, 185, 129, 0.25) !important;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.28) !important;
 }
 
 .cat-card-body {
@@ -7720,13 +7901,6 @@
   line-height: 1.2 !important;
 }
 
-.cat-subtitle {
-  font-size: 0.62rem !important;
-  color: #94a3b8 !important;
-  line-height: 1.2 !important;
-  margin-top: 2px !important;
-}
-
 .cat-check-badge {
   width: 20px !important;
   height: 20px !important;
@@ -7748,14 +7922,48 @@
   background: #10b981 !important;
   border-color: #10b981 !important;
   color: #ffffff !important;
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.6) !important;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.6) !important;
 }
 
-/* 3. Road Segment Multi-Select Cards */
+/* 4. Target Ruas Jalan Toolbar & Grid */
+.assign-filter-toolbar {
+  display: flex !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+  align-items: center !important;
+}
+
+.assign-search-box-wrap {
+  position: relative !important;
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+.assign-search-icon {
+  position: absolute !important;
+  left: 10px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  font-size: 0.8rem !important;
+  color: #94a3b8 !important;
+  pointer-events: none !important;
+}
+
+.assign-search-input {
+  padding-left: 32px !important;
+  font-size: 0.76rem !important;
+}
+
+.assign-search-actions {
+  display: flex !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+}
+
 .multi-select-scroll-grid {
-  max-height: 400px !important;
+  max-height: 280px !important;
   overflow-y: auto !important;
-  padding-right: 6px !important;
+  padding-right: 4px !important;
   display: grid !important;
   grid-template-columns: repeat(2, 1fr) !important;
   gap: 8px !important;
@@ -7781,8 +7989,8 @@
 }
 
 .road-select-card:hover {
-  border-color: rgba(56, 189, 248, 0.4) !important;
-  background: rgba(30, 41, 59, 0.8) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  background: rgba(30, 41, 59, 0.85) !important;
   transform: translateY(-1px) !important;
 }
 
@@ -7790,7 +7998,7 @@
 .road-select-card.active {
   background: rgba(14, 165, 233, 0.16) !important;
   border-color: #38bdf8 !important;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25) !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.28) !important;
 }
 
 .road-select-card-header {
@@ -7844,15 +8052,70 @@
   box-shadow: 0 0 8px rgba(56, 189, 248, 0.6) !important;
 }
 
-/* 4. Team Multi-Select Cards */
+/* Custom Corridors container */
+.assign-custom-corridors-container {
+  margin-top: 10px !important;
+  padding: 8px 12px !important;
+  background: rgba(3, 7, 18, 0.75) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border-radius: 8px !important;
+}
+
+.assign-corridors-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  margin-bottom: 6px !important;
+}
+
+.assign-corridors-title {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  color: #38bdf8 !important;
+}
+
+.assign-corridors-chips-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
+  margin-bottom: 6px !important;
+}
+
+/* Spatial GIS CTA Row */
+.assign-spatial-cta-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  margin-top: 10px !important;
+  padding-top: 8px !important;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08) !important;
+  gap: 8px !important;
+}
+
+.assign-spatial-cta-text {
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  color: #f8fafc !important;
+}
+
+.assign-btn-spatial {
+  padding: 6px 14px !important;
+  font-size: 0.74rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+}
+
+/* 5. Team Multi-Select Cards */
 .multi-team-grid {
   display: grid !important;
   grid-template-columns: repeat(2, 1fr) !important;
-  gap: 10px !important;
+  gap: 8px !important;
   width: 100% !important;
-  max-height: 400px !important;
+  max-height: 280px !important;
   overflow-y: auto !important;
-  padding-right: 6px !important;
+  padding-right: 4px !important;
   box-sizing: border-box !important;
 }
 
@@ -7868,11 +8131,12 @@
   gap: 10px !important;
   transition: all 0.18s ease !important;
   user-select: none !important;
+  box-sizing: border-box !important;
 }
 
 .assign-team-card:hover {
-  border-color: rgba(56, 189, 248, 0.4) !important;
-  background: rgba(30, 41, 59, 0.8) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  background: rgba(30, 41, 59, 0.85) !important;
   transform: translateY(-1px) !important;
 }
 
@@ -7880,25 +8144,30 @@
 .assign-team-card.active {
   background: rgba(14, 165, 233, 0.16) !important;
   border-color: #38bdf8 !important;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25) !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.28) !important;
 }
 
 .assign-team-card-info {
   flex: 1 !important;
   display: flex !important;
   flex-direction: column !important;
+  min-width: 0 !important;
 }
 
 .assign-team-card-title {
   font-size: 0.78rem !important;
   font-weight: 700 !important;
   color: #ffffff !important;
+  line-height: 1.25 !important;
 }
 
 .assign-team-card-sub {
-  font-size: 0.64rem !important;
+  font-size: 0.65rem !important;
   color: #94a3b8 !important;
   margin-top: 2px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 .assign-team-card .cat-check-badge {
@@ -7925,13 +8194,42 @@
   box-shadow: 0 0 8px rgba(56, 189, 248, 0.6) !important;
 }
 
-/* 5. Schedule & Duration Presets */
+/* 6. Schedule & Duration Presets */
+.assign-schedule-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 12px !important;
+  margin-bottom: 10px !important;
+}
+
+.assign-duration-input-group {
+  display: flex !important;
+  gap: 6px !important;
+}
+
+.assign-duration-val {
+  font-size: 0.76rem !important;
+  width: 65% !important;
+}
+
+.assign-duration-unit {
+  font-size: 0.76rem !important;
+  width: 35% !important;
+}
+
+.assign-preset-pills-row {
+  display: flex !important;
+  gap: 4px !important;
+  margin-top: 6px !important;
+  flex-wrap: wrap !important;
+}
+
 .btn-time-preset,
 .btn-duration-preset {
   background: rgba(15, 23, 42, 0.8) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 6px !important;
-  padding: 4px 10px !important;
+  padding: 4px 9px !important;
   font-size: 0.68rem !important;
   font-weight: 600 !important;
   color: #94a3b8 !important;
@@ -7955,27 +8253,174 @@
   box-shadow: 0 0 10px rgba(56, 189, 248, 0.35) !important;
 }
 
-/* 6. Live ETA & Summary HUD */
+/* 7. Live ETA Banner */
 .assign-eta-card {
-  background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(16, 185, 129, 0.16)) !important;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(16, 185, 129, 0.14)) !important;
   border: 1px solid rgba(56, 189, 248, 0.35) !important;
-  border-radius: 8px !important;
+  border-radius: 10px !important;
   padding: 10px 14px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  gap: 12px !important;
+  gap: 10px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25) !important;
 }
 
+.assign-eta-info-wrap {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  min-width: 0 !important;
+}
+
+.assign-eta-icon {
+  font-size: 1.3rem !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+.assign-eta-text-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+}
+
+.assign-eta-sub-label {
+  font-size: 0.65rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.5px !important;
+  color: #94a3b8 !important;
+  font-weight: 700 !important;
+}
+
+.assign-eta-value {
+  font-size: 0.84rem !important;
+  font-weight: 700 !important;
+  color: #38bdf8 !important;
+  word-break: break-word !important;
+}
+
+.assign-eta-badge-wrap {
+  flex-shrink: 0 !important;
+  text-align: right !important;
+}
+
+/* Dispatcher Notes Textarea */
+.assign-notes-textarea {
+  width: 100% !important;
+  font-size: 0.76rem !important;
+  padding: 8px 12px !important;
+  line-height: 1.4 !important;
+  resize: vertical !important;
+  min-height: 60px !important;
+  box-sizing: border-box !important;
+}
+
+/* 8. Executive Live Telemetry Summary HUD Matrix */
 .assign-summary-hud-card {
   background: rgba(3, 7, 18, 0.9) !important;
   border: 1px solid rgba(56, 189, 248, 0.3) !important;
-  border-radius: 10px !important;
-  padding: 12px 16px !important;
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.5) !important;
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6) !important;
 }
 
-/* 7. Input Controls inside Assign Modal */
+.assign-hud-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  margin-bottom: 8px !important;
+}
+
+.assign-hud-title {
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.5px !important;
+  color: #38bdf8 !important;
+}
+
+.assign-hud-metrics-row {
+  display: grid !important;
+  grid-template-columns: repeat(5, 1fr) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.assign-hud-chip {
+  background: rgba(15, 23, 42, 0.75) !important;
+  border: 1px solid rgba(56, 189, 248, 0.18) !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  transition: border-color 0.2s ease !important;
+}
+
+.assign-hud-chip:hover {
+  border-color: rgba(56, 189, 248, 0.45) !important;
+}
+
+.assign-hud-chip-icon {
+  font-size: 0.95rem !important;
+  line-height: 1 !important;
+}
+
+.assign-hud-chip-label {
+  font-size: 0.58rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.4px !important;
+  color: #94a3b8 !important;
+  font-weight: 700 !important;
+}
+
+.assign-hud-chip-val {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+/* 9. Modal Footer */
+.assign-modal-footer {
+  padding: 12px 20px !important;
+  border-top: 1px solid rgba(56, 189, 248, 0.2) !important;
+  background: rgba(10, 16, 30, 0.96) !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.assign-footer-left {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.assign-btn-cancel {
+  padding: 8px 16px !important;
+  font-size: 0.78rem !important;
+}
+
+.assign-btn-submit {
+  padding: 9px 20px !important;
+  font-size: 0.82rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  white-space: nowrap !important;
+}
+
+/* 10. Input Controls inside Assign Modal */
 .modal-task-assign-card .form-control-custom {
   background: rgba(15, 23, 42, 0.9) !important;
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
@@ -8011,6 +8456,166 @@
   background: rgba(56, 189, 248, 0.15) !important;
   border-color: #38bdf8 !important;
   color: #38bdf8 !important;
+}
+
+/* =========================================================================
+   RESPONSIVE BREAKPOINTS FOR TASK ASSIGN MODAL
+   ========================================================================= */
+
+@media (max-width: 768px) {
+  .assign-hud-metrics-row {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+
+@media (max-width: 640px) {
+  #modal-task-assign .modal-task-assign-card {
+    width: 96% !important;
+    max-width: calc(100vw - 12px) !important;
+    height: min(92dvh, calc(100dvh - 16px)) !important;
+    max-height: calc(100dvh - 16px) !important;
+    margin: auto !important;
+    border-radius: 14px !important;
+  }
+
+  .assign-modal-header {
+    padding: 10px 14px !important;
+  }
+
+  #assign-modal-title {
+    font-size: 0.95rem !important;
+  }
+
+  .adv-modal-subtitle {
+    display: none !important;
+  }
+
+  .assign-modal-body {
+    padding: 12px 12px !important;
+    gap: 10px !important;
+  }
+
+  .assign-section-box {
+    padding: 10px 12px !important;
+    border-radius: 10px !important;
+  }
+
+  .source-select-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  .assign-directive-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
+  }
+
+  .multi-select-scroll-grid {
+    grid-template-columns: 1fr !important;
+    max-height: 240px !important;
+  }
+
+  .multi-team-grid {
+    grid-template-columns: 1fr !important;
+    max-height: 240px !important;
+  }
+
+  .assign-schedule-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  .assign-spatial-cta-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+  }
+
+  .assign-btn-spatial {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .assign-modal-footer {
+    flex-direction: column-reverse !important;
+    align-items: stretch !important;
+    padding: 10px 12px !important;
+    gap: 8px !important;
+  }
+
+  .assign-footer-left {
+    width: 100% !important;
+    justify-content: space-between !important;
+  }
+
+  .assign-btn-cancel,
+  .btn-delete-spk {
+    flex: 1 !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+
+  .assign-btn-submit {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 10px 16px !important;
+    font-size: 0.85rem !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .priority-hero-grid {
+    gap: 6px !important;
+  }
+
+  .priority-hero-card {
+    padding: 8px 4px !important;
+  }
+
+  .priority-hero-icon {
+    font-size: 1.25rem !important;
+    margin-bottom: 2px !important;
+  }
+
+  .priority-hero-name {
+    font-size: 0.74rem !important;
+  }
+
+  .priority-hero-badge {
+    font-size: 0.52rem !important;
+    padding: 1px 5px !important;
+  }
+
+  .category-select-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+  }
+
+  .category-select-card {
+    padding: 8px 6px !important;
+  }
+
+  .cat-icon {
+    font-size: 1.1rem !important;
+  }
+
+  .cat-title {
+    font-size: 0.70rem !important;
+  }
+
+  .assign-hud-metrics-row {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6px !important;
+  }
+
+  .assign-eta-card {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+  }
+
+  .assign-eta-badge-wrap {
+    align-self: flex-end !important;
+  }
 }
 
 /* =========================================================================
@@ -11429,8 +12034,7 @@ body.sidebar-mobile-locked {
     gap: 10px !important;
   }
 
-  /* Modals Responsiveness: Task Assign & Team Editor */
-  #modal-task-assign .modal-task-assign-card,
+  /* Modals Responsiveness: Team Editor */
   #modal-team-editor .modal-content-card {
     width: 96% !important;
     max-width: calc(100vw - 16px) !important;
