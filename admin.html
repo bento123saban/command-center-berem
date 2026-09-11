@@ -107,7 +107,7 @@
 
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css?v=3.4">
-  <link rel="stylesheet" href="css/enterprise.css?v=3.4">
+  <link rel="stylesheet" href="css/enterprise.css?v=3.5">
   
 
   <!-- Super Advance RBAC Modal Styles -->
@@ -964,8 +964,8 @@
 
         <!-- Right Section: Telemetry, Clock & Settings -->
         <div class="top-nav-right">
-          <!-- Telemetry & System Clock Hub -->
-          <div class="nav-telemetry-hub">
+          <!-- Desktop Telemetry & System Clock Hub (Visible on Desktop >= 1024px) -->
+          <div class="nav-telemetry-hub nav-telemetry-desktop">
             <div class="live-status-pill" id="sync-indicator" title="Koneksi Sistem Normal (Live Real-Time Stream)">
               <span class="status-dot"></span>
               <span class="status-text">LIVE SYNC</span>
@@ -989,55 +989,133 @@
                 🔄
               </button>
             </div>
+          </div>
 
-                        <!-- Enterprise Settings Button -->
-            <button type="button" class="btn-top-settings" id="btn-open-settings"
-              title="Buka Pengaturan Sistem Enterprise & Siklus Degradasi">
-              <span class="settings-icon">⚙️</span>
-              <span class="settings-text">Pengaturan</span>
+          <!-- Mobile Interactive Telemetry Pill Button (Visible only on < 1024px) -->
+          <button type="button" class="btn-mobile-telemetry-pill" id="btn-mobile-telemetry"
+            title="Klik untuk membuka Telemetri Sistem & Status Cloud" aria-label="Buka Telemetri Sistem">
+            <span class="telemetry-live-dot"></span>
+            <span class="telemetry-time-compact" id="mobile-clock-time">--:--</span>
+            <span class="telemetry-caret">⚡</span>
+          </button>
+
+          <!-- Enterprise Settings Button (Icon on mobile, full on desktop) -->
+          <button type="button" class="btn-top-settings" id="btn-open-settings"
+            title="Buka Pengaturan Sistem Enterprise & Siklus Degradasi" aria-label="Pengaturan Sistem">
+            <span class="settings-icon">⚙️</span>
+            <span class="settings-text">Pengaturan</span>
+          </button>
+
+          <!-- User Profile & RBAC Dropdown Pill -->
+          <div class="user-profile-header-wrap" style="position: relative;">
+            <button type="button" class="btn-user-profile-pill" id="btn-user-profile-toggle" onclick="window.beremApp.toggleUserDropdown()" aria-label="Menu Profil Pengguna">
+              <span class="user-pill-avatar" id="header-user-avatar">👑</span>
+              <div class="user-pill-info">
+                <span class="user-pill-name" id="header-user-name">Super Admin</span>
+                <span class="user-pill-role badge-role-super_admin" id="header-user-role">Super Admin</span>
+              </div>
+              <span class="user-pill-caret">▼</span>
             </button>
 
-            <!-- User Profile & RBAC Dropdown Pill -->
-            <div class="user-profile-header-wrap" style="position: relative;">
-              <button type="button" class="btn-user-profile-pill" id="btn-user-profile-toggle" onclick="window.beremApp.toggleUserDropdown()">
-                <span class="user-pill-avatar" id="header-user-avatar">👑</span>
-                <div class="user-pill-info">
-                  <span class="user-pill-name" id="header-user-name">Super Admin</span>
-                  <span class="user-pill-role badge-role-super_admin" id="header-user-role">Super Admin</span>
+            <!-- User Profile Dropdown Menu -->
+            <div class="user-profile-dropdown-menu" id="user-profile-dropdown" style="display: none;">
+              <div class="user-dropdown-header">
+                <div class="user-dropdown-avatar" id="dropdown-user-avatar">👑</div>
+                <div class="user-dropdown-details">
+                  <div class="user-dropdown-fullname" id="dropdown-user-fullname">Super Administrator</div>
+                  <div class="user-dropdown-email" id="dropdown-user-email">superadmin@berem.ambon.go.id</div>
+                  <span class="user-dropdown-badge badge-role-super_admin" id="dropdown-user-rolebadge">Super Admin</span>
                 </div>
-                <span class="user-pill-caret">▼</span>
-              </button>
+              </div>
 
-              <!-- User Profile Dropdown Menu -->
-              <div class="user-profile-dropdown-menu" id="user-profile-dropdown" style="display: none;">
-                <div class="user-dropdown-header">
-                  <div class="user-dropdown-avatar" id="dropdown-user-avatar">👑</div>
-                  <div class="user-dropdown-details">
-                    <div class="user-dropdown-fullname" id="dropdown-user-fullname">Super Administrator</div>
-                    <div class="user-dropdown-email" id="dropdown-user-email">superadmin@berem.ambon.go.id</div>
-                    <span class="user-dropdown-badge badge-role-super_admin" id="dropdown-user-rolebadge">Super Admin</span>
-                  </div>
-                </div>
+              <div class="user-dropdown-divider"></div>
 
-                <div class="user-dropdown-divider"></div>
-
-                <!-- Actions -->
-                <div class="user-dropdown-actions">
-                  <button type="button" class="btn-dropdown-action" id="btn-dropdown-manage-users" onclick="window.beremApp.switchView('users'); window.beremApp.toggleUserDropdown(false);">
-                    <span>👤</span> Kelola Akun & Hak Akses
-                  </button>
-                  <button type="button" class="btn-dropdown-action" id="btn-dropdown-settings" onclick="window.beremApp.switchView('settings'); window.beremApp.toggleUserDropdown(false);">
-                    <span>⚙️</span> Pengaturan Sistem
-                  </button>
-                  <button type="button" class="btn-dropdown-action text-red" onclick="window.triggerGlobalLogout()">
-                    <span>🚪</span> Keluar Sistem (Logout)
-                  </button>
-                </div>
+              <!-- Actions -->
+              <div class="user-dropdown-actions">
+                <button type="button" class="btn-dropdown-action" id="btn-dropdown-manage-users" onclick="window.beremApp.switchView('users'); window.beremApp.toggleUserDropdown(false);">
+                  <span>👤</span> Kelola Akun & Hak Akses
+                </button>
+                <button type="button" class="btn-dropdown-action" id="btn-dropdown-settings" onclick="window.beremApp.switchView('settings'); window.beremApp.toggleUserDropdown(false);">
+                  <span>⚙️</span> Pengaturan Sistem
+                </button>
+                <button type="button" class="btn-dropdown-action text-red" onclick="window.triggerGlobalLogout()">
+                  <span>🚪</span> Keluar Sistem (Logout)
+                </button>
               </div>
             </div>
           </div>
         </div>
-            </header>
+      </header>
+
+      <!-- =====================================================================
+           SUPER ADVANCED SYSTEM TELEMETRY & HEALTH POP-UP HUD (MOBILE SHEET)
+           ===================================================================== -->
+      <div class="telemetry-hud-backdrop" id="telemetry-hud-backdrop" style="display: none;"></div>
+      <div class="telemetry-hud-modal" id="modal-telemetry-hud" style="display: none;">
+        <div class="telemetry-hud-header">
+          <div class="telemetry-hud-title-wrap">
+            <span class="telemetry-hud-icon">⚡</span>
+            <div class="telemetry-hud-titles">
+              <span class="telemetry-hud-title">TELEMETRI SISTEM REAL-TIME</span>
+              <span class="telemetry-hud-sub">Status Jaringan & Sinkronisasi Cloud</span>
+            </div>
+          </div>
+          <button type="button" class="btn-close-telemetry-hud" id="btn-close-telemetry-hud" aria-label="Tutup Telemetri">✕</button>
+        </div>
+
+        <div class="telemetry-hud-body">
+          <!-- Card 1: Waktu Operasional Presisi -->
+          <div class="telemetry-hud-card">
+            <div class="telemetry-card-label">⏰ WAKTU OPERASIONAL RESMI</div>
+            <div class="telemetry-digital-clock" id="telemetry-popup-time">--:--:-- WIB</div>
+            <div class="telemetry-date-lead" id="telemetry-popup-date">Memuat waktu...</div>
+          </div>
+
+          <!-- Card 2: Live Stream SSE Connection -->
+          <div class="telemetry-hud-card">
+            <div class="telemetry-card-label">📡 STATUS KONEKSI DATA STREAM</div>
+            <div class="telemetry-status-row">
+              <span class="telemetry-live-dot pulse-active"></span>
+              <div class="telemetry-status-info">
+                <span class="telemetry-status-name">Zero-Refresh Live Stream (SSE)</span>
+                <span class="telemetry-status-badge badge-active">TERKONEKSI NORMAL</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: Cloudflare KV Sync & Quick Action -->
+          <div class="telemetry-hud-card">
+            <div class="telemetry-card-label">☁️ SINKRONISASI CLOUD (CLOUDFLARE KV)</div>
+            <div class="telemetry-sync-details">
+              <span class="telemetry-sync-timestamp">Waktu Sync: <strong class="cloud-sync-time">--:--:--</strong></span>
+              <button type="button" class="btn-popup-force-sync" id="btn-popup-force-sync"
+                onclick="window.beremApp?.forceSyncFromCloud?.()">
+                <span class="sync-icon">🔄</span>
+                <span>Sinkronkan Sekarang</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Card 4: Monitoring Koridor -->
+          <div class="telemetry-hud-card">
+            <div class="telemetry-card-label">🛣️ CAKUPAN MONITORING KORIDOR</div>
+            <div class="telemetry-metrics-grid">
+              <div class="telemetry-metric-pill">
+                <span class="metric-val">20</span>
+                <span class="metric-lbl">Ruas Jalan</span>
+              </div>
+              <div class="telemetry-metric-pill">
+                <span class="metric-val text-green">3 Regu</span>
+                <span class="metric-lbl">Tim Armada</span>
+              </div>
+              <div class="telemetry-metric-pill">
+                <span class="metric-val text-cyan">Aktif</span>
+                <span class="metric-lbl">Live Polling</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- Executive Mode Read-Only Banner -->
       <div class="executive-mode-banner" id="executive-banner" style="display: none;">
@@ -5621,7 +5699,7 @@
   </script>
 
   <!-- ES6 Modules Entry Point -->
-  <script type="module" src="js/app.js?v=3.3"></script>
+  <script type="module" src="js/app.js?v=3.5"></script>
   <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
   <script src="js/demo-mode.js"></script>
 

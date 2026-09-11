@@ -10386,6 +10386,298 @@ body.sidebar-mobile-locked {
   display: none;
 }
 
+/* ==========================================================================
+   SUPER ADVANCED MOBILE TELEMETRY PILL & INTERACTIVE HUD SHEET
+   ========================================================================== */
+.btn-mobile-telemetry-pill {
+  display: none; /* Desktop hidden */
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 10px;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 20px;
+  color: #f8fafc;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.btn-mobile-telemetry-pill:hover,
+.btn-mobile-telemetry-pill:active {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  transform: scale(0.97);
+}
+
+.telemetry-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+  animation: pulse-dot 1.8s infinite;
+  flex-shrink: 0;
+}
+
+.telemetry-time-compact {
+  letter-spacing: 0.04em;
+  color: #f8fafc;
+}
+
+.telemetry-caret {
+  font-size: 0.68rem;
+  color: #38bdf8;
+  opacity: 0.85;
+}
+
+/* Telemetry HUD Modal Sheet & Backdrop */
+.telemetry-hud-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(3, 7, 18, 0.75) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  z-index: 2800 !important;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.telemetry-hud-backdrop.active {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+.telemetry-hud-modal {
+  position: fixed !important;
+  top: 58px !important;
+  right: 10px !important;
+  width: 320px !important;
+  max-width: calc(100vw - 20px) !important;
+  max-height: calc(100dvh - 75px) !important;
+  overflow-y: auto !important;
+  background: rgba(11, 17, 33, 0.97) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 24px rgba(56, 189, 248, 0.2) !important;
+  z-index: 2900 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  opacity: 0;
+  transform: translateY(-10px) scale(0.96);
+  pointer-events: none;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.telemetry-hud-modal.active {
+  opacity: 1 !important;
+  transform: translateY(0) scale(1) !important;
+  pointer-events: auto !important;
+}
+
+.telemetry-hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.16);
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.telemetry-hud-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.telemetry-hud-icon {
+  font-size: 1.1rem;
+  color: #38bdf8;
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+}
+
+.telemetry-hud-titles {
+  display: flex;
+  flex-direction: column;
+}
+
+.telemetry-hud-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.telemetry-hud-sub {
+  font-size: 0.6rem;
+  color: #94a3b8;
+}
+
+.btn-close-telemetry-hud {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  border-radius: 8px;
+  width: 26px;
+  height: 26px;
+  color: #fca5a5;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.btn-close-telemetry-hud:hover {
+  background: rgba(239, 68, 68, 0.3);
+  color: #ffffff;
+}
+
+.telemetry-hud-body {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.telemetry-hud-card {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.telemetry-card-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.telemetry-digital-clock {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #38bdf8;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.4);
+}
+
+.telemetry-date-lead {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  font-weight: 500;
+}
+
+.telemetry-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.telemetry-status-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.telemetry-status-name {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.telemetry-status-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #34d399;
+}
+
+.telemetry-sync-details {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.telemetry-sync-timestamp {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.telemetry-sync-timestamp strong {
+  color: #38bdf8;
+}
+
+.btn-popup-force-sync {
+  background: linear-gradient(135deg, rgba(2, 132, 199, 0.3), rgba(15, 118, 110, 0.3));
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  border-radius: 8px;
+  padding: 4px 8px;
+  color: #7dd3fc;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.2s ease;
+}
+
+.btn-popup-force-sync:hover {
+  background: linear-gradient(135deg, #0284c7, #0f766e);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+}
+
+.telemetry-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.telemetry-metric-pill {
+  background: rgba(30, 41, 59, 0.5);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 6px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.telemetry-metric-pill .metric-val {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.telemetry-metric-pill .metric-lbl {
+  font-size: 0.56rem;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
 /* ──────────────────────────────────────────────────────────────────────────
    DESKTOP VIEWPORT (min-width: 1024px)
    Persistent visible sidebar, persistent top header, 3-way map dock bar
@@ -10422,6 +10714,19 @@ body.sidebar-mobile-locked {
   }
 
   .view-breadcrumb {
+    display: flex !important;
+  }
+
+  .btn-mobile-telemetry-pill {
+    display: none !important;
+  }
+
+  .telemetry-hud-backdrop,
+  .telemetry-hud-modal {
+    display: none !important;
+  }
+
+  .nav-telemetry-desktop {
     display: flex !important;
   }
 
@@ -10499,6 +10804,26 @@ body.sidebar-mobile-locked {
 
   .view-breadcrumb {
     display: none !important;
+  }
+
+  /* Single-line header & telemetry switch on tablet & mobile */
+  .enterprise-top-nav {
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+  }
+
+  .nav-telemetry-desktop,
+  .nav-telemetry-hub {
+    display: none !important;
+  }
+
+  .btn-mobile-telemetry-pill {
+    display: inline-flex !important;
   }
 
   /* Main viewport occupies 100% width on mobile/tablet */
@@ -10586,14 +10911,30 @@ body.sidebar-mobile-locked {
    ────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 767px) {
   .enterprise-top-nav {
-    padding: 6px 10px !important;
-    gap: 6px !important;
-    min-height: 52px !important;
+    padding: 0 10px !important;
+    gap: 8px !important;
+    height: 50px !important;
+    min-height: 50px !important;
+    max-height: 50px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: nowrap !important;
+    z-index: 1000 !important;
   }
 
   .top-nav-left {
     gap: 8px !important;
-    flex: 1 !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  .top-nav-brand-title {
+    display: flex !important;
+    align-items: center !important;
+    gap: 7px !important;
     min-width: 0 !important;
   }
 
@@ -10602,103 +10943,101 @@ body.sidebar-mobile-locked {
     height: 28px !important;
     min-width: 28px !important;
     font-size: 0.95rem !important;
+    border-radius: 7px !important;
   }
 
   .top-nav-brand-title .header-brand-title {
     font-size: 0.82rem !important;
+    font-weight: 800 !important;
+    white-space: nowrap !important;
   }
 
   .top-nav-brand-title .header-brand-subtitle {
-    font-size: 0.58rem !important;
+    font-size: 0.56rem !important;
+    white-space: nowrap !important;
   }
 
   .top-nav-right {
     display: flex !important;
     align-items: center !important;
     gap: 6px !important;
-    flex-wrap: wrap !important;
+    flex: 0 0 auto !important;
+    flex-wrap: nowrap !important;
     justify-content: flex-end !important;
   }
 
-  /* Telemetry Hub cleanly wraps underneath as Tier 2 status bar */
+  /* Desktop telemetry hub hidden on mobile (replaced by sleek interactive pill) */
+  .nav-telemetry-desktop,
   .nav-telemetry-hub {
-    order: 3 !important;
-    width: 100% !important;
-    justify-content: space-between !important;
-    padding: 3px 8px !important;
-    margin-top: 2px !important;
-    gap: 4px !important;
-    background: rgba(11, 17, 33, 0.9) !important;
-    border: 1px solid rgba(56, 189, 248, 0.22) !important;
-  }
-
-  .live-status-pill {
-    padding: 2px 6px !important;
-    font-size: 0.64rem !important;
-  }
-
-  .live-clock-badge {
-    padding: 2px 6px !important;
-    font-size: 0.68rem !important;
-  }
-
-  .clock-text-full {
     display: none !important;
   }
 
-  .clock-text-short {
-    display: inline !important;
+  /* Interactive Mobile Telemetry Pill */
+  .btn-mobile-telemetry-pill {
+    display: inline-flex !important;
+    height: 32px !important;
+    padding: 0 9px !important;
+    gap: 5px !important;
+    font-size: 0.7rem !important;
+    border-radius: 16px !important;
   }
 
-  #cloud-sync-indicator {
-    font-size: 0.65rem !important;
-    padding: 2px 5px !important;
-  }
-
-  #btn-force-cloud-sync {
-    width: 24px !important;
-    height: 24px !important;
-    font-size: 0.75rem !important;
-  }
-
-  /* Top settings button: icon only */
+  /* Top settings button: sleek icon-only */
   .btn-top-settings {
-    height: 34px !important;
-    padding: 0 8px !important;
-    min-width: 34px !important;
+    height: 32px !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: rgba(15, 23, 42, 0.85) !important;
+    border: 1px solid rgba(56, 189, 248, 0.25) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35) !important;
   }
 
   .btn-top-settings .settings-text {
     display: none !important;
   }
 
-  /* User profile pill: compact avatar + short name */
+  .btn-top-settings .settings-icon {
+    font-size: 0.95rem !important;
+    margin: 0 !important;
+  }
+
+  /* User profile pill: compact cyber avatar circle */
   .btn-user-profile-pill {
-    height: 34px !important;
-    padding: 3px 8px !important;
-    gap: 6px !important;
+    height: 32px !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(168, 85, 247, 0.22)) !important;
+    border: 1px solid rgba(56, 189, 248, 0.4) !important;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.2) !important;
+  }
+
+  .btn-user-profile-pill .user-pill-role,
+  .btn-user-profile-pill .user-pill-caret,
+  .btn-user-profile-pill .user-pill-name {
+    display: none !important;
   }
 
   .btn-user-profile-pill .user-pill-avatar {
-    width: 26px !important;
-    height: 26px !important;
-    font-size: 0.95rem !important;
+    font-size: 1rem !important;
+    line-height: 1 !important;
+    margin: 0 !important;
   }
 
-  .btn-user-profile-pill .user-pill-role {
-    display: none !important;
-  }
-
-  .btn-user-profile-pill .user-pill-caret {
-    display: none !important;
-  }
-
-  .btn-user-profile-pill .user-pill-name {
-    font-size: 0.75rem !important;
-    max-width: 80px !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
+  .user-profile-dropdown-menu {
+    right: 0 !important;
+    width: 290px !important;
+    max-width: calc(100vw - 20px) !important;
+    top: calc(100% + 8px) !important;
   }
 
   /* Side panels on mobile become responsive modal sheets */
@@ -10803,6 +11142,16 @@ body.sidebar-mobile-locked {
 @media (max-width: 480px) {
   .top-nav-brand-title .header-brand-subtitle {
     display: none !important;
+  }
+
+  .telemetry-caret {
+    display: none !important;
+  }
+
+  .btn-mobile-telemetry-pill {
+    padding: 0 7px !important;
+    gap: 4px !important;
+    font-size: 0.68rem !important;
   }
 
   .btn-user-profile-pill .user-pill-name {

@@ -920,13 +920,17 @@ class BeremEnterpriseApp {
    * Dipanggil setiap kali cloud pull berhasil.
    */
   _updateCloudSyncIndicator() {
-    const el = document.getElementById('cloud-sync-indicator');
-    if (!el) return;
     const timeStr = this._lastCloudSyncAt
       ? this._lastCloudSyncAt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
       : '--:--:--';
-    el.innerHTML = `☁️ <span class="cloud-sync-time">${timeStr}</span>`;
-    el.title = `Sinkronisasi cloud terakhir: ${timeStr}`;
+    const el = document.getElementById('cloud-sync-indicator');
+    if (el) {
+      el.innerHTML = `☁️ <span class="cloud-sync-time">${timeStr}</span>`;
+      el.title = `Sinkronisasi cloud terakhir: ${timeStr}`;
+    }
+    document.querySelectorAll('.cloud-sync-time').forEach(node => {
+      node.textContent = timeStr;
+    });
   }
 
   /**

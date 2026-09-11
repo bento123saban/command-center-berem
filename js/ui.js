@@ -43,6 +43,7 @@ export class BeremUI {
     this.setupViewTabs();
     this.setupSidebarToggle();
     this.setupClock();
+    this.setupTelemetryHUD();
     this.setupInteractiveSliders();
     this.setupPopUpSidePanels();
     this.setupAdvSegmentModalEvents();
@@ -287,17 +288,94 @@ export class BeremUI {
 
   setupClock() {
     const clockEl = document.getElementById('live-clock');
+    const mobileClockEl = document.getElementById('mobile-clock-time');
+    const popupTimeEl = document.getElementById('telemetry-popup-time');
+    const popupDateEl = document.getElementById('telemetry-popup-date');
+
     const update = () => {
+      const now = new Date();
+      const opts = { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
+      const fullStr = `${now.toLocaleDateString('id-ID', opts)} WIB`;
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
+      const compactTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
       if (clockEl) {
-        const now = new Date();
-        const opts = { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' };
-        const fullStr = `${now.toLocaleDateString('id-ID', opts)} WIB`;
-        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')} WIB`;
         clockEl.innerHTML = `<span class="clock-text-full">${fullStr}</span><span class="clock-text-short">${timeStr}</span>`;
+      }
+      if (mobileClockEl) {
+        mobileClockEl.textContent = compactTimeStr;
+      }
+      if (popupTimeEl) {
+        popupTimeEl.textContent = timeStr;
+      }
+      if (popupDateEl) {
+        popupDateEl.textContent = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
       }
     };
     update();
     setInterval(update, 1000);
+  }
+
+  setupTelemetryHUD() {
+    const toggleBtn = document.getElementById('btn-mobile-telemetry');
+    const closeBtn = document.getElementById('btn-close-telemetry-hud');
+    const backdrop = document.getElementById('telemetry-hud-backdrop');
+    const modal = document.getElementById('modal-telemetry-hud');
+
+    const openHUD = () => {
+      if (modal) {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('active'));
+      }
+      if (backdrop) {
+        backdrop.style.display = 'block';
+        requestAnimationFrame(() => backdrop.classList.add('active'));
+      }
+    };
+
+    const closeHUD = () => {
+      if (modal) {
+        modal.classList.remove('active');
+        setTimeout(() => { if (!modal.classList.contains('active')) modal.style.display = 'none'; }, 250);
+      }
+      if (backdrop) {
+        backdrop.classList.remove('active');
+        setTimeout(() => { if (!backdrop.classList.contains('active')) backdrop.style.display = 'none'; }, 250);
+      }
+    };
+
+    this.openTelemetryHUD = openHUD;
+    this.closeTelemetryHUD = closeHUD;
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (modal && modal.classList.contains('active')) {
+          closeHUD();
+        } else {
+          openHUD();
+        }
+      });
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        closeHUD();
+      });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener('click', (e) => {
+        e.preventDefault();
+        closeHUD();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeHUD();
+    });
   }
 
   setupSidebarToggle() {
