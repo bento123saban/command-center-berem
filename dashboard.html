@@ -111,7 +111,7 @@
 
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css?v=3.4">
-  <link rel="stylesheet" href="css/enterprise.css?v=3.9">
+  <link rel="stylesheet" href="css/enterprise.css?v=4.0">
   <!-- Super Advance RBAC Modal Styles -->
   <style>
   /* ==========================================================================
@@ -1810,8 +1810,11 @@
                   📋</div>
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">Papan Alur Kanban & Disposisi SPK Lapangan</h2>
-                    <span class="badge badge-cyan"
+                    <h2 class="cycles-main-title">
+                      <span class="title-text-full">Papan Alur Kanban & Disposisi SPK Lapangan</span>
+                      <span class="title-text-short">Papan Alur Kanban</span>
+                    </h2>
+                    <span class="badge badge-cyan cycles-identity-badge"
                       style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Live Dispatch Engine</span>
                   </div>
                   <p class="cycles-sub-desc">Pemantauan status alur kerja pemeliharaan jalan, penugasan mandor, dan audit SPK secara real-time</p>
@@ -1822,15 +1825,15 @@
               <div class="cycles-header-actions-group" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <div class="dock-mode-switcher-group" style="margin-right: 4px;">
                   <button type="button" class="btn-dock-mode btn-ops-mode-kanban active" onclick="window.beremApp.switchView('kanban')">
-                    📋 Papan Kanban
+                    📋 <span class="mode-text-full">Papan Kanban</span><span class="mode-text-short">Kanban</span>
                   </button>
                   <button type="button" class="btn-dock-mode btn-ops-mode-fleet" onclick="window.beremApp.switchView('fleet')">
-                    👥 Regu & Armada
+                    👥 <span class="mode-text-full">Regu & Armada</span><span class="mode-text-short">Regu</span>
                   </button>
                 </div>
-                <button type="button" class="btn-action-primary" style="padding: 6px 14px; font-size: 0.78rem;"
+                <button type="button" class="btn-action-primary btn-create-spk" style="padding: 6px 14px; font-size: 0.78rem;"
                   onclick="window.beremApp.openAssignModal()" title="Terbitkan Surat Perintah Kerja (SPK) Baru">
-                  ➕ Buat Penugasan
+                  ➕ <span class="btn-text-full">Buat Penugasan</span><span class="btn-text-short">SPK</span>
                 </button>
               </div>
             </div>
@@ -1838,7 +1841,7 @@
             <!-- Row 2: Search Bar & Preset Urgensi Filter HUD -->
             <div class="worklogs-deck-bottom-row">
               <!-- Search Input & Presets -->
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
+              <div class="worklogs-search-presets-wrap" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
                 <div class="unified-search-input-wrap">
                   <span class="search-icon">🔍</span>
                   <input type="text" id="kanban-filter-search" class="search-input-field font-mono"
@@ -1873,7 +1876,7 @@
                   onclick="window.beremApp.toggleKanbanFilterFlyout()"
                   title="Buka Filter Lanjutan Multi-Parameter">
                   <span>🎛️</span>
-                  <span>Filter</span>
+                  <span class="btn-tool-label">Filter</span>
                   <span class="badge badge-cyan" id="kanban-active-filter-badge"
                     style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
                 </button>
@@ -2047,8 +2050,11 @@
                   👥</div>
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">Manajemen Regu & Profil Armada Operasional</h2>
-                    <span class="badge badge-amber"
+                    <h2 class="cycles-main-title">
+                      <span class="title-text-full">Manajemen Regu & Profil Armada Operasional</span>
+                      <span class="title-text-short">Manajemen Regu</span>
+                    </h2>
+                    <span class="badge badge-amber cycles-identity-badge"
                       style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Crew & Fleet Hub</span>
                   </div>
                   <p class="cycles-sub-desc">Profil regu kerja lapangan, kapasitas personel, armada operasional, kontak mandor, dan utilisasi kerja</p>
@@ -2059,18 +2065,18 @@
               <div class="cycles-header-actions-group" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <div class="dock-mode-switcher-group" style="margin-right: 4px;">
                   <button type="button" class="btn-dock-mode btn-ops-mode-kanban" onclick="window.beremApp.switchView('kanban')">
-                    📋 Papan Kanban
+                    📋 <span class="mode-text-full">Papan Kanban</span><span class="mode-text-short">Kanban</span>
                   </button>
                   <button type="button" class="btn-dock-mode btn-ops-mode-fleet active" onclick="window.beremApp.switchView('fleet')">
-                    👥 Regu & Armada
+                    👥 <span class="mode-text-full">Regu & Armada</span><span class="mode-text-short">Regu</span>
                   </button>
                 </div>
                 <span class="badge badge-green font-mono" id="fleet-siaga-pill" style="font-size: 0.76rem; padding: 6px 14px; border-radius: 6px; font-weight: 700;">
                   🟢 4 Regu Operasional • Siaga 100%
                 </span>
-                <button type="button" class="btn-action-primary" style="padding: 6px 14px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;"
+                <button type="button" class="btn-action-primary btn-add-team" style="padding: 6px 14px; font-size: 0.76rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;"
                   onclick="window.beremApp.openCreateTeamModal()" title="Daftarkan Profil Regu & Armada Baru">
-                  ➕ Tambah Regu Baru
+                  ➕ <span class="btn-text-full">Tambah Regu Baru</span><span class="btn-text-short">Regu</span>
                 </button>
               </div>
             </div>
@@ -2078,7 +2084,7 @@
             <!-- Row 2: Search Bar & Preset Status Filter HUD -->
             <div class="worklogs-deck-bottom-row">
               <!-- Search Input & Presets -->
-              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
+              <div class="worklogs-search-presets-wrap" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1;">
                 <div class="unified-search-input-wrap">
                   <span class="search-icon">🔍</span>
                   <input type="text" id="fleet-filter-search" class="search-input-field font-mono"
@@ -2109,7 +2115,7 @@
                   onclick="window.beremApp.toggleFleetFilterFlyout()"
                   title="Buka Filter Lanjutan Multi-Parameter">
                   <span>🎛️</span>
-                  <span>Filter</span>
+                  <span class="btn-tool-label">Filter</span>
                   <span class="badge badge-cyan" id="fleet-active-filter-badge"
                     style="display:none; font-size: 0.62rem; padding: 1px 6px;">0</span>
                 </button>

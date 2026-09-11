@@ -5742,6 +5742,13 @@
   line-height: 1.35;
 }
 
+/* Responsive header text abbreviation utilities */
+.title-text-short,
+.mode-text-short,
+.btn-text-short {
+  display: none;
+}
+
 .cycles-header-top-actions {
   display: flex;
   align-items: center;
@@ -12195,19 +12202,7 @@ body.sidebar-mobile-locked {
     -webkit-overflow-scrolling: touch !important;
   }
 
-  /* Kanban & Fleet UI enhancements on Mobile (< 768px) */
-  .kanban-workspace,
-  .fleet-workspace {
-    padding: 10px 10px 8px 10px !important;
-    overflow: hidden !important;
-    display: flex !important;
-    flex-direction: column !important;
-    height: 100% !important;
-    max-height: 100% !important;
-    flex: 1 !important;
-    min-height: 0 !important;
-  }
-
+  /* Generic mobile header card fallback for other views */
   .cycles-header-glass-card {
     padding: 10px 12px !important;
     gap: 8px !important;
@@ -12273,66 +12268,288 @@ body.sidebar-mobile-locked {
     font-size: 0.72rem !important;
   }
 
-  #fleet-siaga-pill {
-    font-size: 0.68rem !important;
-    padding: 4px 8px !important;
+  /* ─────────────────────────────────────────────────────────────
+     ULTRA-STREAMLINED KANBAN & FLEET HEADERS ON MOBILE (< 768px)
+     Compact 3-tier micro header saving >60% vertical viewport
+     ───────────────────────────────────────────────────────────── */
+  .kanban-workspace,
+  .fleet-workspace {
+    padding: 8px 8px 6px 8px !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  .kanban-workspace .cycles-header-glass-card,
+  .fleet-workspace .cycles-header-glass-card {
+    padding: 6px 8px !important;
+    gap: 5px !important;
+    margin-bottom: 6px !important;
+    border-radius: 8px !important;
+  }
+
+  /* Responsive text visibility */
+  .kanban-workspace .title-text-full,
+  .fleet-workspace .title-text-full,
+  .kanban-workspace .mode-text-full,
+  .fleet-workspace .mode-text-full,
+  .kanban-workspace .btn-text-full,
+  .fleet-workspace .btn-text-full {
+    display: none !important;
+  }
+
+  .kanban-workspace .title-text-short,
+  .fleet-workspace .title-text-short,
+  .kanban-workspace .mode-text-short,
+  .fleet-workspace .mode-text-short,
+  .kanban-workspace .btn-text-short,
+  .fleet-workspace .btn-text-short {
+    display: inline !important;
+  }
+
+  /* Hide subtitle and decorative badge on mobile */
+  .kanban-workspace .cycles-sub-desc,
+  .fleet-workspace .cycles-sub-desc,
+  .kanban-workspace .cycles-identity-badge,
+  .fleet-workspace .cycles-identity-badge,
+  .kanban-workspace .cycles-header-identity .badge,
+  .fleet-workspace .cycles-header-identity .badge {
+    display: none !important;
+  }
+
+  /* Row 1: Header Top Row (Title + Switcher + Action in ONE compact line) */
+  .kanban-workspace .cycles-command-top-row,
+  .fleet-workspace .cycles-command-top-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    margin-bottom: 0 !important;
+  }
+
+  .kanban-workspace .cycles-header-identity,
+  .fleet-workspace .cycles-header-identity {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    overflow: hidden !important;
+  }
+
+  .kanban-workspace .cycles-icon-badge,
+  .fleet-workspace .cycles-icon-badge {
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    font-size: 0.82rem !important;
     border-radius: 6px !important;
+    flex-shrink: 0 !important;
   }
 
-  /* Search & HUD Filter Deck on Mobile */
-  .worklogs-deck-bottom-row {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 6px !important;
-    margin-top: 4px !important;
+  .kanban-workspace .cycles-main-title,
+  .fleet-workspace .cycles-main-title {
+    font-size: 0.78rem !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    margin: 0 !important;
+    color: #f8fafc !important;
+  }
+
+  .kanban-workspace .cycles-header-actions-group,
+  .fleet-workspace .cycles-header-actions-group {
+    width: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+    flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+  }
+
+  .kanban-workspace .dock-mode-switcher-group,
+  .fleet-workspace .dock-mode-switcher-group {
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    margin-right: 0 !important;
+    background: rgba(15, 23, 42, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 6px !important;
+    padding: 2px !important;
+    gap: 2px !important;
+  }
+
+  .kanban-workspace .dock-mode-switcher-group .btn-dock-mode,
+  .fleet-workspace .dock-mode-switcher-group .btn-dock-mode {
+    flex: 0 0 auto !important;
+    height: 24px !important;
+    padding: 0 6px !important;
+    font-size: 0.66rem !important;
+    font-weight: 700 !important;
+    border-radius: 4px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    white-space: nowrap !important;
+  }
+
+  .kanban-workspace .cycles-header-actions-group .btn-action-primary,
+  .fleet-workspace .cycles-header-actions-group .btn-action-primary {
+    flex: 0 0 auto !important;
+    height: 26px !important;
+    padding: 0 8px !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    border-radius: 6px !important;
+    white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 3px !important;
+  }
+
+  /* Hide redundant stat pill on mobile fleet header */
+  #fleet-siaga-pill {
+    display: none !important;
+  }
+
+  /* Row 2 & 3: High-Density Search, Tools & Preset HUD Bar */
+  .kanban-workspace .worklogs-deck-bottom-row,
+  .fleet-workspace .worklogs-deck-bottom-row {
+    display: grid !important;
+    grid-template-columns: 1fr auto !important;
+    align-items: center !important;
+    gap: 4px !important;
+    margin-top: 2px !important;
     padding-top: 4px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.05) !important;
   }
 
-  .worklogs-deck-bottom-row > div:first-child {
-    flex-direction: column !important;
-    align-items: stretch !important;
-    gap: 6px !important;
-    width: 100% !important;
+  .kanban-workspace .worklogs-deck-bottom-row > div:first-child,
+  .fleet-workspace .worklogs-deck-bottom-row > div:first-child,
+  .kanban-workspace .worklogs-search-presets-wrap,
+  .fleet-workspace .worklogs-search-presets-wrap {
+    display: contents !important;
   }
 
-  .unified-search-input-wrap {
+  /* Row 2: Search Input (left) and Tools (right) */
+  .kanban-workspace .unified-search-input-wrap,
+  .fleet-workspace .unified-search-input-wrap {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    height: 34px !important;
+    height: 30px !important;
+    border-radius: 6px !important;
+    padding: 0 8px 0 28px !important;
     box-sizing: border-box !important;
   }
 
-  .unified-search-input-wrap .search-input-field {
-    font-size: 0.76rem !important;
+  .kanban-workspace .unified-search-input-wrap .search-icon,
+  .fleet-workspace .unified-search-input-wrap .search-icon {
+    left: 8px !important;
+    font-size: 0.72rem !important;
   }
 
-  .worklogs-metric-hud-pills {
+  .kanban-workspace .unified-search-input-wrap .search-input-field,
+  .fleet-workspace .unified-search-input-wrap .search-input-field {
+    font-size: 0.72rem !important;
+  }
+
+  .kanban-workspace .unified-search-input-wrap .btn-clear-search,
+  .fleet-workspace .unified-search-input-wrap .btn-clear-search {
+    right: 6px !important;
+    font-size: 0.70rem !important;
+  }
+
+  .kanban-workspace .worklogs-deck-tools-group,
+  .fleet-workspace .worklogs-deck-tools-group {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
     display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 4px !important;
+    width: auto !important;
+    flex-shrink: 0 !important;
+  }
+
+  .kanban-workspace .btn-cycles-header-tool,
+  .fleet-workspace .btn-cycles-header-tool {
+    height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 0.70rem !important;
+    font-weight: 700 !important;
+    border-radius: 6px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+  }
+
+  .kanban-workspace .worklogs-deck-tools-group .btn-action-neutral,
+  .fleet-workspace .worklogs-deck-tools-group .btn-action-neutral {
+    height: 30px !important;
+    width: 30px !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 0.78rem !important;
+    border-radius: 6px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Row 3: Metric HUD Presets horizontal scrolling chips */
+  .kanban-workspace .worklogs-metric-hud-pills,
+  .fleet-workspace .worklogs-metric-hud-pills {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    align-items: center !important;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch !important;
     scrollbar-width: none !important;
     width: 100% !important;
-    padding-bottom: 2px !important;
-    gap: 5px !important;
+    padding: 2px 0 !important;
+    gap: 4px !important;
   }
 
-  .worklogs-metric-hud-pills::-webkit-scrollbar {
+  .kanban-workspace .worklogs-metric-hud-pills::-webkit-scrollbar,
+  .fleet-workspace .worklogs-metric-hud-pills::-webkit-scrollbar {
     display: none !important;
   }
 
-  .worklogs-metric-hud-pill {
+  .kanban-workspace .worklogs-metric-hud-pill,
+  .fleet-workspace .worklogs-metric-hud-pill {
     flex-shrink: 0 !important;
-    padding: 4px 8px !important;
-    font-size: 0.68rem !important;
+    height: 24px !important;
+    padding: 2px 7px !important;
+    font-size: 0.65rem !important;
+    border-radius: 5px !important;
     white-space: nowrap !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 4px !important;
   }
 
-  .worklogs-deck-tools-group {
-    display: flex !important;
-    justify-content: flex-end !important;
-    gap: 6px !important;
-    width: 100% !important;
+  .kanban-workspace .worklogs-metric-hud-pill .pill-tag,
+  .fleet-workspace .worklogs-metric-hud-pill .pill-tag {
+    font-size: 0.62rem !important;
+  }
+
+  .kanban-workspace .worklogs-metric-hud-pill .pill-val,
+  .fleet-workspace .worklogs-metric-hud-pill .pill-val {
+    font-size: 0.65rem !important;
   }
 
   /* Kanban Card Touch Optimizations */
@@ -12547,6 +12764,33 @@ body.sidebar-mobile-locked {
 
   .fleet-supervisor-panel {
     padding: 6px 10px !important;
+  }
+
+  /* Kanban & Fleet header micro-optimizations (<= 480px) */
+  .kanban-workspace .btn-tool-label,
+  .fleet-workspace .btn-tool-label {
+    display: none !important;
+  }
+
+  .kanban-workspace .btn-cycles-header-tool,
+  .fleet-workspace .btn-cycles-header-tool {
+    padding: 0 6px !important;
+  }
+
+  .kanban-workspace .cycles-main-title,
+  .fleet-workspace .cycles-main-title {
+    font-size: 0.74rem !important;
+  }
+
+  @media (max-width: 380px) {
+    .kanban-workspace .dock-mode-switcher-group .mode-text-short,
+    .fleet-workspace .dock-mode-switcher-group .mode-text-short {
+      display: none !important;
+    }
+    .kanban-workspace .cycles-header-identity .cycles-icon-badge,
+    .fleet-workspace .cycles-header-identity .cycles-icon-badge {
+      display: none !important;
+    }
   }
 }
 
