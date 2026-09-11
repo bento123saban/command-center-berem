@@ -6122,63 +6122,9 @@ export class BeremUI {
   }
 
   async openPetugasModal() {
-    const tasks = await api.getTasks();
-    const teams = await api.getTeams();
-    const segments = await api.getSegments();
-    const segmentMap = new Map((segments || []).map(s => [s.id, s]));
-    const modal = document.getElementById('modal-petugas-mobile');
-    if (!modal) return;
-
-    const teamSelect = document.getElementById('petugas-team-select');
-    const taskSelect = document.getElementById('petugas-task-select');
-    const distanceInput = document.getElementById('petugas-distance');
-    const categorySelect = document.getElementById('petugas-category');
-
-    teamSelect.innerHTML = teams.map(t => `<option value="${t.name}">${t.name} (${t.supervisor || t.leader || 'Regu'})</option>`).join('');
-
-    const refreshTasks = () => {
-      const selectedTeam = teamSelect.value;
-      const filteredTasks = tasks.filter(t => t.teamName.includes(selectedTeam.split(' ')[0]) && t.status !== 'completed');
-
-      if (filteredTasks.length === 0) {
-        taskSelect.innerHTML = `<option value="">(Tidak ada tugas aktif untuk regu ini)</option>`;
-      } else {
-        taskSelect.innerHTML = filteredTasks.map(t => {
-          const seg = segmentMap.get(t.segmentId);
-          const rName = t.segmentName || (seg ? seg.name : t.segmentId);
-          return `
-            <option value="${t.id}" data-seg-id="${t.segmentId}" data-dist="${t.targetLengthMeter}" data-cat="${t.category}">
-              ${t.id}: ${rName} (${t.targetLengthMeter} m - ${t.category})
-            </option>
-          `;
-        }).join('');
-      }
-      updateTaskDetails();
-    };
-
-    const updateTaskDetails = () => {
-      const opt = taskSelect.options[taskSelect.selectedIndex];
-      if (opt && opt.value) {
-        if (distanceInput) distanceInput.value = opt.getAttribute('data-dist') || '';
-        if (categorySelect) categorySelect.value = opt.getAttribute('data-cat') || 'Potong Rumput';
-      }
-    };
-
-    teamSelect.onchange = refreshTasks;
-    taskSelect.onchange = updateTaskDetails;
-    refreshTasks();
-
-    const geoStatusEl = document.getElementById('petugas-geofence-status');
-    const startWorkBtn = document.getElementById('btn-petugas-start-work');
-    if (geoStatusEl) {
-      geoStatusEl.className = 'geofence-status-box status-locked';
-      geoStatusEl.innerHTML = `
-        <div class="font-semibold text-yellow">🔒 Geofencing Terkunci</div>
-        <div class="text-xs text-muted">Tekan "Cek Radius GPS" untuk memvalidasi posisi Anda di bahu jalan.</div>
-      `;
+    if (window.beremApp?.openPetugasSimulatorModal) {
+      return await window.beremApp.openPetugasSimulatorModal();
     }
-    if (startWorkBtn) startWorkBtn.disabled = true;
-
     this.openModal('modal-petugas-mobile');
   }
 

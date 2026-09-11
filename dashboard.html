@@ -5017,71 +5017,268 @@
   </div>
 
   <!-- =========================================================================
-       MODAL: PETUGAS MOBILE SIMULATOR WITH GEOFENCING
+       MODAL: ENTERPRISE WORK LOG CREATOR & TELEMETRY SIMULATOR
        ========================================================================= -->
-  <div class="modal-backdrop" id="modal-petugas-mobile">
-    <div class="modal-content-card modal-mobile-sim">
-      <div class="modal-header" style="background: #0284c7;">
-        <h3>📱 Portal Petugas Lapangan</h3>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-petugas-mobile" title="Tutup Modal">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-            stroke-linecap="round" stroke-linejoin="round">
+  <div class="modal-backdrop" id="modal-petugas-mobile" style="z-index: 100000;">
+    <div class="modal-content-card modal-worklog-editor" style="max-width: 760px; width: 94%; height: 90vh; max-height: 90vh; display: flex; flex-direction: column; border: 1.5px solid rgba(16, 185, 129, 0.45); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9), 0 0 35px rgba(16, 185, 129, 0.25); overflow: hidden; border-radius: 14px; background: #090f1d;">
+      <!-- Modal Header (Fixed Top) -->
+      <div class="modal-header" style="flex-shrink: 0; background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.98)); border-bottom: 1px solid rgba(16, 185, 129, 0.35); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div class="cycles-icon-badge" style="width: 40px; height: 40px; font-size: 1.25rem; background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.1)); border-color: rgba(16, 185, 129, 0.4); box-shadow: 0 0 16px rgba(16, 185, 129, 0.3);">📝</div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.08rem; font-weight: 700; color: #ffffff;">Input Log Realisasi Lapangan</h3>
+            <div style="display: flex; align-items: center; gap: 6px; margin-top: 2px;">
+              <span class="badge badge-green font-mono" style="font-size: 0.62rem; padding: 2px 8px;">PORTAL LAPANGAN ENTERPRISE</span>
+              <span class="text-xs text-muted" style="font-size: 0.72rem;">Pencatatan Berkas & Validasi Telemetri Mandor</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-petugas-mobile" title="Tutup Modal"
+          style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; width: 32px; height: 32px; color: #94a3b8; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 6L6 18M6 6l12 12" />
           </svg>
         </button>
       </div>
-      <form id="form-petugas-report">
-        <div class="modal-body">
-          <div class="filter-form-group">
-            <label for="petugas-team-select">Identitas Regu Anda</label>
-            <select id="petugas-team-select" class="form-control-custom" required></select>
+
+      <!-- Form Body (Scrollable Isolated Viewport) -->
+      <form id="form-petugas-report" style="display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; margin: 0;">
+        <div class="modal-body" style="flex: 1 1 0; min-height: 0; padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+
+          <!-- SECTION 1: SUMBER PEKERJAAN & PENUGASAN -->
+          <div class="worklog-form-card-section" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.5px;">📍 1. Sumber Pekerjaan & Ruas Sasaran</span>
+              <!-- Toggle Mode SPK vs Mandiri -->
+              <div style="display: flex; gap: 4px; background: rgba(0,0,0,0.4); padding: 2px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
+                <button type="button" id="btn-source-mode-spk" class="btn-dock-mode active" onclick="window.beremApp.setPetugasSourceMode('spk')" style="padding: 3px 10px; font-size: 0.70rem; border-radius: 4px; cursor: pointer;">
+                  📋 Berdasarkan SPK
+                </button>
+                <button type="button" id="btn-source-mode-direct" class="btn-dock-mode" onclick="window.beremApp.setPetugasSourceMode('direct')" style="padding: 3px 10px; font-size: 0.70rem; border-radius: 4px; cursor: pointer;">
+                  🛣️ Input Mandiri / Bebas
+                </button>
+              </div>
+            </div>
+
+            <!-- Mode A: SPK Dropdown & Preview -->
+            <div id="petugas-container-spk" style="display: flex; flex-direction: column; gap: 8px;">
+              <div>
+                <label for="petugas-task-select" style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Pilih Surat Perintah Kerja (SPK) Aktif <span class="text-rose-400">*</span></label>
+                <select id="petugas-task-select" class="form-control-custom" style="width: 100%; height: 38px; background: rgba(0,0,0,0.5); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 0 12px; color: #f8fafc; font-size: 0.80rem; outline: none;" onchange="window.beremApp.handlePetugasTaskChange()">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+              <div id="petugas-task-info-card" style="display: none; background: rgba(2, 6, 23, 0.6); border: 1px dashed rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 8px 12px; font-size: 0.72rem; grid-template-columns: 1fr 1fr; gap: 6px;">
+                <div><span class="text-muted">Ruas Terpilih:</span> <strong id="petugas-info-segment-name" class="text-white">-</strong></div>
+                <div><span class="text-muted">Target SPK:</span> <strong id="petugas-info-target-length" class="text-green">-</strong></div>
+                <div><span class="text-muted">Kategori:</span> <strong id="petugas-info-category" class="text-cyan">-</strong></div>
+                <div><span class="text-muted">Regu Ditugaskan:</span> <strong id="petugas-info-team" class="text-amber">-</strong></div>
+              </div>
+            </div>
+
+            <!-- Mode B: Mandiri / Direct Segment Dropdown -->
+            <div id="petugas-container-direct" style="display: none; flex-direction: column; gap: 8px;">
+              <div>
+                <label for="petugas-segment-select" style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Pilih Ruas Jalan Target Pemeliharaan <span class="text-rose-400">*</span></label>
+                <select id="petugas-segment-select" class="form-control-custom" style="width: 100%; height: 38px; background: rgba(0,0,0,0.5); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 0 12px; color: #f8fafc; font-size: 0.80rem; outline: none;" onchange="window.beremApp.handlePetugasSegmentChange()">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+            </div>
+
+            <!-- Regu Pelaksana Select (Shared) -->
+            <div>
+              <label for="petugas-team-select" style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Identitas Regu & Mandor Pelaksana <span class="text-rose-400">*</span></label>
+              <select id="petugas-team-select" class="form-control-custom" style="width: 100%; height: 38px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 0 12px; color: #f8fafc; font-size: 0.80rem; outline: none;" required>
+                <!-- Populated dynamically -->
+              </select>
+            </div>
           </div>
 
-          <div class="filter-form-group">
-            <label for="petugas-task-select">Pilih Penugasan Aktif</label>
-            <select id="petugas-task-select" class="form-control-custom" required></select>
+          <!-- SECTION 2: VOLUME REALISASI & PARAMETER TEKNIS -->
+          <div class="worklog-form-card-section" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.5px;">📏 2. Realisasi Fisik & Jenis Pengajuan</span>
+              <span class="badge badge-emerald font-mono" id="petugas-distance-km-badge" style="font-size: 0.68rem; padding: 2px 8px;">1.00 km</span>
+            </div>
+
+            <!-- Jenis Pengajuan Switcher -->
+            <div>
+              <label style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 6px;">Jenis Pengajuan Laporan <span class="text-rose-400">*</span></label>
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                <div class="worklogs-metric-hud-pill active" id="btn-sub-type-daily" onclick="window.beremApp.setPetugasSubmissionType('daily_progress')" style="cursor: pointer; padding: 8px 12px; justify-content: center;">
+                  <span style="font-weight: 700; font-size: 0.78rem; color: #38bdf8;">⚡ Progres Harian (Bertahap)</span>
+                </div>
+                <div class="worklogs-metric-hud-pill" id="btn-sub-type-final" onclick="window.beremApp.setPetugasSubmissionType('final_completion')" style="cursor: pointer; padding: 8px 12px; justify-content: center;">
+                  <span style="font-weight: 700; font-size: 0.78rem; color: #f59e0b;">🏆 Serah Terima Akhir (100%)</span>
+                </div>
+              </div>
+              <input type="hidden" id="petugas-submission-type" value="daily_progress">
+            </div>
+
+            <!-- Panjang Realisasi & Presets -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <div>
+                <label for="petugas-distance" style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Panjang Pengerjaan (meter) <span class="text-rose-400">*</span></label>
+                <div style="position: relative;">
+                  <input type="number" id="petugas-distance" class="form-control-custom font-mono font-bold" value="1000" min="10" step="10" required
+                    oninput="window.beremApp.updatePetugasDistanceDisplay()"
+                    style="width: 100%; height: 38px; background: rgba(0,0,0,0.5); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 0 45px 0 12px; color: #34d399; font-size: 0.90rem; outline: none;">
+                  <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 0.72rem; color: #94a3b8; font-family: monospace;">m</span>
+                </div>
+                <!-- Quick Distance Pills -->
+                <div style="display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap;">
+                  <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.applyPetugasDistancePreset(100, true)">+100m</button>
+                  <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.applyPetugasDistancePreset(250, true)">+250m</button>
+                  <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.applyPetugasDistancePreset(500, true)">+500m</button>
+                  <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.applyPetugasDistancePreset(1000, false)">1.000m</button>
+                  <button type="button" class="btn-action-emerald" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.applyPetugasDistancePreset('full', false)">🎯 Penuh</button>
+                </div>
+              </div>
+
+              <div>
+                <label for="petugas-sta" style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Patok / Rentang STA Lapangan</label>
+                <input type="text" id="petugas-sta" class="form-control-custom font-mono" placeholder="STA 00+000 - STA 01+000"
+                  style="width: 100%; height: 38px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 0 12px; color: #f8fafc; font-size: 0.80rem; outline: none;">
+                <span class="text-muted" style="font-size: 0.65rem; display: block; margin-top: 4px;">Contoh: STA 01+250 s/d 02+250</span>
+              </div>
+            </div>
+
+            <!-- Kategori Pengerjaan -->
+            <div>
+              <label for="petugas-category" style="font-size: 0.72rem; color: #94a3b8; font-weight: 600; display: block; margin-bottom: 4px;">Kategori Pengerjaan <span class="text-rose-400">*</span></label>
+              <select id="petugas-category" class="form-control-custom" required style="width: 100%; height: 38px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 8px; padding: 0 12px; color: #f8fafc; font-size: 0.80rem; outline: none;">
+                <option value="Potong Rumput">🌿 Potong Rumput (Bahu Kiri & Kanan)</option>
+                <option value="Cabut Rumput">🌱 Cabut Rumput & Gulma Akar Dalam</option>
+                <option value="Bersihkan Lumut">🧼 Bersihkan Lumut & Sedimen Trotoar</option>
+                <option value="Pembersihan Saluran Air">🧹 Pembersihan Saluran & Drainase Air</option>
+                <option value="Perataan Agregat Berem">🪨 Perataan & Pemadatan Agregat Berem</option>
+              </select>
+            </div>
           </div>
 
-          <!-- Geofencing Lock Widget -->
-          <div class="geofence-status-box status-locked" id="petugas-geofence-status">
-            <div class="font-semibold text-yellow">🔒 Geofencing Terkunci</div>
-            <div class="text-xs text-muted">Validasi GPS diperlukan untuk memastikan keberadaan Anda di lokasi ruas
-              jalan.</div>
+          <!-- SECTION 3: TELEMETRI GPS & VALIDASI GEOFENCING -->
+          <div class="worklog-form-card-section" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(234, 179, 8, 0.25); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: #fde047; text-transform: uppercase; letter-spacing: 0.5px;">🛰️ 3. Validasi Geodesik & Geofencing</span>
+              <span id="petugas-geofence-tag" class="badge badge-green font-mono" style="font-size: 0.62rem; padding: 2px 8px;">GPS READY</span>
+            </div>
+
+            <!-- Geofence Status Box Widget -->
+            <div class="geofence-status-box status-unlocked" id="petugas-geofence-status" style="margin: 0; padding: 10px 14px; border-radius: 8px;">
+              <div class="font-semibold text-green" id="petugas-geofence-title" style="display: flex; align-items: center; gap: 6px;">
+                <span>✅ Koordinat Siap Digunakan</span>
+              </div>
+              <div class="text-xs text-slate-300" id="petugas-geofence-desc" style="margin-top: 3px;">
+                Lokasi terverifikasi dalam batas toleransi radius segmen jalan target.
+              </div>
+              <div class="font-mono" id="petugas-gps-coords-preview" style="font-size: 0.70rem; color: #38bdf8; margin-top: 4px;">
+                Lat: -3.65960, Lng: 128.18880 (Akurasi: ±5m)
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <button type="button" class="btn-action-emerald" id="btn-petugas-check-geofence" style="padding: 8px 12px; font-size: 0.74rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                📡 Kunci Sensor GPS Nyata
+              </button>
+              <button type="button" class="btn-action-neutral" id="btn-petugas-use-segment-coords" onclick="window.beremApp.handlePetugasUseSegmentCoords()" style="padding: 8px 12px; font-size: 0.74rem; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px;">
+                📍 Kunci Koordinat Ruas Sasaran
+              </button>
+            </div>
+
+            <input type="hidden" id="petugas-gps-lat" value="-3.6596">
+            <input type="hidden" id="petugas-gps-lng" value="128.1888">
+            <input type="hidden" id="petugas-geofence-valid" value="true">
           </div>
 
-          <button type="button" class="btn-action-emerald" id="btn-petugas-check-geofence"
-            style="width: 100%; margin-bottom: 12px;">
-            📡 Cek Radius Satelit GPS Lapangan
-          </button>
+          <!-- SECTION 4: DOKUMENTASI VISUAL FOTO LAPANGAN -->
+          <div class="worklog-form-card-section" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 8px;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: var(--accent-cyan); text-transform: uppercase; letter-spacing: 0.5px;">📸 4. Dokumentasi Visual Hasil Pengerjaan</span>
+              <span class="text-muted" style="font-size: 0.68rem;">Watermark Waktu & GPS Otomatis</span>
+            </div>
 
-          <input type="hidden" id="petugas-gps-lat" value="">
-          <input type="hidden" id="petugas-gps-lng" value="">
-          <input type="hidden" id="petugas-geofence-valid" value="false">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+              <!-- Before Photo Slot -->
+              <div style="background: rgba(2,6,23,0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #f87171;">🔴 Foto Sebelum (Before)</span>
+                  <span class="badge badge-slate" id="petugas-badge-before" style="font-size: 0.60rem;">DEFAULT RUAS</span>
+                </div>
+                <div style="width: 100%; height: 110px; border-radius: 6px; overflow: hidden; background: #0b1121; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(255,255,255,0.15); position: relative;">
+                  <img id="petugas-preview-before" src="" alt="Foto Before" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+                  <span id="petugas-placeholder-before" style="font-size: 0.72rem; color: #64748b; text-align: center; padding: 10px;">Belum ada foto terpilih</span>
+                </div>
+                <div style="display: flex; gap: 4px;">
+                  <button type="button" class="btn-action-neutral" style="flex: 1; padding: 4px 6px; font-size: 0.68rem;" onclick="document.getElementById('petugas-file-before').click()">
+                    📁 Unggah
+                  </button>
+                  <button type="button" class="btn-action-neutral" style="padding: 4px 8px; font-size: 0.68rem;" onclick="window.beremApp.handlePetugasResetBeforePhoto()" title="Gunakan foto ruas bawaan">
+                    ↺ Ruas
+                  </button>
+                </div>
+                <input type="file" id="petugas-file-before" accept="image/*" style="display: none;" onchange="window.beremApp.handlePetugasPhotoFile(this, 'before')">
+                <input type="hidden" id="petugas-data-before" value="">
+              </div>
 
-          <div class="filter-form-group">
-            <label for="petugas-distance">Panjang Realisasi Pengerjaan (m)</label>
-            <input type="number" id="petugas-distance" class="form-control-custom" value="1000" min="10" required>
+              <!-- After Photo Slot -->
+              <div style="background: rgba(2,6,23,0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                  <span style="font-size: 0.72rem; font-weight: 700; color: #34d399;">🟢 Foto Sesudah (After)</span>
+                  <span class="badge badge-emerald" id="petugas-badge-after" style="font-size: 0.60rem;">SIAP</span>
+                </div>
+                <div style="width: 100%; height: 110px; border-radius: 6px; overflow: hidden; background: #0b1121; display: flex; align-items: center; justify-content: center; border: 1px dashed rgba(255,255,255,0.15); position: relative;">
+                  <img id="petugas-preview-after" src="" alt="Foto After" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+                  <span id="petugas-placeholder-after" style="font-size: 0.72rem; color: #64748b; text-align: center; padding: 10px;">Foto penyelesaian otomatis</span>
+                </div>
+                <div style="display: flex; gap: 4px;">
+                  <button type="button" class="btn-action-neutral" style="flex: 1; padding: 4px 6px; font-size: 0.68rem;" onclick="document.getElementById('petugas-file-after').click()">
+                    📁 Unggah
+                  </button>
+                  <button type="button" class="btn-action-emerald" style="padding: 4px 8px; font-size: 0.68rem;" onclick="window.beremApp.handlePetugasGenerateAfterPhoto()" title="Buat foto simulasi selesai">
+                    ✨ Generate
+                  </button>
+                </div>
+                <input type="file" id="petugas-file-after" accept="image/*" style="display: none;" onchange="window.beremApp.handlePetugasPhotoFile(this, 'after')">
+                <input type="hidden" id="petugas-data-after" value="">
+              </div>
+            </div>
           </div>
 
-          <div class="filter-form-group">
-            <label for="petugas-category">Kategori Pengerjaan</label>
-            <select id="petugas-category" class="form-control-custom" required>
-              <option value="Potong Rumput">🌿 Potong Rumput</option>
-              <option value="Cabut Rumput">🌱 Cabut Rumput</option>
-              <option value="Bersihkan Lumut">🧼 Bersihkan Lumut</option>
-            </select>
-          </div>
-
-          <div class="filter-form-group">
-            <label for="petugas-remarks">Catatan Hasil Pekerjaan</label>
+          <!-- SECTION 5: CATATAN MANDOR & KONDISI LAPANGAN -->
+          <div class="worklog-form-card-section" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px;">
+            <label for="petugas-remarks" style="font-size: 0.74rem; font-weight: 700; color: #94a3b8; display: flex; align-items: center; justify-content: space-between;">
+              <span>📝 Catatan Hasil Pekerjaan Mandor</span>
+              <span class="text-xs text-muted">Bisa gunakan template cepat di bawah</span>
+            </label>
             <textarea id="petugas-remarks" class="form-control-custom" rows="2"
-              placeholder="Kondisi bahu jalan telah bersih dan rapi, sedimen/rumput/lumut telah dituntaskan..."></textarea>
+              placeholder="Contoh: Bahu jalan telah bersih dan rapi sesuai SOP, sisa potongan rumput telah diangkut ke dump truck..."
+              style="width: 100%; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 8px 12px; color: #f8fafc; font-size: 0.78rem; outline: none;"></textarea>
+            <!-- Quick Remarks Templates -->
+            <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+              <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.setPetugasQuickRemark('Bahu jalan telah bersih dan rapi sesuai SOP pemeliharaan.')">✨ Bersih Sesuai SOP</button>
+              <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.setPetugasQuickRemark('Vegetasi rumput dan ilalang tuntas dipangkas, drainase lancar.')">🌿 Rumput Tuntas</button>
+              <button type="button" class="btn-action-neutral" style="padding: 2px 7px; font-size: 0.65rem;" onclick="window.beremApp.setPetugasQuickRemark('Sedimen lumpur dan lumut trotoar telah tuntas disikat.')">🧼 Lumut & Sedimen Bersih</button>
+            </div>
           </div>
+
         </div>
-        <div class="modal-footer">
-          <button type="submit" class="btn-action-primary" id="btn-petugas-start-work" disabled style="width: 100%;">
-            📤 Kirim Laporan Hasil Kerja ke Admin
-          </button>
+
+        <!-- Modal Footer (Fixed Bottom) -->
+        <div class="modal-footer" style="flex-shrink: 0; background: rgba(11, 17, 33, 0.98); border-top: 1px solid rgba(255, 255, 255, 0.1); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <span class="badge badge-slate font-mono" id="petugas-summary-pill" style="font-size: 0.68rem; padding: 4px 10px;">Ruas: - • 1.000 m</span>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn-action-neutral" data-close-modal="modal-petugas-mobile" style="padding: 8px 16px; font-size: 0.80rem;">
+              Batal
+            </button>
+            <button type="submit" class="btn-action-primary" id="btn-petugas-start-work"
+              style="padding: 8px 22px; font-size: 0.82rem; font-weight: 700; background: linear-gradient(135deg, #059669, #10b981); border-color: #34d399; box-shadow: 0 0 16px rgba(16, 185, 129, 0.4); display: flex; align-items: center; gap: 8px; cursor: pointer;">
+              <span id="petugas-submit-icon">📤</span>
+              <span id="petugas-submit-text">Daftarkan & Kirim Log Lapangan</span>
+            </button>
+          </div>
         </div>
       </form>
     </div>

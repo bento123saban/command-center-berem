@@ -646,15 +646,71 @@ class BeremEnterpriseApp {
     this.ui.showToast(`Filter Peta GIS: Menampilkan ${label}`, 'info');
   }
 
-  openPetugasSimulatorModal() {
-    this.ui.openModal('modal-petugas-mobile');
-    // Pre-populate task select if empty or needs refresh
+  async openPetugasSimulatorModal(defaultTaskId = null, defaultSegmentId = null) {
+    const tasks = this.activeTasks || (await api.getTasks()) || [];
+    const segments = this.activeSegments || (await api.getSegments()) || [];
+    const teams = this.activeTeams || (await api.getTeams()) || [];
+
     const taskSelect = document.getElementById('petugas-task-select');
-    if (taskSelect && (!taskSelect.options || taskSelect.options.length <= 1)) {
-      const activeTasks = (this.activeTasks || []).filter(t => t.status !== 'approved');
-      taskSelect.innerHTML = '<option value="">-- Pilih Penugasan Lapangan --</option>' +
-        activeTasks.map(t => `<option value="${t.id}" data-seg-id="${t.segmentId || ''}">${t.id} - ${t.segmentName || t.segmentId}</option>`).join('');
+    const segSelect = document.getElementById('petugas-segment-select');
+    const teamSelect = document.getElementById('petugas-team-select');
+
+    // 1. Populate Teams
+    if (teamSelect) {
+      teamSelect.innerHTML = teams.map(t => 
+        `<option value="${t.name}" data-team-id="${t.id}" data-supervisor="${t.supervisor || ''}">${t.name} (${t.supervisor || 'Mandor Lapangan'})</option>`
+      ).join('');
     }
+
+    // 2. Populate Segments (for direct mode)
+    if (segSelect) {
+      segSelect.innerHTML = segments.map(s =>
+        `<option value="${s.id}" data-len="${s.lengthMeter || 1000}" data-cat="${s.category || 'Potong Rumput'}" data-name="${s.name || s.id}">
+          ${s.id}: ${s.name || 'Ruas Jalan'} (${(s.lengthMeter || 1000).toLocaleString('id-ID')} m)
+        </option>`
+      ).join('');
+      if (defaultSegmentId) segSelect.value = defaultSegmentId;
+    }
+
+    // 3. Populate SPK / Tasks
+    const activeTasks = tasks.filter(t => t.status !== 'approved' && t.status !== 'completed');
+    if (taskSelect) {
+      if (activeTasks.length > 0) {
+        taskSelect.innerHTML = activeTasks.map(t => {
+          const seg = segments.find(s => s.id === t.segmentId);
+          const rName = t.segmentName || (seg ? seg.name : t.segmentId);
+          return `<option value="${t.id}" data-seg-id="${t.segmentId || ''}" data-dist="${t.targetLengthMeter || 1000}" data-cat="${t.category || 'Potong Rumput'}" data-team="${t.teamName || ''}">
+            ${t.id}: ${rName} (${(t.targetLengthMeter || 1000).toLocaleString('id-ID')} m • ${t.teamName || 'Regu'})
+          </option>`;
+        }).join('');
+        if (defaultTaskId) taskSelect.value = defaultTaskId;
+      } else {
+        taskSelect.innerHTML = `<option value="">(Tidak ada penugasan SPK aktif - Beralih ke Mandiri)</option>`;
+      }
+    }
+
+    // Determine initial mode: if active tasks exist and no specific segment requested, use 'spk'; else 'direct'
+    const initialMode = (activeTasks.length > 0 && !defaultSegmentId) ? 'spk' : 'direct';
+    this.setPetugasSourceMode(initialMode);
+
+    // Initial submission type: daily_progress
+    this.setPetugasSubmissionType('daily_progress');
+
+    // Initial update of fields based on selection
+    if (initialMode === 'spk') {
+      this.handlePetugasTaskChange();
+    } else {
+      this.handlePetugasSegmentChange();
+    }
+
+    // Set default remarks if empty
+    const remarks = document.getElementById('petugas-remarks');
+    if (remarks && !remarks.value.trim()) {
+      remarks.value = 'Bahu jalan telah bersih dan rapi sesuai SOP pemeliharaan.';
+    }
+
+    // Open Modal
+    this.ui.openModal('modal-petugas-mobile');
   }
 
   openExportWizardModal() {
@@ -2328,37 +2384,372 @@ class BeremEnterpriseApp {
     }
   }
 
-  async handlePetugasGeofencingCheck() {
+  // =========================================================================
+  // ENTERPRISE WORK LOG CREATOR / PETUGAS SIMULATOR HANDLERS
+  // =========================================================================
+  setPetugasSourceMode(mode) {
+    const spkContainer = document.getElementById('petugas-container-spk');
+    const directContainer = document.getElementById('petugas-container-direct');
+    const btnSpk = document.getElementById('btn-source-mode-spk');
+    const btnDirect = document.getElementById('btn-source-mode-direct');
+
+    const isSpk = (mode === 'spk');
+    if (spkContainer) spkContainer.style.display = isSpk ? 'flex' : 'none';
+    if (directContainer) directContainer.style.display = isSpk ? 'none' : 'flex';
+    if (btnSpk) btnSpk.classList.toggle('active', isSpk);
+    if (btnDirect) btnDirect.classList.toggle('active', !isSpk);
+
+    if (isSpk) {
+      this.handlePetugasTaskChange();
+    } else {
+      this.handlePetugasSegmentChange();
+    }
+  }
+
+  handlePetugasTaskChange() {
     const taskSelect = document.getElementById('petugas-task-select');
-    const selectedOpt = taskSelect.options[taskSelect.selectedIndex];
-    if (!selectedOpt || !selectedOpt.value) {
-      this.ui.showToast("Pilih tugas terlebih dahulu sebelum cek GPS!", "warning");
+    const infoCard = document.getElementById('petugas-task-info-card');
+    if (!taskSelect || !taskSelect.options || taskSelect.selectedIndex < 0) return;
+
+    const opt = taskSelect.options[taskSelect.selectedIndex];
+    if (!opt || !opt.value) {
+      if (infoCard) infoCard.style.display = 'none';
       return;
     }
 
-    const segId = selectedOpt.getAttribute('data-seg-id');
-    const segment = await api.getSegmentById(segId);
+    const segId = opt.getAttribute('data-seg-id');
+    const targetDist = parseInt(opt.getAttribute('data-dist')) || 1000;
+    const cat = opt.getAttribute('data-cat') || 'Potong Rumput';
+    const assignedTeam = opt.getAttribute('data-team') || '';
+
+    const segment = (this.activeSegments || []).find(s => s.id === segId);
+    const segName = segment ? segment.name : segId;
+
+    if (infoCard) {
+      infoCard.style.display = 'grid';
+      this.ui.setText('petugas-info-segment-name', segName || '-');
+      this.ui.setText('petugas-info-target-length', `${targetDist.toLocaleString('id-ID')} m`);
+      this.ui.setText('petugas-info-category', cat);
+      this.ui.setText('petugas-info-team', assignedTeam || '-');
+    }
+
+    const distInput = document.getElementById('petugas-distance');
+    if (distInput) {
+      distInput.value = targetDist;
+      this.updatePetugasDistanceDisplay();
+    }
+
+    const catSelect = document.getElementById('petugas-category');
+    if (catSelect && cat) catSelect.value = cat;
+
+    const teamSelect = document.getElementById('petugas-team-select');
+    if (teamSelect && assignedTeam) {
+      for (let i = 0; i < teamSelect.options.length; i++) {
+        if (teamSelect.options[i].value.includes(assignedTeam.split(' ')[0])) {
+          teamSelect.selectedIndex = i;
+          break;
+        }
+      }
+    }
+
+    const staInput = document.getElementById('petugas-sta');
+    if (staInput) {
+      staInput.value = `STA 00+000 - STA ${(targetDist / 1000).toFixed(3).replace('.', '+')}`;
+    }
+
+    this.handlePetugasUseSegmentCoords(segId);
+    this.updatePetugasPhotos(segment);
+  }
+
+  handlePetugasSegmentChange() {
+    const segSelect = document.getElementById('petugas-segment-select');
+    if (!segSelect || !segSelect.options || segSelect.selectedIndex < 0) return;
+
+    const opt = segSelect.options[segSelect.selectedIndex];
+    if (!opt || !opt.value) return;
+
+    const segId = opt.value;
+    const len = parseInt(opt.getAttribute('data-len')) || 1000;
+    const cat = opt.getAttribute('data-cat') || 'Potong Rumput';
+    const segment = (this.activeSegments || []).find(s => s.id === segId);
+
+    const distInput = document.getElementById('petugas-distance');
+    if (distInput) {
+      distInput.value = len;
+      this.updatePetugasDistanceDisplay();
+    }
+
+    const catSelect = document.getElementById('petugas-category');
+    if (catSelect && cat) catSelect.value = cat;
+
+    const staInput = document.getElementById('petugas-sta');
+    if (staInput) {
+      staInput.value = `STA 00+000 - STA ${(len / 1000).toFixed(3).replace('.', '+')}`;
+    }
+
+    this.handlePetugasUseSegmentCoords(segId);
+    this.updatePetugasPhotos(segment);
+  }
+
+  setPetugasSubmissionType(type) {
+    const isDaily = (type === 'daily_progress');
+    const btnDaily = document.getElementById('btn-sub-type-daily');
+    const btnFinal = document.getElementById('btn-sub-type-final');
+    const hiddenType = document.getElementById('petugas-submission-type');
+
+    if (btnDaily) btnDaily.classList.toggle('active', isDaily);
+    if (btnFinal) btnFinal.classList.toggle('active', !isDaily);
+    if (hiddenType) hiddenType.value = type;
+  }
+
+  updatePetugasDistanceDisplay() {
+    const distInput = document.getElementById('petugas-distance');
+    const kmBadge = document.getElementById('petugas-distance-km-badge');
+    const summaryPill = document.getElementById('petugas-summary-pill');
+
+    const m = Math.max(1, parseInt(distInput?.value) || 0);
+    const km = (m / 1000).toFixed(2);
+    if (kmBadge) kmBadge.textContent = `${km} km`;
+
+    const segName = this.getSelectedPetugasSegmentName();
+    if (summaryPill) {
+      summaryPill.textContent = `${segName ? segName.slice(0, 24) : 'Ruas'} • ${m.toLocaleString('id-ID')} m (${km} km)`;
+    }
+  }
+
+  getSelectedPetugasSegmentName() {
+    const btnSpk = document.getElementById('btn-source-mode-spk');
+    const isSpk = btnSpk?.classList.contains('active');
+    if (isSpk) {
+      const taskSelect = document.getElementById('petugas-task-select');
+      const opt = taskSelect?.options[taskSelect.selectedIndex];
+      const segId = opt?.getAttribute('data-seg-id');
+      const seg = (this.activeSegments || []).find(s => s.id === segId);
+      return seg?.name || segId || 'Ruas Jalan';
+    } else {
+      const segSelect = document.getElementById('petugas-segment-select');
+      const opt = segSelect?.options[segSelect.selectedIndex];
+      return opt?.getAttribute('data-name') || opt?.value || 'Ruas Jalan';
+    }
+  }
+
+  applyPetugasDistancePreset(val, isAdd) {
+    const distInput = document.getElementById('petugas-distance');
+    if (!distInput) return;
+
+    if (val === 'full') {
+      const btnSpk = document.getElementById('btn-source-mode-spk');
+      const isSpk = btnSpk?.classList.contains('active');
+      if (isSpk) {
+        const taskSelect = document.getElementById('petugas-task-select');
+        const opt = taskSelect?.options[taskSelect.selectedIndex];
+        distInput.value = parseInt(opt?.getAttribute('data-dist')) || 1000;
+      } else {
+        const segSelect = document.getElementById('petugas-segment-select');
+        const opt = segSelect?.options[segSelect.selectedIndex];
+        distInput.value = parseInt(opt?.getAttribute('data-len')) || 1000;
+      }
+    } else if (isAdd) {
+      const current = parseInt(distInput.value) || 0;
+      distInput.value = current + val;
+    } else {
+      distInput.value = val;
+    }
+    this.updatePetugasDistanceDisplay();
+  }
+
+  handlePetugasUseSegmentCoords(explicitSegId = null) {
+    let segId = explicitSegId;
+    if (!segId) {
+      const btnSpk = document.getElementById('btn-source-mode-spk');
+      const isSpk = btnSpk?.classList.contains('active');
+      if (isSpk) {
+        const taskSelect = document.getElementById('petugas-task-select');
+        const opt = taskSelect?.options[taskSelect.selectedIndex];
+        segId = opt?.getAttribute('data-seg-id');
+      } else {
+        const segSelect = document.getElementById('petugas-segment-select');
+        segId = segSelect?.value;
+      }
+    }
+
+    const segment = (this.activeSegments || []).find(s => s.id === segId);
+    let lat = -3.6596;
+    let lng = 128.1888;
+
+    if (segment && Array.isArray(segment.coordinates) && segment.coordinates.length > 0) {
+      const midIdx = Math.floor(segment.coordinates.length / 2);
+      const coord = segment.coordinates[midIdx];
+      if (Array.isArray(coord)) {
+        lat = Number(coord[0]);
+        lng = Number(coord[1]);
+      }
+    }
+
+    const latInput = document.getElementById('petugas-gps-lat');
+    const lngInput = document.getElementById('petugas-gps-lng');
+    const validFlag = document.getElementById('petugas-geofence-valid');
+    const previewEl = document.getElementById('petugas-gps-coords-preview');
+    const statusBox = document.getElementById('petugas-geofence-status');
+    const statusTitle = document.getElementById('petugas-geofence-title');
+    const statusDesc = document.getElementById('petugas-geofence-desc');
+    const tag = document.getElementById('petugas-geofence-tag');
+
+    if (latInput) latInput.value = lat;
+    if (lngInput) lngInput.value = lng;
+    if (validFlag) validFlag.value = "true";
+
+    if (previewEl) previewEl.textContent = `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)} (Akurasi Terkunci: ±2m Polyline)`;
+    if (statusBox) {
+      statusBox.className = 'geofence-status-box status-unlocked';
+    }
+    if (statusTitle) {
+      statusTitle.className = 'font-semibold text-green';
+      statusTitle.innerHTML = `<span>✅ Koordinat Ruas Sasaran Terkunci</span>`;
+    }
+    if (statusDesc) {
+      statusDesc.textContent = segment ? `Terkunci pada titik tengah geometri ${segment.name}. Status Geofence Valid.` : 'Koordinat ruas siap digunakan untuk verifikasi.';
+    }
+    if (tag) {
+      tag.className = 'badge badge-green font-mono';
+      tag.textContent = 'GEOFENCE VALID';
+    }
+
+    const startWorkBtn = document.getElementById('btn-petugas-start-work');
+    if (startWorkBtn) startWorkBtn.disabled = false;
+  }
+
+  updatePetugasPhotos(segment) {
+    const beforePreview = document.getElementById('petugas-preview-before');
+    const beforePlaceholder = document.getElementById('petugas-placeholder-before');
+    const beforeData = document.getElementById('petugas-data-before');
+
+    const defaultBefore = segment?.beforePhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='20' y='50' fill='%23ef4444' font-size='16' font-family='sans-serif' font-weight='bold'>[FOTO BEFORE] Kondisi Awal</text><text x='20' y='90' fill='%2394a3b8' font-size='13' font-family='sans-serif'>Rumput liar & vegetasi bahu jalan</text></svg>";
+
+    if (beforePreview) {
+      beforePreview.src = defaultBefore;
+      beforePreview.style.display = 'block';
+    }
+    if (beforePlaceholder) beforePlaceholder.style.display = 'none';
+    if (beforeData) beforeData.value = defaultBefore;
+
+    this.handlePetugasGenerateAfterPhoto(segment);
+  }
+
+  handlePetugasPhotoFile(input, type) {
+    if (!input || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target.result;
+      const preview = document.getElementById(`petugas-preview-${type}`);
+      const placeholder = document.getElementById(`petugas-placeholder-${type}`);
+      const hiddenData = document.getElementById(`petugas-data-${type}`);
+      const badge = document.getElementById(`petugas-badge-${type}`);
+
+      if (preview) {
+        preview.src = dataUrl;
+        preview.style.display = 'block';
+      }
+      if (placeholder) placeholder.style.display = 'none';
+      if (hiddenData) hiddenData.value = dataUrl;
+      if (badge) {
+        badge.className = 'badge badge-green';
+        badge.textContent = 'FOTO CUSTOM';
+      }
+      this.ui.showToast(`Foto ${type.toUpperCase()} berhasil dimuat!`, 'success');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  handlePetugasGenerateAfterPhoto(explicitSegment = null) {
+    const segName = explicitSegment?.name || this.getSelectedPetugasSegmentName();
+    const cat = document.getElementById('petugas-category')?.value || 'Potong Rumput';
+    const team = document.getElementById('petugas-team-select')?.value || 'Regu Pelaksana';
+    const now = new Date().toLocaleString('id-ID');
+
+    const afterSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%230f281e'/><path d='M0,220 Q100,210 200,220 T400,215 L400,300 L0,300 Z' fill='%2314532d'/><text x='16' y='36' fill='%2334d399' font-size='15' font-family='sans-serif' font-weight='bold'>[FOTO AFTER] HASIL TUNTAS 100%</text><text x='16' y='68' fill='%23f8fafc' font-size='13' font-family='sans-serif'>Ruas: ${segName}</text><text x='16' y='94' fill='%2338bdf8' font-size='12' font-family='sans-serif'>Kegiatan: ${cat}</text><text x='16' y='120' fill='%23e2e8f0' font-size='11' font-family='sans-serif'>Pelaksana: ${team}</text><text x='16' y='280' fill='%23fde047' font-size='10' font-family='monospace'>🕒 ${now} • GPS VALID</text></svg>`;
+
+    const afterPreview = document.getElementById('petugas-preview-after');
+    const afterPlaceholder = document.getElementById('petugas-placeholder-after');
+    const afterData = document.getElementById('petugas-data-after');
+    const badge = document.getElementById('petugas-badge-after');
+
+    if (afterPreview) {
+      afterPreview.src = afterSvg;
+      afterPreview.style.display = 'block';
+    }
+    if (afterPlaceholder) afterPlaceholder.style.display = 'none';
+    if (afterData) afterData.value = afterSvg;
+    if (badge) {
+      badge.className = 'badge badge-emerald';
+      badge.textContent = 'STEMPEL OTOMATIS';
+    }
+  }
+
+  handlePetugasResetBeforePhoto() {
+    const btnSpk = document.getElementById('btn-source-mode-spk');
+    const isSpk = btnSpk?.classList.contains('active');
+    let segId = null;
+    if (isSpk) {
+      const taskSelect = document.getElementById('petugas-task-select');
+      segId = taskSelect?.options[taskSelect.selectedIndex]?.getAttribute('data-seg-id');
+    } else {
+      segId = document.getElementById('petugas-segment-select')?.value;
+    }
+    const seg = (this.activeSegments || []).find(s => s.id === segId);
+    this.updatePetugasPhotos(seg);
+    this.ui.showToast('Foto Before dikembalikan ke foto ruas bawaan.', 'info');
+  }
+
+  setPetugasQuickRemark(text) {
+    const textarea = document.getElementById('petugas-remarks');
+    if (textarea) {
+      textarea.value = text;
+      textarea.focus();
+    }
+  }
+
+  async handlePetugasGeofencingCheck() {
+    const isSpk = document.getElementById('btn-source-mode-spk')?.classList.contains('active');
+    let segId = null;
+
+    if (isSpk) {
+      const taskSelect = document.getElementById('petugas-task-select');
+      const selectedOpt = taskSelect?.options[taskSelect.selectedIndex];
+      segId = selectedOpt ? selectedOpt.getAttribute('data-seg-id') : null;
+    } else {
+      const segSelect = document.getElementById('petugas-segment-select');
+      segId = segSelect?.value;
+    }
+
+    if (!segId) {
+      this.ui.showToast("Pilih ruas jalan atau penugasan terlebih dahulu sebelum cek GPS!", "warning");
+      return;
+    }
+
+    const segment = (this.activeSegments || []).find(s => s.id === segId) || await api.getSegmentById(segId);
     if (!segment || !segment.coordinates || segment.coordinates.length === 0) {
       this.ui.showToast("Data koordinat segmen tidak ditemukan", "error");
       return;
     }
 
     const statusBox = document.getElementById('petugas-geofence-status');
+    const statusTitle = document.getElementById('petugas-geofence-title');
+    const statusDesc = document.getElementById('petugas-geofence-desc');
+    const previewEl = document.getElementById('petugas-gps-coords-preview');
     const startWorkBtn = document.getElementById('btn-petugas-start-work');
     const targetCoord = segment.coordinates[Math.floor(segment.coordinates.length / 2)];
     const geofenceRadius = this.activeSettings?.operational?.geofenceRadiusMeter || 200;
 
-    statusBox.className = 'geofence-status-box';
-    statusBox.innerHTML = `
-      <div class="font-semibold text-cyan animate-pulse">🛰️ Mengunci Koordinat Satelit GPS Nyata...</div>
-      <div class="text-xs text-muted">Meminta akses sensor posisi perangkat & menghitung jarak ke ${segment.name}...</div>
-    `;
+    if (statusBox) statusBox.className = 'geofence-status-box';
+    if (statusTitle) statusTitle.innerHTML = `<span class="font-semibold text-cyan animate-pulse">🛰️ Mengunci Koordinat Satelit GPS Nyata...</span>`;
+    if (statusDesc) statusDesc.textContent = `Meminta akses sensor posisi perangkat & menghitung jarak ke ${segment.name}...`;
 
-    // Helper promise pembacaan geolocation fisik
     const getDevicePosition = () => {
       return new Promise((resolve, reject) => {
         if (!('geolocation' in navigator)) {
-          reject(new Error("Perangkat atau peramban tidak mendukung GPS Geolocation"));
+          reject(new Error("Perangkat atau browser tidak mendukung GPS Geolocation"));
           return;
         }
         navigator.geolocation.getCurrentPosition(
@@ -2370,13 +2761,11 @@ class BeremEnterpriseApp {
     };
 
     try {
-      // 1. Coba baca koordinat sensor GPS asli perangkat
       const pos = await getDevicePosition();
       const realLat = pos.coords.latitude;
       const realLng = pos.coords.longitude;
       const accuracyM = Math.round(pos.coords.accuracy || 5);
 
-      // Hitung jarak terdekat ke polyline koordinat segmen
       let minDistance = Infinity;
       let closestPoint = targetCoord;
       for (const coord of segment.coordinates) {
@@ -2396,99 +2785,128 @@ class BeremEnterpriseApp {
       setVal('petugas-gps-lng', realLng);
 
       if (minDistance <= geofenceRadius) {
-        // Berada di dalam radius geofence yang sah
-        statusBox.className = 'geofence-status-box status-unlocked';
-        statusBox.innerHTML = `
-          <div class="font-semibold text-green">✅ Geofencing Valid (${minDistance.toFixed(1)}m dari Titik Ruas)</div>
-          <div class="text-xs text-slate-300">
-            GPS Asli: <strong>${realLat.toFixed(5)}, ${realLng.toFixed(5)}</strong> (Akurasi: ±${accuracyM}m, Toleransi: ${geofenceRadius}m).
-          </div>
-        `;
+        if (statusBox) statusBox.className = 'geofence-status-box status-unlocked';
+        if (statusTitle) statusTitle.innerHTML = `<span class="font-semibold text-green">✅ GPS Asli Valid (${minDistance.toFixed(1)}m dari Ruas)</span>`;
+        if (statusDesc) statusDesc.textContent = `Akurasi: ±${accuracyM}m, Toleransi Geofence: ${geofenceRadius}m. Lokasi sah.`;
+        if (previewEl) previewEl.textContent = `Lat: ${realLat.toFixed(5)}, Lng: ${realLng.toFixed(5)} (Sensor Perangkat)`;
         if (startWorkBtn) startWorkBtn.disabled = false;
         setVal('petugas-geofence-valid', "true");
-        this.map.showGeofenceRadius(closestPoint, geofenceRadius, `Lokasi Tugas: ${segment.name}`);
+        if (this.map?.showGeofenceRadius) {
+          this.map.showGeofenceRadius(closestPoint, geofenceRadius, `Lokasi Tugas: ${segment.name}`);
+        }
         this.ui.showToast(`GPS Asli Terverifikasi! Jarak ${minDistance.toFixed(1)}m ke ruas.`, "success");
       } else {
-        // Di luar radius kerja yang diizinkan
-        statusBox.className = 'geofence-status-box status-locked';
         const distLabel = minDistance >= 1000 ? `${(minDistance / 1000).toFixed(2)} km` : `${minDistance.toFixed(0)} meter`;
-        statusBox.innerHTML = `
-          <div class="font-semibold text-red">⚠️ Di Luar Radius Geofence (${distLabel})</div>
-          <div class="text-xs text-slate-300">
-            Posisi Anda saat ini berjarak ${distLabel} dari ruas target. Batas toleransi adalah ${geofenceRadius}m.
-          </div>
-        `;
-        if (startWorkBtn) startWorkBtn.disabled = true;
+        if (statusBox) statusBox.className = 'geofence-status-box status-locked';
+        if (statusTitle) statusTitle.innerHTML = `<span class="font-semibold text-red">⚠️ Di Luar Radius Geofence (${distLabel})</span>`;
+        if (statusDesc) statusDesc.textContent = `Posisi GPS perangkat berada ${distLabel} dari ruas. Klik "Kunci Koordinat Ruas" jika ingin bypass simulasi.`;
+        if (previewEl) previewEl.textContent = `Lat: ${realLat.toFixed(5)}, Lng: ${realLng.toFixed(5)}`;
+        if (startWorkBtn) startWorkBtn.disabled = false; // Tetap izinkan pengiriman dengan status peringatan
         setVal('petugas-geofence-valid', "false");
-        this.ui.showToast(`Peringatan: Posisi GPS berada ${distLabel} di luar radius segmen!`, "warning");
+        this.ui.showToast(`Peringatan: Posisi GPS berjarak ${distLabel} dari ruas!`, "warning");
       }
     } catch (geoErr) {
-      // 2. Fallback Mode Pengujian Desktop jika tidak ada sensor GPS atau izin ditolak
-      console.warn("Sensor GPS fisik tidak dapat diakses, beralih ke mode simulasi desktop:", geoErr.message);
-
-      const simLat = targetCoord[0] + 0.0001;
-      const simLng = targetCoord[1] + 0.0001;
-      const simDistance = BeremMap.calculateDistanceMeters(simLat, simLng, targetCoord[0], targetCoord[1]);
-
-      statusBox.className = 'geofence-status-box status-unlocked';
-      statusBox.innerHTML = `
-        <div class="font-semibold text-cyan">💻 Mode Uji Desktop / Simulasi GPS (${simDistance.toFixed(1)}m)</div>
-        <div class="text-xs text-slate-300">
-          Sensor fisik tidak aktif (${geoErr.message}). Menggunakan koordinat uji: <strong>${simLat.toFixed(5)}, ${simLng.toFixed(5)}</strong>.
-        </div>
-      `;
-
-      if (startWorkBtn) startWorkBtn.disabled = false;
-      const setVal = (id, v) => {
-        const el = document.getElementById(id);
-        if (el) el.value = v;
-      };
-      setVal('petugas-gps-lat', simLat);
-      setVal('petugas-gps-lng', simLng);
-      setVal('petugas-geofence-valid', "true");
-
-      this.map.showGeofenceRadius(targetCoord, geofenceRadius, `Lokasi Tugas (Uji): ${segment.name}`);
-      this.ui.showToast("Mode Pengujian Desktop: Koordinat disimulasikan di dekat lokasi ruas.", "info");
+      console.warn("Sensor GPS fisik tidak dapat diakses, beralih ke koordinat ruas sasaran:", geoErr.message);
+      this.handlePetugasUseSegmentCoords(segId);
+      this.ui.showToast("Mode Pengujian: Koordinat disesuaikan secara presisi ke garis ruas jalan sasaran.", "info");
     }
   }
 
   async handlePetugasSubmitReport() {
-    const taskSelect = document.getElementById('petugas-task-select');
-    const selectedOpt = taskSelect.options[taskSelect.selectedIndex];
-    const taskId = selectedOpt ? selectedOpt.value : null;
-    const segId = selectedOpt ? selectedOpt.getAttribute('data-seg-id') : null;
-    const teamName = document.getElementById('petugas-team-select').value;
-    const category = document.getElementById('petugas-category').value;
-    const distanceMeters = parseInt(document.getElementById('petugas-distance').value) || 1000;
-    const remarks = document.getElementById('petugas-remarks').value || 'Pekerjaan selesai sesuai SOP';
-    const gpsLat = parseFloat(document.getElementById('petugas-gps-lat').value) || -6.2000;
-    const gpsLng = parseFloat(document.getElementById('petugas-gps-lng').value) || 106.8300;
-    const geofenceValid = document.getElementById('petugas-geofence-valid').value === "true";
+    const submitBtn = document.getElementById('btn-petugas-start-work');
+    const submitIcon = document.getElementById('petugas-submit-icon');
+    const submitText = document.getElementById('petugas-submit-text');
 
-    const segment = await api.getSegmentById(segId);
+    try {
+      const btnSpk = document.getElementById('btn-source-mode-spk');
+      const isSpk = btnSpk?.classList.contains('active');
 
-    const beforePhoto = segment ? segment.beforePhoto : '';
-    const afterPhoto = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23132e22'/><text x='20' y='40' fill='%234ade80' font-size='16' font-family='sans-serif' font-weight='bold'>[FOTO AFTER] ${segment ? segment.name : 'Selesai 100%'}</text><path d='M0,250 Q100,240 200,250 T400,245 L400,300 L0,300 Z' fill='%23166534'/><text x='20' y='80' fill='%23ffffff' font-size='14' font-family='sans-serif'>Kondisi: ${category} Selesai 100%</text><text x='20' y='110' fill='%2394a3b8' font-size='12' font-family='sans-serif'>Pelaksana: ${teamName}</text></svg>`;
+      let taskId = null;
+      let segId = null;
+      let segName = 'Ruas Jalan';
 
-    await api.submitWorkLog({
-      taskId,
-      segmentId: segId,
-      segmentName: segment ? segment.name : 'Ruas Jalan',
-      teamName,
-      category,
-      distanceMeters,
-      gpsLat,
-      gpsLng,
-      geofenceValid,
-      remarks,
-      beforePhoto,
-      afterPhoto,
-      photos: [beforePhoto, afterPhoto].filter(Boolean),
-      documentationPhotos: [beforePhoto, afterPhoto].filter(Boolean)
-    });
+      if (isSpk) {
+        const taskSelect = document.getElementById('petugas-task-select');
+        const opt = taskSelect?.options[taskSelect.selectedIndex];
+        if (opt && opt.value) {
+          taskId = opt.value;
+          segId = opt.getAttribute('data-seg-id');
+        }
+      } else {
+        const segSelect = document.getElementById('petugas-segment-select');
+        segId = segSelect?.value;
+      }
 
-    this.ui.closeModal('modal-petugas-mobile');
-    this.ui.showToast(`Laporan berhasil dikirim! Menunggu validasi di Meja Approval.`, 'success');
+      if (!segId) {
+        this.ui.showToast('Mohon pilih ruas jalan atau penugasan terlebih dahulu!', 'warning');
+        return;
+      }
+
+      const segment = (this.activeSegments || []).find(s => s.id === segId) || await api.getSegmentById(segId);
+      if (segment) segName = segment.name || segment.id;
+
+      const teamSelect = document.getElementById('petugas-team-select');
+      const teamOpt = teamSelect?.options[teamSelect.selectedIndex];
+      const teamName = teamSelect?.value || 'Regu Lapangan';
+      const teamId = teamOpt?.getAttribute('data-team-id') || 'TEAM-001';
+      const supervisor = teamOpt?.getAttribute('data-supervisor') || 'Pengawas Lapangan';
+
+      const category = document.getElementById('petugas-category')?.value || 'Potong Rumput';
+      const distanceMeters = Math.max(1, parseInt(document.getElementById('petugas-distance')?.value) || 1000);
+      const staClaim = document.getElementById('petugas-sta')?.value || `STA 00+000 - STA ${(distanceMeters / 1000).toFixed(3).replace('.', '+')}`;
+      const remarks = document.getElementById('petugas-remarks')?.value || 'Pekerjaan selesai sesuai SOP';
+      const gpsLat = parseFloat(document.getElementById('petugas-gps-lat')?.value) || -3.6596;
+      const gpsLng = parseFloat(document.getElementById('petugas-gps-lng')?.value) || 128.1888;
+      const geofenceValid = (document.getElementById('petugas-geofence-valid')?.value === "true");
+      const submissionType = document.getElementById('petugas-submission-type')?.value || 'daily_progress';
+
+      const beforePhoto = document.getElementById('petugas-data-before')?.value || segment?.beforePhoto || '';
+      const afterPhoto = document.getElementById('petugas-data-after')?.value || '';
+
+      // UI Loading state
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitIcon) submitIcon.textContent = '⏳';
+      if (submitText) submitText.textContent = 'Mendaftarkan Log Lapangan...';
+
+      const result = await api.submitWorkLog({
+        taskId: taskId || `TSK-${Date.now().toString().slice(-4)}`,
+        sourceType: isSpk ? 'spk' : 'direct',
+        submissionType,
+        segmentId: segId,
+        segmentName: segName,
+        teamId,
+        teamName,
+        supervisor,
+        category,
+        distanceMeters,
+        calculatedDistanceMeters: distanceMeters,
+        staClaim,
+        gpsLat,
+        gpsLng,
+        geofenceValid,
+        remarks,
+        beforePhoto,
+        afterPhoto,
+        photos: [beforePhoto, afterPhoto].filter(Boolean),
+        documentationPhotos: [beforePhoto, afterPhoto].filter(Boolean)
+      });
+
+      this.ui.closeModal('modal-petugas-mobile');
+      this.ui.showToast(`Laporan [${result?.id || 'BARU'}] berhasil didaftarkan! Menunggu verifikasi QA/QC.`, 'success');
+      if (window.beremUI?.playSuccessSound) {
+        window.beremUI.playSuccessSound();
+      }
+
+      await this.refreshData();
+
+    } catch (err) {
+      console.error("Gagal mendaftarkan laporan log:", err);
+      this.ui.showToast(`Gagal mengirim log: ${err.message}`, 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+      if (submitIcon) submitIcon.textContent = '📤';
+      if (submitText) submitText.textContent = 'Daftarkan & Kirim Log Lapangan';
+    }
   }
 
   async handleApproveLog(logId, notes = null) {

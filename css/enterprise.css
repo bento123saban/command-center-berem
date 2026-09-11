@@ -13099,3 +13099,46 @@ body.sidebar-mobile-locked {
   }
 }
 
+/* ==========================================================================
+   ENTERPRISE WORK LOG CREATOR / PETUGAS SIMULATOR MODAL
+   ========================================================================== */
+#modal-petugas-mobile .modal-content-card.modal-worklog-editor {
+  max-width: 760px !important;
+  width: 94% !important;
+  height: 90vh !important;
+  max-height: 90vh !important;
+  border-radius: 14px !important;
+  border: 1.5px solid rgba(16, 185, 129, 0.45) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9), 0 0 35px rgba(16, 185, 129, 0.25) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  background: #090f1d !important;
+}
+
+#modal-petugas-mobile .worklog-form-card-section {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+#modal-petugas-mobile .worklog-form-card-section:hover {
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+
+#modal-petugas-mobile .worklogs-metric-hud-pill.active {
+  border-color: var(--accent-cyan) !important;
+  background: rgba(56, 189, 248, 0.12) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25) !important;
+}
+
+@media (max-width: 640px) {
+  #modal-petugas-mobile .modal-content-card.modal-worklog-editor {
+    width: 96% !important;
+    height: 94vh !important;
+    max-height: 94vh !important;
+    border-radius: 10px !important;
+  }
+  #modal-petugas-mobile .worklog-form-card-section [style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+  }
+}
+
