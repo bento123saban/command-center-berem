@@ -10572,6 +10572,12 @@ body.sidebar-mobile-locked {
     flex-shrink: 0 !important;
     pointer-events: auto !important;
   }
+
+  /* Sembunyikan HUD live koordinat kursor di layar tablet & mobile */
+  .map-coord-hud,
+  #map-coord-hud {
+    display: none !important;
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
