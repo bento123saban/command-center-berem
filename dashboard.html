@@ -111,7 +111,7 @@
 
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css?v=3.4">
-  <link rel="stylesheet" href="css/enterprise.css?v=3.5">
+  <link rel="stylesheet" href="css/enterprise.css?v=3.6">
   <!-- Super Advance RBAC Modal Styles -->
   <style>
   /* ==========================================================================
@@ -1967,10 +1967,34 @@
             </div>
           </div>
 
+          <!-- Mobile Column Quick-Switcher Tabs Bar (Visible only on < 1024px) -->
+          <div class="kanban-mobile-tabs-bar" id="kanban-mobile-tabs-bar">
+            <button type="button" class="btn-kanban-mobile-tab active" data-col="scheduled" onclick="window.beremApp?.scrollKanbanCol('scheduled')">
+              <span class="tab-dot dot-cyan"></span>
+              <span class="tab-text">Terjadwal</span>
+              <span class="badge badge-cyan font-mono" id="kanban-m-count-scheduled">0</span>
+            </button>
+            <button type="button" class="btn-kanban-mobile-tab" data-col="progress" onclick="window.beremApp?.scrollKanbanCol('progress')">
+              <span class="tab-dot dot-yellow"></span>
+              <span class="tab-text">Dikerjakan</span>
+              <span class="badge badge-yellow font-mono" id="kanban-m-count-progress">0</span>
+            </button>
+            <button type="button" class="btn-kanban-mobile-tab" data-col="overdue" onclick="window.beremApp?.scrollKanbanCol('overdue')">
+              <span class="tab-dot dot-red"></span>
+              <span class="tab-text">Overdue</span>
+              <span class="badge badge-red font-mono" id="kanban-m-count-overdue">0</span>
+            </button>
+            <button type="button" class="btn-kanban-mobile-tab" data-col="submitted" onclick="window.beremApp?.scrollKanbanCol('submitted')">
+              <span class="tab-dot dot-amber"></span>
+              <span class="tab-text">Validasi</span>
+              <span class="badge badge-amber font-mono" id="kanban-m-count-submitted">0</span>
+            </button>
+          </div>
+
           <!-- Papan Alur Kanban (4 Kolom Monitoring) -->
-          <div class="kanban-board-grid">
+          <div class="kanban-board-grid" id="kanban-board-grid">
             <!-- Col 1: Terjadwal (Biru / Cyan) - Dikelompokkan Menurut Urgensi -->
-            <div class="kanban-column">
+            <div class="kanban-column" id="kanban-column-scheduled">
               <div class="kanban-col-header">
                 <span class="kanban-col-title text-cyan">📅 Terjadwal</span>
                 <span class="badge badge-cyan font-mono" id="kanban-count-scheduled">0</span>
@@ -1979,7 +2003,7 @@
             </div>
 
             <!-- Col 2: Sedang Dikerjakan (Kuning) - Dikelompokkan Menurut Tanggal -->
-            <div class="kanban-column">
+            <div class="kanban-column" id="kanban-column-progress">
               <div class="kanban-col-header">
                 <span class="kanban-col-title text-yellow">⚡ Sedang Dikerjakan</span>
                 <span class="badge badge-yellow font-mono" id="kanban-count-progress">0</span>
@@ -1988,7 +2012,7 @@
             </div>
 
             <!-- Col 3: Terlewat / Overdue (Merah) - Dikelompokkan Menurut Tanggal -->
-            <div class="kanban-column">
+            <div class="kanban-column" id="kanban-column-overdue">
               <div class="kanban-col-header" style="border-bottom: 1px solid rgba(239, 68, 68, 0.3);">
                 <span class="kanban-col-title text-red">⚠️ Terlewat / Overdue</span>
                 <span class="badge badge-red font-mono" id="kanban-count-overdue">0</span>
@@ -1997,7 +2021,7 @@
             </div>
 
             <!-- Col 4: Menunggu Validasi (Amber / Blink) - Dikelompokkan Menurut Tanggal -->
-            <div class="kanban-column">
+            <div class="kanban-column" id="kanban-column-submitted">
               <div class="kanban-col-header">
                 <span class="kanban-col-title text-amber">⏳ Menunggu Validasi</span>
                 <span class="badge badge-amber blink font-mono" id="kanban-count-submitted">0</span>
@@ -5759,7 +5783,7 @@
   </script>
 
   <!-- ES6 Modules Entry Point -->
-  <script type="module" src="js/app.js?v=3.5"></script>
+  <script type="module" src="js/app.js?v=3.6"></script>
   <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
   <script src="js/demo-mode.js"></script>
 

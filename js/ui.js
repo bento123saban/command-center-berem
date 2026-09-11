@@ -44,6 +44,7 @@ export class BeremUI {
     this.setupSidebarToggle();
     this.setupClock();
     this.setupTelemetryHUD();
+    this.setupKanbanMobileScrollSync();
     this.setupInteractiveSliders();
     this.setupPopUpSidePanels();
     this.setupAdvSegmentModalEvents();
@@ -1748,9 +1749,69 @@ export class BeremUI {
     this.setText('kanban-count-overdue', countOverdue);
     this.setText('kanban-count-submitted', countSubmitted);
 
+    // Update Mobile Tab Badges (< 1024px)
+    this.setText('kanban-m-count-scheduled', countScheduled);
+    this.setText('kanban-m-count-progress', countProgress);
+    this.setText('kanban-m-count-overdue', countOverdue);
+    this.setText('kanban-m-count-submitted', countSubmitted);
+
     // Update Nav Tab Badge
     const totalActiveTasks = countScheduled + countProgress + countOverdue + countSubmitted;
     this.setText('badge-kanban-count', totalActiveTasks);
+  }
+
+  scrollKanbanCol(colKey) {
+    const colMap = {
+      'scheduled': 'kanban-column-scheduled',
+      'progress': 'kanban-column-progress',
+      'overdue': 'kanban-column-overdue',
+      'submitted': 'kanban-column-submitted'
+    };
+    const colId = colMap[colKey];
+    const colEl = document.getElementById(colId);
+    const grid = document.getElementById('kanban-board-grid') || document.querySelector('.kanban-board-grid');
+    if (colEl && grid) {
+      grid.scrollTo({
+        left: colEl.offsetLeft - grid.offsetLeft - 6,
+        behavior: 'smooth'
+      });
+      document.querySelectorAll('.btn-kanban-mobile-tab').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-col') === colKey);
+      });
+    }
+  }
+
+  setupKanbanMobileScrollSync() {
+    const grid = document.getElementById('kanban-board-grid') || document.querySelector('.kanban-board-grid');
+    if (!grid) return;
+
+    let scrollTimeout = null;
+    grid.addEventListener('scroll', () => {
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        const cols = [
+          { key: 'scheduled', el: document.getElementById('kanban-column-scheduled') },
+          { key: 'progress', el: document.getElementById('kanban-column-progress') },
+          { key: 'overdue', el: document.getElementById('kanban-column-overdue') },
+          { key: 'submitted', el: document.getElementById('kanban-column-submitted') }
+        ];
+        const scrollLeft = grid.scrollLeft;
+        let closestKey = 'scheduled';
+        let minDiff = Infinity;
+        cols.forEach(c => {
+          if (c.el) {
+            const diff = Math.abs((c.el.offsetLeft - grid.offsetLeft) - scrollLeft);
+            if (diff < minDiff) {
+              minDiff = diff;
+              closestKey = c.key;
+            }
+          }
+        });
+        document.querySelectorAll('.btn-kanban-mobile-tab').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-col') === closestKey);
+        });
+      }, 50);
+    }, { passive: true });
   }
 
   // =========================================================================

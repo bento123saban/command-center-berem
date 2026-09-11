@@ -2784,6 +2784,12 @@ class BeremEnterpriseApp {
     this.ui.renderKanbanBoard(this.activeTasks, (task) => this.openTaskDetailModal(task.id), this.kanbanFilter);
   }
 
+  scrollKanbanCol(colKey) {
+    if (this.ui && typeof this.ui.scrollKanbanCol === 'function') {
+      this.ui.scrollKanbanCol(colKey);
+    }
+  }
+
   removeKanbanFilterChip(key) {
     if (key === 'keyword') {
       this.kanbanFilter.keyword = '';

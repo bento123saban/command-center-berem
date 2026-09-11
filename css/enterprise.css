@@ -2249,6 +2249,69 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* ==========================================================================
+   MOBILE COLUMN QUICK-SWITCHER TABS BAR (KANBAN BOARD)
+   ========================================================================== */
+.kanban-mobile-tabs-bar {
+  display: none; /* Desktop default: hidden */
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 4px 2px 6px 2px;
+  flex-shrink: 0;
+  width: 100%;
+}
+
+.kanban-mobile-tabs-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.btn-kanban-mobile-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  color: #94a3b8;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  flex: 1 0 auto;
+  justify-content: center;
+  user-select: none;
+}
+
+.btn-kanban-mobile-tab:hover {
+  background: rgba(30, 41, 59, 0.95);
+  color: #e2e8f0;
+}
+
+.btn-kanban-mobile-tab.active {
+  background: rgba(30, 41, 59, 0.98);
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+.btn-kanban-mobile-tab .tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.btn-kanban-mobile-tab .tab-dot.dot-cyan { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+.btn-kanban-mobile-tab .tab-dot.dot-yellow { background: #facc15; box-shadow: 0 0 6px #facc15; }
+.btn-kanban-mobile-tab .tab-dot.dot-red { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+.btn-kanban-mobile-tab .tab-dot.dot-amber { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+
 /* 4-Column Grid 100% Fit */
 .kanban-board-grid {
   display: grid;
@@ -10903,6 +10966,76 @@ body.sidebar-mobile-locked {
   #map-coord-hud {
     display: none !important;
   }
+
+  /* Kanban & Fleet Workspaces on Tablet & Mobile (max-width: 1023px) */
+  .kanban-workspace {
+    padding: 10px 10px 8px 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  .kanban-mobile-tabs-bar {
+    display: flex !important;
+  }
+
+  .kanban-board-grid {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 12px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: thin !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    padding-bottom: 6px !important;
+  }
+
+  .kanban-column {
+    min-width: min(86vw, 340px) !important;
+    max-width: min(86vw, 340px) !important;
+    flex: 0 0 min(86vw, 340px) !important;
+    scroll-snap-align: center !important;
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-height: 0 !important;
+  }
+
+  .kanban-cards-list {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+
+  .fleet-workspace {
+    padding: 10px 10px 8px 10px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  #fleet-cards-container,
+  .fleet-cards-grid {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)) !important;
+    gap: 12px !important;
+  }
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
@@ -11082,8 +11215,6 @@ body.sidebar-mobile-locked {
   }
 
   /* Workspaces interior scroll on mobile */
-  .kanban-workspace,
-  .fleet-workspace,
   .worklogs-workspace,
   .analytics-workspace,
   .database-workspace,
@@ -11093,6 +11224,225 @@ body.sidebar-mobile-locked {
     padding: 10px 10px !important;
     overflow-y: auto !important;
     -webkit-overflow-scrolling: touch !important;
+  }
+
+  /* Kanban & Fleet UI enhancements on Mobile (< 768px) */
+  .kanban-workspace,
+  .fleet-workspace {
+    padding: 10px 10px 8px 10px !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    flex: 1 !important;
+    min-height: 0 !important;
+  }
+
+  .cycles-header-glass-card {
+    padding: 10px 12px !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+    border-radius: 10px !important;
+  }
+
+  .cycles-command-top-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+  }
+
+  .cycles-header-identity {
+    min-width: 0 !important;
+    gap: 8px !important;
+  }
+
+  .cycles-header-identity .cycles-icon-badge {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    font-size: 1rem !important;
+    border-radius: 8px !important;
+  }
+
+  .cycles-header-identity .cycles-main-title {
+    font-size: 0.88rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .cycles-header-identity .cycles-sub-desc {
+    font-size: 0.65rem !important;
+    line-height: 1.3 !important;
+  }
+
+  .cycles-header-actions-group {
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 6px !important;
+    flex-wrap: wrap !important;
+  }
+
+  .dock-mode-switcher-group {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    margin-right: 0 !important;
+  }
+
+  .dock-mode-switcher-group .btn-dock-mode {
+    flex: 1 !important;
+    padding: 6px 8px !important;
+    font-size: 0.70rem !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+
+  .cycles-header-actions-group .btn-action-primary {
+    flex: 0 0 auto !important;
+    padding: 6px 10px !important;
+    font-size: 0.72rem !important;
+  }
+
+  #fleet-siaga-pill {
+    font-size: 0.68rem !important;
+    padding: 4px 8px !important;
+    border-radius: 6px !important;
+  }
+
+  /* Search & HUD Filter Deck on Mobile */
+  .worklogs-deck-bottom-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    margin-top: 4px !important;
+    padding-top: 4px !important;
+  }
+
+  .worklogs-deck-bottom-row > div:first-child {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  .unified-search-input-wrap {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 34px !important;
+    box-sizing: border-box !important;
+  }
+
+  .unified-search-input-wrap .search-input-field {
+    font-size: 0.76rem !important;
+  }
+
+  .worklogs-metric-hud-pills {
+    display: flex !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+    width: 100% !important;
+    padding-bottom: 2px !important;
+    gap: 5px !important;
+  }
+
+  .worklogs-metric-hud-pills::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .worklogs-metric-hud-pill {
+    flex-shrink: 0 !important;
+    padding: 4px 8px !important;
+    font-size: 0.68rem !important;
+    white-space: nowrap !important;
+  }
+
+  .worklogs-deck-tools-group {
+    display: flex !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+    width: 100% !important;
+  }
+
+  /* Kanban Card Touch Optimizations */
+  .kanban-task-card {
+    padding: 10px !important;
+    border-radius: 8px !important;
+  }
+
+  .kanban-card-header {
+    gap: 6px !important;
+  }
+
+  .btn-kanban-card-edit,
+  .btn-kanban-card-delete {
+    padding: 3px 6px !important;
+    font-size: 0.66rem !important;
+  }
+
+  /* Fleet Card 1-Column Native Mobile Grid */
+  #fleet-cards-container,
+  .fleet-cards-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+    padding: 2px 2px 20px 2px !important;
+  }
+
+  .fleet-card {
+    padding: 14px 14px !important;
+    gap: 10px !important;
+  }
+
+  .fleet-card .fleet-name {
+    font-size: 0.88rem !important;
+  }
+
+  .fleet-card-actions {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 6px !important;
+  }
+
+  .fleet-card-actions button {
+    min-height: 38px !important;
+    font-size: 0.74rem !important;
+    padding: 6px 8px !important;
+  }
+
+  /* Filter Flyout Positioning on Mobile */
+  .worklogs-filter-flyout,
+  #kanban-filter-flyout,
+  #fleet-filter-flyout {
+    position: fixed !important;
+    top: 56px !important;
+    left: 8px !important;
+    right: 8px !important;
+    max-height: calc(100dvh - 75px) !important;
+    overflow-y: auto !important;
+    z-index: 2800 !important;
+    border-radius: 12px !important;
+  }
+
+  .flyout-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  /* Modals Responsiveness: Task Assign & Team Editor */
+  #modal-task-assign .modal-task-assign-card,
+  #modal-team-editor .modal-content-card {
+    width: 96% !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: 94dvh !important;
+    height: auto !important;
+    border-radius: 12px !important;
+    margin: auto !important;
+  }
+
+  #modal-team-editor [style*="grid-template-columns: 1fr 1fr"] {
+    grid-template-columns: 1fr !important;
+    gap: 8px !important;
   }
 
   /* Floating Bottom Controls: Time-Travel & Legend */
@@ -11199,6 +11549,36 @@ body.sidebar-mobile-locked {
   .btn-time-travel-chip[data-days="15"],
   .btn-time-travel-chip[data-days="30"] {
     display: none !important;
+  }
+
+  /* Kanban & Fleet micro-optimizations (<= 480px) */
+  .kanban-column {
+    min-width: calc(100vw - 28px) !important;
+    max-width: calc(100vw - 28px) !important;
+    flex: 0 0 calc(100vw - 28px) !important;
+  }
+
+  .btn-kanban-mobile-tab {
+    padding: 5px 8px !important;
+    font-size: 0.68rem !important;
+    gap: 4px !important;
+  }
+
+  .priority-hero-grid {
+    gap: 6px !important;
+  }
+
+  .priority-hero-card {
+    padding: 8px 4px !important;
+  }
+
+  .fleet-stats-grid {
+    gap: 6px !important;
+    padding: 8px !important;
+  }
+
+  .fleet-supervisor-panel {
+    padding: 6px 10px !important;
   }
 }
 
