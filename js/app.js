@@ -10,6 +10,7 @@ import { FilterEngine } from './filter-engine.js';
 import { BeremUI } from './ui.js';
 import { CommandPalette } from './command-palette.js';
 import { analyticsEngine } from './analytics-engine.js';
+import { createCachedTileLayer } from './tile-cache.js';
 
 class BeremEnterpriseApp {
   constructor() {
@@ -28,6 +29,16 @@ class BeremEnterpriseApp {
     this.auditLogs = [];
     this.activeUsers = [];
     this.currentUser = null;
+    this.worklogPhotos = [];
+    this.worklogWaypoints = [];
+    this.worklogSubmissionType = null;
+    this.worklogSourceType = 'spk';
+    this.modalMap = null;
+    this.modalMapMarkers = [];
+    this.modalTrajectoryPolyline = null;
+    this.modalSegmentLayersGroup = null;
+    this.calculatedDistanceMeters = 0;
+    this.activeSelectedTarget = null;
     this.usersFilter = { keyword: '', role: 'all' };
     this.auditFilter = { keyword: '', role: 'all', category: 'all' };
     this.cyclesFilterKeyword = '';
@@ -651,9 +662,28 @@ class BeremEnterpriseApp {
     const segments = this.activeSegments || (await api.getSegments()) || [];
     const teams = this.activeTeams || (await api.getTeams()) || [];
 
+    // Reset local worklog state
+    this.worklogPhotos = [];
+    this.worklogWaypoints = [];
+    this.worklogSubmissionType = null;
+    this.calculatedDistanceMeters = 0;
+    this.activeSelectedTarget = null;
+
     const taskSelect = document.getElementById('petugas-task-select');
     const segSelect = document.getElementById('petugas-segment-select');
     const teamSelect = document.getElementById('petugas-team-select');
+    const execDateInput = document.getElementById('petugas-execution-date');
+    const directApprovalCheckbox = document.getElementById('petugas-admin-direct-approval');
+
+    // Default execution date: today (YYYY-MM-DD)
+    if (execDateInput) {
+      execDateInput.value = new Date().toISOString().split('T')[0];
+    }
+
+    // Default direct approval: unchecked (requires explicit admin intent)
+    if (directApprovalCheckbox) {
+      directApprovalCheckbox.checked = false;
+    }
 
     // 1. Populate Teams
     if (teamSelect) {
@@ -693,17 +723,10 @@ class BeremEnterpriseApp {
     const initialMode = (activeTasks.length > 0 && !defaultSegmentId) ? 'spk' : 'direct';
     this.setPetugasSourceMode(initialMode);
 
-    // Initial submission type: daily_progress
-    this.setPetugasSubmissionType('daily_progress');
+    // Initial default waypoints
+    this.initDefaultWaypoints();
 
-    // Initial update of fields based on selection
-    if (initialMode === 'spk') {
-      this.handlePetugasTaskChange();
-    } else {
-      this.handlePetugasSegmentChange();
-    }
-
-    // Set default remarks if empty
+    // Default remarks if empty
     const remarks = document.getElementById('petugas-remarks');
     if (remarks && !remarks.value.trim()) {
       remarks.value = 'Bahu jalan telah bersih dan rapi sesuai SOP pemeliharaan.';
@@ -711,6 +734,15 @@ class BeremEnterpriseApp {
 
     // Open Modal
     this.ui.openModal('modal-petugas-mobile');
+
+    // Init Leaflet mini map
+    this.initModalMiniMap();
+
+    // Render photo grid
+    this.renderWorklogPhotosGrid();
+
+    // Update validation button state
+    this.updateSubmitButtonState();
   }
 
   openExportWizardModal() {
@@ -2385,9 +2417,24 @@ class BeremEnterpriseApp {
   }
 
   // =========================================================================
-  // ENTERPRISE WORK LOG CREATOR / PETUGAS SIMULATOR HANDLERS
   // =========================================================================
+  // ENTERPRISE WORK LOG CREATOR / ADMIN FIELD REPORT HANDLERS
+  // (Full 5-Card Pengawas Architecture + Admin Multi-Power Controls)
+  // =========================================================================
+
+  toggleWorklogTaskPicker() {
+    const drawer = document.getElementById('worklog-task-picker-drawer');
+    if (!drawer) return;
+    const isHidden = drawer.style.display === 'none' || !drawer.style.display;
+    drawer.style.display = isHidden ? 'block' : 'none';
+    const btn = document.getElementById('btn-toggle-task-picker');
+    if (btn) {
+      btn.innerHTML = isHidden ? '<span>✕</span> Tutup Target' : '<span>⇄</span> Ganti Target';
+    }
+  }
+
   setPetugasSourceMode(mode) {
+    this.worklogSourceType = mode;
     const spkContainer = document.getElementById('petugas-container-spk');
     const directContainer = document.getElementById('petugas-container-direct');
     const btnSpk = document.getElementById('btn-source-mode-spk');
@@ -2408,40 +2455,53 @@ class BeremEnterpriseApp {
 
   handlePetugasTaskChange() {
     const taskSelect = document.getElementById('petugas-task-select');
-    const infoCard = document.getElementById('petugas-task-info-card');
     if (!taskSelect || !taskSelect.options || taskSelect.selectedIndex < 0) return;
 
     const opt = taskSelect.options[taskSelect.selectedIndex];
     if (!opt || !opt.value) {
-      if (infoCard) infoCard.style.display = 'none';
+      this.activeSelectedTarget = null;
+      this.updateWorklogProgressHUD();
       return;
     }
 
+    const taskId = opt.value;
     const segId = opt.getAttribute('data-seg-id');
-    const targetDist = parseInt(opt.getAttribute('data-dist')) || 1000;
-    const cat = opt.getAttribute('data-cat') || 'Potong Rumput';
-    const assignedTeam = opt.getAttribute('data-team') || '';
+    const task = (this.activeTasks || []).find(t => t.id === taskId);
+    const segment = (this.activeSegments || []).find(s => s.id === segId) || (task ? (this.activeSegments || []).find(s => s.id === task.segmentId) : null);
 
-    const segment = (this.activeSegments || []).find(s => s.id === segId);
-    const segName = segment ? segment.name : segId;
+    const targetDist = parseInt(opt.getAttribute('data-dist')) || task?.targetLengthMeter || segment?.lengthMeter || 1000;
+    const cat = opt.getAttribute('data-cat') || task?.category || segment?.category || 'Potong Rumput';
+    const assignedTeam = opt.getAttribute('data-team') || task?.teamName || '';
+    const segName = task?.segmentName || (segment ? segment.name : segId) || 'Ruas Jalan';
 
-    if (infoCard) {
-      infoCard.style.display = 'grid';
-      this.ui.setText('petugas-info-segment-name', segName || '-');
-      this.ui.setText('petugas-info-target-length', `${targetDist.toLocaleString('id-ID')} m`);
-      this.ui.setText('petugas-info-category', cat);
-      this.ui.setText('petugas-info-team', assignedTeam || '-');
+    this.activeSelectedTarget = {
+      task,
+      seg: segment,
+      teamName: assignedTeam,
+      category: cat,
+      targetLength: targetDist,
+      segName
+    };
+
+    // Update UI summary card
+    const nameEl = document.getElementById('worklog-selected-road-name');
+    const metaEl = document.getElementById('worklog-selected-task-meta');
+    const badgeEl = document.getElementById('worklog-source-badge');
+
+    if (nameEl) nameEl.textContent = segName;
+    if (metaEl) {
+      metaEl.innerHTML = `<strong>${taskId}</strong> • Target: <span class="text-cyan font-mono">${targetDist.toLocaleString('id-ID')}m</span> • 👥 ${assignedTeam || 'Regu'}`;
+    }
+    if (badgeEl) {
+      badgeEl.className = 'badge badge-cyan font-mono';
+      badgeEl.textContent = '📋 SPK';
     }
 
-    const distInput = document.getElementById('petugas-distance');
-    if (distInput) {
-      distInput.value = targetDist;
-      this.updatePetugasDistanceDisplay();
-    }
-
+    // Set category
     const catSelect = document.getElementById('petugas-category');
     if (catSelect && cat) catSelect.value = cat;
 
+    // Set team & supervisor
     const teamSelect = document.getElementById('petugas-team-select');
     if (teamSelect && assignedTeam) {
       for (let i = 0; i < teamSelect.options.length; i++) {
@@ -2450,15 +2510,21 @@ class BeremEnterpriseApp {
           break;
         }
       }
+      this.handlePetugasTeamChange();
     }
 
-    const staInput = document.getElementById('petugas-sta');
-    if (staInput) {
-      staInput.value = `STA 00+000 - STA ${(targetDist / 1000).toFixed(3).replace('.', '+')}`;
-    }
+    // Initialize waypoints & snap to road geometry for instant admin productivity
+    this.initDefaultWaypoints();
+    this.snapWaypointsToSegment(segment, targetDist);
 
-    this.handlePetugasUseSegmentCoords(segId);
-    this.updatePetugasPhotos(segment);
+    this.renderTrajectoryWaypoints();
+    this.updateModalMapTrajectory();
+    if (segment) {
+      this.drawSegmentGuidelineOnModalMap(segment);
+    }
+    this.recalculateTrajectoryDistance();
+    this.updateWorklogProgressHUD();
+    this.updatePetugasSummaryPill();
   }
 
   handlePetugasSegmentChange() {
@@ -2471,66 +2537,457 @@ class BeremEnterpriseApp {
     const segId = opt.value;
     const len = parseInt(opt.getAttribute('data-len')) || 1000;
     const cat = opt.getAttribute('data-cat') || 'Potong Rumput';
+    const segName = opt.getAttribute('data-name') || segId;
     const segment = (this.activeSegments || []).find(s => s.id === segId);
 
-    const distInput = document.getElementById('petugas-distance');
-    if (distInput) {
-      distInput.value = len;
-      this.updatePetugasDistanceDisplay();
+    this.activeSelectedTarget = {
+      task: null,
+      seg: segment,
+      teamName: 'Regu Rutin',
+      category: cat,
+      targetLength: len,
+      segName
+    };
+
+    // Update UI summary card
+    const nameEl = document.getElementById('worklog-selected-road-name');
+    const metaEl = document.getElementById('worklog-selected-task-meta');
+    const badgeEl = document.getElementById('worklog-source-badge');
+
+    if (nameEl) nameEl.textContent = segName;
+    if (metaEl) {
+      metaEl.innerHTML = `Ruas Bebas • Target: <span class="text-cyan font-mono">${len.toLocaleString('id-ID')}m</span> • 🔄 Rutin / Mandiri`;
+    }
+    if (badgeEl) {
+      badgeEl.className = 'badge badge-amber font-mono';
+      badgeEl.textContent = '🔄 RUTIN';
     }
 
+    // Set category
     const catSelect = document.getElementById('petugas-category');
     if (catSelect && cat) catSelect.value = cat;
 
+    this.initDefaultWaypoints();
+    this.snapWaypointsToSegment(segment, len);
+
+    this.renderTrajectoryWaypoints();
+    this.updateModalMapTrajectory();
+    if (segment) {
+      this.drawSegmentGuidelineOnModalMap(segment);
+    }
+    this.recalculateTrajectoryDistance();
+    this.updateWorklogProgressHUD();
+    this.updatePetugasSummaryPill();
+  }
+
+  handlePetugasTeamChange() {
+    const teamSelect = document.getElementById('petugas-team-select');
+    const supInput = document.getElementById('petugas-supervisor-name');
+    if (!teamSelect || !supInput) return;
+    const opt = teamSelect.options[teamSelect.selectedIndex];
+    if (opt) {
+      const sup = opt.getAttribute('data-supervisor');
+      if (sup) supInput.value = sup;
+    }
+  }
+
+  initDefaultWaypoints() {
+    this.worklogWaypoints = [
+      {
+        type: 'start',
+        label: 'Titik Awal (Start)',
+        lat: null,
+        lng: null,
+        accuracy: null,
+        desc: ''
+      },
+      {
+        type: 'finish',
+        label: 'Titik Akhir (Finish)',
+        lat: null,
+        lng: null,
+        accuracy: null,
+        desc: ''
+      }
+    ];
+  }
+
+  snapWaypointsToSegment(segment, targetDist = 1000) {
+    if (!segment || !Array.isArray(segment.coordinates) || segment.coordinates.length === 0) return;
+    const coords = segment.coordinates.map(c => {
+      if (Array.isArray(c)) return [Number(c[0]), Number(c[1])];
+      if (c && typeof c === 'object') return [Number(c.lat), Number(c.lng)];
+      return null;
+    }).filter(c => c && !isNaN(c[0]) && !isNaN(c[1]));
+
+    if (coords.length === 0) return;
+
+    const startPt = coords[0];
+    let finishPt = coords[coords.length - 1];
+
+    if (coords.length > 2 && targetDist < (segment.lengthMeter || 1000)) {
+      let accum = 0;
+      for (let i = 1; i < coords.length; i++) {
+        const d = analyticsEngine.calculateDistanceMeters(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+        accum += d;
+        if (accum >= targetDist) {
+          finishPt = coords[i];
+          break;
+        }
+      }
+    }
+
+    if (!this.worklogWaypoints || this.worklogWaypoints.length < 2) {
+      this.initDefaultWaypoints();
+    }
+
+    this.worklogWaypoints[0].lat = Number(startPt[0].toFixed(6));
+    this.worklogWaypoints[0].lng = Number(startPt[1].toFixed(6));
+    this.worklogWaypoints[0].accuracy = 3;
+    this.worklogWaypoints[0].desc = 'STA 00+000 (Pangkal Ruas)';
+
+    const lastIdx = this.worklogWaypoints.length - 1;
+    this.worklogWaypoints[lastIdx].lat = Number(finishPt[0].toFixed(6));
+    this.worklogWaypoints[lastIdx].lng = Number(finishPt[1].toFixed(6));
+    this.worklogWaypoints[lastIdx].accuracy = 3;
+    this.worklogWaypoints[lastIdx].desc = `STA ${(targetDist / 1000).toFixed(3).replace('.', '+')}`;
+  }
+
+  handlePetugasSnapSegmentCoords() {
+    const seg = this.activeSelectedTarget?.seg;
+    if (!seg) {
+      this.ui.showToast('Pilih ruas jalan atau penugasan terlebih dahulu!', 'warning');
+      return;
+    }
+    const targetDist = parseInt(document.getElementById('petugas-distance')?.value) || this.activeSelectedTarget?.targetLength || 1000;
+    this.snapWaypointsToSegment(seg, targetDist);
+    this.renderTrajectoryWaypoints();
+    this.updateModalMapTrajectory();
+    this.recalculateTrajectoryDistance();
+    this.ui.showToast('📍 Koordinat Start & Finish berhasil diselaraskan ke trase ruas jalan!', 'success');
+  }
+
+  resumeFromPreviousFinishPoint() {
+    const task = this.activeSelectedTarget?.task;
+    const lastPt = task?.lastFinishedPoint;
+    if (!lastPt || lastPt.lat == null || lastPt.lng == null) {
+      this.ui.showToast('Belum ada data titik akhir kemarin untuk penugasan ini.', 'warning');
+      return;
+    }
+
+    if (!this.worklogWaypoints || this.worklogWaypoints.length < 1) {
+      this.initDefaultWaypoints();
+    }
+
+    this.worklogWaypoints[0].lat = Number(lastPt.lat);
+    this.worklogWaypoints[0].lng = Number(lastPt.lng);
+    this.worklogWaypoints[0].accuracy = lastPt.accuracy || 5;
+    this.worklogWaypoints[0].desc = `Lanjut titik kemarin (${lastPt.sta || 'STA'})`;
+
+    const latInput = document.getElementById('wp-lat-0');
+    const lngInput = document.getElementById('wp-lng-0');
+    const descInput = document.getElementById('wp-desc-0');
+    if (latInput) latInput.value = lastPt.lat;
+    if (lngInput) lngInput.value = lastPt.lng;
+    if (descInput) descInput.value = this.worklogWaypoints[0].desc;
+
+    this.updateModalMapTrajectory();
+    this.recalculateTrajectoryDistance();
+    this.ui.showToast('📍 Titik Awal berhasil disambung dari titik akhir pengerjaan kemarin!', 'success');
+  }
+
+  renderTrajectoryWaypoints() {
+    const container = document.getElementById('trajectory-waypoints-container');
+    if (!container) return;
+
+    const total = this.worklogWaypoints.length;
+    container.innerHTML = this.worklogWaypoints.map((wp, idx) => {
+      const isStart = idx === 0;
+      const isFinish = idx === total - 1;
+      const isInterim = !isStart && !isFinish;
+      const hasCoords = wp.lat !== null && wp.lng !== null && !isNaN(wp.lat) && !isNaN(wp.lng) && !(wp.lat === 0 && wp.lng === 0);
+
+      let badgeClass = 'point-interim';
+      let badgeHtml = `<span class="badge badge-cyan font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🔵 Belokan #${idx}</span>`;
+      let resumeBtnHtml = '';
+
+      if (isStart) {
+        badgeClass = 'point-start';
+        badgeHtml = `<span class="badge badge-green font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🟢 Titik Awal</span>`;
+        if (this.activeSelectedTarget?.task?.lastFinishedPoint) {
+          resumeBtnHtml = `
+            <button type="button" class="btn-pengawas-action" style="padding: 2px 7px; font-size: 0.63rem; background: rgba(56, 189, 248, 0.18); border: 1px solid #38bdf8; color: #38bdf8; border-radius: 6px; font-weight: 800; display: inline-flex; align-items: center; gap: 3px;" onclick="window.beremApp.resumeFromPreviousFinishPoint()" title="Sambung titik pengerjaan kemarin">
+              <span>📍</span> Sambung Kemarin
+            </button>
+          `;
+        }
+      } else if (isFinish) {
+        badgeClass = 'point-finish';
+        badgeHtml = `<span class="badge badge-amber font-mono" style="font-size: 0.65rem; padding: 2px 6px;">🏁 Titik Akhir</span>`;
+      }
+
+      const deleteBtnHtml = isInterim ? `
+        <button type="button" onclick="window.beremApp.removeWaypoint(${idx})" class="btn-wp-trash" title="Hapus titik belokan ini" style="background: none; border: none; color: #ef4444; cursor: pointer; padding: 2px 5px;">
+          ✕
+        </button>
+      ` : '';
+
+      const latVal = wp.lat !== null && wp.lat !== undefined ? wp.lat : '';
+      const lngVal = wp.lng !== null && wp.lng !== undefined ? wp.lng : '';
+      const accLabel = wp.accuracy ? `<span class="wp-acc-badge" style="font-size: 0.60rem; color: #34d399; font-family: monospace;">±${wp.accuracy}m</span>` : '';
+      const descVal = (wp.desc || '').replace(/"/g, '&quot;');
+
+      return `
+        <div class="trajectory-waypoint-item ${badgeClass}" style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
+              ${badgeHtml}
+              ${accLabel}
+              ${resumeBtnHtml}
+            </div>
+            ${deleteBtnHtml}
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: flex-end; background: rgba(0,0,0,0.25); padding: 5px 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.05);">
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <label for="wp-lat-${idx}" style="font-size: 0.58rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">
+                Latitude
+              </label>
+              <input type="number" step="any" id="wp-lat-${idx}" value="${latVal}"
+                class="form-control-custom font-mono"
+                style="font-size: 0.72rem; padding: 4px 6px; height: 28px; width: 100%; box-sizing: border-box; background: rgba(2,6,23,0.8); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 5px;"
+                placeholder="-3.xxxxxx"
+                oninput="window.beremApp.onWaypointCoordInput(${idx}, 'lat', this.value)"
+                onchange="window.beremApp.onWaypointCoordChange(${idx})">
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 2px;">
+              <label for="wp-lng-${idx}" style="font-size: 0.58rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">
+                Longitude
+              </label>
+              <input type="number" step="any" id="wp-lng-${idx}" value="${lngVal}"
+                class="form-control-custom font-mono"
+                style="font-size: 0.72rem; padding: 4px 6px; height: 28px; width: 100%; box-sizing: border-box; background: rgba(2,6,23,0.8); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 5px;"
+                placeholder="128.xxxxxx"
+                oninput="window.beremApp.onWaypointCoordInput(${idx}, 'lng', this.value)"
+                onchange="window.beremApp.onWaypointCoordChange(${idx})">
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 2px; align-items: center;">
+              <span style="font-size: 0.58rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">
+                GPS
+              </span>
+              <button type="button" id="btn-gps-wp-${idx}" class="btn-pengawas-action ${hasCoords ? 'btn-pengawas-secondary' : 'btn-pengawas-primary'}"
+                style="width: 28px; height: 28px; min-width: 28px; border-radius: 5px; padding: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;"
+                onclick="window.beremApp.captureGPSForWaypoint(${idx})" title="${hasCoords ? 'Perbarui Lokasi GPS' : 'Kunci GPS'}">
+                ${hasCoords ? '📍' : '🎯'}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <input type="text" id="wp-desc-${idx}" class="form-control-custom"
+              style="font-size: 0.70rem; padding: 4px 7px; height: 26px; border-radius: 5px; width: 100%; box-sizing: border-box; background: rgba(2,6,23,0.6); border: 1px solid rgba(255,255,255,0.08); color: #cbd5e1;"
+              placeholder="📍 Patokan fisik (opsional: KM 2+100)..."
+              value="${descVal}" oninput="window.beremApp.onWaypointDescInput(${idx}, this.value)">
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  onWaypointDescInput(index, value) {
+    if (!this.worklogWaypoints[index]) return;
+    this.worklogWaypoints[index].desc = (value || '').toString().trim();
+  }
+
+  onWaypointCoordInput(index, field, value) {
+    if (!this.worklogWaypoints[index]) return;
+    const trimmed = (value || '').toString().trim();
+
+    // Multi-coord paste detector (e.g. "-3.623116, 128.248088")
+    if (trimmed.includes(',') || (trimmed.includes(' ') && trimmed.split(/\s+/).length >= 2)) {
+      const parts = trimmed.split(/[,;\s]+/).map(p => p.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        const parsedLat = parseFloat(parts[0]);
+        const parsedLng = parseFloat(parts[1]);
+        if (!isNaN(parsedLat) && !isNaN(parsedLng)) {
+          this.worklogWaypoints[index].lat = parsedLat;
+          this.worklogWaypoints[index].lng = parsedLng;
+          const latInput = document.getElementById(`wp-lat-${index}`);
+          const lngInput = document.getElementById(`wp-lng-${index}`);
+          if (latInput) latInput.value = parsedLat;
+          if (lngInput) lngInput.value = parsedLng;
+
+          this.redrawTrajectoryPolylineOnly();
+          this.recalculateTrajectoryDistance();
+          return;
+        }
+      }
+    }
+
+    const num = parseFloat(trimmed);
+    this.worklogWaypoints[index][field] = (isNaN(num) || trimmed === '') ? null : Number(num);
+
+    this.redrawTrajectoryPolylineOnly();
+    this.recalculateTrajectoryDistance();
+  }
+
+  onWaypointCoordChange(index) {
+    const wp = this.worklogWaypoints[index];
+    if (!wp) return;
+    this.redrawTrajectoryPolylineOnly();
+    this.recalculateTrajectoryDistance();
+    this.updateModalMapTrajectory();
+  }
+
+  addInterimWaypoint() {
+    const total = this.worklogWaypoints.length;
+    const insertIdx = total - 1;
+
+    this.worklogWaypoints.splice(insertIdx, 0, {
+      type: 'interim',
+      label: `Titik #${insertIdx}`,
+      lat: null,
+      lng: null,
+      accuracy: null,
+      desc: ''
+    });
+
+    this.renderTrajectoryWaypoints();
+    this.updateModalMapTrajectory();
+    this.recalculateTrajectoryDistance();
+  }
+
+  removeWaypoint(index) {
+    if (index <= 0 || index >= this.worklogWaypoints.length - 1) return;
+    this.worklogWaypoints.splice(index, 1);
+    this.renderTrajectoryWaypoints();
+    this.updateModalMapTrajectory();
+    this.recalculateTrajectoryDistance();
+  }
+
+  captureGPSForWaypoint(index) {
+    if (!navigator.geolocation) {
+      this.ui.showToast('Perangkat tidak mendukung Geolocation GPS', 'warning');
+      return;
+    }
+
+    const btn = document.getElementById(`btn-gps-wp-${index}`);
+    if (btn) btn.innerHTML = '<span>⏳</span>';
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        const acc = Math.round(pos.coords.accuracy);
+
+        if (this.worklogWaypoints[index]) {
+          this.worklogWaypoints[index].lat = lat;
+          this.worklogWaypoints[index].lng = lng;
+          this.worklogWaypoints[index].accuracy = acc;
+        }
+
+        const latInput = document.getElementById(`wp-lat-${index}`);
+        const lngInput = document.getElementById(`wp-lng-${index}`);
+        if (latInput) latInput.value = lat;
+        if (lngInput) lngInput.value = lng;
+
+        this.renderTrajectoryWaypoints();
+        this.updateModalMapTrajectory();
+        this.recalculateTrajectoryDistance();
+        this.ui.showToast(`GPS Satelit Terkunci (±${acc}m)`, 'success');
+      },
+      (err) => {
+        this.renderTrajectoryWaypoints();
+        this.ui.showToast('Gagal membaca GPS: ' + err.message, 'warning');
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  }
+
+  recalculateTrajectoryDistance() {
+    const seg = this.activeSelectedTarget?.seg;
+    const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
+
+    let totalMeters = 0;
+    if (seg && Array.isArray(seg.coordinates) && seg.coordinates.length >= 2 && validPoints.length >= 2) {
+      const curvedPath = analyticsEngine.getRoadFollowingTrajectory(this.worklogWaypoints, seg);
+      for (let i = 1; i < curvedPath.length; i++) {
+        totalMeters += analyticsEngine.calculateDistanceMeters(curvedPath[i - 1][0], curvedPath[i - 1][1], curvedPath[i][0], curvedPath[i][1]);
+      }
+    } else {
+      for (let i = 0; i < validPoints.length - 1; i++) {
+        totalMeters += analyticsEngine.calculateDistanceMeters(validPoints[i].lat, validPoints[i].lng, validPoints[i + 1].lat, validPoints[i + 1].lng);
+      }
+    }
+
+    this.calculatedDistanceMeters = Math.round(totalMeters);
+
+    const distLabel = document.getElementById('calculated-distance-label');
+    const distSub = document.getElementById('calculated-distance-sub');
+    const wpCount = document.getElementById('hud-waypoint-count');
+    const geofenceStatus = document.getElementById('hud-geofence-status');
+    const distInput = document.getElementById('petugas-distance');
+    const staInput = document.getElementById('petugas-sta');
+    const latHidden = document.getElementById('petugas-gps-lat');
+    const lngHidden = document.getElementById('petugas-gps-lng');
+
+    if (distLabel) {
+      if (this.calculatedDistanceMeters >= 1000) {
+        distLabel.textContent = `${(this.calculatedDistanceMeters / 1000).toFixed(3)} km (${this.calculatedDistanceMeters} m)`;
+      } else {
+        distLabel.textContent = `${this.calculatedDistanceMeters} m`;
+      }
+    }
+
+    if (distSub) {
+      distSub.textContent = seg?.coordinates ? `Mengikuti Lekukan Ruas (${validPoints.length} Titik)` : `WGS-84 Geodesik (${validPoints.length} Titik)`;
+    }
+
+    if (wpCount) {
+      wpCount.textContent = `${validPoints.length} Titik`;
+    }
+
+    if (distInput && this.calculatedDistanceMeters > 0) {
+      distInput.value = this.calculatedDistanceMeters;
+    }
+
+    if (staInput) {
+      staInput.value = `STA 00+000 - STA ${(this.calculatedDistanceMeters / 1000).toFixed(3).replace('.', '+')}`;
+    }
+
+    if (validPoints.length > 0) {
+      if (latHidden) latHidden.value = validPoints[0].lat;
+      if (lngHidden) lngHidden.value = validPoints[0].lng;
+    }
+
+    if (geofenceStatus) {
+      geofenceStatus.innerHTML = validPoints.length >= 2 
+        ? `<span style="color: #34d399; font-weight: 700;">✓ Trase Terkalibrasi</span>` 
+        : `<span>Minimal 2 Titik</span>`;
+    }
+
+    this.updatePetugasSummaryPill();
+    this.updateWorklogProgressHUD();
+  }
+
+  onPetugasManualDistanceInput(val) {
+    const num = Math.max(0, parseInt(val) || 0);
+    this.calculatedDistanceMeters = num;
+
+    const distLabel = document.getElementById('calculated-distance-label');
+    if (distLabel) {
+      distLabel.textContent = num >= 1000 ? `${(num / 1000).toFixed(3)} km (${num} m)` : `${num} m`;
+    }
+
     const staInput = document.getElementById('petugas-sta');
     if (staInput) {
-      staInput.value = `STA 00+000 - STA ${(len / 1000).toFixed(3).replace('.', '+')}`;
+      staInput.value = `STA 00+000 - STA ${(num / 1000).toFixed(3).replace('.', '+')}`;
     }
 
-    this.handlePetugasUseSegmentCoords(segId);
-    this.updatePetugasPhotos(segment);
-  }
-
-  setPetugasSubmissionType(type) {
-    const isDaily = (type === 'daily_progress');
-    const btnDaily = document.getElementById('btn-sub-type-daily');
-    const btnFinal = document.getElementById('btn-sub-type-final');
-    const hiddenType = document.getElementById('petugas-submission-type');
-
-    if (btnDaily) btnDaily.classList.toggle('active', isDaily);
-    if (btnFinal) btnFinal.classList.toggle('active', !isDaily);
-    if (hiddenType) hiddenType.value = type;
-  }
-
-  updatePetugasDistanceDisplay() {
-    const distInput = document.getElementById('petugas-distance');
-    const kmBadge = document.getElementById('petugas-distance-km-badge');
-    const summaryPill = document.getElementById('petugas-summary-pill');
-
-    const m = Math.max(1, parseInt(distInput?.value) || 0);
-    const km = (m / 1000).toFixed(2);
-    if (kmBadge) kmBadge.textContent = `${km} km`;
-
-    const segName = this.getSelectedPetugasSegmentName();
-    if (summaryPill) {
-      summaryPill.textContent = `${segName ? segName.slice(0, 24) : 'Ruas'} • ${m.toLocaleString('id-ID')} m (${km} km)`;
-    }
-  }
-
-  getSelectedPetugasSegmentName() {
-    const btnSpk = document.getElementById('btn-source-mode-spk');
-    const isSpk = btnSpk?.classList.contains('active');
-    if (isSpk) {
-      const taskSelect = document.getElementById('petugas-task-select');
-      const opt = taskSelect?.options[taskSelect.selectedIndex];
-      const segId = opt?.getAttribute('data-seg-id');
-      const seg = (this.activeSegments || []).find(s => s.id === segId);
-      return seg?.name || segId || 'Ruas Jalan';
-    } else {
-      const segSelect = document.getElementById('petugas-segment-select');
-      const opt = segSelect?.options[segSelect.selectedIndex];
-      return opt?.getAttribute('data-name') || opt?.value || 'Ruas Jalan';
-    }
+    this.updatePetugasSummaryPill();
+    this.updateWorklogProgressHUD();
   }
 
   applyPetugasDistancePreset(val, isAdd) {
@@ -2538,168 +2995,585 @@ class BeremEnterpriseApp {
     if (!distInput) return;
 
     if (val === 'full') {
-      const btnSpk = document.getElementById('btn-source-mode-spk');
-      const isSpk = btnSpk?.classList.contains('active');
-      if (isSpk) {
-        const taskSelect = document.getElementById('petugas-task-select');
-        const opt = taskSelect?.options[taskSelect.selectedIndex];
-        distInput.value = parseInt(opt?.getAttribute('data-dist')) || 1000;
-      } else {
-        const segSelect = document.getElementById('petugas-segment-select');
-        const opt = segSelect?.options[segSelect.selectedIndex];
-        distInput.value = parseInt(opt?.getAttribute('data-len')) || 1000;
-      }
+      const targetLen = this.activeSelectedTarget?.targetLength || 1000;
+      distInput.value = targetLen;
     } else if (isAdd) {
       const current = parseInt(distInput.value) || 0;
       distInput.value = current + val;
     } else {
       distInput.value = val;
     }
-    this.updatePetugasDistanceDisplay();
+
+    this.onPetugasManualDistanceInput(distInput.value);
   }
 
-  handlePetugasUseSegmentCoords(explicitSegId = null) {
-    let segId = explicitSegId;
-    if (!segId) {
-      const btnSpk = document.getElementById('btn-source-mode-spk');
-      const isSpk = btnSpk?.classList.contains('active');
-      if (isSpk) {
-        const taskSelect = document.getElementById('petugas-task-select');
-        const opt = taskSelect?.options[taskSelect.selectedIndex];
-        segId = opt?.getAttribute('data-seg-id');
+  updatePetugasSummaryPill() {
+    const summaryPill = document.getElementById('petugas-summary-pill');
+    if (!summaryPill) return;
+    const segName = this.activeSelectedTarget?.segName || 'Ruas Jalan';
+    const m = this.calculatedDistanceMeters || 0;
+    const km = (m / 1000).toFixed(2);
+    summaryPill.textContent = `${segName.slice(0, 24)} • ${m.toLocaleString('id-ID')} m (${km} km)`;
+  }
+
+  initModalMiniMap() {
+    const mapContainer = document.getElementById('modal-worklog-map');
+    if (!mapContainer || typeof L === 'undefined') return;
+
+    if (!this.modalMap) {
+      this.modalMap = L.map('modal-worklog-map', {
+        zoomControl: true,
+        attributionControl: false
+      }).setView([-3.695, 128.181], 14);
+
+      if (typeof createCachedTileLayer === 'function') {
+        const cachedModalSatellite = createCachedTileLayer(
+          'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          { maxZoom: 19 }
+        );
+        cachedModalSatellite.addTo(this.modalMap);
       } else {
-        const segSelect = document.getElementById('petugas-segment-select');
-        segId = segSelect?.value;
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19
+        }).addTo(this.modalMap);
       }
+
+      this.modalSegmentLayersGroup = L.featureGroup().addTo(this.modalMap);
     }
 
-    const segment = (this.activeSegments || []).find(s => s.id === segId);
-    let lat = -3.6596;
-    let lng = 128.1888;
-
-    if (segment && Array.isArray(segment.coordinates) && segment.coordinates.length > 0) {
-      const midIdx = Math.floor(segment.coordinates.length / 2);
-      const coord = segment.coordinates[midIdx];
-      if (Array.isArray(coord)) {
-        lat = Number(coord[0]);
-        lng = Number(coord[1]);
+    setTimeout(() => {
+      if (this.modalMap) {
+        this.modalMap.invalidateSize();
+        if (this.activeSelectedTarget?.seg) {
+          this.drawSegmentGuidelineOnModalMap(this.activeSelectedTarget.seg);
+        }
       }
-    }
-
-    const latInput = document.getElementById('petugas-gps-lat');
-    const lngInput = document.getElementById('petugas-gps-lng');
-    const validFlag = document.getElementById('petugas-geofence-valid');
-    const previewEl = document.getElementById('petugas-gps-coords-preview');
-    const statusBox = document.getElementById('petugas-geofence-status');
-    const statusTitle = document.getElementById('petugas-geofence-title');
-    const statusDesc = document.getElementById('petugas-geofence-desc');
-    const tag = document.getElementById('petugas-geofence-tag');
-
-    if (latInput) latInput.value = lat;
-    if (lngInput) lngInput.value = lng;
-    if (validFlag) validFlag.value = "true";
-
-    if (previewEl) previewEl.textContent = `Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)} (Akurasi Terkunci: ±2m Polyline)`;
-    if (statusBox) {
-      statusBox.className = 'geofence-status-box status-unlocked';
-    }
-    if (statusTitle) {
-      statusTitle.className = 'font-semibold text-green';
-      statusTitle.innerHTML = `<span>✅ Koordinat Ruas Sasaran Terkunci</span>`;
-    }
-    if (statusDesc) {
-      statusDesc.textContent = segment ? `Terkunci pada titik tengah geometri ${segment.name}. Status Geofence Valid.` : 'Koordinat ruas siap digunakan untuk verifikasi.';
-    }
-    if (tag) {
-      tag.className = 'badge badge-green font-mono';
-      tag.textContent = 'GEOFENCE VALID';
-    }
-
-    const startWorkBtn = document.getElementById('btn-petugas-start-work');
-    if (startWorkBtn) startWorkBtn.disabled = false;
+    }, 200);
   }
 
-  updatePetugasPhotos(segment) {
-    const beforePreview = document.getElementById('petugas-preview-before');
-    const beforePlaceholder = document.getElementById('petugas-placeholder-before');
-    const beforeData = document.getElementById('petugas-data-before');
-
-    const defaultBefore = segment?.beforePhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='20' y='50' fill='%23ef4444' font-size='16' font-family='sans-serif' font-weight='bold'>[FOTO BEFORE] Kondisi Awal</text><text x='20' y='90' fill='%2394a3b8' font-size='13' font-family='sans-serif'>Rumput liar & vegetasi bahu jalan</text></svg>";
-
-    if (beforePreview) {
-      beforePreview.src = defaultBefore;
-      beforePreview.style.display = 'block';
-    }
-    if (beforePlaceholder) beforePlaceholder.style.display = 'none';
-    if (beforeData) beforeData.value = defaultBefore;
-
-    this.handlePetugasGenerateAfterPhoto(segment);
+  createWaypointMarkerIcon(label, color, bg) {
+    if (typeof L === 'undefined') return null;
+    return L.divIcon({
+      className: 'custom-wp-pin',
+      html: `
+        <div style="background: ${bg}; color: ${color}; border: 1.5px solid ${color}; border-radius: 12px; padding: 2px 7px; font-family: monospace; font-size: 9px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.7); display: flex; align-items: center; gap: 4px; transform: translate(-50%, -100%);">
+          <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:${color};"></span>
+          ${label}
+        </div>
+      `,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0]
+    });
   }
 
-  handlePetugasPhotoFile(input, type) {
-    if (!input || !input.files || !input.files[0]) return;
-    const file = input.files[0];
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
-      const preview = document.getElementById(`petugas-preview-${type}`);
-      const placeholder = document.getElementById(`petugas-placeholder-${type}`);
-      const hiddenData = document.getElementById(`petugas-data-${type}`);
-      const badge = document.getElementById(`petugas-badge-${type}`);
+  drawSegmentGuidelineOnModalMap(seg) {
+    if (!this.modalMap || !this.modalSegmentLayersGroup || !seg) return;
+    this.modalSegmentLayersGroup.clearLayers();
 
-      if (preview) {
-        preview.src = dataUrl;
-        preview.style.display = 'block';
+    let coords = seg.coordinates;
+    if (!coords || coords.length < 2) return;
+
+    coords = coords.map(pt => {
+      if (Array.isArray(pt)) return [Number(pt[0]), Number(pt[1])];
+      if (pt && typeof pt === 'object' && ('lat' in pt) && ('lng' in pt)) return [Number(pt.lat), Number(pt.lng)];
+      return pt;
+    }).filter(pt => Array.isArray(pt) && !isNaN(pt[0]) && !isNaN(pt[1]));
+
+    if (coords.length < 2) return;
+
+    // Shadow casing
+    const bgPoly = L.polyline(coords, {
+      color: '#020617',
+      weight: 7,
+      opacity: 0.8,
+      lineCap: 'round',
+      lineJoin: 'round'
+    });
+    this.modalSegmentLayersGroup.addLayer(bgPoly);
+
+    // Guideline polyline
+    const polyline = L.polyline(coords, {
+      color: '#38bdf8',
+      weight: 4,
+      opacity: 0.9,
+      lineCap: 'round',
+      lineJoin: 'round',
+      dashArray: '5, 5'
+    });
+    this.modalSegmentLayersGroup.addLayer(polyline);
+
+    if (this.modalSegmentLayersGroup.getLayers().length > 0) {
+      const bounds = this.modalSegmentLayersGroup.getBounds();
+      this.modalMap.fitBounds(bounds, { padding: [25, 25], maxZoom: 17 });
+    }
+  }
+
+  updateModalMapTrajectory() {
+    if (!this.modalMap || typeof L === 'undefined') return;
+
+    if (this.modalMapMarkers) {
+      this.modalMapMarkers.forEach(m => {
+        if (m && this.modalMap.hasLayer(m)) this.modalMap.removeLayer(m);
+      });
+    }
+    this.modalMapMarkers = [];
+
+    if (this.modalTrajectoryPolyline) {
+      if (this.modalMap.hasLayer(this.modalTrajectoryPolyline)) {
+        this.modalMap.removeLayer(this.modalTrajectoryPolyline);
       }
-      if (placeholder) placeholder.style.display = 'none';
-      if (hiddenData) hiddenData.value = dataUrl;
-      if (badge) {
-        badge.className = 'badge badge-green';
-        badge.textContent = 'FOTO CUSTOM';
+      this.modalTrajectoryPolyline = null;
+    }
+
+    const total = this.worklogWaypoints.length;
+    this.worklogWaypoints.forEach((wp, idx) => {
+      if (wp.lat !== null && wp.lng !== null && !isNaN(wp.lat) && !isNaN(wp.lng)) {
+        let pinColor = '#38bdf8';
+        let pinBg = 'rgba(15, 23, 42, 0.95)';
+        let pinLabel = `#${idx}`;
+
+        if (idx === 0) {
+          pinColor = '#10b981';
+          pinLabel = 'START';
+        } else if (idx === total - 1) {
+          pinColor = '#f59e0b';
+          pinLabel = 'FINISH';
+        }
+
+        const icon = this.createWaypointMarkerIcon(pinLabel, pinColor, pinBg);
+        const marker = L.marker([wp.lat, wp.lng], {
+          icon: icon,
+          draggable: false
+        }).addTo(this.modalMap);
+
+        this.modalMapMarkers.push(marker);
       }
-      this.ui.showToast(`Foto ${type.toUpperCase()} berhasil dimuat!`, 'success');
+    });
+
+    const seg = this.activeSelectedTarget?.seg;
+    const curvedCoords = analyticsEngine.getRoadFollowingTrajectory(this.worklogWaypoints, seg);
+
+    if (curvedCoords.length >= 2) {
+      this.modalTrajectoryPolyline = L.polyline(curvedCoords, {
+        color: '#34d399',
+        weight: 5,
+        opacity: 0.95,
+        dashArray: '7, 7',
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(this.modalMap);
+    }
+  }
+
+  redrawTrajectoryPolylineOnly() {
+    if (!this.modalMap || typeof L === 'undefined') return;
+    const seg = this.activeSelectedTarget?.seg;
+    const curvedCoords = analyticsEngine.getRoadFollowingTrajectory(this.worklogWaypoints, seg);
+
+    if (this.modalTrajectoryPolyline) {
+      this.modalTrajectoryPolyline.setLatLngs(curvedCoords);
+    } else if (curvedCoords.length >= 2) {
+      this.modalTrajectoryPolyline = L.polyline(curvedCoords, {
+        color: '#34d399',
+        weight: 5,
+        opacity: 0.95,
+        dashArray: '7, 7',
+        lineCap: 'round',
+        lineJoin: 'round'
+      }).addTo(this.modalMap);
+    }
+  }
+
+  toggleWorklogMapSize() {
+    const wrap = document.getElementById('modal-map-wrap');
+    const icon = document.getElementById('map-size-toggle-icon');
+    const label = document.getElementById('map-size-toggle-label');
+    if (!wrap) return;
+
+    const isExpanded = wrap.style.height === '380px';
+    wrap.style.height = isExpanded ? '200px' : '380px';
+    if (icon) icon.textContent = isExpanded ? '⛶' : '🗗';
+    if (label) label.textContent = isExpanded ? 'Perbesar' : 'Perkecil';
+
+    setTimeout(() => {
+      if (this.modalMap) this.modalMap.invalidateSize();
+    }, 150);
+  }
+
+  stampPhotoWatermark(ctx, width, height, meta) {
+    if (!meta) return;
+
+    const bannerHeight = Math.max(76, Math.round(height * 0.16));
+    const bannerY = height - bannerHeight;
+
+    ctx.save();
+    // Gradient banner
+    const grad = ctx.createLinearGradient(0, bannerY - 12, 0, height);
+    grad.addColorStop(0, 'rgba(11, 17, 33, 0)');
+    grad.addColorStop(0.25, 'rgba(11, 17, 33, 0.90)');
+    grad.addColorStop(1, 'rgba(11, 17, 33, 0.98)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, bannerY - 12, width, bannerHeight + 12);
+
+    // Accent top bar
+    ctx.fillStyle = '#10b981';
+    ctx.fillRect(0, bannerY - 12, width, 2.5);
+
+    const padX = Math.max(14, Math.round(width * 0.025));
+    const fontSizeTitle = Math.max(12, Math.round(width * 0.022));
+    const fontSizeText = Math.max(10, Math.round(width * 0.017));
+    const lineSpacing = fontSizeText * 1.35;
+
+    // Header
+    ctx.font = `bold ${fontSizeTitle}px sans-serif`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('COMMAND CENTER BEREM • PUPR KOTA AMBON', padX, bannerY + fontSizeTitle);
+
+    // Line 1: Ruas & STA
+    ctx.font = `600 ${fontSizeText}px monospace`;
+    ctx.fillStyle = '#ffffff';
+    const line1 = `📍 ${meta.roadName || 'Ruas Jalan Kota'} | STA: ${meta.staClaim || '-'}`;
+    ctx.fillText(line1, padX, bannerY + fontSizeTitle + lineSpacing);
+
+    // Line 2: Waktu & GPS
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const localDate = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const localTime = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const nowStr = `${localDate} ${localTime} WIT`;
+    const gpsStr = meta.gps ? `GPS: ${meta.gps.lat.toFixed(6)}, ${meta.gps.lng.toFixed(6)} (±${meta.gps.acc || 5}m)` : 'GPS: Sinyal Lapangan';
+    const line2 = `⏱️ ${nowStr} | ${gpsStr}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(line2, padX, bannerY + fontSizeTitle + (lineSpacing * 2));
+
+    // Line 3: Petugas & Status
+    const line3 = `👤 Pelaksana: ${meta.supervisor || 'Mandor'} | Regu: ${meta.teamName || 'Regu Swakelola'} [GEOFENCE VALID]`;
+    ctx.fillStyle = '#34d399';
+    ctx.fillText(line3, padX, bannerY + fontSizeTitle + (lineSpacing * 3));
+
+    ctx.restore();
+  }
+
+  compressImageFile(file, maxDimension = 1280, quality = 0.77, watermarkMeta = null) {
+    return new Promise((resolve, reject) => {
+      const originalKB = Math.round(file.size / 1024);
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('Gagal memuat gambar untuk kompresi.'));
+      };
+
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        let { width, height } = img;
+        const longest = Math.max(width, height);
+        const scale = longest > maxDimension ? maxDimension / longest : 1;
+        width = Math.round(width * scale);
+        height = Math.round(height * scale);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, width, height);
+
+        if (watermarkMeta) {
+          this.stampPhotoWatermark(ctx, width, height, watermarkMeta);
+        }
+
+        const mimeType = canvas.toDataURL('image/webp').startsWith('data:image/webp')
+          ? 'image/webp' : 'image/jpeg';
+
+        canvas.toBlob(blob => {
+          if (!blob) { reject(new Error('Canvas toBlob gagal.')); return; }
+          const compressedKB = Math.round(blob.size / 1024);
+          const reader = new FileReader();
+          reader.onload = (ev) => resolve({
+            base64: ev.target.result,
+            originalKB,
+            compressedKB
+          });
+          reader.readAsDataURL(blob);
+        }, mimeType, quality);
+      };
+
+      img.src = url;
+    });
+  }
+
+  async handleWorklogPhotoFileInput(e) {
+    const fileList = Array.from(e.target.files || []);
+    if (!fileList.length) return;
+
+    if (!this.worklogPhotos) this.worklogPhotos = [];
+    const currentCount = this.worklogPhotos.length;
+
+    if (currentCount >= 4) {
+      this.ui.showToast('Dokumentasi lapangan sudah mencapai kuota maksimal 4 foto!', 'warning');
+      return;
+    }
+
+    const slotsRemaining = 4 - currentCount;
+    const filesToProcess = fileList.slice(0, slotsRemaining);
+
+    this.ui.showToast(`⏳ Mengompresi & memberi watermark ${filesToProcess.length} foto...`, 'info');
+
+    const target = this.activeSelectedTarget;
+    const seg = target?.seg;
+    const firstWp = this.worklogWaypoints?.find(w => w.lat !== null && w.lng !== null);
+    const teamSelect = document.getElementById('petugas-team-select');
+    const supInput = document.getElementById('petugas-supervisor-name');
+
+    const watermarkMeta = {
+      roadName: target?.segName || seg?.name || 'Ruas Jalan Kota',
+      staClaim: document.getElementById('petugas-sta')?.value || 'STA 00+000',
+      supervisor: supInput?.value || this.currentUser?.name || 'Mandor Lapangan',
+      teamName: teamSelect?.value || target?.teamName || 'Regu Pelaksana',
+      gps: firstWp ? { lat: firstWp.lat, lng: firstWp.lng, acc: firstWp.accuracy } : null
     };
-    reader.readAsDataURL(file);
+
+    let successCount = 0;
+    for (let i = 0; i < filesToProcess.length; i++) {
+      try {
+        const { base64, originalKB, compressedKB } = await this.compressImageFile(filesToProcess[i], 1280, 0.77, watermarkMeta);
+        this.worklogPhotos.push({
+          id: 'PHOTO-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+          base64: base64,
+          originalKB: originalKB,
+          compressedKB: compressedKB,
+          timestamp: `${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIT`
+        });
+        successCount++;
+      } catch (err) {
+        console.error('[AdminWorklog] Photo compress error:', err);
+      }
+    }
+
+    this.renderWorklogPhotosGrid();
+    if (successCount > 0) {
+      this.ui.showToast(`📸 ${successCount} foto dokumentasi berhasil ditambahkan (${this.worklogPhotos.length}/4)`, 'success');
+    }
   }
 
-  handlePetugasGenerateAfterPhoto(explicitSegment = null) {
-    const segName = explicitSegment?.name || this.getSelectedPetugasSegmentName();
+  handleGenerateSimulatedPhotos() {
+    const target = this.activeSelectedTarget;
+    const segName = target?.segName || 'Ruas Pemeliharaan Jalan';
     const cat = document.getElementById('petugas-category')?.value || 'Potong Rumput';
-    const team = document.getElementById('petugas-team-select')?.value || 'Regu Pelaksana';
-    const now = new Date().toLocaleString('id-ID');
+    const team = document.getElementById('petugas-team-select')?.value || 'Regu Alpha';
+    const sup = document.getElementById('petugas-supervisor-name')?.value || 'Mandor';
+    const dist = this.calculatedDistanceMeters || 1000;
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    const firstWp = this.worklogWaypoints?.find(w => w.lat !== null && w.lng !== null);
+    const gpsText = firstWp ? `GPS: ${firstWp.lat.toFixed(5)}, ${firstWp.lng.toFixed(5)}` : 'GPS: -3.65960, 128.18880';
 
-    const afterSvg = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%230f281e'/><path d='M0,220 Q100,210 200,220 T400,215 L400,300 L0,300 Z' fill='%2314532d'/><text x='16' y='36' fill='%2334d399' font-size='15' font-family='sans-serif' font-weight='bold'>[FOTO AFTER] HASIL TUNTAS 100%</text><text x='16' y='68' fill='%23f8fafc' font-size='13' font-family='sans-serif'>Ruas: ${segName}</text><text x='16' y='94' fill='%2338bdf8' font-size='12' font-family='sans-serif'>Kegiatan: ${cat}</text><text x='16' y='120' fill='%23e2e8f0' font-size='11' font-family='sans-serif'>Pelaksana: ${team}</text><text x='16' y='280' fill='%23fde047' font-size='10' font-family='monospace'>🕒 ${now} • GPS VALID</text></svg>`;
+    // 1. Photo Before Canvas
+    const canvasBefore = document.createElement('canvas');
+    canvasBefore.width = 800;
+    canvasBefore.height = 600;
+    const ctxB = canvasBefore.getContext('2d');
 
-    const afterPreview = document.getElementById('petugas-preview-after');
-    const afterPlaceholder = document.getElementById('petugas-placeholder-after');
-    const afterData = document.getElementById('petugas-data-after');
-    const badge = document.getElementById('petugas-badge-after');
+    // Background terrain
+    ctxB.fillStyle = '#1e293b';
+    ctxB.fillRect(0, 0, 800, 600);
+    // Grass before: bushy, dark green & brown
+    ctxB.fillStyle = '#14532d';
+    ctxB.fillRect(0, 260, 800, 340);
+    ctxB.fillStyle = '#713f12';
+    ctxB.fillRect(200, 270, 400, 50);
+    // Road asphalt
+    ctxB.fillStyle = '#334155';
+    ctxB.beginPath();
+    ctxB.moveTo(0, 420);
+    ctxB.lineTo(800, 420);
+    ctxB.lineTo(800, 600);
+    ctxB.lineTo(0, 600);
+    ctxB.fill();
+    // Kerb line
+    ctxB.fillStyle = '#fde047';
+    ctxB.fillRect(0, 416, 800, 5);
 
-    if (afterPreview) {
-      afterPreview.src = afterSvg;
-      afterPreview.style.display = 'block';
-    }
-    if (afterPlaceholder) afterPlaceholder.style.display = 'none';
-    if (afterData) afterData.value = afterSvg;
-    if (badge) {
-      badge.className = 'badge badge-emerald';
-      badge.textContent = 'STEMPEL OTOMATIS';
-    }
+    // Title overlay
+    ctxB.fillStyle = 'rgba(0,0,0,0.6)';
+    ctxB.fillRect(20, 20, 760, 80);
+    ctxB.font = 'bold 22px sans-serif';
+    ctxB.fillStyle = '#ef4444';
+    ctxB.fillText('[FOTO BEFORE] KONDISI AWAL SEBELUM PEKERJAAN', 35, 55);
+    ctxB.font = '16px monospace';
+    ctxB.fillStyle = '#cbd5e1';
+    ctxB.fillText(`Ruas: ${segName} • Vegetasi Rumput Lebat (Tinggi: 40-70cm)`, 35, 82);
+
+    this.stampPhotoWatermark(ctxB, 800, 600, {
+      roadName: segName,
+      staClaim: `STA 00+000 (Awal)`,
+      supervisor: sup,
+      teamName: team,
+      gps: firstWp ? { lat: firstWp.lat, lng: firstWp.lng, acc: 3 } : { lat: -3.6596, lng: 128.1888, acc: 3 }
+    });
+
+    const base64Before = canvasBefore.toDataURL('image/jpeg', 0.85);
+
+    // 2. Photo After Canvas
+    const canvasAfter = document.createElement('canvas');
+    canvasAfter.width = 800;
+    canvasAfter.height = 600;
+    const ctxA = canvasAfter.getContext('2d');
+
+    // Clean background
+    ctxA.fillStyle = '#0f172a';
+    ctxA.fillRect(0, 0, 800, 600);
+    // Clean trimmed grass lawn
+    ctxA.fillStyle = '#15803d';
+    ctxA.fillRect(0, 280, 800, 320);
+    // Road asphalt
+    ctxA.fillStyle = '#1e293b';
+    ctxA.beginPath();
+    ctxA.moveTo(0, 400);
+    ctxA.lineTo(800, 400);
+    ctxA.lineTo(800, 600);
+    ctxA.lineTo(0, 600);
+    ctxA.fill();
+    // Clean kerb line
+    ctxA.fillStyle = '#34d399';
+    ctxA.fillRect(0, 396, 800, 6);
+
+    // Title overlay
+    ctxA.fillStyle = 'rgba(0,0,0,0.6)';
+    ctxA.fillRect(20, 20, 760, 80);
+    ctxA.font = 'bold 22px sans-serif';
+    ctxA.fillStyle = '#34d399';
+    ctxA.fillText('[FOTO AFTER] HASIL TUNTAS 100% SESUAI SOP', 35, 55);
+    ctxA.font = '16px monospace';
+    ctxA.fillStyle = '#38bdf8';
+    ctxA.fillText(`Ruas: ${segName} • Realisasi: ${dist}m (${cat})`, 35, 82);
+
+    this.stampPhotoWatermark(ctxA, 800, 600, {
+      roadName: segName,
+      staClaim: `STA 00+000 - STA ${(dist / 1000).toFixed(3).replace('.', '+')}`,
+      supervisor: sup,
+      teamName: team,
+      gps: firstWp ? { lat: firstWp.lat, lng: firstWp.lng, acc: 3 } : { lat: -3.6596, lng: 128.1888, acc: 3 }
+    });
+
+    const base64After = canvasAfter.toDataURL('image/jpeg', 0.85);
+
+    this.worklogPhotos = [
+      {
+        id: 'PHOTO-SIM-BEFORE-' + Date.now(),
+        base64: base64Before,
+        originalKB: 480,
+        compressedKB: 142,
+        timestamp: `${timeStr} WIT`
+      },
+      {
+        id: 'PHOTO-SIM-AFTER-' + Date.now(),
+        base64: base64After,
+        originalKB: 512,
+        compressedKB: 156,
+        timestamp: `${timeStr} WIT`
+      }
+    ];
+
+    this.renderWorklogPhotosGrid();
+    this.ui.showToast('✨ 2 Foto Simulasi (Before & After) terstempel watermark berhasil digenerate!', 'success');
   }
 
-  handlePetugasResetBeforePhoto() {
-    const btnSpk = document.getElementById('btn-source-mode-spk');
-    const isSpk = btnSpk?.classList.contains('active');
-    let segId = null;
-    if (isSpk) {
-      const taskSelect = document.getElementById('petugas-task-select');
-      segId = taskSelect?.options[taskSelect.selectedIndex]?.getAttribute('data-seg-id');
-    } else {
-      segId = document.getElementById('petugas-segment-select')?.value;
+  handleResetDefaultPhotos() {
+    const seg = this.activeSelectedTarget?.seg;
+    const defaultBefore = seg?.beforePhoto || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='20' y='50' fill='%23ef4444' font-size='16' font-weight='bold'>[FOTO BEFORE] Kondisi Awal</text><text x='20' y='90' fill='%2394a3b8' font-size='13'>Vegetasi bahu jalan sebelum pengerjaan</text></svg>";
+    const defaultAfter = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='20' y='50' fill='%2334d399' font-size='16' font-weight='bold'>[FOTO AFTER] Hasil Tuntas</text><text x='20' y='90' fill='%23a7f3d0' font-size='13'>Bahu jalan rapi & bersih sesuai standar</text></svg>";
+
+    this.worklogPhotos = [
+      {
+        id: 'PHOTO-DEF-1',
+        base64: defaultBefore,
+        originalKB: 120,
+        compressedKB: 45,
+        timestamp: 'Bawaan Ruas'
+      },
+      {
+        id: 'PHOTO-DEF-2',
+        base64: defaultAfter,
+        originalKB: 120,
+        compressedKB: 45,
+        timestamp: 'Bawaan Ruas'
+      }
+    ];
+
+    this.renderWorklogPhotosGrid();
+    this.ui.showToast('Foto dokumentasi dikembalikan ke foto ruas bawaan.', 'info');
+  }
+
+  removeWorklogPhoto(index) {
+    if (!this.worklogPhotos || index < 0 || index >= this.worklogPhotos.length) return;
+    this.worklogPhotos.splice(index, 1);
+    this.renderWorklogPhotosGrid();
+    this.ui.showToast('Foto dokumentasi telah dihapus', 'info');
+  }
+
+  renderWorklogPhotosGrid() {
+    const grid = document.getElementById('worklog-photo-grid');
+    const countBadge = document.getElementById('photo-count-badge');
+    if (!grid) return;
+
+    if (!this.worklogPhotos) this.worklogPhotos = [];
+    const count = this.worklogPhotos.length;
+
+    if (countBadge) {
+      countBadge.textContent = `${count}/4 (Min 2)`;
+      countBadge.className = count >= 2 ? 'badge badge-green font-mono' : 'badge badge-amber font-mono';
     }
-    const seg = (this.activeSegments || []).find(s => s.id === segId);
-    this.updatePetugasPhotos(seg);
-    this.ui.showToast('Foto Before dikembalikan ke foto ruas bawaan.', 'info');
+
+    let html = '';
+    this.worklogPhotos.forEach((photo, idx) => {
+      html += `
+        <div class="photo-card-enterprise">
+          <img src="${photo.base64}" alt="Foto Lapangan #${idx + 1}" class="photo-card-img" onclick="window.beremApp.previewPhotoModal('${photo.base64}', ${idx + 1}, ${count})" title="Klik untuk memperbesar foto">
+          <div class="photo-card-badge">Foto #${idx + 1}</div>
+          <button type="button" class="photo-card-del-btn" onclick="window.beremApp.removeWorklogPhoto(${idx})" title="Hapus foto #${idx + 1}">✕</button>
+          <div class="photo-card-meta">${photo.compressedKB} KB • ${photo.timestamp}</div>
+        </div>
+      `;
+    });
+
+    if (count < 4) {
+      html += `
+        <div class="photo-card-add-btn" onclick="document.getElementById('file-upload-input').click()" title="Tambah Foto Dokumentasi (+)">
+          <div class="photo-add-plus-icon">＋</div>
+          <div class="photo-add-title">Tambah Foto</div>
+          <div class="photo-add-sub">Slot #${count + 1} / 4</div>
+        </div>
+      `;
+    }
+
+    grid.innerHTML = html;
+
+    const statusEl = document.getElementById('photo-compression-status');
+    const sumEl = document.getElementById('photo-compress-summary');
+    if (statusEl && sumEl) {
+      if (count > 0) {
+        const totalKB = this.worklogPhotos.reduce((s, p) => s + p.compressedKB, 0);
+        sumEl.textContent = `Total: ${count} Foto (${totalKB >= 1024 ? (totalKB / 1024).toFixed(1) + ' MB' : totalKB + ' KB'})`;
+        statusEl.style.display = 'flex';
+      } else {
+        statusEl.style.display = 'none';
+      }
+    }
+
+    // Sync legacy hidden inputs
+    const beforeHidden = document.getElementById('petugas-data-before');
+    const afterHidden = document.getElementById('petugas-data-after');
+    if (beforeHidden && this.worklogPhotos[0]) beforeHidden.value = this.worklogPhotos[0].base64;
+    if (afterHidden && this.worklogPhotos[1]) afterHidden.value = this.worklogPhotos[1].base64;
+
+    this.updateSubmitButtonState();
   }
 
   setPetugasQuickRemark(text) {
@@ -2710,189 +3584,297 @@ class BeremEnterpriseApp {
     }
   }
 
-  async handlePetugasGeofencingCheck() {
-    const isSpk = document.getElementById('btn-source-mode-spk')?.classList.contains('active');
-    let segId = null;
+  setPetugasSubmissionType(type) {
+    this.worklogSubmissionType = type;
+    const isDaily = (type === 'daily_progress');
+    const isFinal = (type === 'final_completion');
 
-    if (isSpk) {
-      const taskSelect = document.getElementById('petugas-task-select');
-      const selectedOpt = taskSelect?.options[taskSelect.selectedIndex];
-      segId = selectedOpt ? selectedOpt.getAttribute('data-seg-id') : null;
-    } else {
-      const segSelect = document.getElementById('petugas-segment-select');
-      segId = segSelect?.value;
-    }
+    const btnDaily = document.getElementById('btn-type-daily');
+    const btnFinal = document.getElementById('btn-type-final');
+    const hiddenType = document.getElementById('petugas-submission-type');
+    const statusBadge = document.getElementById('label-submission-type-status');
 
-    if (!segId) {
-      this.ui.showToast("Pilih ruas jalan atau penugasan terlebih dahulu sebelum cek GPS!", "warning");
-      return;
-    }
+    if (btnDaily) btnDaily.classList.toggle('active', isDaily);
+    if (btnFinal) btnFinal.classList.toggle('active', isFinal);
+    if (hiddenType) hiddenType.value = type || '';
 
-    const segment = (this.activeSegments || []).find(s => s.id === segId) || await api.getSegmentById(segId);
-    if (!segment || !segment.coordinates || segment.coordinates.length === 0) {
-      this.ui.showToast("Data koordinat segmen tidak ditemukan", "error");
-      return;
-    }
-
-    const statusBox = document.getElementById('petugas-geofence-status');
-    const statusTitle = document.getElementById('petugas-geofence-title');
-    const statusDesc = document.getElementById('petugas-geofence-desc');
-    const previewEl = document.getElementById('petugas-gps-coords-preview');
-    const startWorkBtn = document.getElementById('btn-petugas-start-work');
-    const targetCoord = segment.coordinates[Math.floor(segment.coordinates.length / 2)];
-    const geofenceRadius = this.activeSettings?.operational?.geofenceRadiusMeter || 200;
-
-    if (statusBox) statusBox.className = 'geofence-status-box';
-    if (statusTitle) statusTitle.innerHTML = `<span class="font-semibold text-cyan animate-pulse">🛰️ Mengunci Koordinat Satelit GPS Nyata...</span>`;
-    if (statusDesc) statusDesc.textContent = `Meminta akses sensor posisi perangkat & menghitung jarak ke ${segment.name}...`;
-
-    const getDevicePosition = () => {
-      return new Promise((resolve, reject) => {
-        if (!('geolocation' in navigator)) {
-          reject(new Error("Perangkat atau browser tidak mendukung GPS Geolocation"));
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => resolve(pos),
-          (err) => reject(err),
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 3000 }
-        );
-      });
-    };
-
-    try {
-      const pos = await getDevicePosition();
-      const realLat = pos.coords.latitude;
-      const realLng = pos.coords.longitude;
-      const accuracyM = Math.round(pos.coords.accuracy || 5);
-
-      let minDistance = Infinity;
-      let closestPoint = targetCoord;
-      for (const coord of segment.coordinates) {
-        const d = BeremMap.calculateDistanceMeters(realLat, realLng, coord[0], coord[1]);
-        if (d < minDistance) {
-          minDistance = d;
-          closestPoint = coord;
-        }
-      }
-
-      const setVal = (id, v) => {
-        const el = document.getElementById(id);
-        if (el) el.value = v;
-      };
-
-      setVal('petugas-gps-lat', realLat);
-      setVal('petugas-gps-lng', realLng);
-
-      if (minDistance <= geofenceRadius) {
-        if (statusBox) statusBox.className = 'geofence-status-box status-unlocked';
-        if (statusTitle) statusTitle.innerHTML = `<span class="font-semibold text-green">✅ GPS Asli Valid (${minDistance.toFixed(1)}m dari Ruas)</span>`;
-        if (statusDesc) statusDesc.textContent = `Akurasi: ±${accuracyM}m, Toleransi Geofence: ${geofenceRadius}m. Lokasi sah.`;
-        if (previewEl) previewEl.textContent = `Lat: ${realLat.toFixed(5)}, Lng: ${realLng.toFixed(5)} (Sensor Perangkat)`;
-        if (startWorkBtn) startWorkBtn.disabled = false;
-        setVal('petugas-geofence-valid', "true");
-        if (this.map?.showGeofenceRadius) {
-          this.map.showGeofenceRadius(closestPoint, geofenceRadius, `Lokasi Tugas: ${segment.name}`);
-        }
-        this.ui.showToast(`GPS Asli Terverifikasi! Jarak ${minDistance.toFixed(1)}m ke ruas.`, "success");
+    if (statusBadge) {
+      if (isDaily) {
+        statusBadge.className = 'badge badge-cyan font-mono';
+        statusBadge.textContent = '⚡ PROGRES HARIAN';
+      } else if (isFinal) {
+        statusBadge.className = 'badge badge-amber font-mono';
+        statusBadge.textContent = '🏁 SELESAI 100%';
       } else {
-        const distLabel = minDistance >= 1000 ? `${(minDistance / 1000).toFixed(2)} km` : `${minDistance.toFixed(0)} meter`;
-        if (statusBox) statusBox.className = 'geofence-status-box status-locked';
-        if (statusTitle) statusTitle.innerHTML = `<span class="font-semibold text-red">⚠️ Di Luar Radius Geofence (${distLabel})</span>`;
-        if (statusDesc) statusDesc.textContent = `Posisi GPS perangkat berada ${distLabel} dari ruas. Klik "Kunci Koordinat Ruas" jika ingin bypass simulasi.`;
-        if (previewEl) previewEl.textContent = `Lat: ${realLat.toFixed(5)}, Lng: ${realLng.toFixed(5)}`;
-        if (startWorkBtn) startWorkBtn.disabled = false; // Tetap izinkan pengiriman dengan status peringatan
-        setVal('petugas-geofence-valid', "false");
-        this.ui.showToast(`Peringatan: Posisi GPS berjarak ${distLabel} dari ruas!`, "warning");
+        statusBadge.className = 'badge font-mono';
+        statusBadge.style.background = 'rgba(148, 163, 184, 0.15)';
+        statusBadge.style.color = '#94a3b8';
+        statusBadge.textContent = '⚠️ Belum Dipilih';
       }
-    } catch (geoErr) {
-      console.warn("Sensor GPS fisik tidak dapat diakses, beralih ke koordinat ruas sasaran:", geoErr.message);
-      this.handlePetugasUseSegmentCoords(segId);
-      this.ui.showToast("Mode Pengujian: Koordinat disesuaikan secara presisi ke garis ruas jalan sasaran.", "info");
     }
+
+    this.updateSubmitButtonState();
   }
 
-  async handlePetugasSubmitReport() {
+  updateWorklogProgressHUD() {
+    const hud = document.getElementById('worklog-progress-hud');
+    if (!hud) return;
+
+    const target = this.activeSelectedTarget;
+    const task = target?.task;
+    const seg = target?.seg;
+
+    if (!task && !seg) {
+      hud.style.display = 'none';
+      this.updateSubmitButtonState();
+      return;
+    }
+
+    hud.style.display = 'block';
+
+    const targetLen = Math.max(1, Number(task?.targetLengthMeter) || Number(seg?.lengthMeter) || Number(target?.targetLength) || 1000);
+    const prevProgress = Number(task?.progressLengthMeter) || 0;
+    const todayDist = Math.max(0, Math.round(this.calculatedDistanceMeters || 0));
+    const actualAccum = prevProgress + todayDist;
+    const totalAccum = Math.min(targetLen, actualAccum);
+    const isFullyCovered = actualAccum >= targetLen;
+    const totalPct = Math.min(100, Math.round((actualAccum / targetLen) * 100));
+    const prevPct = Math.min(100, Math.round((prevProgress / targetLen) * 100));
+    const todayPct = Math.min(Math.max(0, 100 - prevPct), Math.round((todayDist / targetLen) * 100));
+    const remaining = Math.max(0, targetLen - actualAccum);
+
+    const pctEl = document.getElementById('progress-hud-pct');
+    const barPrev = document.getElementById('progress-hud-bar-previous');
+    const barCurr = document.getElementById('progress-hud-bar-current');
+    const targetEl = document.getElementById('progress-hud-target');
+    const prevEl = document.getElementById('progress-hud-prev');
+    const todayEl = document.getElementById('progress-hud-today');
+    const remEl = document.getElementById('progress-hud-rem');
+
+    if (pctEl) pctEl.textContent = `${totalPct}% (${totalAccum.toLocaleString('id-ID')}m / ${targetLen.toLocaleString('id-ID')}m)`;
+    if (barPrev) barPrev.style.width = `${prevPct}%`;
+    if (barCurr) barCurr.style.width = `${todayPct}%`;
+    if (targetEl) targetEl.textContent = `${targetLen.toLocaleString('id-ID')}m`;
+    if (prevEl) prevEl.textContent = `${prevProgress.toLocaleString('id-ID')}m`;
+    if (todayEl) todayEl.textContent = `+${todayDist.toLocaleString('id-ID')}m`;
+    if (remEl) remEl.textContent = `${remaining.toLocaleString('id-ID')}m`;
+
+    const btnFinal = document.getElementById('btn-type-final');
+    const btnFinalSub = document.getElementById('btn-type-final-sub');
+    if (btnFinal) {
+      if (!isFullyCovered) {
+        btnFinal.classList.add('locked');
+        if (btnFinalSub) {
+          btnFinalSub.innerHTML = `🔒 Sisa ${remaining.toLocaleString('id-ID')}m`;
+          btnFinalSub.style.color = '#f87171';
+        }
+        if (this.worklogSubmissionType === 'final_completion') {
+          this.setPetugasSubmissionType(null);
+          return;
+        }
+      } else {
+        btnFinal.classList.remove('locked');
+        if (btnFinalSub) {
+          btnFinalSub.innerHTML = `🏁 100% Tercover`;
+          btnFinalSub.style.color = '#34d399';
+        }
+      }
+    }
+
+    this.updateSubmitButtonState();
+  }
+
+  checkWorkLogFormCompleteness() {
+    const target = this.activeSelectedTarget;
+    if (!target) {
+      return { isComplete: false, reason: 'Pilih tugas SPK atau ruas jalan yang dikerjakan', step: 'target' };
+    }
+
+    if (!this.worklogWaypoints || this.worklogWaypoints.length < 2) {
+      return { isComplete: false, reason: 'Minimal 2 titik koordinat lintasan (Start & Finish)', step: 'waypoints' };
+    }
+
+    for (let i = 0; i < this.worklogWaypoints.length; i++) {
+      const wp = this.worklogWaypoints[i];
+      if (wp.lat === null || wp.lng === null || isNaN(wp.lat) || isNaN(wp.lng) || (wp.lat === 0 && wp.lng === 0)) {
+        return { isComplete: false, reason: `Koordinat ${wp.label || `Titik #${i + 1}`} belum terisi (Gunakan Snap Trase / GPS)`, step: 'waypoints' };
+      }
+    }
+
+    if ((this.calculatedDistanceMeters || 0) <= 0) {
+      return { isComplete: false, reason: 'Panjang pengerjaan fisik harus lebih dari 0 meter', step: 'distance' };
+    }
+
+    const photoCount = (this.worklogPhotos || []).length;
+    if (photoCount < 2) {
+      return { isComplete: false, reason: `Wajib minimal 2 foto dokumentasi fisik (Terlampir ${photoCount}/4)`, step: 'photos' };
+    }
+
+    if (!this.worklogSubmissionType) {
+      return { isComplete: false, reason: 'Pilih salah satu Mode Laporan (Progres Harian atau Selesai 100%)', step: 'mode' };
+    }
+
+    return { isComplete: true, reason: 'Data lengkap & valid. Siap dikirim!', step: 'ready' };
+  }
+
+  updateSubmitButtonState() {
     const submitBtn = document.getElementById('btn-petugas-start-work');
     const submitIcon = document.getElementById('petugas-submit-icon');
     const submitText = document.getElementById('petugas-submit-text');
+    const hintBox = document.getElementById('worklog-submit-status-hint');
+    const hintIcon = document.getElementById('worklog-submit-hint-icon');
+    const hintText = document.getElementById('worklog-submit-hint-text');
+    const isDirectApproval = document.getElementById('petugas-admin-direct-approval')?.checked;
+
+    const chk = this.checkWorkLogFormCompleteness();
+
+    if (chk.isComplete) {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('disabled');
+        submitBtn.style.opacity = '1';
+        submitBtn.style.cursor = 'pointer';
+      }
+      if (isDirectApproval) {
+        if (submitIcon) submitIcon.textContent = '⚡';
+        if (submitText) submitText.textContent = 'Validasi & Setujui Langsung';
+      } else {
+        if (submitIcon) submitIcon.textContent = '📤';
+        if (submitText) submitText.textContent = 'Daftarkan Log (Review QA/QC)';
+      }
+      if (hintBox) {
+        hintBox.style.background = 'rgba(16, 185, 129, 0.12)';
+        hintBox.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+        hintBox.style.color = '#34d399';
+      }
+      if (hintIcon) hintIcon.textContent = '✅';
+      if (hintText) {
+        hintText.textContent = isDirectApproval 
+          ? 'Siap kirim: Mode Persetujuan Langsung Aktif (QA/QC Bypass).'
+          : 'Data pengerjaan fisik lengkap. Siap dikirim ke antrean QA/QC.';
+      }
+    } else {
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('disabled');
+        submitBtn.style.opacity = '0.45';
+        submitBtn.style.cursor = 'not-allowed';
+      }
+      if (submitIcon) submitIcon.textContent = '🔒';
+      if (submitText) submitText.textContent = 'Lengkapi Data Wajib';
+      if (hintBox) {
+        hintBox.style.background = 'rgba(239, 68, 68, 0.1)';
+        hintBox.style.borderColor = 'rgba(239, 68, 68, 0.25)';
+        hintBox.style.color = '#fca5a5';
+      }
+      if (hintIcon) hintIcon.textContent = '⚠️';
+      if (hintText) hintText.textContent = chk.reason;
+    }
+  }
+
+  async handlePetugasSubmitReport(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (this._isSubmittingWorklog) return;
+
+    const chk = this.checkWorkLogFormCompleteness();
+    if (!chk.isComplete) {
+      this.ui.showToast(chk.reason, 'warning');
+      return;
+    }
+
+    const submitBtn = document.getElementById('btn-petugas-start-work');
+    const submitIcon = document.getElementById('petugas-submit-icon');
+    const submitText = document.getElementById('petugas-submit-text');
+    const isDirectApproval = document.getElementById('petugas-admin-direct-approval')?.checked;
 
     try {
-      const btnSpk = document.getElementById('btn-source-mode-spk');
-      const isSpk = btnSpk?.classList.contains('active');
+      this._isSubmittingWorklog = true;
+      if (submitBtn) submitBtn.disabled = true;
+      if (submitIcon) submitIcon.textContent = '⏳';
+      if (submitText) submitText.textContent = isDirectApproval ? 'Mengesahkan Langsung...' : 'Mendaftarkan Log...';
 
-      let taskId = null;
-      let segId = null;
-      let segName = 'Ruas Jalan';
-
-      if (isSpk) {
-        const taskSelect = document.getElementById('petugas-task-select');
-        const opt = taskSelect?.options[taskSelect.selectedIndex];
-        if (opt && opt.value) {
-          taskId = opt.value;
-          segId = opt.getAttribute('data-seg-id');
-        }
-      } else {
-        const segSelect = document.getElementById('petugas-segment-select');
-        segId = segSelect?.value;
-      }
-
-      if (!segId) {
-        this.ui.showToast('Mohon pilih ruas jalan atau penugasan terlebih dahulu!', 'warning');
-        return;
-      }
-
-      const segment = (this.activeSegments || []).find(s => s.id === segId) || await api.getSegmentById(segId);
-      if (segment) segName = segment.name || segment.id;
+      const target = this.activeSelectedTarget;
+      const task = target?.task;
+      const seg = target?.seg;
+      const segId = seg ? seg.id : (task?.segmentId || 'SEG-001');
+      const isRoutine = this.worklogSourceType === 'direct';
 
       const teamSelect = document.getElementById('petugas-team-select');
       const teamOpt = teamSelect?.options[teamSelect.selectedIndex];
-      const teamName = teamSelect?.value || 'Regu Lapangan';
+      const teamName = teamSelect?.value || target?.teamName || 'Regu Swakelola';
       const teamId = teamOpt?.getAttribute('data-team-id') || 'TEAM-001';
-      const supervisor = teamOpt?.getAttribute('data-supervisor') || 'Pengawas Lapangan';
+      const supervisor = document.getElementById('petugas-supervisor-name')?.value || teamOpt?.getAttribute('data-supervisor') || this.currentUser?.name || 'Mandor Lapangan';
 
-      const category = document.getElementById('petugas-category')?.value || 'Potong Rumput';
-      const distanceMeters = Math.max(1, parseInt(document.getElementById('petugas-distance')?.value) || 1000);
+      const category = document.getElementById('petugas-category')?.value || target?.category || 'Potong Rumput';
+      const execDate = document.getElementById('petugas-execution-date')?.value || new Date().toISOString().split('T')[0];
+      const distanceMeters = this.calculatedDistanceMeters || 1000;
       const staClaim = document.getElementById('petugas-sta')?.value || `STA 00+000 - STA ${(distanceMeters / 1000).toFixed(3).replace('.', '+')}`;
       const remarks = document.getElementById('petugas-remarks')?.value || 'Pekerjaan selesai sesuai SOP';
-      const gpsLat = parseFloat(document.getElementById('petugas-gps-lat')?.value) || -3.6596;
-      const gpsLng = parseFloat(document.getElementById('petugas-gps-lng')?.value) || 128.1888;
-      const geofenceValid = (document.getElementById('petugas-geofence-valid')?.value === "true");
-      const submissionType = document.getElementById('petugas-submission-type')?.value || 'daily_progress';
+      const submissionType = this.worklogSubmissionType || 'daily_progress';
 
-      const beforePhoto = document.getElementById('petugas-data-before')?.value || segment?.beforePhoto || '';
-      const afterPhoto = document.getElementById('petugas-data-after')?.value || '';
+      const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
+      const curvedPath = analyticsEngine.getRoadFollowingTrajectory(this.worklogWaypoints, seg);
+      const photoList = (this.worklogPhotos || []).map(p => p.base64);
 
-      // UI Loading state
-      if (submitBtn) submitBtn.disabled = true;
-      if (submitIcon) submitIcon.textContent = '⏳';
-      if (submitText) submitText.textContent = 'Mendaftarkan Log Lapangan...';
-
-      const result = await api.submitWorkLog({
-        taskId: taskId || `TSK-${Date.now().toString().slice(-4)}`,
-        sourceType: isSpk ? 'spk' : 'direct',
-        submissionType,
+      const logPayload = {
+        taskId: isRoutine ? `RUTIN-${segId}` : (task?.id || `TSK-${Date.now().toString().slice(-4)}`),
+        sourceType: isRoutine ? 'routine' : 'spk',
+        submissionType: submissionType,
         segmentId: segId,
-        segmentName: segName,
-        teamId,
-        teamName,
-        supervisor,
-        category,
-        distanceMeters,
+        segmentName: target?.segName || seg?.name || 'Ruas Jalan Kota',
+        teamId: teamId,
+        teamName: teamName,
+        supervisor: supervisor,
+        supervisorId: this.currentUser?.id || 'USR-001',
+        category: category,
+        distanceMeters: distanceMeters,
         calculatedDistanceMeters: distanceMeters,
-        staClaim,
-        gpsLat,
-        gpsLng,
-        geofenceValid,
-        remarks,
-        beforePhoto,
-        afterPhoto,
-        photos: [beforePhoto, afterPhoto].filter(Boolean),
-        documentationPhotos: [beforePhoto, afterPhoto].filter(Boolean)
-      });
+        staClaim: staClaim,
+        executionDate: execDate,
+        startTime: `${execDate} 08:00:00`,
+        endTime: `${execDate} 16:30:00`,
+        waypoints: validPoints.map((wp, i) => ({
+          order: i + 1,
+          type: wp.type,
+          label: wp.label,
+          lat: wp.lat,
+          lng: wp.lng,
+          accuracy: wp.accuracy || null,
+          desc: wp.desc || ''
+        })),
+        trajectoryCoordinates: curvedPath,
+        actualCoordinates: curvedPath,
+        startCoords: validPoints.length > 0 ? [validPoints[0].lat, validPoints[0].lng] : null,
+        endCoords: validPoints.length > 1 ? [validPoints[validPoints.length - 1].lat, validPoints[validPoints.length - 1].lng] : null,
+        gpsLat: validPoints.length > 0 ? validPoints[0].lat : -3.6596,
+        gpsLng: validPoints.length > 0 ? validPoints[0].lng : 128.1888,
+        photos: photoList,
+        documentationPhotos: photoList,
+        photoBefore: photoList[0] || '',
+        photoAfter: photoList[1] || photoList[0] || '',
+        beforePhoto: photoList[0] || '',
+        afterPhoto: photoList[1] || photoList[0] || '',
+        geofenceValid: true,
+        status: isDirectApproval ? 'approved' : 'pending_approval',
+        remarks: remarks
+      };
+
+      const result = await api.submitWorkLog(logPayload);
+
+      // If direct approval was requested, immediately approve with admin bypass note
+      if (isDirectApproval && result?.id) {
+        const approverName = this.currentUser?.name ? `${this.currentUser.name} (Admin Bypass)` : 'Admin Operasional';
+        await api.approveWorkLog(result.id, approverName, `Validasi & Pengesahan Langsung via Admin Console [${remarks}]`);
+      }
 
       this.ui.closeModal('modal-petugas-mobile');
-      this.ui.showToast(`Laporan [${result?.id || 'BARU'}] berhasil didaftarkan! Menunggu verifikasi QA/QC.`, 'success');
+
+      if (isDirectApproval) {
+        this.ui.showToast(`⚡ Laporan [${result?.id || 'BARU'}] telah DIVERIFIKASI & DISETUJUI LANGSUNG! Trase jalan terupdate.`, 'success');
+      } else {
+        this.ui.showToast(`📤 Laporan [${result?.id || 'BARU'}] berhasil didaftarkan! Menunggu verifikasi QA/QC.`, 'success');
+      }
+
       if (window.beremUI?.playSuccessSound) {
         window.beremUI.playSuccessSound();
       }
@@ -2900,12 +3882,11 @@ class BeremEnterpriseApp {
       await this.refreshData();
 
     } catch (err) {
-      console.error("Gagal mendaftarkan laporan log:", err);
+      console.error('Gagal mendaftarkan laporan log:', err);
       this.ui.showToast(`Gagal mengirim log: ${err.message}`, 'error');
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
-      if (submitIcon) submitIcon.textContent = '📤';
-      if (submitText) submitText.textContent = 'Daftarkan & Kirim Log Lapangan';
+      this._isSubmittingWorklog = false;
+      this.updateSubmitButtonState();
     }
   }
 
