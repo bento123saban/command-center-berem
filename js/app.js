@@ -5167,7 +5167,7 @@ class BeremEnterpriseApp {
 
   setDatabasePreset(preset) {
     ['all', 'routine', 'non_routine'].forEach(p => {
-      const el = document.getElementById(`preset-db-${p}`);
+      const el = document.getElementById(`preset-db-${p}`) || document.getElementById(`preset-db-${p.replace('_', '-')}`);
       if (el) el.classList.toggle('active', p === preset);
     });
 
@@ -5245,7 +5245,7 @@ class BeremEnterpriseApp {
       const searchClearBtn = document.getElementById('btn-search-clear');
       if (searchClearBtn) searchClearBtn.style.display = 'none';
       ['all', 'routine', 'non_routine'].forEach(p => {
-        const el = document.getElementById(`preset-db-${p}`);
+        const el = document.getElementById(`preset-db-${p}`) || document.getElementById(`preset-db-${p.replace('_', '-')}`);
         if (el) el.classList.toggle('active', p === 'all');
       });
     }
