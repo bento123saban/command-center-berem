@@ -16356,6 +16356,108 @@ body.sidebar-mobile-locked {
 .settings-guide-micro-card.card-backup strong { color: #c084fc; font-size: 0.82rem; }
 .settings-guide-micro-card.card-backup .micro-badge { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
 
+/* Active State for Preset Pills & Color Themes */
+.btn-preset-pill.active {
+  background: rgba(56, 189, 248, 0.25) !important;
+  border-color: #38bdf8 !important;
+  color: #38bdf8 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.35) !important;
+}
+
+/* Danger Button Semantic Styling */
+.btn-action-danger {
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.9), rgba(153, 27, 27, 0.95)) !important;
+  border: 1px solid rgba(239, 68, 68, 0.5) !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  cursor: pointer !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35) !important;
+}
+.btn-action-danger:hover {
+  background: linear-gradient(135deg, #ef4444, #b91c1c) !important;
+  border-color: #f87171 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 6px 18px rgba(239, 68, 68, 0.5) !important;
+}
+
+/* Settings Bottom Form Action Bar */
+.settings-form-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px;
+  background: linear-gradient(145deg, rgba(15, 23, 42, 0.96) 0%, rgba(20, 26, 46, 0.94) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  margin-top: 14px;
+}
+
+.settings-action-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: #94a3b8;
+}
+
+.settings-action-bar-icon {
+  font-size: 1rem;
+}
+
+.settings-action-bar-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn-settings-footer-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(30, 41, 59, 0.7);
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-settings-footer-cancel:hover {
+  background: rgba(51, 65, 85, 0.9);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.btn-settings-footer-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.4);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.btn-settings-footer-save:hover {
+  background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%);
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.55), 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
 /* Responsive adjustments for Settings */
 @media (max-width: 768px) {
   .settings-workspace {
@@ -16381,12 +16483,27 @@ body.sidebar-mobile-locked {
     gap: 8px !important;
   }
   .settings-color-grid {
-    grid-template-columns: repeat(2, 1fr) !important;
+    grid-template-columns: repeat(3, 1fr) !important;
     gap: 8px !important;
   }
   .settings-storage-health-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 8px !important;
+  }
+  .settings-form-action-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .settings-action-bar-buttons {
+    flex-direction: column-reverse !important;
+    width: 100% !important;
+  }
+  .btn-settings-footer-cancel,
+  .btn-settings-footer-save {
+    width: 100% !important;
+    justify-content: center !important;
+    padding: 9px !important;
   }
 }
 
@@ -16421,6 +16538,9 @@ body.sidebar-mobile-locked {
   }
   .settings-steppers-grid {
     grid-template-columns: 1fr !important;
+  }
+  .settings-color-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
   }
 }
 

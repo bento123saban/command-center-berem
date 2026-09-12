@@ -2144,7 +2144,9 @@ class BeremEnterpriseApp {
         const cycleDays = parseInt(document.getElementById('setting-cycle-days').value) || 30;
 
         if (freshDays >= growthDays || growthDays >= warningDays || warningDays > cycleDays) {
+          this.setSettingsViewMode('cycles');
           this.ui.showToast('Validasi Gagal: Batas hari harus berurutan (Bersih < Menurun < Atensi <= Kritis)!', 'warning');
+          document.getElementById('setting-fresh-days')?.focus();
           return;
         }
 
@@ -2279,7 +2281,6 @@ class BeremEnterpriseApp {
                 await new Promise((res) => { tx.oncomplete = res; });
                 await api.addAuditLog("Pulihkan Database", `Memulihkan database dari file backup [${file.name}]`, "Admin Root");
                 await this.refreshData();
-                this.ui.closeModal('modal-system-settings');
                 this.ui.showToast('Database berhasil dipulihkan dari backup JSON!', 'success');
               }
             } catch (parseErr) {
@@ -2314,7 +2315,6 @@ class BeremEnterpriseApp {
         if (confirmed) {
           await api.resetData();
           await this.refreshData();
-          this.ui.closeModal('modal-system-settings');
           this.ui.showToast('Database berhasil direset ke kondisi default demo.', 'success');
         }
       });
@@ -4493,6 +4493,10 @@ class BeremEnterpriseApp {
       name = 'Jalur Protokol (7 Hari)';
     }
 
+    document.querySelectorAll('.btn-cycles-preset').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-preset') === preset);
+    });
+
     this.ui.updateSettingsPreview();
     this.ui.showToast(`Preset siklus diterapkan: ${name}`, 'info');
   }
@@ -4529,6 +4533,10 @@ class BeremEnterpriseApp {
       setVal('setting-color-custom-spatial', '#7c3aed');
       name = 'High Contrast Accessible';
     }
+
+    document.querySelectorAll('.btn-theme-preset').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-theme') === theme);
+    });
 
     this.ui.updateSettingsPreview();
     this.ui.showToast(`Tema warna diterapkan: ${name}`, 'info');

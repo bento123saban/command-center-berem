@@ -7332,6 +7332,34 @@ export class BeremUI {
     this.setText('health-stat-teams', `${teamList.length} Regu`);
     this.setText('health-stat-logs', `${logList.length} Log`);
 
+    // Sync active state on preset buttons
+    const curFresh = parseInt(document.getElementById('setting-fresh-days')?.value) || 15;
+    const curGrowth = parseInt(document.getElementById('setting-growth-days')?.value) || 20;
+    const curWarning = parseInt(document.getElementById('setting-warning-days')?.value) || 25;
+    const curCycle = parseInt(document.getElementById('setting-cycle-days')?.value) || 30;
+
+    document.querySelectorAll('.btn-cycles-preset').forEach(btn => {
+      const p = btn.getAttribute('data-preset');
+      const isMatch = (p === 'standard' && curFresh === 15 && curGrowth === 20 && curWarning === 25 && curCycle === 30) ||
+                      (p === 'rainy' && curFresh === 3 && curGrowth === 6 && curWarning === 9 && curCycle === 10) ||
+                      (p === 'dry' && curFresh === 7 && curGrowth === 14 && curWarning === 19 && curCycle === 21) ||
+                      (p === 'protocol' && curFresh === 2 && curGrowth === 4 && curWarning === 6 && curCycle === 7);
+      btn.classList.toggle('active', !!isMatch);
+    });
+
+    const curColFresh = (document.getElementById('setting-color-fresh')?.value || '').toLowerCase();
+    const curColGrowth = (document.getElementById('setting-color-growth')?.value || '').toLowerCase();
+    const curColWarning = (document.getElementById('setting-color-warning')?.value || '').toLowerCase();
+    const curColOverdue = (document.getElementById('setting-color-overdue')?.value || '').toLowerCase();
+
+    document.querySelectorAll('.btn-theme-preset').forEach(btn => {
+      const t = btn.getAttribute('data-theme');
+      const isMatch = (t === 'emerald' && curColFresh === '#10b981' && curColGrowth === '#eab308' && curColWarning === '#f97316' && curColOverdue === '#ef4444') ||
+                      (t === 'neon' && curColFresh === '#00f5d4' && curColGrowth === '#fee440' && curColWarning === '#ff006e' && curColOverdue === '#f72585') ||
+                      (t === 'contrast' && curColFresh === '#22c55e' && curColGrowth === '#facc15' && curColWarning === '#fb923c' && curColOverdue === '#dc2626');
+      btn.classList.toggle('active', !!isMatch);
+    });
+
     this.updateSettingsPreview();
 
     // Attach real-time input listeners to update preview bar & road simulator live
@@ -7357,6 +7385,7 @@ export class BeremUI {
     const colorWarning = document.getElementById('setting-color-warning')?.value || '#f97316';
     const colorOverdue = document.getElementById('setting-color-overdue')?.value || '#ef4444';
     const colorHotspot = document.getElementById('setting-color-hotspot')?.value || '#ec4899';
+    const colorCustom = document.getElementById('setting-color-custom-spatial')?.value || '#a855f7';
     const lineWeight = parseInt(document.getElementById('setting-line-weight')?.value) || 6;
     const targetProd = parseInt(document.getElementById('setting-productivity-target')?.value) || 100;
 
@@ -7408,7 +7437,7 @@ export class BeremUI {
     const scaleMid = document.getElementById('preview-scale-mid');
     const scaleEnd = document.getElementById('preview-scale-end');
     if (scaleMid) scaleMid.textContent = `Hari ${growthDays}`;
-    if (scaleEnd) scaleEnd.textContent = `Hari ≥${cycleDays} (Overdue)`;
+    if (scaleEnd) scaleEnd.textContent = `Hari ≥${cycleDays} (Kritis / Overdue)`;
 
     // Live Road Polyline Simulator
     const simWeight = Math.max(3, Math.min(14, lineWeight));
@@ -7421,6 +7450,7 @@ export class BeremUI {
     const simWarning = document.getElementById('sim-road-warning');
     const simOverdue = document.getElementById('sim-road-overdue');
     const simHotspot = document.getElementById('sim-road-hotspot');
+    const simCustom = document.getElementById('sim-road-custom');
 
     if (simFresh) {
       simFresh.style.height = `${simWeight}px`;
@@ -7446,6 +7476,11 @@ export class BeremUI {
       simHotspot.style.height = `${simWeight + 2}px`;
       simHotspot.style.background = colorHotspot;
       simHotspot.style.boxShadow = `0 0 14px ${colorHotspot}, 0 0 24px ${colorHotspot}88`;
+    }
+    if (simCustom) {
+      simCustom.style.height = `${simWeight}px`;
+      simCustom.style.background = colorCustom;
+      simCustom.style.boxShadow = `0 0 10px ${colorCustom}99`;
     }
 
     // Dynamic Productivity Network Capacity Calculation
