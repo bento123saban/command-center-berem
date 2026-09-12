@@ -584,13 +584,17 @@ class BeremEnterpriseAPI {
                     }
 
                     // 2. Pertahankan entitas lokal yang belum masuk ke cloud snapshot (Zero Data Loss)
+                    // HANYA untuk draft offline fisik (workLogs pending) atau offline draft tasks.
+                    // Master data (segments, teams, users) yang hilang dari cloud snapshot diakui sebagai telah dihapus.
                     for (const localItem of localItems) {
                       if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
-                        if (storeName === 'workLogs') {
-                          // Laporan fisik lokal (pending_approval) tidak boleh musnah
+                        if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
                           store.put(localItem);
-                        } else if (storeName === 'tasks' || storeName === 'segments') {
+                        } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
                           store.put(localItem);
+                        } else {
+                          // Entitas telah dihapus di cloud, sinkronkan penghapusan ke IndexedDB lokal
+                          store.delete(localItem.id);
                         }
                       }
                     }
@@ -658,8 +662,12 @@ class BeremEnterpriseAPI {
 
                 for (const localItem of localItems) {
                   if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
-                    if (storeName === 'workLogs' || storeName === 'tasks') {
+                    if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
                       store.put(localItem);
+                    } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
+                      store.put(localItem);
+                    } else {
+                      store.delete(localItem.id);
                     }
                   }
                 }
@@ -728,10 +736,18 @@ class BeremEnterpriseAPI {
             getAllReq.onsuccess = () => {
               const localItems = getAllReq.result || [];
               const cloudMap = new Map(cloudData.map(item => [item.id, item]));
-              // Pertahankan item lokal yang belum ada di cloud (misal: pending submission)
-              for (const localItem of localItems) {
-                if (localItem && localItem.id && !cloudMap.has(localItem.id)) {
-                  cloudMap.set(localItem.id, localItem);
+              // Pertahankan item lokal yang belum ada di cloud HANYA untuk laporan offline draft (pending_approval)
+              if (targetStore === 'workLogs') {
+                for (const localItem of localItems) {
+                  if (localItem && localItem.id && !cloudMap.has(localItem.id) && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
+                    cloudMap.set(localItem.id, localItem);
+                  }
+                }
+              } else if (targetStore === 'tasks') {
+                for (const localItem of localItems) {
+                  if (localItem && localItem.id && !cloudMap.has(localItem.id) && localItem.isOfflineDraft) {
+                    cloudMap.set(localItem.id, localItem);
+                  }
                 }
               }
               // Tulis semua (cloud + lokal pending) ke store
@@ -1798,12 +1814,120 @@ class BeremEnterpriseAPI {
     const db = await this.getDB();
     const seg = await this.getFromStore(db, 'segments', id);
     if (!seg) return false;
-    await this.deleteFromStore(db, 'segments', id);
-    await this.addAuditLog("Hapus Ruas", `Menghapus ruas [${id}] ${seg.name}`, null, "RUAS_JALAN");
-    if (this.syncStream) {
-      this.syncStream.broadcast('SEGMENT_DELETED', { id });
+
+    // 1. Batalkan pending debounce push untuk segments agar timer lama tidak menimpa cloud
+    if (this._pushTimers && this._pushTimers.has('segments')) {
+      clearTimeout(this._pushTimers.get('segments'));
+      this._pushTimers.delete('segments');
     }
+
+    // 2. Hapus langsung dari store IndexedDB lokal
+    const tx = db.transaction(['segments', 'teams'], 'readwrite');
+    const segStore = tx.objectStore('segments');
+    segStore.delete(id);
+
+    // 3. Bersihkan referensi ruas ini pada profil regu tim lapangan
+    const teamStore = tx.objectStore('teams');
+    const allTeamsReq = teamStore.getAll();
+    let teamsModified = false;
+    allTeamsReq.onsuccess = () => {
+      const teams = allTeamsReq.result || [];
+      for (const tm of teams) {
+        let changed = false;
+        if (Array.isArray(tm.assignedSegments) && tm.assignedSegments.includes(id)) {
+          tm.assignedSegments = tm.assignedSegments.filter(sId => sId !== id);
+          tm.assignedSegment = tm.assignedSegments.join(', ') || '-';
+          changed = true;
+        } else if (tm.assignedSegment && typeof tm.assignedSegment === 'string' && tm.assignedSegment.includes(id)) {
+          const parts = tm.assignedSegment.split(',').map(s => s.trim()).filter(s => s && s !== id);
+          tm.assignedSegment = parts.join(', ') || '-';
+          changed = true;
+        }
+        if (changed) {
+          teamStore.put(tm);
+          teamsModified = true;
+        }
+      }
+    };
+
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+
+    // 4. Catat Jejak Audit Forensik
+    const activeUser = this.getCurrentUser();
+    const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Super Administrator";
+    await this.addAuditLog("Hapus Ruas", `Menghapus ruas [${id}] ${seg.name} (${seg.lengthMeter || 0}m)`, operatorName, "RUAS_JALAN");
+
+    // 5. Sinkronisasi Instan & Wajib Menunggu (AWAIT) Server Cloudflare
+    const isRemote = (
+      window.location.hostname !== 'localhost' &&
+      window.location.hostname !== '127.0.0.1' &&
+      window.location.protocol !== 'file:'
+    );
+    if (isRemote && navigator.onLine) {
+      try {
+        const authHeader = this.getAuthHeader();
+        // Coba endpoint DELETE langsung ke Cloudflare Worker
+        const delRes = await fetch(`/api/data/segments/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { ...authHeader, 'Content-Type': 'application/json' }
+        });
+        if (!delRes.ok) {
+          // Jika DELETE endpoint ditolak atau fallback, lakukan PUT snapshot yang sudah terhapus
+          await this.pushToCloudflare('segments');
+        }
+      } catch (cloudErr) {
+        console.warn('⚠️ Gagal memanggil endpoint DELETE server, fallback ke pushToCloudflare:', cloudErr);
+        await this.pushToCloudflare('segments');
+      }
+
+      if (teamsModified) {
+        await this.pushToCloudflare('teams').catch(() => {});
+      }
+    }
+
+    // 6. Broadcast Real-Time
+    const payload = { id, segmentId: id, name: seg.name };
+    if (this.syncStream) {
+      this.syncStream.broadcast('SEGMENT_DELETED', payload);
+    }
+    await this.notifyCloudflare('SEGMENT_DELETED', payload);
+
+    this.notifyChange();
     return true;
+  }
+
+  async deleteSegmentLocally(id) {
+    const db = await this.getDB();
+    const tx = db.transaction(['segments', 'teams'], 'readwrite');
+    tx.objectStore('segments').delete(id);
+    const teamStore = tx.objectStore('teams');
+    const allTeamsReq = teamStore.getAll();
+    allTeamsReq.onsuccess = () => {
+      const teams = allTeamsReq.result || [];
+      for (const tm of teams) {
+        let changed = false;
+        if (Array.isArray(tm.assignedSegments) && tm.assignedSegments.includes(id)) {
+          tm.assignedSegments = tm.assignedSegments.filter(sId => sId !== id);
+          tm.assignedSegment = tm.assignedSegments.join(', ') || '-';
+          changed = true;
+        } else if (tm.assignedSegment && typeof tm.assignedSegment === 'string' && tm.assignedSegment.includes(id)) {
+          const parts = tm.assignedSegment.split(',').map(s => s.trim()).filter(s => s && s !== id);
+          tm.assignedSegment = parts.join(', ') || '-';
+          changed = true;
+        }
+        if (changed) teamStore.put(tm);
+      }
+    };
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => {
+        this.notifyChange();
+        resolve(true);
+      };
+      tx.onerror = () => reject(tx.error);
+    });
   }
 
   // =========================================================================

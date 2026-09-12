@@ -640,13 +640,13 @@ export default {
         const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
         const allData = {};
         await Promise.all(stores.map(async s => { allData[s] = await env.BEREM_KV.get(s, 'json'); }));
-        return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' } });
+        return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 
       // GET single store
       if (method === 'GET') {
         const val = await env.BEREM_KV.get(key, 'json');
-        return new Response(JSON.stringify(val || null), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify(val || null), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 
       // [A6] PATCH — partial update single item by ID
@@ -658,21 +658,26 @@ export default {
         const idx = arr.findIndex(item => item.id === itemId);
         if (idx === -1) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         arr[idx] = { ...arr[idx], ...patchBody, id: itemId };
+        await env.BEREM_KV.put(key, JSON.stringify(arr));
         const ep = { store: key, id: itemId, timestamp: new Date().toISOString() };
-        const response = new Response(JSON.stringify({ success: true, item: arr[idx] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-        ctx.waitUntil(Promise.all([env.BEREM_KV.put(key, JSON.stringify(arr)), pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })()]));
+        const response = new Response(JSON.stringify({ success: true, item: arr[idx] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+        ctx.waitUntil(Promise.all([pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })()]));
         return response;
       }
 
       // [P6] DELETE single item by ID
       if (method === 'DELETE' && itemId) {
         const arr = await env.BEREM_KV.get(key, 'json');
-        if (!Array.isArray(arr)) return new Response(JSON.stringify({ error: `Store '${key}' bukan array.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        if (!Array.isArray(arr)) return new Response(JSON.stringify({ error: `Store '${key}' bukan array.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
         const filtered = arr.filter(item => item.id !== itemId);
-        if (filtered.length === arr.length) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        if (filtered.length === arr.length) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+        
+        // AWAIT KV write so subsequent reads immediately reflect the deletion
+        await env.BEREM_KV.put(key, JSON.stringify(filtered));
+
         const ep = { store: key, id: itemId, timestamp: new Date().toISOString() };
-        const response = new Response(JSON.stringify({ success: true, deleted: itemId }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-        ctx.waitUntil(Promise.all([env.BEREM_KV.put(key, JSON.stringify(filtered)), pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })(), serverAuditLog(env, ctx, `Hapus ${key}`, `Item [${itemId}] dihapus`, sessionUser.name || sessionUser.username, 'ADMINISTRASI')]));
+        const response = new Response(JSON.stringify({ success: true, deleted: itemId }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+        ctx.waitUntil(Promise.all([pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })(), serverAuditLog(env, ctx, `Hapus ${key}`, `Item [${itemId}] dihapus`, sessionUser.name || sessionUser.username, 'ADMINISTRASI')]));
         return response;
       }
 

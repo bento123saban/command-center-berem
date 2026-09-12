@@ -223,7 +223,7 @@ async function pruneIDBTilesSafe() {
 // SECTION 2: SMART ASSET CACHE (Network-First local + SWR for CDN)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'berem-smart-cache-v4';
+const CACHE_NAME = 'berem-smart-cache-v5';
 
 // Domains that should NEVER be cached
 const BYPASS_DOMAINS = [
@@ -259,6 +259,9 @@ function classifyRequest(request) {
 
     // Skip auth & OSRM
     if (BYPASS_DOMAINS.some(d => url.hostname.includes(d))) return 'bypass';
+
+    // ── BYPASS ALL REST API ENDPOINTS (/api/*) — MUST ALWAYS BE LIVE NETWORK ONLY ──
+    if (url.pathname.startsWith('/api/')) return 'bypass';
 
     // Map tiles handled separately
     if (parseTileUrl(request.url)) return 'tile';

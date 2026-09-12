@@ -929,6 +929,13 @@ class BeremEnterpriseApp {
           ]).then(() => {
             this.debouncedRefreshData(50);
           }).catch(() => {});
+        } else if (type === 'SEGMENT_DELETED') {
+          const deletedSegId = payload?.id || payload?.segmentId;
+          if (deletedSegId) {
+            api.deleteSegmentLocally(deletedSegId).catch(() => {});
+            this.activeSegments = (this.activeSegments || []).filter(s => String(s.id) !== String(deletedSegId));
+            this.applyFiltersAndRefresh();
+          }
         } else if (type === 'TASK_ASSIGNED' || type === 'TASK_UPDATED') {
           Promise.all([
             api.pullStoreFromCloudflare('tasks'),
@@ -4058,7 +4065,7 @@ class BeremEnterpriseApp {
     }
     const confirmed = await this.ui.showConfirmModal({
       title: 'Hapus Ruas Segmen Jalan',
-      message: `Apakah Anda yakin ingin menghapus segmen ${segId} dari Master Road Database? Seluruh riwayat penugasan dan pelaporan terkait segmen ini akan ikut dihapus.`,
+      message: `Apakah Anda yakin ingin menghapus segmen [${segId}] dari Master Road Database? Seluruh riwayat penugasan dan pelaporan terkait segmen ini akan ikut dihapus permanen.`,
       confirmText: 'Hapus Segmen',
       confirmColor: '#ef4444',
       icon: '🗑️'
@@ -4066,8 +4073,9 @@ class BeremEnterpriseApp {
     if (confirmed) {
       try {
         await api.deleteSegment(segId);
-        this.ui.showToast(`Segmen ${segId} berhasil dihapus.`, 'success');
-        await this.refreshData();
+        this.activeSegments = (this.activeSegments || []).filter(s => String(s.id) !== String(segId));
+        this.ui.showToast(`Segmen [${segId}] berhasil dihapus permanen.`, 'success');
+        await this.refreshData({ localOnly: true });
       } catch (err) {
         console.error("Gagal menghapus segmen:", err);
         this.ui.showToast(`Gagal menghapus segmen: ${err.message}`, 'error');
