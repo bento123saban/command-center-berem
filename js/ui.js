@@ -8547,4 +8547,14 @@ export class BeremUI {
     if (btn) btn.classList.toggle('active', nextState);
   }
 
+  toggleSettingsGuide(forceState = null) {
+    const guide = document.getElementById('settings-guide-drawer');
+    const btn = document.getElementById('btn-toggle-settings-guide');
+    if (!guide) return;
+    const isCurrentlyOpen = guide.style.display !== 'none';
+    const nextState = forceState !== null ? forceState : !isCurrentlyOpen;
+    guide.style.display = nextState ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', nextState);
+  }
+
 }

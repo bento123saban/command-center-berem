@@ -494,6 +494,15 @@ class BeremEnterpriseApp {
     this.ui.setSettingsViewMode(mode);
   }
 
+  toggleSettingsGuide(forceState = null) {
+    this.ui.toggleSettingsGuide(forceState);
+  }
+
+  resetSettingsForm() {
+    this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
+    this.ui.showToast('Pengaturan sistem dikembalikan ke kondisi aktif.', 'info');
+  }
+
   stepSetting(id, delta, min, max, step = 1) {
     this.ui.stepSetting(id, delta, min, max, step);
   }
