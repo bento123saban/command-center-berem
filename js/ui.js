@@ -3522,7 +3522,8 @@ export class BeremUI {
       totalItems: segmentList.length,
       pageSize,
       pageSizeOptions: [10, 25, 50, 100],
-      scopeName: 'ruas'
+      scopeName: 'ruas',
+      scopeKey: 'database'
     });
 
     tbody.innerHTML = paginatedSegments.map(seg => {
@@ -3764,7 +3765,8 @@ export class BeremUI {
     totalItems = 0,
     pageSize = 10,
     pageSizeOptions = [10, 25, 50, 100],
-    scopeName = 'data'
+    scopeName = 'data',
+    scopeKey = null
   }) {
     const container = document.getElementById(containerId);
     if (!container) return;
@@ -3775,7 +3777,9 @@ export class BeremUI {
       return;
     }
     container.style.display = 'flex';
+    container.style.visibility = 'visible';
 
+    const targetKey = scopeKey || scopeName;
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
     const validPage = Math.max(1, Math.min(currentPage, totalPages));
     const startItem = (validPage - 1) * pageSize + 1;
@@ -3800,7 +3804,7 @@ export class BeremUI {
     const pageSizeSelectHtml = `
       <div class="pagination-page-size-wrap">
         <label style="font-size: 0.72rem; color: #94a3b8;">Tampilkan:</label>
-        <select class="pagination-select" onchange="window.beremApp.handlePageSizeChange('${scopeName}', Number(this.value))">
+        <select class="pagination-select" onchange="window.beremApp.handlePageSizeChange('${targetKey}', Number(this.value))">
           ${pageSizeOptions.map(opt => `<option value="${opt}" ${opt === pageSize ? 'selected' : ''}>${opt}</option>`).join('')}
         </select>
         <span style="font-size: 0.72rem; color: #94a3b8;">baris</span>
@@ -3817,16 +3821,16 @@ export class BeremUI {
 
     const buttonsHtml = `
       <div class="pagination-controls-side">
-        <button type="button" class="pagination-btn" ${validPage === 1 ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', 1)" title="Halaman Pertama">«</button>
-        <button type="button" class="pagination-btn" ${validPage === 1 ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', ${validPage - 1})" title="Halaman Sebelumnya">‹</button>
+        <button type="button" class="pagination-btn" ${validPage === 1 ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${targetKey}', 1)" title="Halaman Pertama">«</button>
+        <button type="button" class="pagination-btn" ${validPage === 1 ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${targetKey}', ${validPage - 1})" title="Halaman Sebelumnya">‹</button>
         
         ${pages.map(p => {
           if (p === '...') return `<span class="pagination-ellipsis">...</span>`;
-          return `<button type="button" class="pagination-btn ${p === validPage ? 'active' : ''}" onclick="window.beremApp.handlePageChange('${scopeName}', ${p})">${p}</button>`;
+          return `<button type="button" class="pagination-btn ${p === validPage ? 'active' : ''}" onclick="window.beremApp.handlePageChange('${targetKey}', ${p})">${p}</button>`;
         }).join('')}
 
-        <button type="button" class="pagination-btn" ${validPage === totalPages ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', ${validPage + 1})" title="Halaman Berikutnya">›</button>
-        <button type="button" class="pagination-btn" ${validPage === totalPages ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${scopeName}', ${totalPages})" title="Halaman Terakhir">»</button>
+        <button type="button" class="pagination-btn" ${validPage === totalPages ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${targetKey}', ${validPage + 1})" title="Halaman Berikutnya">›</button>
+        <button type="button" class="pagination-btn" ${validPage === totalPages ? 'disabled' : ''} onclick="window.beremApp.handlePageChange('${targetKey}', ${totalPages})" title="Halaman Terakhir">»</button>
       </div>
     `;
 

@@ -4604,17 +4604,34 @@ class BeremEnterpriseApp {
     await api.addAuditLog("Ekspor Jejak Audit", "Mengunduh " + list.length + " rekaman audit ledger format " + format.toUpperCase(), null, "SISTEM");
   }
 
+  resolvePaginationScope(scope) {
+    const map = {
+      'ruas': 'database',
+      'database': 'database',
+      'koridor': 'cycles',
+      'cycles': 'cycles',
+      'worklogs': 'worklogs',
+      'approval': 'approval',
+      'audit': 'audit',
+      'pengguna': 'users',
+      'users': 'users'
+    };
+    return map[scope] || scope;
+  }
+
   handlePageChange(scope, newPage) {
-    if (this.pagination[scope]) {
-      this.pagination[scope].page = Math.max(1, newPage);
+    const key = this.resolvePaginationScope(scope);
+    if (this.pagination[key]) {
+      this.pagination[key].page = Math.max(1, newPage);
       this.applyFiltersAndRefresh();
     }
   }
 
   handlePageSizeChange(scope, newSize) {
-    if (this.pagination[scope]) {
-      this.pagination[scope].pageSize = newSize;
-      this.pagination[scope].page = 1; // Reset to first page
+    const key = this.resolvePaginationScope(scope);
+    if (this.pagination[key]) {
+      this.pagination[key].pageSize = newSize;
+      this.pagination[key].page = 1; // Reset to first page
       this.applyFiltersAndRefresh();
     }
   }

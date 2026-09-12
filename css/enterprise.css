@@ -4185,13 +4185,39 @@
 .database-workspace,
 .geodb-workspace {
   flex: 1;
-  padding: 14px 18px;
-  height: 100vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  padding: 10px 16px;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px;
   box-sizing: border-box;
+}
+
+.geodb-table-card {
+  flex: 1 !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  border-radius: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.5);
+  background: rgba(11, 17, 33, 0.88);
+  position: relative;
+  margin: 0 !important;
+}
+
+.geodb-table-scroll-wrap {
+  flex: 1 !important;
+  min-height: 0 !important;
+  width: 100%;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch !important;
 }
 
 /* ── 1. Enterprise Unified Geodatabase Header Card ── */
@@ -4755,12 +4781,15 @@
 @media (max-width: 768px) {
   .database-workspace,
   .geodb-workspace {
-    padding: 8px 8px !important;
-    gap: 8px !important;
-    height: auto !important;
-    min-height: 100vh !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch !important;
+    padding: 6px 8px 6px 8px !important;
+    gap: 6px !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    box-sizing: border-box !important;
   }
 
   .geodb-header-card {
@@ -4815,8 +4844,22 @@
     gap: 8px !important;
   }
 
+  .geodb-table-card,
   .panel-card-table {
-    min-height: 400px;
+    flex: 1 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .geodb-table-scroll-wrap {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch !important;
   }
 }
 
@@ -8238,16 +8281,21 @@
    ENTERPRISE UNIVERSAL DATA TABLE PAGINATION COMPONENT
    ========================================================================== */
 .table-pagination-footer {
-  display: flex;
+  display: flex !important;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 10px 16px;
-  background: rgba(15, 23, 42, 0.95);
+  padding: 8px 14px;
+  background: rgba(15, 23, 42, 0.98);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 0 0 8px 8px;
-  flex-wrap: wrap;
+  border-top: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 0 0 10px 10px;
   user-select: none;
+  flex-shrink: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  position: relative;
+  z-index: 10;
 }
 
 .pagination-info-side {
@@ -8327,6 +8375,67 @@
   padding: 0 4px;
   color: #64748b;
   font-size: 0.8rem;
+}
+
+@media (max-width: 768px) {
+  .table-pagination-footer {
+    padding: 6px 10px !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    min-height: 38px !important;
+  }
+
+  .pagination-info-side {
+    gap: 6px !important;
+    font-size: 0.7rem !important;
+    min-width: 0 !important;
+    flex-shrink: 1 !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .pagination-page-size-wrap label,
+  .pagination-page-size-wrap span {
+    display: none !important;
+  }
+
+  .pagination-select {
+    padding: 2px 4px !important;
+    font-size: 0.7rem !important;
+    height: 24px !important;
+  }
+
+  .pagination-controls-side {
+    gap: 2px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .pagination-btn {
+    min-width: 25px !important;
+    height: 25px !important;
+    padding: 2px 5px !important;
+    font-size: 0.7rem !important;
+    border-radius: 5px !important;
+  }
+}
+
+@media (max-width: 380px) {
+  .table-pagination-footer {
+    padding: 4px 6px !important;
+    gap: 4px !important;
+  }
+
+  .pagination-info-side {
+    font-size: 0.64rem !important;
+  }
+
+  .pagination-btn {
+    min-width: 22px !important;
+    height: 22px !important;
+    font-size: 0.65rem !important;
+    padding: 1px 3px !important;
+  }
 }
 
 /* =========================================================================
@@ -13770,7 +13879,6 @@ body.sidebar-mobile-locked {
 
   /* Workspaces interior scroll on mobile */
   .analytics-workspace,
-  .database-workspace,
   .settings-workspace,
   .audit-workspace,
   .users-workspace {
