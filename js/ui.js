@@ -677,8 +677,13 @@ export class BeremUI {
       const sec = document.getElementById(`settings-section-${t}`);
       const isActive = t === mode;
       if (btn) btn.classList.toggle('active', isActive);
-      if (sec) sec.style.display = isActive ? 'block' : 'none';
+      if (sec) {
+        sec.classList.toggle('active', isActive);
+        sec.style.display = isActive ? 'flex' : 'none';
+      }
     });
+    const workspace = document.querySelector('.settings-workspace');
+    if (workspace) workspace.scrollTop = 0;
   }
 
   // Interactive Before/After Split Slider Handler

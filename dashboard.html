@@ -1277,10 +1277,20 @@
     box-shadow: 0 6px 20px rgba(37, 99, 235, 0.55), 0 0 12px rgba(56, 189, 248, 0.35) !important;
   }
 
+  .settings-workspace {
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+    padding: 20px 24px 85px 24px !important;
+  }
+
   @media (max-width: 768px) {
     .settings-workspace {
-      padding: 10px 12px !important;
-      gap: 10px !important;
+      padding: 12px 14px 95px 14px !important;
+      gap: 12px !important;
+      height: 100% !important;
+      max-height: 100% !important;
+      min-height: 0 !important;
     }
     .settings-header-card {
       padding: 10px 12px !important;
@@ -3761,8 +3771,7 @@
 
               <!-- Header Action Icon Toolbar -->
               <div class="settings-icon-toolbar">
-                <button type="button" class="btn-settings-icon btn-settings-icon-primary" id="btn-save-settings-toolbar"
-                  onclick="document.getElementById('form-system-settings-btn-submit').click()"
+                <button type="submit" form="form-system-settings" class="btn-settings-icon btn-settings-icon-primary" id="btn-save-settings-toolbar"
                   title="Simpan Seluruh Pengaturan Sistem" aria-label="Simpan Pengaturan">
                   <span>💾</span>
                 </button>
@@ -3908,14 +3917,14 @@
                       <div class="deluxe-stepper-sub">Kondisi bersih optimal (0 s/d batas)</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-fresh-days', -1, 1, 30)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-fresh-days', -1, 1, 30)" aria-label="Kurangi hari bersih">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-fresh-days" min="1" max="30" value="15"
-                            class="deluxe-stepper-input">
+                          <input type="number" id="setting-fresh-days" name="freshDays" min="1" max="30" value="15"
+                            class="deluxe-stepper-input" aria-label="Batas Hari Kondisi Bersih">
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-fresh-days', 1, 1, 30)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-fresh-days', 1, 1, 30)" aria-label="Tambah hari bersih">+</button>
                       </div>
                     </div>
 
@@ -3931,14 +3940,14 @@
                       <div class="deluxe-stepper-sub">Kebersihan mulai berkurang / vegetasi mulai tumbuh</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-growth-days', -1, 2, 60)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-growth-days', -1, 2, 60)" aria-label="Kurangi hari vegetasi tumbuh">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-growth-days" min="2" max="60" value="20"
-                            class="deluxe-stepper-input">
+                          <input type="number" id="setting-growth-days" name="growthDays" min="2" max="60" value="20"
+                            class="deluxe-stepper-input" aria-label="Batas Hari Vegetasi Mulai Tumbuh">
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-growth-days', 1, 2, 60)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-growth-days', 1, 2, 60)" aria-label="Tambah hari vegetasi tumbuh">+</button>
                       </div>
                     </div>
 
@@ -3954,14 +3963,14 @@
                       <div class="deluxe-stepper-sub">Perhatian khusus pra-batas siklus degradasi</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-warning-days', -1, 3, 75)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-warning-days', -1, 3, 75)" aria-label="Kurangi hari atensi">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-warning-days" min="3" max="75" value="25"
-                            class="deluxe-stepper-input">
+                          <input type="number" id="setting-warning-days" name="warningDays" min="3" max="75" value="25"
+                            class="deluxe-stepper-input" aria-label="Batas Hari Status Atensi">
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-warning-days', 1, 3, 75)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-warning-days', 1, 3, 75)" aria-label="Tambah hari atensi">+</button>
                       </div>
                     </div>
 
@@ -3977,14 +3986,14 @@
                       <div class="deluxe-stepper-sub">Batas akhir siklus &amp; wajib penanganan ulang (Overdue)</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-cycle-days', -1, 5, 180)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-cycle-days', -1, 5, 180)" aria-label="Kurangi hari siklus kritis">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-cycle-days" min="5" max="180" value="30"
-                            class="deluxe-stepper-input">
+                          <input type="number" id="setting-cycle-days" name="cycleDays" min="5" max="180" value="30"
+                            class="deluxe-stepper-input" aria-label="Batas Hari Siklus Penuh Kritis">
                           <span class="deluxe-stepper-unit">Hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-cycle-days', 1, 5, 180)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-cycle-days', 1, 5, 180)" aria-label="Tambah hari siklus kritis">+</button>
                       </div>
                     </div>
                   </div>
@@ -4069,14 +4078,14 @@
                       <div class="deluxe-stepper-sub">Tingkat ketebalan segmen peta Leaflet</div>
                       <div class="deluxe-stepper-widget">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-line-weight', -1, 3, 14)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-line-weight', -1, 3, 14)" aria-label="Kurangi ketebalan garis">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-line-weight" min="3" max="14" value="6"
-                            class="deluxe-stepper-input">
+                          <input type="number" id="setting-line-weight" name="lineWeight" min="3" max="14" value="6"
+                            class="deluxe-stepper-input" aria-label="Ketebalan Garis Polyline Jalan">
                           <span class="deluxe-stepper-unit">px</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-line-weight', 1, 3, 14)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-line-weight', 1, 3, 14)" aria-label="Tambah ketebalan garis">+</button>
                       </div>
                     </div>
 
@@ -4096,39 +4105,39 @@
                   <div class="settings-color-grid" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;">
                     <div class="deluxe-color-swatch-box"
                       style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #10b981; font-weight: 700;">🟢 Bersih</span>
-                      <input type="color" id="setting-color-fresh" value="#10b981" class="form-color-picker"
-                        style="height: 28px;">
+                      <label for="setting-color-fresh" style="font-size: 0.65rem; color: #10b981; font-weight: 700; cursor: pointer;">🟢 Bersih</label>
+                      <input type="color" id="setting-color-fresh" name="colorFresh" value="#10b981" class="form-color-picker"
+                        style="height: 28px;" aria-label="Warna Segmen Bersih">
                     </div>
                     <div class="deluxe-color-swatch-box"
                       style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #eab308; font-weight: 700;">🟡 Menurun</span>
-                      <input type="color" id="setting-color-growth" value="#eab308" class="form-color-picker"
-                        style="height: 28px;">
+                      <label for="setting-color-growth" style="font-size: 0.65rem; color: #eab308; font-weight: 700; cursor: pointer;">🟡 Menurun</label>
+                      <input type="color" id="setting-color-growth" name="colorGrowth" value="#eab308" class="form-color-picker"
+                        style="height: 28px;" aria-label="Warna Segmen Menurun">
                     </div>
                     <div class="deluxe-color-swatch-box"
                       style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #f97316; font-weight: 700;">🟠 Atensi</span>
-                      <input type="color" id="setting-color-warning" value="#f97316" class="form-color-picker"
-                        style="height: 28px;">
+                      <label for="setting-color-warning" style="font-size: 0.65rem; color: #f97316; font-weight: 700; cursor: pointer;">🟠 Atensi</label>
+                      <input type="color" id="setting-color-warning" name="colorWarning" value="#f97316" class="form-color-picker"
+                        style="height: 28px;" aria-label="Warna Segmen Atensi">
                     </div>
                     <div class="deluxe-color-swatch-box"
                       style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #ef4444; font-weight: 700;">🔴 Kritis</span>
-                      <input type="color" id="setting-color-overdue" value="#ef4444" class="form-color-picker"
-                        style="height: 28px;">
+                      <label for="setting-color-overdue" style="font-size: 0.65rem; color: #ef4444; font-weight: 700; cursor: pointer;">🔴 Kritis</label>
+                      <input type="color" id="setting-color-overdue" name="colorOverdue" value="#ef4444" class="form-color-picker"
+                        style="height: 28px;" aria-label="Warna Segmen Kritis">
                     </div>
                     <div class="deluxe-color-swatch-box"
                       style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #ec4899; font-weight: 700;">💗 Hotspot Urgensi</span>
-                      <input type="color" id="setting-color-hotspot" value="#ec4899" class="form-color-picker"
-                        style="height: 28px;">
+                      <label for="setting-color-hotspot" style="font-size: 0.65rem; color: #ec4899; font-weight: 700; cursor: pointer;">💗 Hotspot Urgensi</label>
+                      <input type="color" id="setting-color-hotspot" name="colorHotspot" value="#ec4899" class="form-color-picker"
+                        style="height: 28px;" aria-label="Warna Hotspot Urgensi">
                     </div>
                     <div class="deluxe-color-swatch-box"
                       style="flex-direction: column; align-items: stretch; padding: 8px 10px; gap: 6px;">
-                      <span style="font-size: 0.65rem; color: #a855f7; font-weight: 700;">🟣 Koridor SPK</span>
-                      <input type="color" id="setting-color-custom-spatial" value="#a855f7" class="form-color-picker"
-                        style="height: 28px;">
+                      <label for="setting-color-custom-spatial" style="font-size: 0.65rem; color: #a855f7; font-weight: 700; cursor: pointer;">🟣 Koridor SPK</label>
+                      <input type="color" id="setting-color-custom-spatial" name="colorCustomSpatial" value="#a855f7" class="form-color-picker"
+                        style="height: 28px;" aria-label="Warna Koridor SPK Khusus">
                     </div>
                   </div>
                 </div>
@@ -4145,7 +4154,7 @@
                     <span>🔄</span>
                     <span>Kembalikan Semula</span>
                   </button>
-                  <button type="button" class="btn-settings-footer-save" onclick="document.getElementById('form-system-settings-btn-submit').click()">
+                  <button type="submit" class="btn-settings-footer-save">
                     <span>💾</span>
                     <span>Simpan Pengaturan Sistem</span>
                   </button>
@@ -4178,14 +4187,14 @@
                       <div class="deluxe-stepper-sub">Tolok ukur pemeliharaan fisik bahu jalan harian per-regu</div>
                       <div class="deluxe-stepper-widget" style="margin-top: 4px;">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-productivity-target', -10, 20, 1000, 10)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-productivity-target', -10, 20, 1000, 10)" aria-label="Kurangi target produktivitas">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-productivity-target" min="20" max="1000" step="10"
-                            value="100" class="deluxe-stepper-input">
+                          <input type="number" id="setting-productivity-target" name="productivityTarget" min="20" max="1000" step="10"
+                            value="100" class="deluxe-stepper-input" aria-label="Target Produktivitas Standar Regu">
                           <span class="deluxe-stepper-unit">m / hari</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-productivity-target', 10, 20, 1000, 10)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-productivity-target', 10, 20, 1000, 10)" aria-label="Tambah target produktivitas">+</button>
                       </div>
                       <!-- Quick Target Chips -->
                       <div class="deluxe-quick-chips">
@@ -4210,14 +4219,14 @@
                       <div class="deluxe-stepper-sub">Tingkat perbesaran fokus awal (Level 12–13: Kota Ambon)</div>
                       <div class="deluxe-stepper-widget" style="margin-top: 4px;">
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-default-zoom', -1, 10, 19)">−</button>
+                          onclick="window.beremApp.stepSetting('setting-default-zoom', -1, 10, 19)" aria-label="Kurangi zoom level">−</button>
                         <div class="deluxe-stepper-input-wrap">
-                          <input type="number" id="setting-default-zoom" min="10" max="19" value="12"
-                            class="deluxe-stepper-input">
+                          <input type="number" id="setting-default-zoom" name="defaultZoom" min="10" max="19" value="12"
+                            class="deluxe-stepper-input" aria-label="Default Zoom Level Peta">
                           <span class="deluxe-stepper-unit">Level</span>
                         </div>
                         <button type="button" class="btn-stepper-action"
-                          onclick="window.beremApp.stepSetting('setting-default-zoom', 1, 10, 19)">+</button>
+                          onclick="window.beremApp.stepSetting('setting-default-zoom', 1, 10, 19)" aria-label="Tambah zoom level">+</button>
                       </div>
                     </div>
                   </div>
@@ -4226,15 +4235,15 @@
                   <div style="display: flex; flex-direction: column; gap: 14px;">
                     <!-- Basemap Selector Radio Cards -->
                     <div>
-                      <label class="form-label"
+                      <div class="form-label"
                         style="margin-bottom: 8px; font-weight: 700; color: #f1f5f9; display: flex; align-items: center; justify-content: space-between;">
                         <span>🛰️ Default Basemap Peta GIS:</span>
-                        <select id="setting-default-basemap" style="display: none;">
+                        <select id="setting-default-basemap" name="defaultBasemap" style="display: none;" aria-label="Default Basemap Peta GIS">
                           <option value="satellite" selected>satellite</option>
                           <option value="osm">osm</option>
                         </select>
-                      </label>
-                      <div class="deluxe-radio-cards-wrap">
+                      </div>
+                      <div class="deluxe-radio-cards-wrap" role="radiogroup" aria-label="Pilihan Default Basemap Peta GIS">
                         <div class="deluxe-radio-card active" id="card-basemap-satellite"
                           onclick="window.beremApp.setBasemap('satellite')">
                           <div class="deluxe-radio-card-icon">🛰️</div>
@@ -4262,15 +4271,15 @@
 
                     <!-- Approval Policy Radio Cards -->
                     <div>
-                      <label class="form-label"
+                      <div class="form-label"
                         style="margin-bottom: 8px; font-weight: 700; color: #f1f5f9; display: flex; align-items: center; justify-content: space-between;">
                         <span>⚖️ Kebijakan Meja Validasi QA/QC:</span>
-                        <select id="setting-approval-mode" style="display: none;">
+                        <select id="setting-approval-mode" name="approvalMode" style="display: none;" aria-label="Kebijakan Meja Validasi QA/QC">
                           <option value="manual" selected>manual</option>
                           <option value="fast_track">fast_track</option>
                         </select>
-                      </label>
-                      <div class="deluxe-radio-cards-wrap">
+                      </div>
+                      <div class="deluxe-radio-cards-wrap" role="radiogroup" aria-label="Pilihan Kebijakan Meja Validasi QA/QC">
                         <div class="deluxe-radio-card active" id="card-approval-manual"
                           onclick="window.beremApp.setApprovalMode('manual')">
                           <div class="deluxe-radio-card-icon">⚖️</div>
@@ -4322,7 +4331,7 @@
                     <span>🔄</span>
                     <span>Kembalikan Semula</span>
                   </button>
-                  <button type="button" class="btn-settings-footer-save" onclick="document.getElementById('form-system-settings-btn-submit').click()">
+                  <button type="submit" class="btn-settings-footer-save">
                     <span>💾</span>
                     <span>Simpan Pengaturan Sistem</span>
                   </button>
@@ -4385,14 +4394,14 @@
                 </button>
 
                 <!-- Drag & Drop Restore Zone -->
-                <div class="settings-dropzone-wrap"
-                  onclick="document.getElementById('input-settings-restore-json').click()"
+                <label for="input-settings-restore-json" class="settings-dropzone-wrap"
+                  tabindex="0" role="button" aria-label="Unggah Berkas Cadangan JSON"
                   title="Klik untuk memilih file backup JSON">
                   <div style="font-size: 1.6rem; margin-bottom: 4px;">📥</div>
                   <div style="font-size: 0.84rem; font-weight: 700; color: #38bdf8;">Pulihkan Basis Data dari File Cadangan (JSON Restore)</div>
                   <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 2px;">Klik di sini untuk mengunggah berkas snapshot .json cadangan</div>
-                </div>
-                <input type="file" id="input-settings-restore-json" accept=".json" style="display: none;">
+                </label>
+                <input type="file" id="input-settings-restore-json" accept=".json" style="display: none;" aria-label="Pilih File Cadangan JSON">
 
                 <!-- Reset to Default Demo Enterprise -->
                 <button type="button" class="btn-action-danger" id="btn-settings-reset-demo"
