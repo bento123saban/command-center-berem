@@ -5699,6 +5699,10 @@ class BeremEnterpriseApp {
     this.ui.updateRoleCardSelection(role);
   }
 
+  toggleUsersGuide(forceState = null) {
+    this.ui.toggleUsersGuide(forceState);
+  }
+
   async saveUserForm(event) {
     event.preventDefault();
     if (this.currentUser && this.currentUser.role !== 'super_admin') {

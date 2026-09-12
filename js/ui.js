@@ -528,7 +528,7 @@ export class BeremUI {
       database: { name: 'MASTER GEODATABASE RUAS', icon: '🗄️' },
       settings: { name: 'PENGATURAN SISTEM & KEBIJAKAN', icon: '⚙️' },
       audit: { name: 'BUKU BESAR JEJAK AUDIT', icon: '📜' },
-      users: { name: 'PENGATURAN AKUN & HAK AKSES USER (RBAC)', icon: '👤' }
+      users: { name: 'PENGATURAN AKUN & HAK AKSES', icon: '👤' }
     };
     if (breadcrumb) {
       breadcrumb.textContent = viewNames[viewId]?.name || viewId.toUpperCase();
@@ -8428,18 +8428,23 @@ export class BeremUI {
           <td>
             <span class="font-mono text-xs text-muted">${u.lastLogin || '-'}</span>
           </td>
-          <td style="text-align: right; white-space: nowrap;">
-            <button type="button" class="btn-action-neutral" style="padding: 4px 8px; font-size: 0.72rem; margin-right: 4px;"
-              onclick="window.beremApp.openUserModal('${u.id}')" title="Edit Profil Pengguna">
-              ✏️ Edit
-            </button>
-            
-            ${isRoot ? '' : `
-              <button type="button" class="btn-action-delete" style="padding: 4px 8px; font-size: 0.72rem;"
-                onclick="window.beremApp.deleteUserPrompt('${u.id}')" title="Hapus Pengguna">
-                🗑️
+          <td class="table-actions-cell">
+            <div class="table-actions-wrapper">
+              <button type="button" class="btn-table-action btn-edit-action"
+                onclick="window.beremApp.openUserModal('${u.id}')" title="Edit Profil Pengguna" aria-label="Edit Profil">
+                <span>✏️</span>
               </button>
-            `}
+              <button type="button" class="btn-table-action btn-view-action"
+                onclick="window.beremApp.resetUserPasswordPrompt('${u.id}')" title="Reset Password ke Bawaan (berem2026)" aria-label="Reset Password">
+                <span>🔑</span>
+              </button>
+              ${isRoot ? '' : `
+              <button type="button" class="btn-table-action btn-del-action"
+                onclick="window.beremApp.deleteUserPrompt('${u.id}')" title="Hapus Pengguna" aria-label="Hapus Pengguna">
+                <span>🗑️</span>
+              </button>
+              `}
+            </div>
           </td>
         </tr>`;
     }).join('');
@@ -8460,6 +8465,13 @@ export class BeremUI {
     const formStatus = document.getElementById('user-form-status');
     const pwdHint = document.getElementById('user-form-pwd-hint');
 
+    // Reset password field type & toggle icon
+    if (formPassword) {
+      formPassword.type = 'password';
+      const pwdToggle = document.querySelector('.btn-toggle-pwd');
+      if (pwdToggle) pwdToggle.textContent = '👁️';
+    }
+
     if (userId && window.beremApp?.activeUsers) {
       const user = window.beremApp.activeUsers.find(u => u.id === userId);
       if (user) {
@@ -8473,7 +8485,7 @@ export class BeremUI {
         if (formEmail) formEmail.value = user.email || '';
         if (formPhone) formPhone.value = user.phone || '';
         if (formPassword) formPassword.value = '';
-        if (pwdHint) pwdHint.textContent = '(Kosongkan jika tidak ingin mengubah password)';
+        if (pwdHint) pwdHint.textContent = '(Kosongkan jika tidak ingin mengubah)';
         if (formDepartment) formDepartment.value = user.department || '';
         if (formStatus) formStatus.checked = (user.status === 'active' || user.status === true);
 
@@ -8501,7 +8513,7 @@ export class BeremUI {
     if (formEmail) formEmail.value = '';
     if (formPhone) formPhone.value = '';
     if (formPassword) formPassword.value = '';
-    if (pwdHint) pwdHint.textContent = '(Minimal 6 karakter)';
+    if (pwdHint) pwdHint.textContent = '(Min. 6 karakter)';
     if (formDepartment) formDepartment.value = 'Bidang Bina Marga & Preservasi';
     if (formStatus) formStatus.checked = true;
 
@@ -8523,6 +8535,16 @@ export class BeremUI {
     radios.forEach(r => {
       r.checked = (r.value === role);
     });
+  }
+
+  toggleUsersGuide(forceState = null) {
+    const guide = document.getElementById('users-rbac-guide');
+    const btn = document.getElementById('btn-toggle-users-guide');
+    if (!guide) return;
+    const isCurrentlyOpen = guide.style.display !== 'none';
+    const nextState = forceState !== null ? forceState : !isCurrentlyOpen;
+    guide.style.display = nextState ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', nextState);
   }
 
 }

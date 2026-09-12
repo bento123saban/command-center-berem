@@ -803,6 +803,74 @@
     transform: translateY(0);
   }
 
+  .adv-user-modal-dialog {
+    max-width: 680px !important;
+    height: auto !important;
+    max-height: 88vh !important;
+  }
+
+  .btn-modal-icon-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 42px !important;
+    height: 38px !important;
+    min-width: 42px !important;
+    border-radius: 10px !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    font-size: 1.05rem !important;
+    line-height: 1 !important;
+    cursor: pointer !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+    outline: none !important;
+    user-select: none !important;
+  }
+
+  .btn-modal-icon-btn.btn-modal-cancel {
+    background: rgba(255, 255, 255, 0.05) !important;
+    color: #94a3b8 !important;
+  }
+
+  .btn-modal-icon-btn.btn-modal-cancel:hover {
+    background: rgba(244, 63, 94, 0.18) !important;
+    border-color: rgba(244, 63, 94, 0.5) !important;
+    color: #f43f5e !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .btn-modal-icon-btn.btn-modal-save {
+    background: linear-gradient(135deg, #0284c7 0%, #2563eb 50%, #4f46e5 100%) !important;
+    border: 1px solid rgba(56, 189, 248, 0.4) !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 12px rgba(37, 99, 235, 0.4) !important;
+  }
+
+  .btn-modal-icon-btn.btn-modal-save:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 20px rgba(37, 99, 235, 0.6), 0 0 14px rgba(56, 189, 248, 0.4) !important;
+  }
+
+  .btn-modal-icon-btn:active {
+    transform: translateY(0) scale(0.95) !important;
+  }
+
+  .btn-toggle-pwd {
+    position: absolute !important;
+    right: 8px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    background: transparent !important;
+    border: none !important;
+    color: #94a3b8 !important;
+    cursor: pointer !important;
+    font-size: 0.85rem !important;
+    padding: 4px !important;
+    border-radius: 4px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
   </style>
 </head>
 
@@ -3840,135 +3908,123 @@
            VIEW 9: PENGATURAN AKUN & MANAJEMEN PENGGUNA (RBAC WORKSPACE)
            ===================================================================== -->
       <div class="workspace-view-container" id="view-users">
-        <div class="cycles-workspace" style="display: flex; flex-direction: column; width: 100%; height: 100%; overflow-y: auto; padding: 16px 20px; box-sizing: border-box;">
-          <!-- Command Header Glass Card -->
-          <div class="cycles-header-glass-card" style="margin-bottom: 16px;">
-            <div class="cycles-command-top-row">
-              <!-- Left: Identity & Badges -->
-              <div class="cycles-header-identity">
-                <div class="cycles-icon-badge"
-                  style="background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(147, 51, 234, 0.05)); border-color: rgba(168, 85, 247, 0.35); box-shadow: 0 0 16px rgba(168, 85, 247, 0.2);">
-                  👤</div>
+        <div class="users-workspace">
+          <!-- Streamlined Compact Command Header -->
+          <div class="users-header-card">
+            <div class="users-header-top">
+              <div class="users-brand-identity">
+                <div class="users-icon-badge">👤</div>
                 <div>
-                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">Pusat Manajemen Akun & Hak Akses Pengguna (RBAC)</h2>
-                    <span class="badge badge-purple"
-                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Super Admin Only</span>
+                  <div class="users-title-row">
+                    <h2 class="users-main-title">Pengaturan Akun &amp; Hak Akses</h2>
+                    <span class="users-role-pill">Super Admin RBAC</span>
+                    <span class="users-live-count-pill" id="users-count-live-badge">0 Akun Terdaftar</span>
                   </div>
-                  <p class="cycles-sub-desc">Otorisasi peran bertingkat: Super Admin (Full Control), Admin (Operasional), Pengawas (Input Kerja), dan Pimpinan (Read-Only BI)</p>
+                  <p class="users-sub-desc">Otorisasi peran bertingkat &amp; manajemen kredensial pengguna command center</p>
                 </div>
               </div>
 
-              <!-- Right: Quick Actions -->
-              <div class="cycles-header-actions-group">
-                <button type="button" class="btn-action-primary" onclick="window.beremApp.openUserModal()"
-                  style="padding: 7px 16px; font-size: 0.78rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;" title="Daftarkan Akun Pengguna Baru">
-                  ➕ Tambah Pengguna Baru
+              <!-- Header Quick Action Icon Toolbar -->
+              <div class="users-icon-toolbar">
+                <button type="button" class="btn-users-icon btn-users-icon-primary" onclick="window.beremApp.openUserModal()" title="Tambah Akun Pengguna Baru" aria-label="Tambah Pengguna">
+                  <span>➕</span>
                 </button>
-              </div>
-            </div>
-
-            <!-- Row 2: Search Bar & Preset Role Filter HUD -->
-            <div class="worklogs-deck-bottom-row" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px;">
-              <!-- Left: Search Input & Presets Cluster -->
-              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; min-width: 0;">
-                <div class="unified-search-input-wrap" style="width: 270px; min-width: 220px; height: 34px;">
-                  <span class="search-icon">🔍</span>
-                  <input type="text" id="users-filter-search" class="search-input-field font-mono"
-                    placeholder="Cari username, nama, email..." autocomplete="off">
-                  <button type="button" class="btn-clear-search" id="btn-clear-users-search" style="display: none;">✕</button>
-                </div>
-
-                <div class="worklogs-metric-hud-pills" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                  <div class="worklogs-metric-hud-pill active" id="preset-user-all" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('all')" title="Tampilkan Semua Pengguna">
-                    <span class="pill-tag">Semua:</span>
-                    <span class="pill-val" id="users-stat-all">0 User</span>
-                  </div>
-                  <div class="worklogs-metric-hud-pill theme-pending" id="preset-user-super_admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('super_admin')" title="Filter Super Admin">
-                    <span class="pill-tag" style="color: #f43f5e;">👑 Super Admin:</span>
-                    <span class="pill-val" id="users-stat-super_admin">0</span>
-                  </div>
-                  <div class="worklogs-metric-hud-pill theme-progress" id="preset-user-admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('admin')" title="Filter Admin Operasional">
-                    <span class="pill-tag" style="color: #38bdf8;">🛡️ Admin:</span>
-                    <span class="pill-val" id="users-stat-admin">0</span>
-                  </div>
-                  <div class="worklogs-metric-hud-pill theme-approved" id="preset-user-pengawas" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pengawas')" title="Filter Pengawas Lapangan">
-                    <span class="pill-tag" style="color: #10b981;">👷 Pengawas:</span>
-                    <span class="pill-val" id="users-stat-pengawas">0</span>
-                  </div>
-                  <div class="worklogs-metric-hud-pill" id="preset-user-pimpinan" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pimpinan')" style="border-color: rgba(168, 85, 247, 0.4);" title="Filter Kepala Dinas (Pimpinan)">
-                    <span class="pill-tag" style="color: #c084fc;">🏛️ Pimpinan:</span>
-                    <span class="pill-val" id="users-stat-pimpinan">0</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Right: Deck Tools Group (Unified with other Decks) -->
-              <div class="worklogs-deck-tools-group" style="display: flex; align-items: center; gap: 8px;">
-                <button type="button" class="btn-cycles-header-tool" id="btn-reset-users-filters"
-                  onclick="window.beremApp.resetUsersFilters()" title="Muat Ulang Data Akun & Reset Filter">
+                <button type="button" class="btn-users-icon" id="btn-reset-users-filters" onclick="window.beremApp.resetUsersFilters()" title="Muat Ulang Data &amp; Reset Filter" aria-label="Muat Ulang">
                   <span>🔄</span>
-                  <span>Refresh</span>
+                </button>
+                <button type="button" class="btn-users-icon" id="btn-toggle-users-guide" onclick="window.beremApp.toggleUsersGuide()" title="Panduan Matriks Peran &amp; Hak Akses (RBAC)" aria-label="Panduan RBAC">
+                  <span>ℹ️</span>
                 </button>
               </div>
             </div>
+
+            <!-- Integrated Controls Row: Search & Role Preset Pills -->
+            <div class="users-controls-row">
+              <div class="users-search-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="users-filter-search" class="users-search-input font-mono" placeholder="Cari username, nama, email..." autocomplete="off">
+                <button type="button" class="btn-clear-search" id="btn-clear-users-search" style="display: none;" title="Bersihkan Pencarian">✕</button>
+              </div>
+
+              <div class="users-role-pills-bar">
+                <div class="users-hud-pill active" id="preset-user-all" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('all')" title="Tampilkan Semua Pengguna">
+                  <span class="pill-dot dot-all"></span>
+                  <span class="pill-label">Semua:</span>
+                  <span class="pill-val font-mono" id="users-stat-all">0 User</span>
+                </div>
+                <div class="users-hud-pill pill-super-admin" id="preset-user-super_admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('super_admin')" title="Filter Super Admin">
+                  <span class="pill-dot dot-super-admin"></span>
+                  <span class="pill-label">Super Admin:</span>
+                  <span class="pill-val font-mono" id="users-stat-super_admin">0</span>
+                </div>
+                <div class="users-hud-pill pill-admin" id="preset-user-admin" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('admin')" title="Filter Admin Operasional">
+                  <span class="pill-dot dot-admin"></span>
+                  <span class="pill-label">Admin:</span>
+                  <span class="pill-val font-mono" id="users-stat-admin">0</span>
+                </div>
+                <div class="users-hud-pill pill-pengawas" id="preset-user-pengawas" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pengawas')" title="Filter Pengawas Lapangan">
+                  <span class="pill-dot dot-pengawas"></span>
+                  <span class="pill-label">Pengawas:</span>
+                  <span class="pill-val font-mono" id="users-stat-pengawas">0</span>
+                </div>
+                <div class="users-hud-pill pill-pimpinan" id="preset-user-pimpinan" role="button" tabindex="0" onclick="window.beremApp.setUsersRolePreset('pimpinan')" title="Filter Kepala Dinas (Pimpinan)">
+                  <span class="pill-dot dot-pimpinan"></span>
+                  <span class="pill-label">Pimpinan:</span>
+                  <span class="pill-val font-mono" id="users-stat-pimpinan">0</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <!-- Matriks Hak Akses Informasi Ringkas -->
-          <div class="rbac-matrix-summary-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 16px;">
-            <div class="rbac-role-card" style="background: rgba(244, 63, 94, 0.05); border: 1px solid rgba(244, 63, 94, 0.2); border-radius: 8px; padding: 12px;">
-              <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                <span style="font-size: 1.1rem;">👑</span>
-                <strong style="color: #f43f5e; font-size: 0.85rem;">Super Admin</strong>
+          <!-- Collapsible RBAC Guide Drawer -->
+          <div class="users-rbac-guide-drawer" id="users-rbac-guide" style="display: none;">
+            <div class="users-guide-header">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="font-size: 1rem;">🛡️</span>
+                <strong style="color: #f8fafc; font-size: 0.82rem;">Panduan Standar Otorisasi &amp; Hak Akses (RBAC)</strong>
               </div>
-              <p style="font-size: 0.72rem; color: #94a3b8; margin: 0; line-height: 1.4;">Hak akses mutlak. Mengelola akun user, hapus/edit master geodatabase, konfigurasi SLA/GIS, SPK & approval.</p>
+              <button type="button" class="btn-users-icon-close" onclick="window.beremApp.toggleUsersGuide(false)" title="Tutup Panduan" aria-label="Tutup">✕</button>
             </div>
-            <div class="rbac-role-card" style="background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 12px;">
-              <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                <span style="font-size: 1.1rem;">🛡️</span>
-                <strong style="color: #38bdf8; font-size: 0.85rem;">Admin Operasional</strong>
+            <div class="users-roles-grid">
+              <div class="users-role-micro-card card-super-admin">
+                <div class="micro-role-top"><span class="micro-icon">👑</span><strong>Super Admin</strong><span class="micro-badge">ROOT</span></div>
+                <p>Akses mutlak: kelola akun user, master geodatabase, konfigurasi SLA/GIS, SPK &amp; persetujuan.</p>
               </div>
-              <p style="font-size: 0.72rem; color: #94a3b8; margin: 0; line-height: 1.4;">Disposisi SPK, penugasan regu, validasi QA/QC, tambah ruas baru. (Dilarang hapus data & kelola user).</p>
-            </div>
-            <div class="rbac-role-card" style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; padding: 12px;">
-              <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                <span style="font-size: 1.1rem;">👷</span>
-                <strong style="color: #10b981; font-size: 0.85rem;">Pengawas Lapangan</strong>
+              <div class="users-role-micro-card card-admin">
+                <div class="micro-role-top"><span class="micro-icon">🛡️</span><strong>Admin Operasional</strong><span class="micro-badge">OPS</span></div>
+                <p>Disposisi tugas SPK regu, verifikasi QA/QC log lapangan, tambah ruas baru (dilarang hapus data).</p>
               </div>
-              <p style="font-size: 0.72rem; color: #94a3b8; margin: 0; line-height: 1.4;">Input data log kerja harian lapangan, unggah foto bukti pengerjaan, tracking GPS, dan pemantauan regu.</p>
-            </div>
-            <div class="rbac-role-card" style="background: rgba(168, 85, 247, 0.05); border: 1px solid rgba(168, 85, 247, 0.2); border-radius: 8px; padding: 12px;">
-              <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                <span style="font-size: 1.1rem;">🏛️</span>
-                <strong style="color: #c084fc; font-size: 0.85rem;">Kepala Dinas (Pimpinan)</strong>
+              <div class="users-role-micro-card card-pengawas">
+                <div class="micro-role-top"><span class="micro-icon">👷</span><strong>Pengawas Lapangan</strong><span class="micro-badge">FIELD</span></div>
+                <p>Input realisasi log kerja harian lapangan, unggah multi-foto bukti (R2), tracking GPS regu.</p>
               </div>
-              <p style="font-size: 0.72rem; color: #94a3b8; margin: 0; line-height: 1.4;">Mode Tinjauan Eksekutif Read-Only. Pemantauan real-time Executive BI, peta GIS, SLD, dan log kerja.</p>
+              <div class="users-role-micro-card card-pimpinan">
+                <div class="micro-role-top"><span class="micro-icon">🏛️</span><strong>Kepala Dinas (Pimpinan)</strong><span class="micro-badge">EXEC</span></div>
+                <p>Mode Tinjauan Eksekutif Read-Only. Pemantauan real-time Executive BI, peta GIS, dan diagram SLD.</p>
+              </div>
             </div>
           </div>
 
-          <!-- Tabel Akun Pengguna -->
-          <div class="panel-card" style="margin-bottom: 0;">
-            <div class="settings-pane-header" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
-              <div>
-                <h4 class="settings-pane-title">👥 Daftar Akun Pengguna Terdaftar</h4>
-                <p class="settings-pane-desc">Seluruh akun terenkripsi dan diverifikasi dengan sistem RBAC terpusat</p>
-              </div>
-              <span class="badge badge-purple font-mono" id="users-count-live-badge" style="font-size: 0.68rem;">4 Akun Aktif</span>
+          <!-- Main User Management Table Panel -->
+          <div class="panel-card users-table-panel" style="margin-bottom: 0; flex: 1; display: flex; flex-direction: column; min-height: 0;">
+            <!-- Mobile Swipe Hint -->
+            <div class="users-table-scroll-hint-mobile">
+              <span>👉 Geser tabel ke kanan untuk melihat status &amp; tombol aksi ✏️ 🔑 🗑️</span>
             </div>
 
-            <div class="table-responsive">
-              <table class="enterprise-data-table" id="users-table">
+            <div class="enterprise-table-scroll-wrap users-table-scroll-wrap" style="flex: 1; min-height: 0; overflow-x: auto;">
+              <table class="enterprise-data-table users-enterprise-table" id="users-table">
                 <thead>
                   <tr>
-                    <th style="width: 50px;">Avatar</th>
-                    <th>Nama Lengkap</th>
+                    <th style="width: 48px; text-align: center;">Avatar</th>
+                    <th>Nama &amp; ID</th>
                     <th>Username</th>
                     <th>Hak Akses (Role)</th>
-                    <th>Kontak & Email</th>
+                    <th>Kontak &amp; Email</th>
                     <th>Instansi / Bidang</th>
                     <th>Status</th>
                     <th>Terakhir Login</th>
-                    <th style="text-align: right; width: 140px;">Aksi</th>
+                    <th class="table-actions-th">Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="users-table-body">
@@ -3977,7 +4033,7 @@
               </table>
             </div>
 
-            <div class="table-pagination-footer" id="users-pagination" style="margin-top: 14px;"></div>
+            <div class="table-pagination-footer" id="users-pagination" style="margin-top: 10px;"></div>
           </div>
         </div>
       </div>
@@ -6121,15 +6177,15 @@
   <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
   <script src="js/demo-mode.js"></script>
 
-    <!-- =========================================================================
+  <!-- =========================================================================
        MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)
        ========================================================================= -->
-  <div class="modal-backdrop-custom" id="modal-user-form" style="display: none;">
+  <div class="modal-backdrop-custom" id="modal-user-form" style="display: none;" onclick="if (event.target === this) window.beremApp.closeUserModal()">
     <div class="modal-dialog-custom modal-dialog-premium adv-user-modal-dialog">
       <!-- Ambient Glow Behind Modal -->
       <div class="adv-modal-ambient-glow"></div>
 
-      <!-- Super Advance Header -->
+      <!-- Compact Modern Header -->
       <div class="modal-header-custom modal-header-premium adv-modal-header">
         <div class="adv-header-left">
           <div class="adv-header-avatar-badge">
@@ -6138,14 +6194,14 @@
           </div>
           <div class="adv-header-meta">
             <div class="adv-header-tag-row">
-              <span class="adv-cyber-badge"><span class="badge-dot"></span> RBAC CORE PROTOCOL</span>
-              <span class="adv-version-badge">ENTERPRISE 2026</span>
+              <span class="adv-cyber-badge"><span class="badge-dot"></span> RBAC CORE</span>
+              <span class="adv-version-badge font-mono">BEREM 2026</span>
             </div>
             <h3 class="modal-title-custom adv-modal-title" id="modal-user-title">Tambah Akun Pengguna Baru</h3>
-            <p class="modal-subtitle-custom adv-modal-subtitle">Konfigurasi data login, kredensial dinas, dan matriks hak akses sistem</p>
+            <p class="modal-subtitle-custom adv-modal-subtitle">Konfigurasi akun login, profil dinas, dan peran sistem</p>
           </div>
         </div>
-        <button type="button" class="btn-close-modal adv-btn-close" onclick="window.beremApp.closeUserModal()" title="Tutup Modal (Esc)">
+        <button type="button" class="btn-close-modal adv-btn-close" onclick="window.beremApp.closeUserModal()" title="Tutup Modal (Esc)" aria-label="Tutup">
           <span>✕</span>
         </button>
       </div>
@@ -6154,17 +6210,17 @@
       <form id="form-user-entry" class="adv-user-form" onsubmit="window.beremApp.saveUserForm(event)">
         <input type="hidden" id="user-form-id" value="">
         
-        <!-- Scrollable Modal Body (Height Managed) -->
+        <!-- Scrollable Modal Body -->
         <div class="modal-body-custom modal-body-premium adv-modal-body">
           
-          <!-- SECTION 1: PROFIL & IDENTITAS RESMI -->
+          <!-- SECTION 1: PROFIL & KREDENSIAL LOGIN -->
           <div class="adv-form-section-card">
             <div class="adv-section-card-header">
               <div class="adv-section-pill">
                 <span class="adv-pill-icon">📋</span>
-                <span class="adv-pill-text">PROFIL &amp; IDENTITAS RESMI</span>
+                <span class="adv-pill-text">IDENTITAS &amp; KREDENSIAL LOGIN</span>
               </div>
-              <span class="adv-section-hint">Identitas resmi kedinasan ASN / Tenaga Ahli</span>
+              <span class="adv-section-hint">Data akun login ASN &amp; Tenaga Ahli</span>
             </div>
 
             <div class="adv-form-grid-2">
@@ -6180,10 +6236,11 @@
 
               <div class="form-group-custom adv-field-wrap">
                 <label class="form-label-custom adv-label">
-                  <span class="adv-label-icon">🏢</span> Bidang / Unit Kerja
+                  <span class="adv-label-icon">🆔</span> Username Login
+                  <span class="text-red">*</span>
                 </label>
                 <div class="adv-input-shell">
-                  <input type="text" id="user-form-department" class="form-control-custom adv-input" placeholder="Bidang Bina Marga &amp; Preservasi" autocomplete="off">
+                  <input type="text" id="user-form-username" class="form-control-custom adv-input font-mono" placeholder="budi.santoso" required autocomplete="off">
                 </div>
               </div>
             </div>
@@ -6191,7 +6248,7 @@
             <div class="adv-form-grid-2">
               <div class="form-group-custom adv-field-wrap">
                 <label class="form-label-custom adv-label">
-                  <span class="adv-label-icon">✉️</span> Email Kedinasan (Akun Google)
+                  <span class="adv-label-icon">✉️</span> Email Kedinasan / Google
                 </label>
                 <div class="adv-input-shell">
                   <input type="email" id="user-form-email" class="form-control-custom adv-input" placeholder="budi.santoso@gmail.com" autocomplete="off">
@@ -6200,49 +6257,38 @@
 
               <div class="form-group-custom adv-field-wrap">
                 <label class="form-label-custom adv-label">
-                  <span class="adv-label-icon">📱</span> Nomor Telepon / WhatsApp
+                  <span class="adv-label-icon">📱</span> WhatsApp / No HP
                 </label>
                 <div class="adv-input-shell">
                   <input type="text" id="user-form-phone" class="form-control-custom adv-input font-mono" placeholder="0812-3456-7890" autocomplete="off">
                 </div>
               </div>
             </div>
-          </div>
-
-          <!-- SECTION 2: KREDENSIAL LOGIN -->
-          <div class="adv-form-section-card">
-            <div class="adv-section-card-header">
-              <div class="adv-section-pill">
-                <span class="adv-pill-icon">🔐</span>
-                <span class="adv-pill-text">KREDENSIAL LOGIN &amp; AUTENTIKASI</span>
-              </div>
-              <span class="adv-section-hint">Kunci akses akun internal &amp; otentikasi sesi</span>
-            </div>
 
             <div class="adv-form-grid-2">
               <div class="form-group-custom adv-field-wrap">
                 <label class="form-label-custom adv-label">
-                  <span class="adv-label-icon">🆔</span> Username Login
-                  <span class="text-red">*</span>
+                  <span class="adv-label-icon">🏢</span> Unit Kerja / Bidang
                 </label>
                 <div class="adv-input-shell">
-                  <input type="text" id="user-form-username" class="form-control-custom adv-input font-mono" placeholder="budi.santoso" required autocomplete="off">
+                  <input type="text" id="user-form-department" class="form-control-custom adv-input" placeholder="Bidang Bina Marga &amp; Preservasi" autocomplete="off">
                 </div>
               </div>
 
               <div class="form-group-custom adv-field-wrap">
                 <label class="form-label-custom adv-label">
-                  <span class="adv-label-icon">🔑</span> Password Akun
-                  <span class="adv-pwd-hint-badge" id="user-form-pwd-hint">(Minimal 6 karakter)</span>
+                  <span class="adv-label-icon">🔑</span> Password
+                  <span class="adv-pwd-hint-badge font-mono" id="user-form-pwd-hint">(Min. 6 karakter)</span>
                 </label>
-                <div class="adv-input-shell">
-                  <input type="password" id="user-form-password" class="form-control-custom adv-input font-mono" placeholder="••••••••" autocomplete="new-password">
+                <div class="adv-input-shell" style="position: relative;">
+                  <input type="password" id="user-form-password" class="form-control-custom adv-input font-mono" placeholder="••••••••" autocomplete="new-password" style="padding-right: 36px;">
+                  <button type="button" class="btn-toggle-pwd" onclick="const p = document.getElementById('user-form-password'); if(p){ p.type = p.type === 'password' ? 'text' : 'password'; this.textContent = p.type === 'password' ? '👁️' : '🙈'; }" title="Tampilkan/Sembunyikan Password" aria-label="Toggle Password">👁️</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- SECTION 3: HAK AKSES & PERAN (RBAC) -->
+          <!-- SECTION 2: HAK AKSES & PERAN (RBAC) -->
           <div class="adv-form-section-card">
             <div class="adv-section-card-header">
               <div class="adv-section-pill">
@@ -6250,7 +6296,7 @@
                 <span class="adv-pill-text">HAK AKSES &amp; PERAN PENGGUNA (RBAC)</span>
                 <span class="text-red">*</span>
               </div>
-              <span class="adv-section-hint">Tentukan limitasi wewenang &amp; modul operasional sistem</span>
+              <span class="adv-section-hint">Pilih tingkatan otorisasi sistem</span>
             </div>
 
             <div class="adv-rbac-matrix-grid">
@@ -6261,15 +6307,11 @@
                   <div class="adv-role-card-ambient"></div>
                   <div class="adv-role-top-row">
                     <div class="adv-role-badge-icon">👑</div>
-                    <span class="adv-role-tier-badge">ROOT ACCESS</span>
+                    <span class="adv-role-tier-badge">ROOT</span>
                   </div>
                   <div class="adv-role-meta">
                     <strong class="adv-role-title">Super Admin</strong>
-                    <p class="adv-role-summary">Kontrol penuh mutlak seluruh sistem, manajemen akun pengguna, pengaturan dinas, dan database Cloudflare KV.</p>
-                  </div>
-                  <div class="adv-role-features">
-                    <span>✓ Akses Mutlak &amp; Bypass RBAC</span>
-                    <span>✓ Kelola Akun &amp; Server Settings</span>
+                    <p class="adv-role-summary">Akses penuh mutlak seluruh sistem &amp; akun</p>
                   </div>
                 </div>
               </label>
@@ -6281,15 +6323,11 @@
                   <div class="adv-role-card-ambient"></div>
                   <div class="adv-role-top-row">
                     <div class="adv-role-badge-icon">🛡️</div>
-                    <span class="adv-role-tier-badge">OPERATIONAL</span>
+                    <span class="adv-role-tier-badge">OPS</span>
                   </div>
                   <div class="adv-role-meta">
                     <strong class="adv-role-title">Admin Operasional</strong>
-                    <p class="adv-role-summary">Disposisi tugas SPK regu, verifikasi QA/QC log kerja lapangan, serta tambah dan modifikasi data ruas koridor.</p>
-                  </div>
-                  <div class="adv-role-features">
-                    <span>✓ Disposisi &amp; SPK Regu Berem</span>
-                    <span>✓ Validasi QA/QC Log Lapangan</span>
+                    <p class="adv-role-summary">Disposisi tugas SPK &amp; validasi QA/QC</p>
                   </div>
                 </div>
               </label>
@@ -6301,15 +6339,11 @@
                   <div class="adv-role-card-ambient"></div>
                   <div class="adv-role-top-row">
                     <div class="adv-role-badge-icon">👷</div>
-                    <span class="adv-role-tier-badge">FIELD OFFICER</span>
+                    <span class="adv-role-tier-badge">FIELD</span>
                   </div>
                   <div class="adv-role-meta">
                     <strong class="adv-role-title">Pengawas Lapangan</strong>
-                    <p class="adv-role-summary">Input realisasi log kerja harian, unggah bukti foto dokumentasi lapangan ke Cloudflare R2, dan monitoring regu.</p>
-                  </div>
-                  <div class="adv-role-features">
-                    <span>✓ Input Log Realisasi Lapangan</span>
-                    <span>✓ Unggah Multi-Foto Lapangan (R2)</span>
+                    <p class="adv-role-summary">Input realisasi log &amp; foto bukti R2</p>
                   </div>
                 </div>
               </label>
@@ -6321,22 +6355,18 @@
                   <div class="adv-role-card-ambient"></div>
                   <div class="adv-role-top-row">
                     <div class="adv-role-badge-icon">🏛️</div>
-                    <span class="adv-role-tier-badge">EXECUTIVE VIEW</span>
+                    <span class="adv-role-tier-badge">EXEC</span>
                   </div>
                   <div class="adv-role-meta">
-                    <strong class="adv-role-title">Kepala Dinas (Pimpinan)</strong>
-                    <p class="adv-role-summary">Akses eksklusif dashboard eksekutif Business Intelligence, SLD, dan peta GIS interaktif dalam mode Read-Only.</p>
-                  </div>
-                  <div class="adv-role-features">
-                    <span>✓ Monitoring Statistik Eksekutif</span>
-                    <span>✓ Mode Read-Only (Anti-Tamper)</span>
+                    <strong class="adv-role-title">Kepala Dinas</strong>
+                    <p class="adv-role-summary">Tinjauan eksekutif BI, GIS, &amp; SLD (Read-Only)</p>
                   </div>
                 </div>
               </label>
             </div>
           </div>
 
-          <!-- SECTION 4: STATUS OPERASIONAL AKUN -->
+          <!-- SECTION 3: STATUS OPERASIONAL AKUN -->
           <div class="adv-status-control-card">
             <div class="adv-status-info">
               <div class="adv-status-title-row">
@@ -6344,7 +6374,7 @@
                 <strong class="adv-status-heading">Status Akses Akun</strong>
                 <span class="adv-status-chip" id="adv-status-badge">AKTIF</span>
               </div>
-              <p class="adv-status-desc">Akun yang dinonaktifkan akan otomatis ditolak saat otentikasi Google OAuth maupun login username.</p>
+              <p class="adv-status-desc">Akun nonaktif otomatis ditolak saat login maupun Google OAuth.</p>
             </div>
             <label class="adv-switch-toggle">
               <input type="checkbox" id="user-form-status" checked onchange="const b = document.getElementById('adv-status-badge'); if(b){ b.textContent = this.checked ? 'AKTIF' : 'NONAKTIF'; b.classList.toggle('inactive', !this.checked); }">
@@ -6354,19 +6384,18 @@
 
         </div>
 
-        <!-- Super Advance Footer -->
+        <!-- Sleek Footer with Icon-Only Action Buttons -->
         <div class="modal-footer-custom modal-footer-premium adv-modal-footer">
           <div class="adv-footer-security-note">
             <span class="adv-lock-icon">🔒</span>
-            <span>Data tersinkronisasi aman ke Cloudflare KV &amp; Pages Protocol</span>
+            <span>Tersinkronisasi aman ke Cloudflare KV</span>
           </div>
           <div class="adv-footer-actions">
-            <button type="button" class="adv-btn-cancel" onclick="window.beremApp.closeUserModal()">
-              Batal
+            <button type="button" class="btn-modal-icon-btn btn-modal-cancel" onclick="window.beremApp.closeUserModal()" title="Batal (Esc)" aria-label="Batal">
+              <span>✕</span>
             </button>
-            <button type="submit" class="adv-btn-submit">
-              <span class="adv-btn-submit-icon">💾</span>
-              <span class="adv-btn-submit-text">Simpan Akun Pengguna</span>
+            <button type="submit" class="btn-modal-icon-btn btn-modal-save" title="Simpan Akun Pengguna" aria-label="Simpan Akun">
+              <span>💾</span>
             </button>
           </div>
         </div>
