@@ -3761,23 +3761,37 @@ export class BeremUI {
           </div>
 
           <div class="audit-card-body">
-            <div class="audit-card-top-row">
-              <div class="audit-top-left">
-                <span class="badge ${catConfig.badgeClass}" style="font-size: 0.62rem; padding: 2px 6px;">${catConfig.label}</span>
-                <span class="audit-action-title">${escapedAction}</span>
+            <div class="audit-card-header-row audit-card-top-row">
+              <div class="audit-card-tags audit-top-left">
+                <span class="badge ${catConfig.badgeClass} audit-cat-badge">${catConfig.label}</span>
                 <span class="audit-log-id font-mono">${log.id}</span>
+                ${log.forensicHash ? `<span class="audit-forensic-hash font-mono" title="Tamper-proof Cryptographic Checksum">${log.forensicHash}</span>` : ''}
               </div>
-              <div class="audit-top-right">
-                <span class="audit-actor-pill badge ${roleBadgeClass}">
-                  <span>${avatar}</span>
-                  <strong class="audit-actor-name">${escapedActor}</strong>
-                  <span class="audit-actor-uname font-mono">(@${escapedUsername})</span>
-                </span>
-                <span class="audit-timestamp font-mono">🕒 ${log.timestamp}</span>
+              <div class="audit-card-time audit-timestamp font-mono">
+                <span class="audit-time-icon">🕒</span>
+                <span class="audit-time-val">${log.timestamp}</span>
               </div>
             </div>
 
-            ${escapedDetails ? `<div class="audit-action-details">${escapedDetails}</div>` : ''}
+            <div class="audit-card-title-row">
+              <h5 class="audit-action-title">${escapedAction}</h5>
+            </div>
+
+            ${escapedDetails ? `
+              <div class="audit-card-details-box audit-action-details">
+                <span class="audit-details-icon">📝</span>
+                <div class="audit-details-text">${escapedDetails}</div>
+              </div>
+            ` : ''}
+
+            <div class="audit-card-footer-row audit-top-right">
+              <div class="audit-actor-pill badge ${roleBadgeClass}">
+                <span class="audit-actor-avatar">${avatar}</span>
+                <strong class="audit-actor-name">${escapedActor}</strong>
+                <span class="audit-actor-uname font-mono">(@${escapedUsername})</span>
+                <span class="audit-actor-role-tag">${roleLabel}</span>
+              </div>
+            </div>
           </div>
         </div>
       `;
