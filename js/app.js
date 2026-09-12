@@ -953,10 +953,17 @@ class BeremEnterpriseApp {
       }
     }, 60000);
 
-    // 5. Global Keyboard Shortcuts (Esc closes side panel)
+    // 5. Global Keyboard Shortcuts (Esc closes side panel, Ctrl+K focuses search)
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         this.closeTaskDetailSidePanel();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        const dbSearch = document.getElementById('db-search-input');
+        if (this.currentView === 'database' && dbSearch) {
+          e.preventDefault();
+          dbSearch.focus();
+          dbSearch.select?.();
+        }
       }
     });
   }
@@ -1134,10 +1141,19 @@ class BeremEnterpriseApp {
         if (btnClearDbSearch) {
           btnClearDbSearch.style.display = dbSearchInput.value.trim().length > 0 ? 'inline-flex' : 'none';
         }
+        this.updateDatabaseFilterBadge();
       };
       dbSearchInput.addEventListener('input', (e) => {
         toggleClearBtn();
         this.filterEngine.setFilter('keyword', e.target.value);
+      });
+      dbSearchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          dbSearchInput.value = '';
+          toggleClearBtn();
+          this.filterEngine.setFilter('keyword', '');
+        }
       });
       if (btnClearDbSearch) {
         btnClearDbSearch.addEventListener('click', (e) => {
@@ -5162,6 +5178,10 @@ class BeremEnterpriseApp {
       this.pagination[tableKey].page = 1;
     }
 
+    if (tableKey === 'database') {
+      this.updateDatabaseFilterBadge();
+    }
+
     this.applyFiltersAndRefresh();
   }
 
@@ -5185,6 +5205,52 @@ class BeremEnterpriseApp {
     if (btnClearDbSearch) btnClearDbSearch.style.display = 'none';
     if (this.filterEngine) {
       this.filterEngine.setFilter('keyword', '');
+    }
+    this.updateDatabaseFilterBadge();
+  }
+
+  toggleDatabaseFilterRow() {
+    const row = document.getElementById('geodb-column-filter-row');
+    const btn = document.getElementById('btn-toggle-geodb-filter');
+    if (!row) return;
+    const isHidden = row.style.display === 'none' || getComputedStyle(row).display === 'none';
+    row.style.display = isHidden ? 'table-row' : 'none';
+    if (btn) btn.classList.toggle('active', isHidden);
+    if (isHidden) {
+      const firstInput = row.querySelector('input, select');
+      if (firstInput) firstInput.focus();
+    }
+  }
+
+  updateDatabaseFilterBadge() {
+    const state = this.tableState?.database;
+    const badge = document.getElementById('geodb-active-filter-badge');
+    const btn = document.getElementById('btn-toggle-geodb-filter');
+    const row = document.getElementById('geodb-column-filter-row');
+    let count = 0;
+    if (state && state.filters) {
+      Object.entries(state.filters).forEach(([k, v]) => {
+        if (v && v !== 'all') count++;
+      });
+    }
+    const searchVal = document.getElementById('db-search-input')?.value?.trim();
+    if (searchVal) count++;
+
+    if (badge) {
+      if (count > 0) {
+        badge.textContent = count;
+        badge.style.display = 'inline-flex';
+      } else {
+        badge.style.display = 'none';
+      }
+    }
+    if (btn) {
+      btn.classList.toggle('has-active-filters', count > 0);
+    }
+    // If active filters exist, ensure row is visible
+    if (count > 0 && row && (row.style.display === 'none' || getComputedStyle(row).display === 'none')) {
+      row.style.display = 'table-row';
+      if (btn) btn.classList.add('active');
     }
   }
 
@@ -5248,6 +5314,7 @@ class BeremEnterpriseApp {
         const el = document.getElementById(`preset-db-${p}`) || document.getElementById(`preset-db-${p.replace('_', '-')}`);
         if (el) el.classList.toggle('active', p === 'all');
       });
+      this.updateDatabaseFilterBadge();
     }
 
     if (this.pagination && this.pagination[tableKey]) {

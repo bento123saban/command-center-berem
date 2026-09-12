@@ -3396,6 +3396,8 @@ export class BeremUI {
     const elKm = document.getElementById('db-stat-total-km');
     if (elKm) elKm.textContent = `${totalKm} km`;
 
+    window.beremApp?.updateDatabaseFilterBadge();
+
     // 1. Update sort icon states on header
     ['id', 'name', 'roadType', 'lengthMeter', 'category', 'cycleDays', 'status', 'assignedTo', 'lastUpdate'].forEach(col => {
       const icon = document.getElementById(`sort-icon-db-${col}`);

@@ -4446,31 +4446,190 @@
   box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
 }
 
-/* ── 3. Unified Control Bar: Search & Telemetry HUD Pills ── */
+/* ── 3. Unified Enterprise Control Bar: Search Box, Advance Filter & Quick Action Presets ── */
 .geodb-control-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.88) 0%, rgba(20, 30, 55, 0.8) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.2);
-  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(20, 30, 55, 0.85) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  border-radius: 11px;
   padding: 7px 12px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   flex-shrink: 0;
   width: 100%;
   box-sizing: border-box;
 }
 
-.geodb-search-wrap {
-  width: 280px;
-  min-width: 200px;
-  height: 33px;
+.geodb-search-filter-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
 }
 
+.geodb-search-box {
+  display: flex;
+  align-items: center;
+  position: relative;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 9px;
+  padding: 0 10px;
+  height: 35px;
+  flex: 1;
+  min-width: 180px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.geodb-search-box:focus-within {
+  border-color: #38bdf8;
+  background: rgba(15, 23, 42, 0.95);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25), 0 0 14px rgba(14, 165, 233, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+
+.geodb-search-icon {
+  font-size: 0.85rem;
+  color: #64748b;
+  margin-right: 8px;
+  flex-shrink: 0;
+  transition: color 0.2s ease;
+}
+
+.geodb-search-box:focus-within .geodb-search-icon {
+  color: #38bdf8;
+}
+
+.geodb-search-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-family: inherit;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+.geodb-search-input::placeholder {
+  color: #64748b;
+}
+
+.geodb-search-kbd {
+  font-size: 0.62rem;
+  font-family: 'JetBrains Mono', monospace, sans-serif;
+  color: #64748b;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: 6px;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.geodb-search-box:focus-within .geodb-search-kbd {
+  display: none;
+}
+
+.geodb-clear-search {
+  background: rgba(51, 65, 85, 0.6);
+  border: none;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+  font-size: 0.65rem;
+  cursor: pointer;
+  margin-left: 6px;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.geodb-clear-search:hover {
+  background: rgba(239, 68, 68, 0.35);
+  color: #f87171;
+}
+
+/* Advance Filter Button ("Tombol Saja") */
+.btn-geodb-adv-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 35px;
+  padding: 0 12px;
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.75), rgba(15, 23, 42, 0.85));
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  border-radius: 9px;
+  color: #cbd5e1;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  user-select: none;
+}
+
+.btn-geodb-adv-filter:hover {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.2), rgba(30, 41, 59, 0.9));
+  border-color: #38bdf8;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25);
+}
+
+.btn-geodb-adv-filter:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.btn-geodb-adv-filter.active {
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(56, 189, 248, 0.15));
+  border-color: #38bdf8;
+  color: #38bdf8;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+}
+
+.btn-geodb-adv-filter.has-active-filters {
+  border-color: #38bdf8;
+  color: #ffffff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+}
+
+.btn-geodb-adv-filter .btn-filter-icon {
+  font-size: 0.85rem;
+}
+
+.geodb-filter-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #ffffff;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Quick Action Presets HUD (Tombol Cepat Berem) */
 .geodb-hud-pills {
   display: flex;
   align-items: center;
@@ -4482,28 +4641,37 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  background: rgba(30, 41, 59, 0.6);
+  padding: 5px 12px;
+  height: 35px;
+  box-sizing: border-box;
+  background: linear-gradient(135deg, rgba(30, 41, 59, 0.65), rgba(15, 23, 42, 0.75));
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 20px;
   font-size: 0.72rem;
   color: #cbd5e1;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   user-select: none;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
 }
 
 .geodb-hud-pill:hover {
-  background: rgba(51, 65, 85, 0.8);
-  border-color: rgba(56, 189, 248, 0.35);
+  background: linear-gradient(135deg, rgba(51, 65, 85, 0.85), rgba(30, 41, 59, 0.9));
+  border-color: rgba(56, 189, 248, 0.4);
   color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.geodb-hud-pill:active {
+  transform: translateY(0) scale(0.96);
 }
 
 .geodb-hud-pill.active {
-  background: rgba(14, 165, 233, 0.2);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(3, 105, 161, 0.15));
   border-color: #38bdf8;
   color: #ffffff;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .geodb-hud-pill .pill-dot {
@@ -4520,20 +4688,29 @@
 .pill-dot.dot-km { background: #10b981; box-shadow: 0 0 6px #10b981; }
 
 .geodb-hud-pill.pill-routine.active {
-  background: rgba(56, 189, 248, 0.18);
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(14, 165, 233, 0.15));
   border-color: #38bdf8;
+  color: #38bdf8;
 }
 
 .geodb-hud-pill.pill-non-routine.active {
-  background: rgba(245, 158, 11, 0.18);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(180, 83, 9, 0.15));
   border-color: #f59e0b;
+  color: #fbbf24;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
 }
 
 .geodb-hud-pill.pill-total-km {
-  cursor: default;
-  background: rgba(16, 185, 129, 0.08);
-  border-color: rgba(16, 185, 129, 0.25);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(5, 150, 105, 0.06));
+  border-color: rgba(16, 185, 129, 0.3);
   color: #6ee7b7;
+}
+
+.geodb-hud-pill.pill-total-km:hover {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(5, 150, 105, 0.15));
+  border-color: #10b981;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
 }
 
 .geodb-hud-pill .pill-label {
@@ -4569,9 +4746,9 @@
   .geodb-control-bar {
     gap: 8px;
   }
-  .geodb-search-wrap {
+  .geodb-search-filter-group {
     flex: 1;
-    min-width: 200px;
+    min-width: 220px;
   }
 }
 
@@ -4654,9 +4831,30 @@
     gap: 8px !important;
   }
 
-  .geodb-search-wrap {
+  .geodb-search-filter-group {
     width: 100% !important;
     min-width: 0 !important;
+    display: flex !important;
+    gap: 6px !important;
+  }
+
+  .geodb-search-box {
+    flex: 1 !important;
+    min-width: 0 !important;
+    height: 35px !important;
+  }
+
+  .geodb-search-kbd {
+    display: none !important;
+  }
+
+  .btn-geodb-adv-filter {
+    height: 35px !important;
+    padding: 0 10px !important;
+  }
+
+  .btn-geodb-adv-filter .btn-filter-text {
+    display: none !important; /* Icon-only on mobile: 🎛️ (with count badge) */
   }
 
   .geodb-hud-pills {
@@ -4670,6 +4868,7 @@
     justify-content: center !important;
     padding: 5px 8px !important;
     font-size: 0.68rem !important;
+    height: 35px !important;
   }
 }
 
@@ -4725,6 +4924,10 @@
   .btn-geodb-icon svg {
     width: 13px !important;
     height: 13px !important;
+  }
+
+  .btn-geodb-adv-filter {
+    padding: 0 8px !important;
   }
 }
 

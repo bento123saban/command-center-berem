@@ -3016,39 +3016,68 @@
 
           <!-- Tier 2: Search Box & Telemetry HUD Barometer Deck -->
           <div class="geodb-control-bar">
-            <div class="unified-search-input-wrap geodb-search-wrap">
-              <span class="search-icon">🔍</span>
-              <input type="text" id="db-search-input" class="search-input-field font-mono"
-                placeholder="Cari nama ruas, kode, kategori..." autocomplete="off">
-              <button type="button" class="btn-clear-search" id="btn-clear-db-search" style="display: none;"
-                title="Bersihkan pencarian">✕</button>
+            <div class="geodb-search-filter-group">
+              <div class="geodb-search-box">
+                <span class="geodb-search-icon" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <input type="text" id="db-search-input" class="geodb-search-input font-mono"
+                  placeholder="Cari ruas jalan, kode ID, kategori..." autocomplete="off"
+                  aria-label="Cari data master ruas jalan">
+                <kbd class="geodb-search-kbd" title="Shortcut keyboard">Ctrl+K</kbd>
+                <button type="button" class="btn-clear-search" id="btn-clear-db-search" style="display: none;"
+                  title="Bersihkan pencarian" aria-label="Bersihkan pencarian">✕</button>
+              </div>
+              <button type="button" class="btn-geodb-adv-filter" id="btn-toggle-geodb-filter"
+                onclick="window.beremApp.toggleDatabaseFilterRow()"
+                title="Toggle Baris Filter Kolom / Filter Lanjutan" aria-label="Filter Lanjutan">
+                <span class="btn-filter-icon" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="4" y1="21" x2="4" y2="14"></line>
+                    <line x1="4" y1="10" x2="4" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12" y2="3"></line>
+                    <line x1="20" y1="21" x2="20" y2="16"></line>
+                    <line x1="20" y1="12" x2="20" y2="3"></line>
+                    <line x1="1" y1="14" x2="7" y2="14"></line>
+                    <line x1="9" y1="8" x2="15" y2="8"></line>
+                    <line x1="17" y1="16" x2="23" y2="16"></line>
+                  </svg>
+                </span>
+                <span class="btn-filter-text">Filter Kolom</span>
+                <span class="geodb-filter-badge" id="geodb-active-filter-badge" style="display: none;">0</span>
+              </button>
             </div>
 
             <div class="geodb-hud-pills">
-              <div class="geodb-hud-pill active" id="preset-db-all" role="button" tabindex="0"
+              <button type="button" class="geodb-hud-pill active" id="preset-db-all"
                 onclick="window.beremApp.setDatabasePreset('all')" title="Tampilkan Seluruh Ruas Terdata">
                 <span class="pill-dot dot-all"></span>
                 <span class="pill-label">Semua:</span>
-                <span class="pill-val" id="db-stat-total">0 Ruas</span>
-              </div>
-              <div class="geodb-hud-pill pill-routine" id="preset-db-routine" role="button" tabindex="0"
+                <span class="pill-val font-mono" id="db-stat-total">0 Ruas</span>
+              </button>
+              <button type="button" class="geodb-hud-pill pill-routine" id="preset-db-routine"
                 onclick="window.beremApp.setDatabasePreset('routine')" title="Filter Jalur Rutin Saja">
                 <span class="pill-dot dot-routine"></span>
                 <span class="pill-label">Rutin:</span>
-                <span class="pill-val" id="db-stat-routine">0</span>
-              </div>
-              <div class="geodb-hud-pill pill-non-routine" id="preset-db-non-routine" role="button" tabindex="0"
+                <span class="pill-val font-mono" id="db-stat-routine">0</span>
+              </button>
+              <button type="button" class="geodb-hud-pill pill-non-routine" id="preset-db-non-routine"
                 onclick="window.beremApp.setDatabasePreset('non_routine')" title="Filter Jalur Non-Rutin">
                 <span class="pill-dot dot-non-routine"></span>
                 <span class="pill-label">Non-Rutin:</span>
-                <span class="pill-val" id="db-stat-non-routine">0</span>
-              </div>
-              <div class="geodb-hud-pill pill-total-km" id="preset-db-total-km" role="button" tabindex="0"
-                title="Total Akumulasi Panjang Seluruh Ruas Terpantau">
+                <span class="pill-val font-mono" id="db-stat-non-routine">0</span>
+              </button>
+              <button type="button" class="geodb-hud-pill pill-total-km" id="preset-db-total-km"
+                onclick="window.beremApp.toggleTableSort('database', 'lengthMeter')"
+                title="Total Akumulasi Panjang Seluruh Ruas (Klik untuk urutkan jarak)">
                 <span class="pill-dot dot-km"></span>
                 <span class="pill-label">Total Jarak:</span>
                 <span class="pill-val font-mono" id="db-stat-total-km">0.00 km</span>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -3110,7 +3139,7 @@
                     </th>
                     <th class="table-actions-th" style="width: 100px; text-align: center;">Aksi</th>
                   </tr>
-                  <tr class="table-column-filter-row">
+                  <tr class="table-column-filter-row" id="geodb-column-filter-row">
                     <th><input type="text" id="colfilter-db-id" class="table-col-filter-input"
                         placeholder="Filter ID..."
                         oninput="window.beremApp.handleColumnFilter('database', 'id', this.value)"></th>
