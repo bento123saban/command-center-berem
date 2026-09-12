@@ -6768,6 +6768,134 @@ export class BeremUI {
     }
   }
 
+  parseSegmentSpatialData(seg) {
+    if (!seg) return { coordinates: [], waypoints: [], waypointNodes: [], distanceMeter: 0 };
+
+    const normalizeLatLng = (pt) => {
+      if (!pt) return null;
+      let lat = null, lng = null;
+      if (Array.isArray(pt)) {
+        if (pt.length >= 2) {
+          const v0 = Number(pt[0]);
+          const v1 = Number(pt[1]);
+          if (isNaN(v0) || isNaN(v1)) return null;
+          // Detect GeoJSON [lng, lat] vs Leaflet [lat, lng]
+          // In Maluku/Ambon, lng ~ 128, lat ~ -3.7. Globally |lat| <= 90.
+          if (Math.abs(v0) > 90 || (v0 > 50 && Math.abs(v1) < 30)) {
+            lat = v1;
+            lng = v0;
+          } else {
+            lat = v0;
+            lng = v1;
+          }
+        }
+      } else if (typeof pt === 'object') {
+        lat = Number(pt.lat ?? pt.latitude ?? pt.y);
+        lng = Number(pt.lng ?? pt.lon ?? pt.longitude ?? pt.x);
+      }
+      if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng)) {
+        return [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
+      }
+      return null;
+    };
+
+    const tryParseJson = (val) => {
+      if (typeof val === 'string') {
+        try { return JSON.parse(val); } catch (e) { return null; }
+      }
+      return val;
+    };
+
+    // 1. Extract raw coordinates
+    let rawCoords = tryParseJson(seg.coordinates);
+    if (!rawCoords || !Array.isArray(rawCoords) || rawCoords.length === 0) {
+      const geo = tryParseJson(seg.geojson);
+      if (geo) {
+        if (geo.geometry && Array.isArray(geo.geometry.coordinates)) {
+          rawCoords = geo.geometry.coordinates;
+        } else if (Array.isArray(geo.coordinates)) {
+          rawCoords = geo.coordinates;
+        } else if (Array.isArray(geo.features) && geo.features[0]?.geometry?.coordinates) {
+          rawCoords = geo.features[0].geometry.coordinates;
+        }
+      }
+    }
+    if ((!rawCoords || !Array.isArray(rawCoords) || rawCoords.length === 0) && seg.geometry) {
+      const geom = tryParseJson(seg.geometry);
+      if (geom && Array.isArray(geom.coordinates)) {
+        rawCoords = geom.coordinates;
+      }
+    }
+
+    // Flatten in case of MultiLineString or nested array
+    if (Array.isArray(rawCoords) && rawCoords.length > 0 && Array.isArray(rawCoords[0]) && Array.isArray(rawCoords[0][0])) {
+      rawCoords = rawCoords.flat();
+    }
+
+    // 2. Extract waypoints / waypointNodes
+    let rawWaypoints = tryParseJson(seg.waypoints);
+    let rawWaypointNodes = tryParseJson(seg.waypointNodes);
+
+    // Normalize coordinates: array of [lat, lng]
+    const coordinates = (Array.isArray(rawCoords) ? rawCoords : [])
+      .map(normalizeLatLng)
+      .filter(Boolean);
+
+    // Normalize waypoints: array of [lat, lng]
+    let waypoints = [];
+    if (Array.isArray(rawWaypointNodes) && rawWaypointNodes.length > 0) {
+      waypoints = rawWaypointNodes.map(normalizeLatLng).filter(Boolean);
+    } else if (Array.isArray(rawWaypoints) && rawWaypoints.length > 0) {
+      waypoints = rawWaypoints.map(normalizeLatLng).filter(Boolean);
+    } else if (coordinates.length >= 2) {
+      waypoints = [coordinates[0], coordinates[coordinates.length - 1]];
+    } else if (coordinates.length === 1) {
+      waypoints = [coordinates[0]];
+    }
+
+    // Waypoint nodes structured
+    let waypointNodes = [];
+    if (Array.isArray(rawWaypointNodes) && rawWaypointNodes.length > 0) {
+      waypointNodes = rawWaypointNodes;
+    } else {
+      const distTotal = Number(seg.lengthMeter) || 0;
+      waypointNodes = waypoints.map((pt, idx) => ({
+        no: idx + 1,
+        lat: pt[0],
+        lng: pt[1],
+        label: idx === 0 ? 'Titik Awal (STA 0+000)' : (idx === waypoints.length - 1 ? `Titik Akhir (${Math.round(distTotal)}m)` : `Titik ${idx + 1}`),
+        isStart: idx === 0,
+        isEnd: idx === waypoints.length - 1
+      }));
+    }
+
+    // Calculate or fallback distance
+    let distanceMeter = Number(seg.lengthMeter) || 0;
+    if (distanceMeter <= 0 && coordinates.length >= 2) {
+      let dist = 0;
+      for (let i = 0; i < coordinates.length - 1; i++) {
+        const [lat1, lng1] = coordinates[i];
+        const [lat2, lng2] = coordinates[i + 1];
+        const R = 6371000;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLng / 2) * Math.sin(dLng / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        dist += R * c;
+      }
+      distanceMeter = Math.round(dist);
+    }
+
+    return {
+      coordinates,
+      waypoints,
+      waypointNodes,
+      distanceMeter
+    };
+  }
+
   openEditSegmentModal(seg, teams = []) {
     if (!seg) return;
 
@@ -6785,7 +6913,7 @@ export class BeremUI {
     if (iconEl) iconEl.textContent = '✏️';
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.innerHTML = '💾 Simpan Perubahan Ruas';
+      submitBtn.innerHTML = '💾 Simpan';
     }
     if (hiddenId) hiddenId.value = seg.id;
 
@@ -6872,23 +7000,11 @@ export class BeremUI {
       if (totalInput) totalInput.value = 30;
     }
 
-    // 3. Immediately initialize coordinates & distance synchronously on UI state
-    // so form submit doesn't block if user only edits text fields!
-    let existingPts = [];
-    if (Array.isArray(seg.waypointNodes) && seg.waypointNodes.length > 0) {
-      existingPts = seg.waypointNodes.map(w => [Number(w.lat), Number(w.lng)]);
-    } else if (Array.isArray(seg.waypoints) && seg.waypoints.length > 0) {
-      existingPts = seg.waypoints.map(w => Array.isArray(w) ? [Number(w[0]), Number(w[1])] : [Number(w.lat), Number(w.lng)]);
-    } else if (Array.isArray(seg.coordinates) && seg.coordinates.length > 0) {
-      const coords = seg.coordinates;
-      existingPts = [coords[0], coords[coords.length - 1]];
-    }
-
-    this.advPoints = existingPts.length > 0 ? existingPts : [];
-    this.advCalculatedCoordinates = (Array.isArray(seg.coordinates) && seg.coordinates.length > 1) 
-      ? seg.coordinates 
-      : existingPts;
-    this.advCalculatedDistance = Number(seg.lengthMeter) || 0;
+    // 3. Extract & Normalize Spatial Data
+    const spatial = this.parseSegmentSpatialData(seg);
+    this.advPoints = spatial.waypoints;
+    this.advCalculatedCoordinates = spatial.coordinates.length > 0 ? spatial.coordinates : spatial.waypoints;
+    this.advCalculatedDistance = spatial.distanceMeter;
 
     // Display telemetry right away
     const distKm = (this.advCalculatedDistance / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -6897,13 +7013,36 @@ export class BeremUI {
     this.setText('adv-hud-points', `${this.advPoints.length || 0} Titik`);
     this.setText('adv-hud-distance', `${this.advCalculatedDistance.toLocaleString('id-ID')} m (${distKm} km)`);
 
+    const statEl = document.getElementById('adv-telemetry-status');
+    if (statEl) {
+      if (this.advCalculatedCoordinates.length > 0) {
+        statEl.className = 'badge badge-emerald';
+        statEl.textContent = '✓ Data Jalur Terbaca';
+      } else {
+        statEl.className = 'badge badge-yellow';
+        statEl.textContent = 'Pilih titik di peta';
+      }
+    }
+
+    const overlapPill = document.getElementById('adv-hud-overlap-pill');
+    if (overlapPill) {
+      overlapPill.className = 'badge badge-emerald';
+      overlapPill.textContent = '1 Jalur (Tanpa Overlap)';
+    }
+
     // 4. Open Modal & Setup Map
-    this.clearAdvMiniMap();
+    if (this.advMarkersLayer) this.advMarkersLayer.clearLayers();
+    if (this.advPolylineLayer) this.advPolylineLayer.clearLayers();
+
     this.openModal('modal-new-segment');
     this.initAdvMiniMap();
 
-    setTimeout(() => {
-      if (this.advCalculatedCoordinates && this.advCalculatedCoordinates.length > 0 && this.advMiniMap) {
+    // Render spatial route onto map
+    const renderSavedRoute = () => {
+      if (!this.advMiniMap) return;
+      this.advMiniMap.invalidateSize();
+
+      if (this.advCalculatedCoordinates && this.advCalculatedCoordinates.length > 0) {
         if (this.advMarkersLayer && this.advPolylineLayer) {
           this.advMarkersLayer.clearLayers();
           this.advPolylineLayer.clearLayers();
@@ -6922,21 +7061,38 @@ export class BeremUI {
             L.marker(pt, { icon: pin }).addTo(this.advMarkersLayer);
           });
 
+          // Glow underlay for clear visual path
+          L.polyline(this.advCalculatedCoordinates, {
+            color: 'rgba(56, 189, 248, 0.4)',
+            weight: 12,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(this.advPolylineLayer);
+
           const poly = L.polyline(this.advCalculatedCoordinates, {
             color: '#38bdf8',
             weight: 5,
-            opacity: 0.9,
+            opacity: 0.95,
+            lineCap: 'round',
             lineJoin: 'round'
           }).addTo(this.advPolylineLayer);
 
           try {
-            this.advMiniMap.fitBounds(poly.getBounds(), { padding: [35, 35] });
+            const bounds = poly.getBounds();
+            if (bounds.isValid()) {
+              this.advMiniMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
+            } else if (this.advPoints[0]) {
+              this.advMiniMap.setView(this.advPoints[0], 16);
+            }
           } catch (err) {
-            if (existingPts[0]) this.advMiniMap.setView(existingPts[0], 15);
+            if (this.advPoints[0]) this.advMiniMap.setView(this.advPoints[0], 16);
           }
         }
       }
-    }, 250);
+    };
+
+    setTimeout(renderSavedRoute, 150);
+    setTimeout(renderSavedRoute, 350);
   }
 
   openAddSegmentModal() {
@@ -6954,7 +7110,7 @@ export class BeremUI {
     if (iconEl) iconEl.textContent = '🛣️';
     if (submitBtn) {
       submitBtn.disabled = false;
-      submitBtn.innerHTML = '💾 Simpan Ruas ke GIS';
+      submitBtn.innerHTML = '💾 Simpan';
     }
     if (hiddenId) hiddenId.value = '';
     if (idBadge) idBadge.style.display = 'none';

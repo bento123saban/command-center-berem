@@ -1983,7 +1983,12 @@ class BeremEnterpriseApp {
         const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
 
         const segId = document.getElementById('adv-seg-id')?.value?.trim();
-        const existingSeg = segId ? (this.activeSegments || []).find(s => s.id === segId) : null;
+        let existingSeg = segId ? (this.activeSegments || []).find(s => s.id === segId) : null;
+        if (segId && !existingSeg) {
+          try {
+            existingSeg = await api.getSegmentById(segId);
+          } catch (e) {}
+        }
 
         const name = document.getElementById('adv-seg-name').value.trim();
         if (!name) {
@@ -2008,11 +2013,14 @@ class BeremEnterpriseApp {
 
         // In edit mode: fallback to existing coordinates & distance if not re-drawn
         if (segId && existingSeg) {
-          if (!coords || coords.length < 2) {
-            coords = existingSeg.coordinates || [];
-          }
-          if (distanceMeter <= 0) {
-            distanceMeter = Number(existingSeg.lengthMeter) || 0;
+          if (!coords || coords.length < 2 || distanceMeter <= 0) {
+            const fallbackSpatial = this.ui.parseSegmentSpatialData(existingSeg);
+            if (!coords || coords.length < 2) {
+              coords = fallbackSpatial.coordinates;
+            }
+            if (distanceMeter <= 0) {
+              distanceMeter = fallbackSpatial.distanceMeter;
+            }
           }
         }
 
@@ -2052,8 +2060,9 @@ class BeremEnterpriseApp {
           isEnd: idx === this.ui.advPoints.length - 1
         }));
 
-        if (segId && (!waypointNodes || waypointNodes.length === 0) && existingSeg?.waypointNodes?.length) {
-          waypointNodes = existingSeg.waypointNodes;
+        if (segId && (!waypointNodes || waypointNodes.length === 0) && existingSeg) {
+          const fallbackSpatial = this.ui.parseSegmentSpatialData(existingSeg);
+          waypointNodes = fallbackSpatial.waypointNodes;
         }
 
         // Custom cycle configuration override per segment
@@ -2074,7 +2083,7 @@ class BeremEnterpriseApp {
         // Visual loading state
         if (submitBtn) {
           submitBtn.disabled = true;
-          submitBtn.innerHTML = `<span class="spinner-border-mini"></span> Menyimpan Ruas...`;
+          submitBtn.innerHTML = `<span class="spinner-border-mini"></span> Menyimpan...`;
         }
 
         try {
@@ -2155,7 +2164,7 @@ class BeremEnterpriseApp {
         } finally {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = origBtnHtml;
+            submitBtn.innerHTML = '💾 Simpan';
           }
         }
       });
