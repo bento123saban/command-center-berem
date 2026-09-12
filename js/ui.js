@@ -508,7 +508,9 @@ export class BeremUI {
       }
     });
 
-    // Update Dock Mode Switchers (Kanban & Fleet)
+    // Update Dock Mode Switchers (GIS vs SLD, Kanban & Fleet)
+    document.querySelectorAll('.btn-mode-gis-map').forEach(b => b.classList.toggle('active', viewId === 'gis'));
+    document.querySelectorAll('.btn-mode-gis-sld').forEach(b => b.classList.toggle('active', viewId === 'sld'));
     document.querySelectorAll('.btn-ops-mode-kanban').forEach(b => b.classList.toggle('active', viewId === 'kanban'));
     document.querySelectorAll('.btn-ops-mode-fleet').forEach(b => b.classList.toggle('active', viewId === 'fleet'));
 
@@ -1179,10 +1181,18 @@ export class BeremUI {
 
       // Render Straight-Line Ribbon Diagram (SLD)
       const ribbonSlicesHtml = intervals.map(inv => {
+        const isNarrow = inv.lengthM < (totalLen * 0.08);
+        const escapedName = (segment.name || '').replace(/'/g, "\\'");
+        const escapedLabel = (inv.label || '').replace(/'/g, "\\'");
+        const escapedTeam = (inv.teamName || '-').replace(/'/g, "\\'");
         return `
-          <div class="sld-slice" style="flex: ${inv.lengthM}; background-color: ${inv.color};" title="Panjang: ${inv.lengthM}m (${Math.round(inv.startM)}m - ${Math.round(inv.endM)}m) | Usia Siklus: ${inv.daysElapsed} Hari (${inv.label}) | Tim: ${inv.teamName}">
-            <div class="sld-slice-label">
-              <span class="font-bold font-mono">${inv.daysElapsed}h (${inv.lengthM}m)</span>
+          <div class="sld-slice" 
+               style="flex: ${inv.lengthM}; background-color: ${inv.color};" 
+               title="Panjang: ${inv.lengthM}m (${Math.round(inv.startM)}m - ${Math.round(inv.endM)}m) | Usia Siklus: ${inv.daysElapsed} Hari (${inv.label}) | Tim: ${inv.teamName}"
+               onclick="event.stopPropagation(); window.beremApp?.showSldSliceInfo('${segment.id}', '${escapedName}', ${Math.round(inv.startM)}, ${Math.round(inv.endM)}, ${inv.daysElapsed}, '${escapedLabel}', '${escapedTeam}')">
+            <div class="sld-slice-label ${isNarrow ? 'sld-slice-label-compact' : ''}">
+              <span class="font-bold font-mono">${inv.daysElapsed}h</span>
+              ${!isNarrow ? `<span class="font-mono text-muted">(${inv.lengthM}m)</span>` : ''}
             </div>
           </div>
         `;
@@ -1197,6 +1207,7 @@ export class BeremUI {
               <h3 class="corridor-name" title="${segment.name}">${segment.name}</h3>
               ${typeBadge}
               ${cycleBadge}
+              <span class="badge badge-neutral font-mono sld-length-badge" style="font-size: 0.68rem;" title="Total Panjang Ruas">📏 ${(totalLen).toLocaleString('id-ID')} m</span>
             </div>
             <div class="corridor-status-group">
               ${statusBadge}
@@ -1209,9 +1220,12 @@ export class BeremUI {
               ${ribbonSlicesHtml}
             </div>
             <div class="sld-ribbon-scale">
-              <span>Titik Awal (0 m)</span>
-              <span class="font-mono text-muted">📏 Total Panjang: ${(totalLen).toLocaleString('id-ID')} Meter</span>
-              <span>Titik Akhir (${(totalLen).toLocaleString('id-ID')} m)</span>
+              <span class="sld-scale-start">STA 0+000 (0 m)</span>
+              <span class="sld-scale-mid font-mono">
+                <span class="sld-mini-progress" title="Bersih: ${cleanedPct}%"><span class="sld-mini-progress-fill" style="width: ${cleanedPct}%;"></span></span>
+                <span>${cleanedMeters.toLocaleString('id-ID')} m (${cleanedPct}%) Bersih</span>
+              </span>
+              <span class="sld-scale-end">STA Akhir (${(totalLen).toLocaleString('id-ID')} m)</span>
             </div>
           </div>
 
@@ -1225,14 +1239,14 @@ export class BeremUI {
                 </span>
               </div>
               <div class="corridor-metric-item">
-                <span class="metric-lbl">Kondisi Bersih Total:</span>
+                <span class="metric-lbl">Kondisi Bersih:</span>
                 <span class="metric-val ${cleanedPct >= 80 ? 'text-green' : 'text-cyan'} font-mono">
-                  ${cleanedMeters} m (${cleanedPct}%)
+                  ${cleanedMeters.toLocaleString('id-ID')} m (${cleanedPct}%)
                 </span>
               </div>
               <div class="corridor-metric-item">
-                <span class="metric-lbl">Regu Bertugas / Terakhir:</span>
-                <span class="metric-val text-slate-200">
+                <span class="metric-lbl">Regu Bertugas:</span>
+                <span class="metric-val text-slate-200" title="${segment.assignedTo || 'Belum Ditugaskan'}">
                   👥 ${segment.assignedTo || 'Belum Ditugaskan'}
                 </span>
               </div>

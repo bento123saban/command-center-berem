@@ -1235,10 +1235,10 @@
                 <!-- Left Dock: View Mode Switcher (Peta vs SLD) -->
                 <div class="dock-group-left">
                   <div class="dock-mode-switcher-group">
-                    <button type="button" class="btn-dock-mode active" id="btn-mode-gis-map" onclick="window.beremApp.switchView('gis')">
+                    <button type="button" class="btn-dock-mode btn-mode-gis-map active" id="btn-mode-gis-map" onclick="window.beremApp.switchView('gis')">
                       🗺️ Peta Spasial
                     </button>
-                    <button type="button" class="btn-dock-mode" id="btn-mode-gis-sld" onclick="window.beremApp.switchView('sld')">
+                    <button type="button" class="btn-dock-mode btn-mode-gis-sld" id="btn-mode-gis-sld" onclick="window.beremApp.switchView('sld')">
                       🔄 Diagram SLD
                     </button>
                   </div>
@@ -1630,160 +1630,141 @@
            ===================================================================== -->
       <div class="workspace-view-container" id="view-sld">
         <!-- DIAGRAM SLD LINIER KORIDOR (100% FULL CONTAINER WORKSPACE) -->
-        <div id="gis-section-sld" class="cycles-workspace" style="display: flex; height: 100%; overflow-y: auto; padding: 16px 20px; width: 100%; box-sizing: border-box;">
-          <!-- Premium Unified Enterprise Header & Live Filter Barometer -->
-          <div class="cycles-header-glass-card">
-            <!-- Tier 1: Top Identity & Mode Switcher Row -->
-            <div class="cycles-command-top-row">
-              <!-- Left: Identity & Badges -->
-              <div class="cycles-header-identity">
-                <div class="cycles-icon-badge">🔄</div>
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">Diagram Straight-Line (SLD) & Siklus Koridor</h2>
-                    <span class="badge badge-cyan"
-                      style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Live SLD Engine</span>
+        <div id="gis-section-sld" class="cycles-workspace sld-enterprise-workspace">
+          <!-- Super Advance Premium Enterprise Command Header (Button-Driven & Ultra-Responsive) -->
+          <div class="sld-command-glass-header" id="sld-command-header">
+            <!-- Row 1: Unified Identity & Button Command Hub -->
+            <div class="sld-command-top-strip">
+              <!-- Left: Cyber Brand & Live Telemetry Pill -->
+              <div class="sld-header-identity">
+                <div class="sld-icon-badge" title="Straight-Line Diagram Engine">🔄</div>
+                <div class="sld-identity-info">
+                  <div class="sld-title-row">
+                    <h2 class="sld-main-title">Diagram SLD Koridor</h2>
+                    <span class="sld-live-pill"><span class="sld-live-dot"></span>LIVE SLD</span>
                   </div>
-                  <p class="cycles-sub-desc">Visualisasi linier degradasi fisik, usia pemeliharaan koridor bahu jalan, dan antrian prioritas penanganan berkala</p>
+                  <span class="sld-sub-meta font-mono" id="sld-quick-telemetry-meta">Pemantauan Siklus & Degradasi Linier</span>
                 </div>
               </div>
 
-              <!-- Right: Mode Switcher & Settings -->
-              <div class="cycles-header-top-actions">
-                <div class="dock-mode-switcher-group">
-                  <button type="button" class="btn-dock-mode" onclick="window.beremApp.switchView('gis')">
-                    🗺️ Peta Spasial
+              <!-- Right: Enterprise Action Buttons Group -->
+              <div class="sld-header-actions">
+                <!-- Mode Switcher Buttons: Peta vs SLD -->
+                <div class="dock-mode-switcher-group sld-mode-switcher">
+                  <button type="button" class="btn-dock-mode btn-mode-gis-map" onclick="window.beremApp.switchView('gis')" title="Beralih ke Peta Spasial">
+                    🗺️ <span class="hide-on-mobile">Peta Spasial</span>
                   </button>
-                  <button type="button" class="btn-dock-mode active" onclick="window.beremApp.switchView('sld')">
-                    🔄 Diagram SLD
+                  <button type="button" class="btn-dock-mode btn-mode-gis-sld active" onclick="window.beremApp.switchView('sld')" title="Diagram Straight-Line SLD">
+                    🔄 <span class="hide-on-mobile">Diagram SLD</span>
                   </button>
                 </div>
 
-                <button type="button" class="btn-cycles-header-tool" onclick="window.beremApp.openSettingsModal()"
-                  title="Buka Konfigurasi Siklus & Ambang Batas">
+                <!-- Compact Search Button/Input -->
+                <div class="sld-search-button-pill" title="Cari Ruas Jalan">
+                  <span class="sld-search-icon">🔍</span>
+                  <input type="text" id="cycles-search-input" class="sld-search-field" placeholder="Cari ruas..." autocomplete="off">
+                  <button type="button" class="sld-search-clear" id="btn-clear-cycles-search" title="Hapus pencarian">✕</button>
+                </div>
+
+                <!-- Road Type Filter Button/Select -->
+                <div class="sld-tool-button-group" title="Filter Klasifikasi Jalur">
+                  <span class="sld-tool-icon">🛣️</span>
+                  <select id="cycles-roadtype-select" class="sld-compact-select" onchange="window.beremApp.setCyclesRoadTypeFilter(this.value)">
+                    <option value="all">🌐 Semua Jalur</option>
+                    <option value="routine">🔄 Rutin</option>
+                    <option value="non_routine">⚡ Non-Rutin</option>
+                    <option value="non_routine_active">⚡ Non-Rutin (SPK)</option>
+                  </select>
+                </div>
+
+                <!-- Sort Button/Select -->
+                <div class="sld-tool-button-group" title="Urutan Koridor">
+                  <span class="sld-tool-icon">⚡</span>
+                  <select id="cycles-sort-select" class="sld-compact-select">
+                    <option value="oldest">🔴 Prioritas Siklus</option>
+                    <option value="length">📏 Ruas Terpanjang</option>
+                    <option value="name">🔤 Nama Ruas (A–Z)</option>
+                  </select>
+                </div>
+
+                <!-- Expand/Fullscreen Toggle Button -->
+                <button type="button" class="sld-btn-icon-action" id="btn-toggle-cycles-fullscreen" onclick="window.beremApp.toggleCyclesFullscreen()" title="Perlebar Tampilan Viewport">
+                  ⛶
+                </button>
+
+                <!-- Reset Filter Button -->
+                <button type="button" class="sld-btn-icon-action" id="btn-reset-cycles-filters" onclick="window.beremApp.resetCyclesFilters()" title="Reset Semua Filter SLD">
+                  ↺
+                </button>
+
+                <!-- Configuration Button -->
+                <button type="button" class="sld-btn-icon-action sld-btn-config" onclick="window.beremApp.openSettingsModal()" title="Konfigurasi Siklus & Ambang Batas">
                   ⚙️ <span class="hide-on-compact">Konfigurasi</span>
                 </button>
               </div>
             </div>
 
-            <!-- Tier 2: Search, Sort & Control Toolbar Strip -->
-            <div class="cycles-toolbar-strip">
-              <!-- Search Input with Clear Button -->
-              <div class="cycles-search-box">
-                <span class="cycles-search-lens">🔍</span>
-                <input type="text" id="cycles-search-input" class="cycles-search-field"
-                  placeholder="Cari nama ruas jalan atau koridor..." autocomplete="off">
-                <button type="button" class="cycles-search-clear-btn" id="btn-clear-cycles-search"
-                  title="Hapus pencarian">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M18 6L6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-
-              <!-- Sorting Selector -->
-              <div class="cycles-sort-wrapper">
-                <span class="cycles-sort-icon">⚡</span>
-                <select id="cycles-sort-select" class="cycles-sort-dropdown">
-                  <option value="oldest">🔴 Prioritas: Usia Siklus Tertua</option>
-                  <option value="length">📏 Panjang Ruas Terpanjang</option>
-                  <option value="name">🔤 Nama Ruas (A–Z)</option>
-                </select>
-              </div>
-
-              <!-- Road Type Classification Filter -->
-              <div class="cycles-sort-wrapper">
-                <span class="cycles-sort-icon">🛣️</span>
-                <select id="cycles-roadtype-select" class="cycles-sort-dropdown" onchange="window.beremApp.setCyclesRoadTypeFilter(this.value)">
-                  <option value="all">🌐 Semua Jalur Terpantau</option>
-                  <option value="routine">🔄 Jalur Rutin Saja</option>
-                  <option value="non_routine">⚡ Jalur Non-Rutin (Semua Jalur)</option>
-                  <option value="non_routine_active">⚡ Jalur Non-Rutin (Hanya SPK Aktif)</option>
-                </select>
-              </div>
-
-              <!-- Toolbar Hint Indicator -->
-              <div class="cycles-toolbar-hint">
-                <span style="color: #64748b; font-size: 0.72rem; font-weight: 500;">Pilih barometer di bawah untuk filter cepat:</span>
-              </div>
-            </div>
-
-            <!-- Tier 3: Bottom Filter Barometer (Interactive Dual-Purpose Filter Cards) -->
-            <div class="cycles-filter-barometer-grid">
-              <!-- Card 1: All Corridors -->
-              <div class="cycles-filter-card active" id="preset-cycle-all"
-                onclick="window.beremApp.setCyclesStatusFilter('all')" role="button" tabindex="0"
-                title="Klik untuk memfilter semua koridor">
-                <div class="cycles-card-glow-indicator" style="background: #38bdf8; box-shadow: 0 0 8px #38bdf8;"></div>
-                <div class="cycles-card-content">
-                  <div class="cycles-card-top-info">
-                    <span class="cycles-card-title">🌐 Semua Koridor</span>
-                    <span class="badge-cyan-subtle font-mono" id="cycles-kpi-all-count">10 Ruas</span>
+            <!-- Row 2: Telemetry Barometer Button Strip (Quick Segmented Filter Buttons) -->
+            <div class="sld-barometer-button-strip">
+              <!-- Button 1: Semua Koridor -->
+              <button type="button" class="sld-barometer-btn cycles-filter-card active" id="preset-cycle-all" onclick="window.beremApp.setCyclesStatusFilter('all')" title="Filter Semua Koridor">
+                <span class="sld-barometer-indicator cycles-card-glow-indicator" style="background: #38bdf8; box-shadow: 0 0 8px #38bdf8;"></span>
+                <div class="sld-barometer-body cycles-card-content">
+                  <div class="sld-barometer-header cycles-card-top-info">
+                    <span class="sld-barometer-title cycles-card-title">🌐 Semua</span>
+                    <span class="badge-cyan-subtle font-mono" id="cycles-kpi-all-count">0 Ruas</span>
                   </div>
-                  <div class="cycles-card-main-val font-mono" id="cycles-kpi-all-val">2.710 m (2,71 km)</div>
+                  <div class="sld-barometer-val cycles-card-main-val font-mono" id="cycles-kpi-all-val">0 m (0,00 km)</div>
                 </div>
-              </div>
+              </button>
 
-              <!-- Card 2: Bersih -->
-              <div class="cycles-filter-card" id="preset-cycle-fresh"
-                onclick="window.beremApp.setCyclesStatusFilter('fresh')" role="button" tabindex="0"
-                title="Klik untuk memfilter status Bersih">
-                <div class="cycles-card-glow-indicator" id="barometer-glow-fresh"
-                  style="background: #10b981; box-shadow: 0 0 8px #10b981;"></div>
-                <div class="cycles-card-content">
-                  <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-fresh" style="color: #34d399;">🟢 Bersih (0–15h)</span>
+              <!-- Button 2: Bersih -->
+              <button type="button" class="sld-barometer-btn cycles-filter-card" id="preset-cycle-fresh" onclick="window.beremApp.setCyclesStatusFilter('fresh')" title="Filter Status Bersih">
+                <span class="sld-barometer-indicator cycles-card-glow-indicator" id="barometer-glow-fresh" style="background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
+                <div class="sld-barometer-body cycles-card-content">
+                  <div class="sld-barometer-header cycles-card-top-info">
+                    <span class="sld-barometer-title cycles-card-title" id="barometer-title-fresh" style="color: #34d399;">🟢 Bersih (0–15h)</span>
                     <span class="badge-emerald-subtle font-mono" id="cycles-kpi-fresh-count">0 Ruas</span>
                   </div>
-                  <div class="cycles-card-main-val font-mono" id="cycles-kpi-fresh-val">0 m (0,00 km)</div>
+                  <div class="sld-barometer-val cycles-card-main-val font-mono" id="cycles-kpi-fresh-val">0 m (0,00 km)</div>
                 </div>
-              </div>
+              </button>
 
-              <!-- Card 3: Menurun -->
-              <div class="cycles-filter-card" id="preset-cycle-growth"
-                onclick="window.beremApp.setCyclesStatusFilter('growth')" role="button" tabindex="0"
-                title="Klik untuk memfilter status Menurun">
-                <div class="cycles-card-glow-indicator" id="barometer-glow-growth"
-                  style="background: #eab308; box-shadow: 0 0 8px #eab308;"></div>
-                <div class="cycles-card-content">
-                  <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-growth" style="color: #fde047;">🟡 Menurun (16–20h)</span>
+              <!-- Button 3: Menurun -->
+              <button type="button" class="sld-barometer-btn cycles-filter-card" id="preset-cycle-growth" onclick="window.beremApp.setCyclesStatusFilter('growth')" title="Filter Status Menurun">
+                <span class="sld-barometer-indicator cycles-card-glow-indicator" id="barometer-glow-growth" style="background: #eab308; box-shadow: 0 0 8px #eab308;"></span>
+                <div class="sld-barometer-body cycles-card-content">
+                  <div class="sld-barometer-header cycles-card-top-info">
+                    <span class="sld-barometer-title cycles-card-title" id="barometer-title-growth" style="color: #fde047;">🟡 Menurun (16–20h)</span>
                     <span class="badge-amber-subtle font-mono" id="cycles-kpi-growth-count">0 Ruas</span>
                   </div>
-                  <div class="cycles-card-main-val font-mono" id="cycles-kpi-growth-val">0 m (0,00 km)</div>
+                  <div class="sld-barometer-val cycles-card-main-val font-mono" id="cycles-kpi-growth-val">0 m (0,00 km)</div>
                 </div>
-              </div>
+              </button>
 
-              <!-- Card 4: Atensi -->
-              <div class="cycles-filter-card" id="preset-cycle-warning"
-                onclick="window.beremApp.setCyclesStatusFilter('warning')" role="button" tabindex="0"
-                title="Klik untuk memfilter status Atensi">
-                <div class="cycles-card-glow-indicator" id="barometer-glow-warning"
-                  style="background: #f97316; box-shadow: 0 0 8px #f97316;"></div>
-                <div class="cycles-card-content">
-                  <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-warning" style="color: #fb923c;">🟠 Atensi (21–25h)</span>
+              <!-- Button 4: Atensi -->
+              <button type="button" class="sld-barometer-btn cycles-filter-card" id="preset-cycle-warning" onclick="window.beremApp.setCyclesStatusFilter('warning')" title="Filter Status Atensi">
+                <span class="sld-barometer-indicator cycles-card-glow-indicator" id="barometer-glow-warning" style="background: #f97316; box-shadow: 0 0 8px #f97316;"></span>
+                <div class="sld-barometer-body cycles-card-content">
+                  <div class="sld-barometer-header cycles-card-top-info">
+                    <span class="sld-barometer-title cycles-card-title" id="barometer-title-warning" style="color: #fb923c;">🟠 Atensi (21–25h)</span>
                     <span class="badge-orange-subtle font-mono" id="cycles-kpi-warning-count">0 Ruas</span>
                   </div>
-                  <div class="cycles-card-main-val font-mono" id="cycles-kpi-warning-val">0 m (0,00 km)</div>
+                  <div class="sld-barometer-val cycles-card-main-val font-mono" id="cycles-kpi-warning-val">0 m (0,00 km)</div>
                 </div>
-              </div>
+              </button>
 
-              <!-- Card 5: Kritis / Overdue -->
-              <div class="cycles-filter-card" id="preset-cycle-overdue"
-                onclick="window.beremApp.setCyclesStatusFilter('overdue')" role="button" tabindex="0"
-                title="Klik untuk memfilter status Kritis">
-                <div class="cycles-card-glow-indicator pulse-red" id="barometer-glow-overdue"
-                  style="background: #ef4444; box-shadow: 0 0 8px #ef4444;"></div>
-                <div class="cycles-card-content">
-                  <div class="cycles-card-top-info">
-                    <span class="cycles-card-title" id="barometer-title-overdue" style="color: #f87171;">🔴 Kritis (≥30h)</span>
+              <!-- Button 5: Kritis -->
+              <button type="button" class="sld-barometer-btn cycles-filter-card" id="preset-cycle-overdue" onclick="window.beremApp.setCyclesStatusFilter('overdue')" title="Filter Status Kritis">
+                <span class="sld-barometer-indicator cycles-card-glow-indicator pulse-red" id="barometer-glow-overdue" style="background: #ef4444; box-shadow: 0 0 8px #ef4444;"></span>
+                <div class="sld-barometer-body cycles-card-content">
+                  <div class="sld-barometer-header cycles-card-top-info">
+                    <span class="sld-barometer-title cycles-card-title" id="barometer-title-overdue" style="color: #f87171;">🔴 Kritis (≥30h)</span>
                     <span class="badge-red-subtle font-mono" id="cycles-kpi-overdue-count">0 Ruas</span>
                   </div>
-                  <div class="cycles-card-main-val font-mono" style="color: #f87171;" id="cycles-kpi-overdue-val">0 m (0,00 km)</div>
+                  <div class="sld-barometer-val cycles-card-main-val font-mono" style="color: #f87171;" id="cycles-kpi-overdue-val">0 m (0,00 km)</div>
                 </div>
-              </div>
+              </button>
             </div>
           </div>
 

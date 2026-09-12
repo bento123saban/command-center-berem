@@ -4413,17 +4413,25 @@ class BeremEnterpriseApp {
     this.cyclesFilterKeyword = '';
     this.cyclesStatusFilter = 'all';
     this.cyclesRoadTypeFilter = 'all';
+    this.cyclesSortMode = 'oldest';
     if (this.pagination?.cycles) this.pagination.cycles.page = 1;
 
     const input = document.getElementById('cycles-search-input');
     if (input) input.value = '';
-    const selRoad = document.getElementById('cycles-road-type-select');
+    const selRoad = document.getElementById('cycles-roadtype-select') || document.getElementById('cycles-road-type-select');
     if (selRoad) selRoad.value = 'all';
+    const selSort = document.getElementById('cycles-sort-select');
+    if (selSort) selSort.value = 'oldest';
     const clearBtn = document.getElementById('btn-clear-cycles-search');
     if (clearBtn) clearBtn.style.display = 'none';
 
     this.applyFiltersAndRefresh();
     this.ui.showToast('Semua filter siklus koridor direset', 'info');
+  }
+
+  showSldSliceInfo(segId, segName, startM, endM, days, label, teamName) {
+    const team = teamName && teamName !== '-' ? ` • Tim: ${teamName}` : '';
+    this.ui.showToast(`Ruas ${segName} [STA ${startM}m–${endM}m]: ${days} Hari (${label})${team}`, 'info');
   }
 
   setCyclesStatusFilter(status) {
