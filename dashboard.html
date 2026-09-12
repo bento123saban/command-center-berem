@@ -1277,7 +1277,8 @@
     box-shadow: 0 6px 20px rgba(37, 99, 235, 0.55), 0 0 12px rgba(56, 189, 248, 0.35) !important;
   }
 
-  .settings-workspace {
+  .settings-workspace,
+  .audit-workspace {
     height: 100% !important;
     max-height: 100% !important;
     min-height: 0 !important;
@@ -1285,7 +1286,8 @@
   }
 
   @media (max-width: 768px) {
-    .settings-workspace {
+    .settings-workspace,
+    .audit-workspace {
       padding: 12px 14px 95px 14px !important;
       gap: 12px !important;
       height: 100% !important;
@@ -4418,37 +4420,40 @@
            VIEW 8: BUKU BESAR JEJAK AUDIT FORENSIK (STANDALONE WORKSPACE)
            ===================================================================== -->
       <div class="workspace-view-container" id="view-audit">
-        <div class="cycles-workspace">
+        <div class="audit-workspace">
           <!-- Command Header Glass Card -->
-          <div class="cycles-header-glass-card" style="margin-bottom: 16px;">
-            <div class="cycles-command-top-row">
+          <div class="audit-header-card cycles-header-glass-card" style="margin-bottom: 16px;">
+            <div class="audit-header-top-row cycles-command-top-row">
               <!-- Left: Identity & Badges -->
-              <div class="cycles-header-identity">
-                <div class="cycles-icon-badge"
+              <div class="audit-header-identity cycles-header-identity">
+                <div class="audit-icon-badge cycles-icon-badge"
                   style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.2), rgba(217, 119, 6, 0.05)); border-color: rgba(245, 158, 11, 0.35); box-shadow: 0 0 16px rgba(245, 158, 11, 0.2);">
                   📜</div>
                 <div>
                   <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <h2 class="cycles-main-title">Buku Besar Jejak Audit & Forensik Data</h2>
+                    <h2 class="audit-main-title cycles-main-title">Buku Besar Jejak Audit &amp; Forensik Data</h2>
                     <span class="badge badge-amber"
                       style="font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Immutable Ledger</span>
                   </div>
-                  <p class="cycles-sub-desc">Rekam jejak kronologis setiap penugasan mandor, persetujuan QA/QC, perubahan master database ruas jalan, dan histori integritas sistem</p>
+                  <p class="audit-sub-desc cycles-sub-desc">Rekam jejak kronologis setiap penugasan mandor, persetujuan QA/QC, perubahan master database ruas jalan, dan histori integritas sistem</p>
                 </div>
               </div>
 
               <!-- Right: Quick Actions -->
-              <div class="cycles-header-actions-group">
+              <div class="audit-header-actions-group cycles-header-actions-group">
                 <button type="button" class="btn-action-outline" onclick="window.beremApp.exportAuditLedger('csv')"
-                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;" title="Unduh data audit ke format CSV">
+                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;"
+                  title="Unduh data audit ke format CSV" aria-label="Ekspor data audit CSV">
                   📥 Ekspor CSV
                 </button>
                 <button type="button" class="btn-action-outline" onclick="window.beremApp.exportAuditLedger('json')"
-                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;" title="Unduh data audit ke format JSON">
+                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;"
+                  title="Unduh data audit ke format JSON" aria-label="Ekspor data audit JSON">
                   📜 JSON
                 </button>
                 <button type="button" class="btn-action-primary" onclick="window.beremApp.refreshData()"
-                  style="padding: 7px 14px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;" title="Sinkronkan log audit terbaru">
+                  style="padding: 7px 14px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;"
+                  title="Sinkronkan log audit terbaru" aria-label="Sinkronkan log audit">
                   🔄 Sinkronkan Log
                 </button>
               </div>
@@ -4460,7 +4465,7 @@
             <div class="audit-kpi-card kpi-card-total">
               <div class="audit-kpi-header">
                 <span class="audit-kpi-label">TOTAL REKAMAN AUDIT</span>
-                <span class="audit-kpi-icon">📜</span>
+                <span class="audit-kpi-icon" aria-hidden="true">📜</span>
               </div>
               <div class="audit-kpi-val font-mono" id="audit-stat-total">0</div>
               <div class="audit-kpi-sub">Entri forensik tamper-proof</div>
@@ -4469,28 +4474,28 @@
             <div class="audit-kpi-card kpi-card-super">
               <div class="audit-kpi-header">
                 <span class="audit-kpi-label">AKTIVITAS SUPER ADMIN</span>
-                <span class="audit-kpi-icon">👑</span>
+                <span class="audit-kpi-icon" aria-hidden="true">👑</span>
               </div>
               <div class="audit-kpi-val font-mono" id="audit-stat-superadmin">0</div>
-              <div class="audit-kpi-sub">Tata kelola & sistem inti</div>
+              <div class="audit-kpi-sub">Tata kelola &amp; sistem inti</div>
             </div>
 
             <div class="audit-kpi-card kpi-card-admin">
               <div class="audit-kpi-header">
                 <span class="audit-kpi-label">ADMIN OPERASIONAL</span>
-                <span class="audit-kpi-icon">🛡️</span>
+                <span class="audit-kpi-icon" aria-hidden="true">🛡️</span>
               </div>
               <div class="audit-kpi-val font-mono" id="audit-stat-admin">0</div>
-              <div class="audit-kpi-sub">Dispatch ruas & tim lapangan</div>
+              <div class="audit-kpi-sub">Dispatch ruas &amp; tim lapangan</div>
             </div>
 
             <div class="audit-kpi-card kpi-card-qa">
               <div class="audit-kpi-header">
-                <span class="audit-kpi-label">VALIDASI QA/QC & SPK</span>
-                <span class="audit-kpi-icon">✅</span>
+                <span class="audit-kpi-label">VALIDASI QA/QC &amp; SPK</span>
+                <span class="audit-kpi-icon" aria-hidden="true">✅</span>
               </div>
               <div class="audit-kpi-val font-mono" id="audit-stat-qa">0</div>
-              <div class="audit-kpi-sub">Persetujuan & mutasi tugas</div>
+              <div class="audit-kpi-sub">Persetujuan &amp; mutasi tugas</div>
             </div>
           </div>
 
@@ -4498,14 +4503,15 @@
           <div class="audit-filter-deck" style="margin-bottom: 16px;">
             <!-- Left: Search Box with Clear Button -->
             <div class="audit-search-wrapper">
-              <span class="audit-search-icon">🔍</span>
+              <span class="audit-search-icon" aria-hidden="true">🔍</span>
               <input type="text" id="audit-search-input" class="audit-search-input" 
-                placeholder="Cari aksi, detail, nama pengguna (@username), ID entri..." autocomplete="off">
-              <button type="button" id="btn-clear-audit-search" class="audit-search-clear" title="Bersihkan pencarian" style="display: none;">✕</button>
+                placeholder="Cari aksi, detail, nama pengguna (@username), ID entri..." autocomplete="off"
+                aria-label="Cari rekam jejak audit forensik">
+              <button type="button" id="btn-clear-audit-search" class="audit-search-clear" title="Bersihkan pencarian" aria-label="Bersihkan pencarian" style="display: none;">✕</button>
             </div>
 
             <!-- Middle: Role Filter Pills -->
-            <div class="audit-role-pills-group" id="audit-role-filter-group">
+            <div class="audit-role-pills-group" id="audit-role-filter-group" role="group" aria-label="Filter aktor audit">
               <button type="button" class="audit-role-pill active" data-role="all" onclick="window.beremApp.handleAuditRoleFilter('all')">
                 <span>Semua Aktor</span>
               </button>
@@ -4525,26 +4531,27 @@
 
             <!-- Right: Category Dropdown -->
             <div class="audit-category-select-wrapper">
-              <select id="audit-category-select" class="audit-category-select" onchange="window.beremApp.handleAuditCategoryFilter(this.value)">
+              <select id="audit-category-select" class="audit-category-select" onchange="window.beremApp.handleAuditCategoryFilter(this.value)" aria-label="Filter kategori rekam jejak">
                 <option value="all">Semua Kategori</option>
-                <option value="SISTEM">⚙️ Sistem & Ledger</option>
+                <option value="SISTEM">⚙️ Sistem &amp; Ledger</option>
                 <option value="RUAS_JALAN">🛣️ Master Ruas Jalan</option>
-                <option value="PENUGASAN">📋 Penugasan & SPK</option>
-                <option value="TIM_LAPANGAN">👥 Tim & Regu Lapangan</option>
+                <option value="PENUGASAN">📋 Penugasan &amp; SPK</option>
+                <option value="TIM_LAPANGAN">👥 Tim &amp; Regu Lapangan</option>
                 <option value="QA_QC">✅ Validasi QA/QC</option>
                 <option value="MANAJEMEN_AKUN">👤 Manajemen Pengguna</option>
+                <option value="OPERASIONAL">🛡️ Operasional &amp; Lainnya</option>
               </select>
             </div>
           </div>
 
           <!-- Audit Ledger Content Panel -->
-          <div class="panel-card" style="margin-bottom: 0;">
-            <div class="settings-pane-header" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
+          <div class="panel-card audit-ledger-panel" style="margin-bottom: 0;">
+            <div class="audit-pane-header settings-pane-header" style="margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;">
               <div>
-                <h4 class="settings-pane-title">🛡️ Kronologi Riwayat Aktivitas & Otorisasi Pengguna</h4>
-                <p class="settings-pane-desc">Log tersimpan secara berurutan dan tidak dapat diubah (tamper-proof record)</p>
+                <h4 class="audit-pane-title settings-pane-title">🛡️ Kronologi Riwayat Aktivitas &amp; Otorisasi Pengguna</h4>
+                <p class="audit-pane-desc settings-pane-desc">Log tersimpan secara berurutan dan tidak dapat diubah (tamper-proof record)</p>
               </div>
-              <div style="display: flex; align-items: center; gap: 8px;">
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                 <span class="live-sync-indicator"><span class="pulse-beacon"></span> <span class="sync-text font-mono" style="font-size:0.68rem; color:#10b981;">Live Sync Stream</span></span>
                 <span class="badge badge-cyan font-mono" id="audit-ledger-count-badge" style="font-size: 0.68rem;">0 Rekaman Forensik</span>
               </div>

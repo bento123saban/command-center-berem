@@ -4559,6 +4559,8 @@ class BeremEnterpriseApp {
     this.auditFilter.keyword = (keyword || '').trim().toLowerCase();
     this.pagination.audit.page = 1;
     this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+    const ws = document.querySelector('.audit-workspace');
+    if (ws) ws.scrollTop = 0;
   }
 
   handleAuditRoleFilter(role) {
@@ -4574,12 +4576,16 @@ class BeremEnterpriseApp {
     });
 
     this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+    const ws = document.querySelector('.audit-workspace');
+    if (ws) ws.scrollTop = 0;
   }
 
   handleAuditCategoryFilter(cat) {
     this.auditFilter.category = cat || 'all';
     this.pagination.audit.page = 1;
     this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+    const ws = document.querySelector('.audit-workspace');
+    if (ws) ws.scrollTop = 0;
   }
 
   async exportAuditLedger(format = 'csv') {
@@ -4649,6 +4655,10 @@ class BeremEnterpriseApp {
     if (this.pagination[key]) {
       this.pagination[key].page = Math.max(1, newPage);
       this.applyFiltersAndRefresh();
+      if (key === 'audit') {
+        const ws = document.querySelector('.audit-workspace');
+        if (ws) ws.scrollTop = 0;
+      }
     }
   }
 

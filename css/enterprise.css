@@ -5292,41 +5292,46 @@
    VIEW 7: AUDIT TRAIL LEDGER
    ========================================================================== */
 .audit-workspace {
-  flex: 1;
-  padding: 18px 24px;
-  height: 100vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.audit-timeline {
-  flex: 1;
+  flex: 1 1 0%;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 16px 20px 85px 20px;
+  height: 100%;
+  max-height: 100%;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding-right: 6px;
+  gap: 14px;
   scrollbar-width: thin;
   scrollbar-color: #38bdf8 rgba(15, 23, 42, 0.7);
 }
 
-.audit-timeline::-webkit-scrollbar {
-  width: 7px;
+.audit-workspace::-webkit-scrollbar {
+  width: 6px;
 }
 
-.audit-timeline::-webkit-scrollbar-track {
+.audit-workspace::-webkit-scrollbar-track {
   background: rgba(11, 17, 33, 0.85);
   border-radius: 4px;
 }
 
-.audit-timeline::-webkit-scrollbar-thumb {
+.audit-workspace::-webkit-scrollbar-thumb {
   background: linear-gradient(180deg, #0284c7, #0369a1);
   border-radius: 4px;
+}
+
+.audit-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 0;
 }
 
 
@@ -7359,7 +7364,8 @@
 
 /* ─── Ultra-Sleek Enterprise Command Glass Header ─── */
 .sld-command-glass-header,
-.cycles-header-glass-card {
+.cycles-header-glass-card,
+.audit-header-card {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.95) 0%, rgba(10, 20, 38, 0.92) 100%);
   border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: 12px;
@@ -7377,7 +7383,8 @@
 
 /* ─── Row 1: Unified Identity & Button Command Hub ─── */
 .sld-command-top-strip,
-.cycles-command-top-row {
+.cycles-command-top-row,
+.audit-header-top-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7387,7 +7394,8 @@
 }
 
 .sld-header-identity,
-.cycles-header-identity {
+.cycles-header-identity,
+.audit-header-identity {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -7396,7 +7404,8 @@
 }
 
 .sld-icon-badge,
-.cycles-icon-badge {
+.cycles-icon-badge,
+.audit-icon-badge {
   width: 36px;
   height: 36px;
   min-width: 36px;
@@ -7426,7 +7435,8 @@
 }
 
 .sld-main-title,
-.cycles-main-title {
+.cycles-main-title,
+.audit-main-title {
   margin: 0;
   font-size: 0.98rem;
   font-weight: 800;
@@ -7468,7 +7478,8 @@
 }
 
 .sld-sub-meta,
-.cycles-sub-desc {
+.cycles-sub-desc,
+.audit-sub-desc {
   margin: 0;
   font-size: 0.68rem;
   color: #64748b;
@@ -16549,6 +16560,104 @@ body.sidebar-mobile-locked {
   }
   .settings-color-grid {
     grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+/* Responsive adjustments for Audit Trail */
+@media (max-width: 768px) {
+  .audit-workspace {
+    padding: 12px 14px 95px 14px !important;
+    gap: 12px !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    min-height: 0 !important;
+  }
+  .audit-header-card {
+    padding: 10px 12px !important;
+  }
+  .audit-sub-desc {
+    display: none !important;
+  }
+  .audit-kpi-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  .audit-kpi-card {
+    padding: 10px 12px !important;
+  }
+  .audit-kpi-val {
+    font-size: 1.35rem !important;
+  }
+  .audit-filter-deck {
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+  .audit-search-wrapper {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .audit-role-pills-group {
+    width: 100% !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+    padding-bottom: 4px !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .audit-role-pill {
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    font-size: 0.7rem !important;
+    padding: 5px 9px !important;
+  }
+  .audit-category-select-wrapper {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .audit-category-select {
+    width: 100% !important;
+  }
+  .audit-pane-header {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 8px !important;
+  }
+  .audit-item-card {
+    padding: 8px 10px !important;
+  }
+  .audit-card-top-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 4px !important;
+  }
+  .audit-top-right {
+    width: 100% !important;
+    justify-content: space-between !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .audit-icon-badge {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    font-size: 1rem !important;
+  }
+  .audit-main-title {
+    font-size: 0.92rem !important;
+  }
+  .audit-kpi-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 6px !important;
+  }
+  .audit-kpi-card {
+    padding: 8px 10px !important;
+  }
+  .audit-kpi-val {
+    font-size: 1.2rem !important;
+  }
+  .audit-kpi-label {
+    font-size: 0.6rem !important;
   }
 }
 

@@ -614,7 +614,9 @@ export class BeremUI {
         window.beremApp?.activeLogs
       );
     } else if (viewId === 'audit') {
-      this.renderAuditTrail(window.beremApp?.auditLogs, window.beremApp?.pagination?.audit);
+      this.renderAuditTrail(window.beremApp?.auditLogs, window.beremApp?.pagination?.audit, window.beremApp?.auditFilter);
+      const auditWs = document.querySelector('.audit-workspace');
+      if (auditWs) auditWs.scrollTop = 0;
     } else if (viewId === 'users') {
       // Security check: Only Super Admin can access users workspace
       const curr = window.beremApp?.currentUser;
@@ -3617,11 +3619,6 @@ export class BeremUI {
     this.setText('audit-stat-admin', adminCount);
     this.setText('audit-stat-qa', qaCount);
 
-    const countBadge = document.getElementById('audit-ledger-count-badge');
-    if (countBadge) {
-      countBadge.textContent = totalCount + ' Rekaman Forensik';
-    }
-
     // 2. Filter Logic
     let filtered = [...rawLogs];
     const kw = (filter && filter.keyword ? filter.keyword : '').toLowerCase().trim();
@@ -3653,6 +3650,15 @@ export class BeremUI {
     const catFilter = filter && filter.category ? filter.category : 'all';
     if (catFilter !== 'all') {
       filtered = filtered.filter(l => l.category === catFilter);
+    }
+
+    const countBadge = document.getElementById('audit-ledger-count-badge');
+    if (countBadge) {
+      if (filtered.length !== totalCount) {
+        countBadge.textContent = `${filtered.length} dari ${totalCount} Rekaman Forensik`;
+      } else {
+        countBadge.textContent = `${totalCount} Rekaman Forensik`;
+      }
     }
 
     // 3. Handle Empty State
