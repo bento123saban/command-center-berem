@@ -4215,9 +4215,10 @@
 .geodb-identity {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
+  overflow: hidden;
 }
 
 .geodb-icon-badge {
@@ -4239,23 +4240,33 @@
   flex-direction: column;
   gap: 1px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .geodb-title-row {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+  overflow: hidden;
   flex-wrap: nowrap;
 }
 
 .geodb-title {
-  font-size: clamp(0.98rem, 2vw, 1.2rem);
+  font-size: clamp(0.92rem, 2.2vw, 1.15rem);
   font-weight: 800;
   color: #ffffff;
   margin: 0;
   letter-spacing: -0.3px;
   line-height: 1.2;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.title-text-short {
+  display: none;
 }
 
 .geodb-badge {
@@ -4298,13 +4309,14 @@
 .geodb-icon-toolbar {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  background: rgba(15, 23, 42, 0.65);
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.85);
   padding: 3px 5px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
   flex-shrink: 0;
+  z-index: 2;
 }
 
 .btn-geodb-icon {
@@ -4575,33 +4587,37 @@
   }
 
   .geodb-header-card {
-    padding: 7px 10px !important;
+    padding: 6px 10px !important;
     border-radius: 10px !important;
-    gap: 8px !important;
+    gap: 6px !important;
   }
 
   .geodb-icon-badge {
     width: 30px !important;
     height: 30px !important;
-    font-size: 1rem !important;
+    font-size: 0.95rem !important;
   }
 
   .geodb-title {
-    font-size: 1rem !important;
+    font-size: 0.95rem !important;
   }
 
   .geodb-desc {
-    font-size: 0.68rem !important;
+    display: none !important; /* Hide subtitle so header sits in one clean horizontal row on tablets and phones */
+  }
+
+  .geodb-badge-purple {
+    display: none !important; /* Hide secondary datasets badge on tablets */
   }
 
   .geodb-icon-toolbar {
-    padding: 2px 4px !important;
-    gap: 4px !important;
+    padding: 2px 3px !important;
+    gap: 3px !important;
   }
 
   .btn-geodb-icon {
-    width: 31px !important;
-    height: 31px !important;
+    width: 30px !important;
+    height: 30px !important;
   }
 
   .btn-geodb-icon svg {
@@ -4627,7 +4643,11 @@
   }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 640px) {
+  .geodb-badge {
+    display: none !important; /* HIDE ALL BADGES ON SMARTPHONES: Prevents header collision with toolbar */
+  }
+
   .geodb-control-bar {
     flex-direction: column !important;
     align-items: stretch !important;
@@ -4654,41 +4674,52 @@
 }
 
 @media (max-width: 480px) {
-  .geodb-desc {
-    display: none !important; /* Hide subtitle so header sits in one clean horizontal row on phones */
-  }
-
   .geodb-header-card {
-    padding: 6px 8px !important;
+    padding: 5px 8px !important;
+    gap: 5px !important;
   }
 
   .geodb-title {
-    font-size: 0.95rem !important;
+    font-size: 0.92rem !important;
   }
 
-  .geodb-badge-purple {
-    display: none !important; /* Keep only GIS Core badge on micro screens */
+  .btn-geodb-icon {
+    width: 29px !important;
+    height: 29px !important;
+  }
+
+  .btn-geodb-icon svg {
+    width: 13.5px !important;
+    height: 13.5px !important;
   }
 }
 
 @media (max-width: 360px) {
+  .title-text-full {
+    display: none !important;
+  }
+
+  .title-text-short {
+    display: inline !important;
+  }
+
   .geodb-title {
     font-size: 0.88rem !important;
   }
 
   .geodb-header-card {
-    padding: 5px 6px !important;
-    gap: 5px !important;
+    padding: 4px 6px !important;
+    gap: 4px !important;
   }
 
   .geodb-icon-toolbar {
-    gap: 3px !important;
-    padding: 2px 3px !important;
+    gap: 2px !important;
+    padding: 2px 2px !important;
   }
 
   .btn-geodb-icon {
-    width: 28px !important;
-    height: 28px !important;
+    width: 27px !important;
+    height: 27px !important;
   }
 
   .btn-geodb-icon svg {
