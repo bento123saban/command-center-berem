@@ -5226,7 +5226,7 @@
           <div class="adv-segment-left-pane">
 
             <!-- CARD 1: 🛣️ IDENTITAS & KLASIFIKASI SPASIAL -->
-            <div class="adv-pane-section-card">
+            <div class="adv-pane-section-card" id="adv-card-identity">
               <div class="adv-pane-section-header">
                 <span class="adv-pane-sec-title">📍 Identitas & Klasifikasi Ruas</span>
               </div>
@@ -5285,7 +5285,7 @@
             </div>
 
             <!-- CARD 2: 🌿 KEGIATAN & OPERASIONAL -->
-            <div class="adv-pane-section-card">
+            <div class="adv-pane-section-card" id="adv-card-operations">
               <div class="adv-pane-section-header">
                 <span class="adv-pane-sec-title">🌿 Kegiatan Pemeliharaan</span>
               </div>
@@ -5355,7 +5355,7 @@
             </div>
 
             <!-- CARD 3: 📊 LIVE TELEMETRI KALKULASI & ACTIONS -->
-            <div class="adv-pane-section-card adv-pane-telemetry-sec">
+            <div class="adv-pane-section-card adv-pane-telemetry-sec" id="adv-card-telemetry">
               <div class="adv-telemetry-compact-grid">
                 <div class="adv-telem-item">
                   <div class="adv-telem-lbl">📏 Jarak Bersih</div>
@@ -5381,7 +5381,11 @@
           </div>
 
           <!-- RIGHT COLUMN: FULL HEIGHT INTERACTIVE EMBEDDED MINI-GIS MAP -->
-          <div class="adv-segment-right-pane">
+          <div class="adv-segment-right-pane" id="adv-pane-map">
+            <!-- Mobile Map Instruction Bar -->
+            <div class="adv-map-mobile-scroll-hint">
+              <span>📍 Sentuh peta untuk titik ruas • Gulir layar untuk tombol Simpan</span>
+            </div>
             <!-- Search & Geolocation Bar (Top of Mini Map) -->
             <div class="adv-map-toolbar">
               <div class="adv-map-search-wrap">

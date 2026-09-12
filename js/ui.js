@@ -6705,6 +6705,37 @@ export class BeremUI {
         }, d);
       });
     }
+
+    // Dynamic observers to prevent map from getting cut off on scroll or resize
+    if (window.ResizeObserver && container && !this._advResizeObserver) {
+      this._advResizeObserver = new ResizeObserver(() => {
+        if (this.advMiniMap) this.advMiniMap.invalidateSize();
+      });
+      this._advResizeObserver.observe(container);
+    }
+
+    const splitBody = document.querySelector('.advance-segment-split-body');
+    if (splitBody && !this._advScrollBound) {
+      this._advScrollBound = true;
+      let scrollTimer = null;
+      splitBody.addEventListener('scroll', () => {
+        if (scrollTimer) clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          if (this.advMiniMap) this.advMiniMap.invalidateSize();
+        }, 80);
+      }, { passive: true });
+    }
+
+    if ('IntersectionObserver' in window && container && !this._advMapObserver) {
+      this._advMapObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting && this.advMiniMap) {
+            this.advMiniMap.invalidateSize();
+          }
+        });
+      }, { threshold: [0.1, 0.5, 1.0] });
+      this._advMapObserver.observe(container);
+    }
   }
 
   toggleAdvSatelliteView() {

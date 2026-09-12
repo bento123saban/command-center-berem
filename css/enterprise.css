@@ -6658,6 +6658,10 @@
   line-height: 1.4;
 }
 
+.adv-map-mobile-scroll-hint {
+  display: none;
+}
+
 .adv-mini-map-wrapper {
   flex: 1;
   height: 100%;
@@ -6757,46 +6761,166 @@
 @media (max-width: 960px) {
   .modal-advance-segment-card {
     width: 96vw !important;
-    height: 94vh !important;
-    max-height: 94vh !important;
+    height: 95vh !important;
+    max-height: 95vh !important;
+    border-radius: 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
   }
   .adv-modal-header {
     padding: 10px 14px !important;
+    flex-shrink: 0 !important;
   }
   .adv-modal-icon-badge {
     width: 32px !important;
     height: 32px !important;
     font-size: 1.15rem !important;
   }
-  .adv-mini-map-hud {
-    flex-wrap: wrap;
-    gap: 4px;
-    font-size: 0.64rem;
+  .adv-full-height-form {
+    height: calc(100% - 56px) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    min-height: 0 !important;
+    flex: 1 !important;
   }
   .advance-segment-split-body {
     grid-template-columns: 1fr !important;
     display: flex !important;
     flex-direction: column !important;
-    height: auto !important;
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
     overflow-y: auto !important;
-    padding: 12px !important;
+    overflow-x: hidden !important;
+    padding: 12px 14px 28px 14px !important;
     gap: 12px !important;
-    -webkit-overflow-scrolling: touch;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior: contain !important;
   }
+
+  /* Flatten left pane into direct flex children so order can be rearranged on mobile */
   .adv-segment-left-pane {
-    overflow-y: visible !important;
-    height: auto !important;
-    padding-right: 0 !important;
-    gap: 10px !important;
+    display: contents !important;
   }
-  .adv-segment-right-pane {
-    height: auto !important;
-    min-height: 360px !important;
+
+  /* Order sequence: Identitas -> Kegiatan -> Maps -> Telemetri & Tombol Simpan */
+  #adv-card-identity {
+    order: 1 !important;
   }
+  #adv-card-operations {
+    order: 2 !important;
+  }
+  #adv-pane-map {
+    order: 3 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    height: auto !important;
+    min-height: auto !important;
+    overflow: visible !important;
+    flex-shrink: 0 !important;
+  }
+  #adv-card-telemetry {
+    order: 4 !important;
+    margin-top: 4px !important;
+    margin-bottom: 28px !important;
+    flex-shrink: 0 !important;
+  }
+
+  /* Mobile scroll hint above map */
+  .adv-map-mobile-scroll-hint {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 10px;
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px dashed rgba(56, 189, 248, 0.35);
+    border-radius: 6px;
+    font-size: 0.67rem;
+    color: #7dd3fc;
+    text-align: center;
+    line-height: 1.3;
+  }
+
+  /* Responsive Map Toolbar */
+  .adv-map-toolbar {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .adv-map-search-wrap {
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+  .adv-map-toolbar .btn-map-control {
+    flex: 1 !important;
+    justify-content: center !important;
+    padding: 7px 10px !important;
+    font-size: 0.72rem !important;
+  }
+
+  /* Responsive POI Chips */
+  .adv-poi-chips-row {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    padding-bottom: 4px !important;
+    flex-shrink: 0 !important;
+  }
+  .adv-poi-chip {
+    padding: 3px 9px !important;
+    font-size: 0.68rem !important;
+  }
+
+  /* Responsive Mini Map & Floating Overlays - NOT cut off */
   .adv-mini-map-wrapper {
-    min-height: 340px !important;
-    height: 340px !important;
+    height: 380px !important;
+    min-height: 380px !important;
+    max-height: 380px !important;
+    width: 100% !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+    position: relative !important;
+    flex-shrink: 0 !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6) !important;
   }
+  .adv-mini-gis-map {
+    width: 100% !important;
+    height: 100% !important;
+  }
+  .adv-mini-map-floating-tools {
+    top: 8px !important;
+    right: 8px !important;
+    gap: 4px !important;
+    z-index: 500 !important;
+  }
+  .adv-mini-map-floating-tools .btn-map-control {
+    padding: 4px 8px !important;
+    font-size: 0.66rem !important;
+    background: rgba(11, 17, 33, 0.94) !important;
+  }
+  .adv-mini-map-hud {
+    bottom: 8px !important;
+    left: 8px !important;
+    right: 8px !important;
+    max-width: calc(100% - 16px) !important;
+    padding: 5px 8px !important;
+    font-size: 0.64rem !important;
+    border-radius: 6px !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 5px !important;
+    align-items: center !important;
+    white-space: normal !important;
+    z-index: 500 !important;
+  }
+  .adv-mini-map-hud #adv-hud-coords,
+  .adv-mini-map-hud .adv-hud-sep:first-of-type {
+    display: none !important;
+  }
+
+  /* Maintenance Activities on Mobile */
   .activity-checkbox-grid {
     grid-template-columns: repeat(3, 1fr) !important;
     gap: 6px !important;
@@ -6804,6 +6928,17 @@
   .activity-checkbox-custom {
     padding: 6px 8px !important;
     font-size: 0.72rem !important;
+  }
+
+  /* Actions at Bottom after Map */
+  .adv-left-pane-actions {
+    display: flex !important;
+    gap: 10px !important;
+    margin-top: 10px !important;
+  }
+  .adv-left-pane-actions button {
+    padding: 11px 16px !important;
+    font-size: 0.84rem !important;
   }
 }
 
