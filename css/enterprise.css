@@ -6112,13 +6112,21 @@
 }
 
 /* ==========================================================================
-   SUPER ADVANCED ROAD SEGMENT CREATOR MODAL & EMBEDDED MINI-GIS (90% VIEWPORT)
+   SUPER ADVANCED ROAD SEGMENT CREATOR MODAL & EMBEDDED MINI-GIS (FULL SCREEN - 10px MARGIN)
    ========================================================================== */
+.modal-backdrop#modal-new-segment,
+#modal-new-segment.modal-backdrop {
+  padding: 10px !important;
+}
+
 .modal-advance-segment-card {
-  width: 92vw !important;
-  max-width: 1600px !important;
-  height: 90vh !important;
-  max-height: 92vh !important;
+  width: calc(100vw - 20px) !important;
+  max-width: calc(100vw - 20px) !important;
+  height: calc(100vh - 20px) !important;
+  height: calc(100dvh - 20px) !important;
+  max-height: calc(100vh - 20px) !important;
+  max-height: calc(100dvh - 20px) !important;
+  margin: 0 !important;
   display: flex !important;
   flex-direction: column !important;
   padding: 0 !important;
@@ -6665,7 +6673,7 @@
 .adv-mini-map-wrapper {
   flex: 1;
   height: 100%;
-  min-height: 500px;
+  min-height: 280px;
   position: relative;
   border-radius: 8px;
   overflow: hidden;
@@ -6759,10 +6767,18 @@
 }
 
 @media (max-width: 960px) {
+  .modal-backdrop#modal-new-segment,
+  #modal-new-segment.modal-backdrop {
+    padding: 10px !important;
+  }
   .modal-advance-segment-card {
-    width: 96vw !important;
-    height: 95vh !important;
-    max-height: 95vh !important;
+    width: calc(100vw - 20px) !important;
+    max-width: calc(100vw - 20px) !important;
+    height: calc(100vh - 20px) !important;
+    height: calc(100dvh - 20px) !important;
+    max-height: calc(100vh - 20px) !important;
+    max-height: calc(100dvh - 20px) !important;
+    margin: 0 !important;
     border-radius: 12px !important;
     display: flex !important;
     flex-direction: column !important;
