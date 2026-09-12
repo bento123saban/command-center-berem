@@ -1202,16 +1202,18 @@ export class BeremUI {
         <div class="corridor-cycle-card ${worstStatus === 'overdue' ? 'is-overdue' : ''}">
           <!-- Card Header -->
           <div class="corridor-cycle-header">
-            <div class="corridor-cycle-title-wrap">
-              <div class="corridor-id-tag font-mono text-cyan">${segment.id}</div>
-              <h3 class="corridor-name" title="${segment.name}">${segment.name}</h3>
-              ${typeBadge}
-              ${cycleBadge}
-              <span class="badge badge-neutral font-mono sld-length-badge" style="font-size: 0.68rem;" title="Total Panjang Ruas">📏 ${(totalLen).toLocaleString('id-ID')} m</span>
+            <div class="corridor-meta-bar">
+              <div class="corridor-meta-tags">
+                <span class="corridor-id-tag font-mono text-cyan">${segment.id}</span>
+                ${typeBadge}
+                ${cycleBadge}
+                <span class="badge badge-neutral font-mono sld-length-badge" style="font-size: 0.68rem;" title="Total Panjang Ruas">📏 ${(totalLen).toLocaleString('id-ID')} m</span>
+              </div>
+              <div class="corridor-status-group">
+                ${statusBadge}
+              </div>
             </div>
-            <div class="corridor-status-group">
-              ${statusBadge}
-            </div>
+            <h1 class="corridor-name" title="${segment.name}">${segment.name}</h1>
           </div>
 
           <!-- Straight-Line Ribbon Diagram (SLD) -->
