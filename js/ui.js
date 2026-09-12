@@ -3672,8 +3672,8 @@ export class BeremUI {
             ${rawLogs.length === 0 ? 'Belum ada transaksi audit tersimpan dalam ledger.' : 'Tidak ditemukan transaksi yang cocok dengan kata kunci atau filter yang Anda pilih.'}
           </div>
           ${rawLogs.length > 0 ? `
-            <button type="button" class="btn-action-outline btn-sm" onclick="window.beremApp.handleAuditRoleFilter(\'all\'); if(document.getElementById(\'audit-search-input\')) document.getElementById(\'audit-search-input\').value=\'\'; window.beremApp.handleAuditSearch(\'\');">
-              🔄 Reset Filter
+            <button type="button" class="btn-action-outline btn-sm" onclick="window.beremApp.resetAuditFilters()">
+              ↺ Reset Semua Filter
             </button>
           ` : ''}
         </div>

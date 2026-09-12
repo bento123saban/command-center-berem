@@ -4588,6 +4588,35 @@ class BeremEnterpriseApp {
     if (ws) ws.scrollTop = 0;
   }
 
+  resetAuditFilters() {
+    this.auditFilter = { keyword: '', role: 'all', category: 'all' };
+    this.pagination.audit.page = 1;
+
+    const input = document.getElementById('audit-search-input');
+    if (input) input.value = '';
+
+    const btnClear = document.getElementById('btn-clear-audit-search');
+    if (btnClear) btnClear.style.display = 'none';
+
+    const catSelect = document.getElementById('audit-category-select');
+    if (catSelect) catSelect.value = 'all';
+
+    document.querySelectorAll('.audit-role-pill').forEach(btn => {
+      if (btn.getAttribute('data-role') === 'all') {
+        btn.classList.add('active');
+      } else {
+        btn.classList.remove('active');
+      }
+    });
+
+    this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+    this.ui.showToast('Filter jejak audit telah direset ke default.', 'info');
+
+    const ws = document.querySelector('.audit-workspace');
+    if (ws) ws.scrollTop = 0;
+  }
+
+
   async exportAuditLedger(format = 'csv') {
     const list = this.auditLogs || [];
     if (list.length === 0) {

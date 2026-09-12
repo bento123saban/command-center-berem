@@ -5420,23 +5420,116 @@
   color: #64748b;
 }
 
-/* 2. HUD Command & Filter Suite Deck */
-.audit-filter-deck {
-  background: rgba(15, 23, 42, 0.65);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 10px 14px;
-  display: flex;
+/* 2. Streamlined Quick Action Toolbar & Reorganized Filter Deck */
+.audit-header-actions-group {
+  display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
+}
+
+.btn-audit-sync {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(2, 132, 199, 0.15));
+  border: 1px solid rgba(6, 182, 212, 0.4);
+  color: #38bdf8;
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.12);
+  white-space: nowrap;
+}
+
+.btn-audit-sync:hover {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.35), rgba(2, 132, 199, 0.25));
+  border-color: #38bdf8;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
+}
+
+.btn-audit-sync:active {
+  transform: translateY(0);
+}
+
+.audit-export-segmented {
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 3px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.audit-export-segmented .export-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #94a3b8;
+  padding: 0 6px 0 4px;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.audit-export-segmented .btn-export-opt {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 0.70rem;
+  font-weight: 700;
+  font-family: var(--font-mono, monospace);
+  padding: 4px 9px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.audit-export-segmented .btn-export-opt:hover {
+  background: rgba(56, 189, 248, 0.2);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.2);
+}
+
+.audit-export-segmented .btn-export-opt:active {
+  background: rgba(56, 189, 248, 0.3);
+  transform: scale(0.96);
+}
+
+/* 3. Reorganized HUD Command & Filter Suite Deck */
+.audit-filter-deck {
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
+  margin-bottom: 16px;
+}
+
+/* Tier 1: Search & Master Category Row */
+.audit-filter-main-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
 }
 
 .audit-search-wrapper {
   position: relative;
-  flex: 1 1 240px;
+  flex: 1 1 300px;
   min-width: 220px;
   display: flex;
   align-items: center;
@@ -5445,40 +5538,133 @@
 .audit-search-icon {
   position: absolute;
   left: 12px;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   color: #64748b;
   pointer-events: none;
+  transition: color 0.2s ease;
+}
+
+.audit-search-wrapper:focus-within .audit-search-icon {
+  color: #38bdf8;
 }
 
 .audit-search-input {
   width: 100%;
-  padding: 8px 32px 8px 36px;
-  background: rgba(11, 17, 33, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 8px 34px 8px 36px;
+  background: rgba(11, 17, 33, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   color: #f8fafc;
-  font-size: 0.8rem;
+  font-size: 0.80rem;
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: all 0.2s ease;
+}
+
+.audit-search-input::placeholder {
+  color: #64748b;
+  font-size: 0.78rem;
 }
 
 .audit-search-input:focus {
-  border-color: #06b6d4;
-  box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.2);
+  background: rgba(11, 17, 33, 0.98);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
 }
 
 .audit-search-clear {
   position: absolute;
   right: 10px;
-  background: transparent;
+  background: rgba(255, 255, 255, 0.08);
   border: none;
   color: #94a3b8;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   cursor: pointer;
-  padding: 2px 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
 .audit-search-clear:hover {
+  background: rgba(239, 68, 68, 0.25);
   color: #f87171;
+}
+
+.audit-category-select-wrapper {
+  position: relative;
+  flex: 0 0 auto;
+  min-width: 190px;
+}
+
+.audit-category-select {
+  width: 100%;
+  padding: 8px 14px;
+  background: rgba(11, 17, 33, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: #f8fafc;
+  font-size: 0.78rem;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.audit-category-select:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+}
+
+.btn-audit-reset {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-audit-reset:hover {
+  background: rgba(239, 68, 68, 0.15);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  transform: translateY(-1px);
+}
+
+.btn-audit-reset .reset-icon {
+  font-size: 0.85rem;
+  transition: transform 0.25s ease;
+}
+
+.btn-audit-reset:hover .reset-icon {
+  transform: rotate(-90deg);
+}
+
+/* Tier 2: Role Filter Pills Row */
+.audit-filter-role-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.audit-role-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .audit-role-pills-group {
@@ -5486,54 +5672,36 @@
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+  flex: 1;
 }
 
 .audit-role-pill {
   background: rgba(11, 17, 33, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   color: #94a3b8;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.74rem;
+  padding: 5px 11px;
+  border-radius: 7px;
+  font-size: 0.73rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.18s ease;
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  white-space: nowrap;
 }
 
 .audit-role-pill:hover {
   color: #f8fafc;
-  border-color: rgba(255, 255, 255, 0.25);
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .audit-role-pill.active {
   background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(2, 132, 199, 0.15));
   border-color: #06b6d4;
   color: #38bdf8;
-  box-shadow: 0 0 12px rgba(6, 182, 212, 0.25);
-}
-
-.audit-category-select-wrapper {
-  position: relative;
-  min-width: 170px;
-}
-
-.audit-category-select {
-  width: 100%;
-  padding: 7px 12px;
-  background: rgba(11, 17, 33, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 8px;
-  color: #f8fafc;
-  font-size: 0.78rem;
-  outline: none;
-  cursor: pointer;
-}
-
-.audit-category-select:focus {
-  border-color: #06b6d4;
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.25);
 }
 
 /* 3. Compact Enterprise Audit Item Card (Simple, Small, 100% Width) */
@@ -16672,16 +16840,20 @@ body.sidebar-mobile-locked {
   }
   .audit-header-actions-group {
     width: 100% !important;
-    display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
-    gap: 6px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
   }
-  .audit-header-actions-group button {
-    width: 100% !important;
+  .btn-audit-sync {
+    flex: 1 1 auto !important;
     justify-content: center !important;
-    padding: 7px 6px !important;
-    font-size: 0.72rem !important;
-    white-space: nowrap !important;
+    padding: 7px 12px !important;
+    font-size: 0.74rem !important;
+  }
+  .audit-export-segmented {
+    flex: 0 0 auto !important;
   }
   .audit-kpi-grid {
     grid-template-columns: repeat(2, 1fr) !important;
@@ -16694,15 +16866,42 @@ body.sidebar-mobile-locked {
     font-size: 1.35rem !important;
   }
   .audit-filter-deck {
-    padding: 8px 10px !important;
+    padding: 10px 12px !important;
     gap: 8px !important;
     flex-direction: column !important;
     align-items: stretch !important;
+  }
+  .audit-filter-main-row {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
   }
   .audit-search-wrapper {
     flex: 1 1 100% !important;
     width: 100% !important;
     min-width: 0 !important;
+  }
+  .audit-category-select-wrapper {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    width: auto !important;
+  }
+  .audit-category-select {
+    width: 100% !important;
+    padding: 7px 10px !important;
+    font-size: 0.74rem !important;
+  }
+  .btn-audit-reset {
+    flex: 0 0 auto !important;
+    padding: 7px 10px !important;
+    font-size: 0.72rem !important;
+  }
+  .audit-filter-role-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 5px !important;
+  }
+  .audit-role-label {
+    display: none !important;
   }
   .audit-role-pills-group {
     width: 100% !important;
@@ -16710,19 +16909,16 @@ body.sidebar-mobile-locked {
     flex-wrap: nowrap !important;
     padding-bottom: 4px !important;
     -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+  }
+  .audit-role-pills-group::-webkit-scrollbar {
+    display: none !important;
   }
   .audit-role-pill {
     white-space: nowrap !important;
     flex-shrink: 0 !important;
-    font-size: 0.7rem !important;
+    font-size: 0.70rem !important;
     padding: 5px 9px !important;
-  }
-  .audit-category-select-wrapper {
-    width: 100% !important;
-    min-width: 0 !important;
-  }
-  .audit-category-select {
-    width: 100% !important;
   }
   .audit-pane-header {
     flex-direction: column !important;
@@ -16860,14 +17056,22 @@ body.sidebar-mobile-locked {
   .audit-main-title {
     font-size: 0.90rem !important;
   }
-  .audit-header-actions-group {
-    grid-template-columns: 1fr 1fr 1fr !important;
-    gap: 4px !important;
+  .audit-export-segmented .export-label {
+    display: none !important;
   }
-  .audit-header-actions-group button {
+  .audit-export-segmented .btn-export-opt {
+    padding: 4px 7px !important;
     font-size: 0.68rem !important;
-    padding: 6px 4px !important;
-    gap: 3px !important;
+  }
+  .btn-audit-sync {
+    padding: 6px 10px !important;
+    font-size: 0.70rem !important;
+  }
+  .btn-audit-reset .reset-text {
+    display: none !important;
+  }
+  .btn-audit-reset {
+    padding: 7px 10px !important;
   }
   .audit-kpi-grid {
     grid-template-columns: repeat(2, 1fr) !important;
@@ -16905,12 +17109,18 @@ body.sidebar-mobile-locked {
 
 @media (max-width: 380px) {
   .audit-header-actions-group {
-    grid-template-columns: 1fr 1fr !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
   }
-  .audit-header-actions-group button:last-child {
-    grid-column: span 2 !important;
+  .btn-audit-sync {
+    width: 100% !important;
+  }
+  .audit-export-segmented {
+    width: 100% !important;
+    justify-content: center !important;
   }
 }
+
 
 
 

@@ -4441,21 +4441,18 @@
 
               <!-- Right: Quick Actions -->
               <div class="audit-header-actions-group cycles-header-actions-group">
-                <button type="button" class="btn-action-outline" onclick="window.beremApp.exportAuditLedger('csv')"
-                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;"
-                  title="Unduh data audit ke format CSV" aria-label="Ekspor data audit CSV">
-                  📥 Ekspor CSV
-                </button>
-                <button type="button" class="btn-action-outline" onclick="window.beremApp.exportAuditLedger('json')"
-                  style="padding: 7px 13px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;"
-                  title="Unduh data audit ke format JSON" aria-label="Ekspor data audit JSON">
-                  📜 JSON
-                </button>
-                <button type="button" class="btn-action-primary" onclick="window.beremApp.refreshData()"
-                  style="padding: 7px 14px; font-size: 0.78rem; display: inline-flex; align-items: center; gap: 6px;"
+                <button type="button" class="btn-audit-sync" onclick="window.beremApp.refreshData()"
                   title="Sinkronkan log audit terbaru" aria-label="Sinkronkan log audit">
-                  🔄 Sinkronkan Log
+                  <span class="btn-sync-icon">🔄</span>
+                  <span class="btn-sync-text">Sinkronkan Log</span>
                 </button>
+                <div class="audit-export-segmented" role="group" aria-label="Opsi ekspor rekam jejak audit">
+                  <span class="export-label">📥 Ekspor:</span>
+                  <button type="button" class="btn-export-opt" onclick="window.beremApp.exportAuditLedger('csv')"
+                    title="Unduh data audit ke format CSV" aria-label="Ekspor CSV">CSV</button>
+                  <button type="button" class="btn-export-opt" onclick="window.beremApp.exportAuditLedger('json')"
+                    title="Unduh data audit ke format JSON" aria-label="Ekspor JSON">JSON</button>
+                </div>
               </div>
             </div>
           </div>
@@ -4501,46 +4498,55 @@
 
           <!-- HUD Command & Filter Suite Deck -->
           <div class="audit-filter-deck" style="margin-bottom: 16px;">
-            <!-- Left: Search Box with Clear Button -->
-            <div class="audit-search-wrapper">
-              <span class="audit-search-icon" aria-hidden="true">🔍</span>
-              <input type="text" id="audit-search-input" class="audit-search-input" 
-                placeholder="Cari aksi, detail, nama pengguna (@username), ID entri..." autocomplete="off"
-                aria-label="Cari rekam jejak audit forensik">
-              <button type="button" id="btn-clear-audit-search" class="audit-search-clear" title="Bersihkan pencarian" aria-label="Bersihkan pencarian" style="display: none;">✕</button>
+            <!-- Tier 1: Search, Category & Quick Reset -->
+            <div class="audit-filter-main-row">
+              <div class="audit-search-wrapper">
+                <span class="audit-search-icon" aria-hidden="true">🔍</span>
+                <input type="text" id="audit-search-input" class="audit-search-input" 
+                  placeholder="Cari log, aksi, pengguna (@username), ID..." autocomplete="off"
+                  aria-label="Cari rekam jejak audit forensik">
+                <button type="button" id="btn-clear-audit-search" class="audit-search-clear" title="Bersihkan pencarian" aria-label="Bersihkan pencarian" style="display: none;">✕</button>
+              </div>
+
+              <div class="audit-category-select-wrapper">
+                <select id="audit-category-select" class="audit-category-select" onchange="window.beremApp.handleAuditCategoryFilter(this.value)" aria-label="Filter kategori rekam jejak">
+                  <option value="all">📁 Semua Kategori</option>
+                  <option value="SISTEM">⚙️ Sistem &amp; Ledger</option>
+                  <option value="RUAS_JALAN">🛣️ Master Ruas Jalan</option>
+                  <option value="PENUGASAN">📋 Penugasan &amp; SPK</option>
+                  <option value="TIM_LAPANGAN">👥 Tim &amp; Regu Lapangan</option>
+                  <option value="QA_QC">✅ Validasi QA/QC</option>
+                  <option value="MANAJEMEN_AKUN">👤 Manajemen Pengguna</option>
+                  <option value="OPERASIONAL">🛡️ Operasional &amp; Lainnya</option>
+                </select>
+              </div>
+
+              <button type="button" id="btn-reset-audit-filters" class="btn-audit-reset" onclick="window.beremApp.resetAuditFilters()" title="Reset seluruh filter dan pencarian audit" aria-label="Reset filter audit">
+                <span class="reset-icon">↺</span>
+                <span class="reset-text">Reset Filter</span>
+              </button>
             </div>
 
-            <!-- Middle: Role Filter Pills -->
-            <div class="audit-role-pills-group" id="audit-role-filter-group" role="group" aria-label="Filter aktor audit">
-              <button type="button" class="audit-role-pill active" data-role="all" onclick="window.beremApp.handleAuditRoleFilter('all')">
-                <span>Semua Aktor</span>
-              </button>
-              <button type="button" class="audit-role-pill" data-role="super_admin" onclick="window.beremApp.handleAuditRoleFilter('super_admin')">
-                <span>👑 Super Admin</span>
-              </button>
-              <button type="button" class="audit-role-pill" data-role="admin" onclick="window.beremApp.handleAuditRoleFilter('admin')">
-                <span>🛡️ Admin Ops</span>
-              </button>
-              <button type="button" class="audit-role-pill" data-role="field" onclick="window.beremApp.handleAuditRoleFilter('field')">
-                <span>👷 Mandor/Regu</span>
-              </button>
-              <button type="button" class="audit-role-pill" data-role="system" onclick="window.beremApp.handleAuditRoleFilter('system')">
-                <span>🤖 Sistem</span>
-              </button>
-            </div>
-
-            <!-- Right: Category Dropdown -->
-            <div class="audit-category-select-wrapper">
-              <select id="audit-category-select" class="audit-category-select" onchange="window.beremApp.handleAuditCategoryFilter(this.value)" aria-label="Filter kategori rekam jejak">
-                <option value="all">Semua Kategori</option>
-                <option value="SISTEM">⚙️ Sistem &amp; Ledger</option>
-                <option value="RUAS_JALAN">🛣️ Master Ruas Jalan</option>
-                <option value="PENUGASAN">📋 Penugasan &amp; SPK</option>
-                <option value="TIM_LAPANGAN">👥 Tim &amp; Regu Lapangan</option>
-                <option value="QA_QC">✅ Validasi QA/QC</option>
-                <option value="MANAJEMEN_AKUN">👤 Manajemen Pengguna</option>
-                <option value="OPERASIONAL">🛡️ Operasional &amp; Lainnya</option>
-              </select>
+            <!-- Tier 2: Role Filter Pills Row -->
+            <div class="audit-filter-role-row">
+              <span class="audit-role-label">Filter Aktor:</span>
+              <div class="audit-role-pills-group" id="audit-role-filter-group" role="group" aria-label="Filter aktor audit">
+                <button type="button" class="audit-role-pill active" data-role="all" onclick="window.beremApp.handleAuditRoleFilter('all')">
+                  <span>Semua Aktor</span>
+                </button>
+                <button type="button" class="audit-role-pill" data-role="super_admin" onclick="window.beremApp.handleAuditRoleFilter('super_admin')">
+                  <span>👑 Super Admin</span>
+                </button>
+                <button type="button" class="audit-role-pill" data-role="admin" onclick="window.beremApp.handleAuditRoleFilter('admin')">
+                  <span>🛡️ Admin Ops</span>
+                </button>
+                <button type="button" class="audit-role-pill" data-role="field" onclick="window.beremApp.handleAuditRoleFilter('field')">
+                  <span>👷 Mandor</span>
+                </button>
+                <button type="button" class="audit-role-pill" data-role="system" onclick="window.beremApp.handleAuditRoleFilter('system')">
+                  <span>🤖 Sistem</span>
+                </button>
+              </div>
             </div>
           </div>
 
