@@ -5268,7 +5268,11 @@
         <div class="adv-modal-title-group">
           <div class="adv-modal-icon-badge" id="adv-modal-icon">🛣️</div>
           <div>
-            <h3 id="adv-modal-title" style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Tambah Ruas Jalan Baru</h3>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <h3 id="adv-modal-title" style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Tambah Ruas Jalan Baru</h3>
+              <span class="badge badge-cyan font-mono" id="adv-modal-id-badge" style="display: none; font-size: 0.68rem; padding: 2px 8px; border-radius: 4px; font-weight: 600;">SEG-000</span>
+              <span class="badge badge-emerald" id="adv-modal-status-badge" style="display: none; font-size: 0.68rem; padding: 2px 8px; border-radius: 4px; font-weight: 600;">Aktif</span>
+            </div>
             <p id="adv-modal-subtitle" style="font-size: 0.70rem; color: #94a3b8; margin: 2px 0 0 0;">Daftarkan atau perbarui data teknis koridor ruas jalan</p>
           </div>
         </div>
@@ -5294,6 +5298,7 @@
 
               <!-- 1. Nama Ruas Jalan -->
               <div class="filter-form-group" style="margin-bottom: 10px;">
+                <label for="adv-seg-name" class="adv-field-label">Nama Koridor Ruas Jalan <span class="text-red">*</span></label>
                 <div class="adv-name-input-container">
                   <span class="adv-name-input-icon">🛣️</span>
                   <input type="text" id="adv-seg-name" class="form-control-custom adv-name-input-field"
@@ -5377,6 +5382,7 @@
 
               <!-- Keterangan Lapangan -->
               <div class="filter-form-group" style="margin-bottom: 8px;">
+                <label for="adv-seg-remarks" class="adv-field-label">Catatan Lapangan (Opsional)</label>
                 <input type="text" id="adv-seg-remarks" class="form-control-custom"
                   placeholder="Keterangan opsional: kondisi rumput, drainase, dll...">
               </div>

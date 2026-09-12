@@ -6094,9 +6094,23 @@
   }
 }
 
-/* ==========================================================================
-   SUPER ADVANCED ROAD SEGMENT CREATOR MODAL & EMBEDDED MINI-GIS (90% VIEWPORT)
-   ========================================================================== */
+/* Compact Loading Spinner for Enterprise Actions */
+.spinner-border-mini {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spinner-border-rotate 0.75s linear infinite;
+  margin-right: 6px;
+}
+
+@keyframes spinner-border-rotate {
+  to { transform: rotate(360deg); }
+}
+
 /* ==========================================================================
    SUPER ADVANCED ROAD SEGMENT CREATOR MODAL & EMBEDDED MINI-GIS (90% VIEWPORT)
    ========================================================================== */
@@ -6109,8 +6123,10 @@
   flex-direction: column !important;
   padding: 0 !important;
   overflow: hidden !important;
-  border: 1px solid rgba(56, 189, 248, 0.25) !important;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.85) !important;
+  border-radius: 14px !important;
+  background: #0b1121 !important;
 }
 
 .adv-modal-header {
@@ -6739,19 +6755,55 @@
 }
 
 @media (max-width: 960px) {
+  .modal-advance-segment-card {
+    width: 96vw !important;
+    height: 94vh !important;
+    max-height: 94vh !important;
+  }
+  .adv-modal-header {
+    padding: 10px 14px !important;
+  }
+  .adv-modal-icon-badge {
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 1.15rem !important;
+  }
   .adv-mini-map-hud {
     flex-wrap: wrap;
     gap: 4px;
     font-size: 0.64rem;
   }
   .advance-segment-split-body {
-    grid-template-columns: 1fr;
-    height: auto;
-    overflow-y: auto;
+    grid-template-columns: 1fr !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    overflow-y: auto !important;
+    padding: 12px !important;
+    gap: 12px !important;
+    -webkit-overflow-scrolling: touch;
+  }
+  .adv-segment-left-pane {
+    overflow-y: visible !important;
+    height: auto !important;
+    padding-right: 0 !important;
+    gap: 10px !important;
+  }
+  .adv-segment-right-pane {
+    height: auto !important;
+    min-height: 360px !important;
   }
   .adv-mini-map-wrapper {
-    min-height: 380px;
-    height: 380px;
+    min-height: 340px !important;
+    height: 340px !important;
+  }
+  .activity-checkbox-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+  }
+  .activity-checkbox-custom {
+    padding: 6px 8px !important;
+    font-size: 0.72rem !important;
   }
 }
 

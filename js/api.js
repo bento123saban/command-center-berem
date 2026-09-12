@@ -1666,20 +1666,38 @@ class BeremEnterpriseAPI {
       if (!keys.every(k => allowed.includes(k))) {
         throw new Error('Akses Ditolak: Pengawas Lapangan tidak diizinkan mengubah geometri atau konfigurasi master ruas jalan.');
       }
+    } else {
+      this.assertAdminOrSuperAdmin('mengubah master data ruas jalan');
     }
 
     const db = await this.getDB();
     const seg = await this.getFromStore(db, 'segments', id);
-    if (!seg) return null;
+    if (!seg) throw new Error(`Ruas jalan dengan ID [${id}] tidak ditemukan.`);
 
-    // Sinkronisasi alias lastWorkDate <-> lastWork
+    // 1. Data Sanitization & Math Normalization
+    if (updateFields.lengthMeter !== undefined) {
+      updateFields.lengthMeter = Math.max(1, Math.round(Number(updateFields.lengthMeter) || 0));
+      updateFields.lengthKm = Number((updateFields.lengthMeter / 1000).toFixed(3));
+    }
+    if (updateFields.name) {
+      updateFields.name = String(updateFields.name).trim();
+      updateFields.roadName = updateFields.name;
+    }
+    if (updateFields.roadType) {
+      updateFields.roadType = ['routine', 'non_routine'].includes(updateFields.roadType) ? updateFields.roadType : 'routine';
+    }
+
+    // 2. Sinkronisasi alias lastWorkDate <-> lastWork
     if (updateFields.lastWorkDate && !updateFields.lastWork) {
       updateFields.lastWork = updateFields.lastWorkDate;
     } else if (updateFields.lastWork && !updateFields.lastWorkDate) {
       updateFields.lastWorkDate = updateFields.lastWork;
     }
 
-    // Support both single teamId and multi teamIds
+    // 3. Bidirectional team assignment sync
+    let oldTeamId = seg.teamId || null;
+    let newTeamId = updateFields.teamId !== undefined ? updateFields.teamId : oldTeamId;
+
     if (updateFields.teamIds !== undefined || updateFields.teamId !== undefined) {
       const incomingTeamIds = Array.isArray(updateFields.teamIds) 
         ? updateFields.teamIds 
@@ -1691,6 +1709,8 @@ class BeremEnterpriseAPI {
 
       updateFields.teamIds = incomingTeamIds;
       updateFields.teamId = incomingTeamIds[0] || '';
+      newTeamId = updateFields.teamId || null;
+
       updateFields.assignedTeams = resolvedTeams.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
       updateFields.assignedTo = resolvedTeams.length > 0 ? resolvedTeams.map(t => t.name).join(', ') : 'Belum Ditugaskan';
       updateFields.supervisor = resolvedTeams.length > 0 ? resolvedTeams.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') : 'Pengawas Lapangan';
@@ -1721,9 +1741,52 @@ class BeremEnterpriseAPI {
       }
     }
 
+    // 4. Synchronize linked active tasks if segment name or team changed
+    try {
+      const tasks = await this.getAllFromStore(db, 'tasks');
+      const linkedTasks = tasks.filter(t => t.segmentId === id && t.status !== 'approved');
+      for (const task of linkedTasks) {
+        let taskModified = false;
+        if (updateFields.name && task.segmentName !== updateFields.name) {
+          task.segmentName = updateFields.name;
+          task.roadName = updateFields.name;
+          taskModified = true;
+        }
+        if (newTeamId && updateFields.assignedTo && task.teamId !== newTeamId) {
+          task.teamId = newTeamId;
+          task.assignedTo = updateFields.assignedTo;
+          task.teamName = updateFields.assignedTo;
+          taskModified = true;
+        }
+        if (taskModified) {
+          task.lastUpdate = this.getTimestamp();
+          await this.putToStore(db, 'tasks', task);
+        }
+      }
+    } catch (taskErr) {
+      console.warn("Non-fatal sync error updating linked tasks:", taskErr);
+    }
+
+    // 5. Commit updated segment
     const updated = { ...seg, ...updateFields, lastUpdate: this.getTimestamp() };
     await this.putToStore(db, 'segments', updated);
-    await this.addAuditLog("Update Ruas", `Memperbarui ruas [${id}] ${updated.name}`, null, "RUAS_JALAN");
+
+    // 6. Enterprise Forensic Audit Log with detailed diff
+    const changesSummary = [];
+    if (updateFields.name && updateFields.name !== seg.name) changesSummary.push(`Nama: ${seg.name} ➔ ${updateFields.name}`);
+    if (updateFields.roadType && updateFields.roadType !== seg.roadType) changesSummary.push(`Tipe: ${seg.roadType} ➔ ${updateFields.roadType}`);
+    if (updateFields.lengthMeter && updateFields.lengthMeter !== seg.lengthMeter) changesSummary.push(`Panjang: ${seg.lengthMeter}m ➔ ${updateFields.lengthMeter}m`);
+    if (updateFields.assignedTo && updateFields.assignedTo !== seg.assignedTo) changesSummary.push(`Regu: ${seg.assignedTo} ➔ ${updateFields.assignedTo}`);
+    if (updateFields.district && updateFields.district !== seg.district) changesSummary.push(`Kec: ${seg.district} ➔ ${updateFields.district}`);
+    if (updateFields.subDistrict && updateFields.subDistrict !== seg.subDistrict) changesSummary.push(`Kel: ${seg.subDistrict} ➔ ${updateFields.subDistrict}`);
+
+    const detailsStr = changesSummary.length > 0 
+      ? `Perubahan: ${changesSummary.join(', ')}`
+      : `Pembaruan data teknis koridor [${id}] ${updated.name} (${updated.lengthMeter}m, ${updated.assignedTo})`;
+
+    await this.addAuditLog("Pembaruan Master Ruas", `Memperbarui ruas [${id}] ${updated.name}. ${detailsStr}`, null, "RUAS_JALAN");
+
+    // 7. Realtime Broadcast
     if (this.syncStream) {
       this.syncStream.broadcast('SEGMENT_UPDATED', updated);
     }

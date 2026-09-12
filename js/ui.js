@@ -6740,18 +6740,40 @@ export class BeremUI {
   openEditSegmentModal(seg, teams = []) {
     if (!seg) return;
 
-    // 1. Set Modal Title & Action Button for Edit Mode
+    // 1. Set Modal Title, Badges & Action Button for Edit Mode
     const titleEl = document.getElementById('adv-modal-title');
     const subtitleEl = document.getElementById('adv-modal-subtitle');
     const iconEl = document.getElementById('adv-modal-icon');
     const submitBtn = document.getElementById('btn-submit-adv-segment');
     const hiddenId = document.getElementById('adv-seg-id');
+    const idBadge = document.getElementById('adv-modal-id-badge');
+    const statusBadge = document.getElementById('adv-modal-status-badge');
 
-    if (titleEl) titleEl.textContent = `Edit Data Ruas: ${seg.id} - ${seg.name}`;
-    if (subtitleEl) subtitleEl.textContent = 'Perbarui klasifikasi, nama koridor, batas administratif, status, atau geometri ruas';
+    if (titleEl) titleEl.textContent = 'Edit Data Ruas Jalan';
+    if (subtitleEl) subtitleEl.textContent = `Perbarui klasifikasi, alokasi regu, atau koridor spasial ruas ${seg.name || ''}`;
     if (iconEl) iconEl.textContent = '✏️';
-    if (submitBtn) submitBtn.innerHTML = '💾 Simpan Perubahan Ruas';
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '💾 Simpan Perubahan Ruas';
+    }
     if (hiddenId) hiddenId.value = seg.id;
+
+    if (idBadge) {
+      idBadge.style.display = 'inline-block';
+      idBadge.textContent = seg.id;
+    }
+    if (statusBadge) {
+      statusBadge.style.display = 'inline-block';
+      const statusMap = {
+        'approved': { text: 'Selesai / Approved', cls: 'badge-emerald' },
+        'in_progress': { text: 'Sedang Dikerjakan', cls: 'badge-amber' },
+        'waiting_approval': { text: 'Menunggu QA/QC', cls: 'badge-cyan' },
+        'pending': { text: 'Belum Ditugaskan', cls: 'badge-neutral' }
+      };
+      const st = statusMap[seg.status] || { text: seg.status || 'Aktif', cls: 'badge-cyan' };
+      statusBadge.textContent = st.text;
+      statusBadge.className = `badge ${st.cls}`;
+    }
 
     // 2. Fill Form Fields
     const nameInput = document.getElementById('adv-seg-name');
@@ -6819,35 +6841,39 @@ export class BeremUI {
       if (totalInput) totalInput.value = 30;
     }
 
-    // 3. Mini-GIS Map Setup with Existing Coordinates
+    // 3. Immediately initialize coordinates & distance synchronously on UI state
+    // so form submit doesn't block if user only edits text fields!
+    let existingPts = [];
+    if (Array.isArray(seg.waypointNodes) && seg.waypointNodes.length > 0) {
+      existingPts = seg.waypointNodes.map(w => [Number(w.lat), Number(w.lng)]);
+    } else if (Array.isArray(seg.waypoints) && seg.waypoints.length > 0) {
+      existingPts = seg.waypoints.map(w => Array.isArray(w) ? [Number(w[0]), Number(w[1])] : [Number(w.lat), Number(w.lng)]);
+    } else if (Array.isArray(seg.coordinates) && seg.coordinates.length > 0) {
+      const coords = seg.coordinates;
+      existingPts = [coords[0], coords[coords.length - 1]];
+    }
+
+    this.advPoints = existingPts.length > 0 ? existingPts : [];
+    this.advCalculatedCoordinates = (Array.isArray(seg.coordinates) && seg.coordinates.length > 1) 
+      ? seg.coordinates 
+      : existingPts;
+    this.advCalculatedDistance = Number(seg.lengthMeter) || 0;
+
+    // Display telemetry right away
+    const distKm = (this.advCalculatedDistance / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    this.setText('adv-telemetry-distance', `${this.advCalculatedDistance.toLocaleString('id-ID')} m (${distKm} km)`);
+    this.setText('adv-telemetry-points', `${this.advPoints.length || 0} titik terhubung`);
+    this.setText('adv-hud-points', `${this.advPoints.length || 0} Titik`);
+    this.setText('adv-hud-distance', `${this.advCalculatedDistance.toLocaleString('id-ID')} m (${distKm} km)`);
+
+    // 4. Open Modal & Setup Map
     this.clearAdvMiniMap();
     this.openModal('modal-new-segment');
     this.initAdvMiniMap();
 
     setTimeout(() => {
-      // Extract points from waypointNodes, waypoints, or coordinates
-      let existingPts = [];
-      if (Array.isArray(seg.waypointNodes) && seg.waypointNodes.length > 0) {
-        existingPts = seg.waypointNodes.map(w => [Number(w.lat), Number(w.lng)]);
-      } else if (Array.isArray(seg.waypoints) && seg.waypoints.length > 0) {
-        existingPts = seg.waypoints.map(w => Array.isArray(w) ? [Number(w[0]), Number(w[1])] : [Number(w.lat), Number(w.lng)]);
-      } else if (Array.isArray(seg.coordinates) && seg.coordinates.length > 0) {
-        // Sample start, mid, end
-        const coords = seg.coordinates;
-        existingPts = [coords[0], coords[coords.length - 1]];
-      }
-
-      if (existingPts.length > 0) {
-        this.advPoints = existingPts;
-        if (Array.isArray(seg.coordinates) && seg.coordinates.length > 1) {
-          this.advCalculatedCoordinates = seg.coordinates;
-        } else {
-          this.advCalculatedCoordinates = existingPts;
-        }
-        this.advCalculatedDistance = Number(seg.lengthMeter) || 0;
-
-        // Render markers & line
-        if (this.advMarkersLayer && this.advPolylineLayer && this.advMiniMap) {
+      if (this.advCalculatedCoordinates && this.advCalculatedCoordinates.length > 0 && this.advMiniMap) {
+        if (this.advMarkersLayer && this.advPolylineLayer) {
           this.advMarkersLayer.clearLayers();
           this.advPolylineLayer.clearLayers();
 
@@ -6873,17 +6899,11 @@ export class BeremUI {
           }).addTo(this.advPolylineLayer);
 
           try {
-            this.advMiniMap.fitBounds(poly.getBounds(), { padding: [30, 30] });
+            this.advMiniMap.fitBounds(poly.getBounds(), { padding: [35, 35] });
           } catch (err) {
             if (existingPts[0]) this.advMiniMap.setView(existingPts[0], 15);
           }
         }
-
-        const distKm = (this.advCalculatedDistance / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-        this.setText('adv-telemetry-distance', `${this.advCalculatedDistance.toLocaleString('id-ID')} m (${distKm} km)`);
-        this.setText('adv-telemetry-points', `${this.advPoints.length} titik terhubung`);
-        this.setText('adv-hud-points', `${this.advPoints.length} Titik`);
-        this.setText('adv-hud-distance', `${this.advCalculatedDistance.toLocaleString('id-ID')} m (${distKm} km)`);
       }
     }, 250);
   }
@@ -6895,12 +6915,19 @@ export class BeremUI {
     const iconEl = document.getElementById('adv-modal-icon');
     const submitBtn = document.getElementById('btn-submit-adv-segment');
     const hiddenId = document.getElementById('adv-seg-id');
+    const idBadge = document.getElementById('adv-modal-id-badge');
+    const statusBadge = document.getElementById('adv-modal-status-badge');
 
     if (titleEl) titleEl.textContent = 'Tambah Ruas Jalan Baru';
     if (subtitleEl) subtitleEl.textContent = 'Daftarkan koridor baru dengan kalkulasi rute OSRM dan penandaan titik spasial';
     if (iconEl) iconEl.textContent = '🛣️';
-    if (submitBtn) submitBtn.innerHTML = '💾 Simpan Ruas ke GIS';
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '💾 Simpan Ruas ke GIS';
+    }
     if (hiddenId) hiddenId.value = '';
+    if (idBadge) idBadge.style.display = 'none';
+    if (statusBadge) statusBadge.style.display = 'none';
 
     // Populate team select dropdown
     const teamSelect = document.getElementById('adv-seg-team');
