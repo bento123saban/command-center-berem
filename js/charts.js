@@ -740,7 +740,7 @@ export class BeremCharts {
     if (teamList.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" class="text-center py-8 text-slate-400 font-medium" style="background: rgba(15, 23, 42, 0.4);">
+          <td colspan="9" class="text-center py-8 text-slate-400 font-medium" style="background: rgba(15, 23, 42, 0.4);">
             <div style="font-size: 1.25rem; margin-bottom: 4px;">👥</div>
             <div>Belum ada data armada/regu lapangan terdaftar di basis data operasional.</div>
             <div class="text-xs text-slate-500 mt-1">Tambahkan regu di menu Armada Lapangan untuk melihat peringkat efisiensi kerja.</div>

@@ -454,13 +454,16 @@ export class BeremUI {
       }
     });
 
-    // Auto-Close Mobile Drawer on Window Resize to Desktop & Invalidate Map Size
+    // Auto-Close Mobile Drawer on Window Resize to Desktop & Invalidate Map Size + Charts Resize
     window.addEventListener('resize', () => {
       if (window.innerWidth >= 1024) {
         closeMobileSidebar();
       }
       if (window.beremApp?.map?.map) {
         window.beremApp.map.map.invalidateSize();
+      }
+      if (window.beremApp?.charts) {
+        window.beremApp.charts.resizeAll();
       }
     });
   }
