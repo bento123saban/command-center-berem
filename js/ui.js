@@ -7940,19 +7940,16 @@ export class BeremUI {
 
     const row = document.createElement('div');
     row.className = 'team-roster-row';
-    row.style.cssText = 'display: grid; grid-template-columns: 28px 1fr 28px; gap: 8px; align-items: center; background: rgba(15, 23, 42, 0.4); padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);';
 
     const safeName = (name || '').replace(/"/g, '&quot;');
 
     row.innerHTML = `
-      <span class="roster-index-num" style="font-family: 'JetBrains Mono', monospace; font-size: 0.70rem; font-weight: 700; color: var(--accent-cyan); text-align: center;">1.</span>
-      <input type="text" class="search-input-field roster-name-input" placeholder="Ketik nama buruh / pekerja (Tekan Enter untuk baris baru)..." value="${safeName}"
-        style="height: 32px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.15); border-radius: 5px; padding: 0 10px; font-size: 0.76rem; color: #fff; width: 100%; box-sizing: border-box;"
+      <span class="roster-index-num">1.</span>
+      <input type="text" class="search-input-field roster-name-input" placeholder="Ketik nama buruh (Enter untuk baris baru)..." value="${safeName}"
         onkeydown="window.beremUI.handleRosterInputKeydown(event, this)"
         onblur="window.beremUI.handleRosterInputBlur(this)"
         oninput="window.beremUI.updateTeamFormRosterCount()">
-      <button type="button" class="btn-card-icon-action btn-del-action" onclick="window.beremUI.removeTeamFormMemberRow(this)" title="Hapus Baris"
-        style="width: 28px; height: 28px; font-size: 0.72rem; flex-shrink: 0;">
+      <button type="button" class="btn-card-icon-action btn-del-action" onclick="window.beremUI.removeTeamFormMemberRow(this)" title="Hapus Baris">
         🗑️
       </button>
     `;
@@ -8208,21 +8205,21 @@ export class BeremUI {
     if (!container) return;
 
     if (!segments || segments.length === 0) {
-      container.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #94a3b8; font-size: 0.72rem; padding: 10px;">Belum ada data ruas koridor terdaftar.</div>`;
+      container.innerHTML = `<div class="team-seg-empty-notice" style="grid-column: 1 / -1; text-align: center; color: #94a3b8; font-size: 0.76rem; padding: 12px;">Belum ada data ruas koridor terdaftar.</div>`;
       return;
     }
 
     container.innerHTML = segments.map(seg => {
       const isChecked = preselectedIds.includes(seg.id);
       return `
-        <label class="category-select-card ${isChecked ? 'active' : ''}" style="margin: 0; padding: 6px 10px; font-size: 0.70rem; cursor: pointer; display: flex; align-items: center; justify-content: space-between; border-radius: 6px; border: 1px solid ${isChecked ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255, 255, 255, 0.08)'}; background: ${isChecked ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 23, 42, 0.6)'};">
+        <label class="category-select-card team-seg-select-card ${isChecked ? 'active' : ''}">
           <input type="checkbox" name="team-form-seg-cb" value="${seg.id}" ${isChecked ? 'checked' : ''} onchange="window.beremUI.handleTeamFormSegmentChange(this)" style="display: none;">
-          <div style="display: flex; flex-direction: column; min-width: 0; flex: 1; padding-right: 6px;">
-            <span style="font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; font-weight: 700; color: var(--accent-cyan);">${seg.id}</span>
-            <span style="color: #f8fafc; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${seg.name || seg.roadName}">${seg.name || seg.roadName}</span>
-            <span style="font-size: 0.58rem; color: #94a3b8;">${seg.staStart || 'STA 0'} s/d ${seg.staEnd || ''} (${((seg.lengthMeter || 0)/1000).toFixed(2)} Km)</span>
+          <div class="team-seg-card-info">
+            <span class="team-seg-id font-mono">${seg.id}</span>
+            <span class="team-seg-name" title="${seg.name || seg.roadName}">${seg.name || seg.roadName}</span>
+            <span class="team-seg-sta">${seg.staStart || 'STA 0'} s/d ${seg.staEnd || ''} (${((seg.lengthMeter || 0)/1000).toFixed(2)} Km)</span>
           </div>
-          <span class="seg-check-box" style="width: 18px; height: 18px; border-radius: 4px; border: 1px solid ${isChecked ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.2)'}; background: ${isChecked ? 'var(--accent-cyan)' : 'transparent'}; color: #000; display: inline-flex; align-items: center; justify-content: center; font-size: 0.70rem; font-weight: 800;">
+          <span class="seg-check-box team-seg-check-box">
             ${isChecked ? '✓' : ''}
           </span>
         </label>
@@ -8231,19 +8228,11 @@ export class BeremUI {
   }
 
   handleTeamFormSegmentChange(checkbox) {
-    const isChecked = checkbox.checked;
-
-    // Multiple-to-Multiple: Unlimited assigned segments support per team
-
     const card = checkbox.closest('.category-select-card');
     if (card) {
       card.classList.toggle('active', checkbox.checked);
-      card.style.borderColor = checkbox.checked ? 'rgba(56, 189, 248, 0.4)' : 'rgba(255, 255, 255, 0.08)';
-      card.style.background = checkbox.checked ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 23, 42, 0.6)';
       const box = card.querySelector('.seg-check-box');
       if (box) {
-        box.style.borderColor = checkbox.checked ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.2)';
-        box.style.background = checkbox.checked ? 'var(--accent-cyan)' : 'transparent';
         box.textContent = checkbox.checked ? '✓' : '';
       }
     }
@@ -8268,12 +8257,8 @@ export class BeremUI {
       const card = cb.closest('.category-select-card');
       if (card) {
         card.classList.remove('active');
-        card.style.borderColor = 'rgba(255, 255, 255, 0.08)';
-        card.style.background = 'rgba(15, 23, 42, 0.6)';
         const box = card.querySelector('.seg-check-box');
         if (box) {
-          box.style.borderColor = 'rgba(255,255,255,0.2)';
-          box.style.background = 'transparent';
           box.textContent = '';
         }
       }
