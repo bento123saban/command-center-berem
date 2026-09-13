@@ -3267,6 +3267,8 @@ export class BeremUI {
       return;
     }
 
+    const allSegs = (segments && segments.length > 0) ? segments : (window.beremApp?.activeSegments || []);
+
     container.innerHTML = filteredTeams.map(({ team, completedKm, activeTasksCount, hasActiveTask, efficiency, statusText, subColor, valColor, bg, border, tooltip }) => {
       // Dynamic Operational Status synced with real assigned tasks
       const isDuty = hasActiveTask;
@@ -3282,6 +3284,56 @@ export class BeremUI {
 
       const avatarIcon = isMaintenance ? '🛠️' : (isDuty ? '⚡' : '👷');
 
+      // Specialization badge & icon
+      const specText = team.specialization || 'Potong Rumput';
+      let specIcon = '🌿';
+      const specLower = specText.toLowerCase();
+      if (specLower.includes('cabut')) specIcon = '🌱';
+      else if (specLower.includes('lumut')) specIcon = '🧼';
+      else if (specLower.includes('semak') || specLower.includes('tebas')) specIcon = '🪓';
+      else if (specLower.includes('saluran') || specLower.includes('drainase')) specIcon = '💧';
+      else if (specLower.includes('general') || specLower.includes('multi')) specIcon = '⚡';
+
+      // Clickable phone contact
+      const rawContact = (team.contact || '').trim();
+      const cleanPhone = rawContact.replace(/[^0-9+]/g, '');
+      const contactHtml = rawContact && cleanPhone.length >= 6
+        ? `<a href="tel:${cleanPhone}" class="fleet-contact-link" title="Hubungi Mandor via Telepon">📞 ${rawContact}</a>`
+        : `<span class="text-slate-400 font-mono">${rawContact || '-'}</span>`;
+
+      // Koridor Binaan - Non-trapping flex-wrap badge flow
+      const assignedSegmentsList = Array.isArray(team.assignedSegments)
+        ? team.assignedSegments
+        : (team.assignedSegment && team.assignedSegment !== '-' ? [team.assignedSegment] : []);
+
+      let corridorsContent = '';
+      if (assignedSegmentsList.length > 0) {
+        const maxChips = 3;
+        const visibleSegments = assignedSegmentsList.slice(0, maxChips);
+        const remainingCount = assignedSegmentsList.length - maxChips;
+
+        const chipsHtml = visibleSegments.map(sId => {
+          const segObj = allSegs.find(s => s.id === sId);
+          const sName = segObj ? (segObj.name || segObj.roadName || sId) : sId;
+          return `<span class="fleet-corridor-chip" title="${sName}">${sName}</span>`;
+        }).join('');
+
+        const moreChipHtml = remainingCount > 0
+          ? `<span class="fleet-corridor-chip fleet-corridor-chip-more" title="${assignedSegmentsList.slice(maxChips).map(sId => {
+              const segObj = allSegs.find(s => s.id === sId);
+              return segObj ? (segObj.name || segObj.roadName || sId) : sId;
+            }).join(', ')}">+${remainingCount} lainnya</span>`
+          : '';
+
+        corridorsContent = `
+          <div class="fleet-corridors-wrap">
+            ${chipsHtml}${moreChipHtml}
+          </div>
+        `;
+      } else {
+        corridorsContent = `<span class="fleet-corridor-empty">🌐 Siaga Bebas Seluruh Ruas (Floating Pool)</span>`;
+      }
+
       return `
         <div class="fleet-card ${isDuty ? 'is-active-duty' : ''}" id="fleet-card-${team.id}">
           <!-- Enterprise Card Header -->
@@ -3295,6 +3347,9 @@ export class BeremUI {
                   <div class="fleet-id-status-row">
                     <span class="fleet-id-tag">${team.id || 'REGU'}</span>
                     ${statusBadge}
+                    <span class="badge font-mono fleet-spec-pill" title="Kategori Spesialisasi: ${specText}">
+                      ${specIcon} ${specText}
+                    </span>
                   </div>
                   <h3 class="fleet-name" title="${team.name}">${team.name}</h3>
                 </div>
@@ -3329,7 +3384,7 @@ export class BeremUI {
             </div>
             <div class="fleet-stat-item">
               <span class="fleet-stat-label">Kontak Lapangan</span>
-              <span class="fleet-stat-val font-mono">${team.contact || '-'}</span>
+              <span class="fleet-stat-val">${contactHtml}</span>
             </div>
             <div class="fleet-stat-item">
               <span class="fleet-stat-label">Cakupan Selesai</span>
@@ -3349,34 +3404,31 @@ export class BeremUI {
               <span class="fleet-stat-val text-slate-300" style="font-size: 0.72rem;">📍 ${team.baseLocation}</span>
             </div>
             ` : ''}
-            <!-- Koridor Binaan (N:M Multiple Segments) -->
-            <div class="fleet-stat-item fleet-stat-full" style="background: rgba(14, 165, 233, 0.04); border: 1px solid rgba(56, 189, 248, 0.15); border-radius: 6px; padding: 6px 8px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <!-- Koridor Binaan (N:M Multiple Segments - Clean Non-Trapping Flow) -->
+            <div class="fleet-stat-item fleet-stat-full fleet-stat-corridors">
+              <div class="fleet-corridors-header">
                 <span class="fleet-stat-label" style="color: var(--accent-cyan); font-weight: 700;">🛣️ Koridor Binaan</span>
                 <span class="badge badge-cyan font-mono" style="font-size: 0.58rem; padding: 1px 5px;">
-                  ${Array.isArray(team.assignedSegments) ? team.assignedSegments.length : (team.assignedSegment && team.assignedSegment !== '-' ? 1 : 0)} Ruas
+                  ${assignedSegmentsList.length} Ruas
                 </span>
               </div>
-              <div style="font-size: 0.70rem; color: #cbd5e1; line-height: 1.35; max-height: 48px; overflow-y: auto;">
-                ${Array.isArray(team.assignedSegments) && team.assignedSegments.length > 0
-                  ? team.assignedSegments.map(sId => {
-                      const segObj = (segments || []).find(s => s.id === sId);
-                      const sName = segObj ? (segObj.name || segObj.roadName || sId) : sId;
-                      return `<span style="display: inline-block; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 1px 6px; margin: 1px 2px; font-size: 0.62rem; color: #e2e8f0;">${sName}</span>`;
-                    }).join('')
-                  : (team.assignedSegment && team.assignedSegment !== '-' ? `<span class="text-slate-300">${team.assignedSegment}</span>` : '<span class="text-slate-500 italic">Floating Pool (Siaga Bebas Seluruh Ruas)</span>')}
-              </div>
+              ${corridorsContent}
             </div>
           </div>
 
           <!-- Performance & Progress Indicator (Synchronized with Real Field Operations) -->
           <div class="fleet-progress-ring-wrap" style="background: ${bg}; border-color: ${border}; transition: all 0.2s ease;" title="${tooltip}">
-            <div style="display: flex; flex-direction: column; gap: 1px;">
-              <span class="fleet-progress-label">Indeks Efisiensi Kinerja</span>
-              <span style="font-size: 0.64rem; color: ${subColor}; font-weight: 600;">${statusText}</span>
+            <div class="fleet-progress-info">
+              <div style="display: flex; flex-direction: column; gap: 1px;">
+                <span class="fleet-progress-label">Indeks Efisiensi Kinerja</span>
+                <span style="font-size: 0.65rem; color: ${subColor}; font-weight: 600;">${statusText}</span>
+              </div>
+              <div style="text-align: right;">
+                <span class="fleet-progress-val" style="color: ${valColor}; font-size: 0.95rem;">${efficiency}%</span>
+              </div>
             </div>
-            <div style="text-align: right;">
-              <span class="fleet-progress-val" style="color: ${valColor}; font-size: 0.95rem;">${efficiency}%</span>
+            <div class="fleet-progress-track">
+              <div class="fleet-progress-fill" style="width: ${Math.min(100, Math.max(0, efficiency))}%; background: ${valColor}; box-shadow: 0 0 8px ${valColor}66;"></div>
             </div>
           </div>
 
@@ -4174,11 +4226,21 @@ export class BeremUI {
     return this.escapeHtml(str);
   }
 
+  syncBodyModalLock() {
+    const hasActiveModal = !!document.querySelector('.modal-backdrop.active, .modal.active, #modal-team-editor.active, #modal-team-floating-warning.active, #modal-confirm-delete-team.active');
+    if (hasActiveModal) {
+      document.body.classList.add('modal-open');
+    } else {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
   openModal(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) {
       modal.classList.add('active');
       this.activeModal = modal;
+      this.syncBodyModalLock();
     }
   }
 
@@ -4190,6 +4252,7 @@ export class BeremUI {
       if (modal.id === 'modal-task-assign') {
         this.currentEditingTaskId = null;
       }
+      this.syncBodyModalLock();
     }
   }
 
@@ -7903,6 +7966,7 @@ export class BeremUI {
     this.populateSupervisorDropdown(this._currentPengawasList, team ? (team.supervisorId || team.supervisor || '') : '');
 
     modal.classList.add('active');
+    this.syncBodyModalLock();
   }
 
   parseMemberRosterString(rosterStr) {
@@ -8387,16 +8451,19 @@ export class BeremUI {
   closeTeamModal() {
     const modal = document.getElementById('modal-team-editor');
     if (modal) modal.classList.remove('active');
+    this.syncBodyModalLock();
   }
 
   openFloatingWarningModal() {
     const modal = document.getElementById('modal-team-floating-warning');
     if (modal) modal.classList.add('active');
+    this.syncBodyModalLock();
   }
 
   closeFloatingWarningModal() {
     const modal = document.getElementById('modal-team-floating-warning');
     if (modal) modal.classList.remove('active');
+    this.syncBodyModalLock();
   }
 
   openDeleteTeamModal(team) {
@@ -8417,11 +8484,13 @@ export class BeremUI {
     }
 
     modal.classList.add('active');
+    this.syncBodyModalLock();
   }
 
   closeDeleteTeamModal() {
     const modal = document.getElementById('modal-confirm-delete-team');
     if (modal) modal.classList.remove('active');
+    this.syncBodyModalLock();
   }
 
   // =========================================================================
