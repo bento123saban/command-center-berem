@@ -488,6 +488,11 @@ export class BeremUI {
       viewId = 'sld';
     }
 
+    const isPimpinan = document.body.classList.contains('role-pimpinan') || (window.beremApp?.currentUser?.role === 'pimpinan');
+    if (viewId === 'approval' && isPimpinan) {
+      viewId = 'worklogs';
+    }
+
     this.currentView = viewId;
 
     // Update Tab Classes
@@ -3601,6 +3606,9 @@ export class BeremUI {
       scopeKey: 'database'
     });
 
+    const isPimpinan = document.body.classList.contains('role-pimpinan') || (window.beremApp?.currentUser?.role === 'pimpinan');
+    const isSuperAdmin = (window.beremApp?.currentUser?.role === 'super_admin');
+
     tbody.innerHTML = paginatedSegments.map(seg => {
       const statusBadge = this.getLogStatusBadge(seg.status);
       const catBadge = this.getCategoryBadge(seg.category);
@@ -3613,15 +3621,19 @@ export class BeremUI {
       const isRoutine = !seg.roadType || seg.roadType === 'routine';
       const roadTypeBadge = isRoutine
         ? `<span class="badge badge-cyan font-mono" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 700;">🔄 Rutin</span>`
-        : `<span class="badge badge-purple font-mono" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 700; background: rgba(168,85,247,0.18); border: 1px solid #a855f7; color: #d8b4fe;">⚡ Non-Rutin</span>`;
+        : `<span class="badge badge-amber font-mono" style="font-size: 0.68rem; padding: 2px 7px; font-weight: 700;">⚡ Non-Rutin</span>`;
 
       return `
-        <tr>
-          <td class="font-mono text-cyan font-semibold">
-            ${seg.id}
+        <tr data-segment-id="${seg.id}">
+          <td class="font-mono text-cyan font-bold">${seg.id}</td>
+          <td>
+            <div class="road-name-cell">
+              <strong class="text-white">${seg.name}</strong>
+              <span class="text-slate-400 text-xs">${seg.roadName || ''}</span>
+            </div>
           </td>
-          <td><strong class="text-white">${seg.name}</strong></td>
           <td>${roadTypeBadge}</td>
+          <td><span class="badge badge-slate">${seg.district || '-'}</span></td>
           <td class="font-mono">${(seg.lengthMeter).toLocaleString('id-ID')} m (${(seg.lengthMeter/1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</td>
           <td>${catBadge}</td>
           <td>${cycleBadge}</td>
@@ -3630,12 +3642,14 @@ export class BeremUI {
           <td class="font-mono text-xs">${seg.lastUpdate || '-'}</td>
           <td class="table-actions-cell">
             <div class="table-actions-wrapper">
+              ${!isPimpinan ? `
               <button type="button" class="btn-table-action btn-edit-action" onclick="window.beremApp.openEditSegmentModal('${seg.id}')" title="Edit Data Ruas [${seg.id}]">
                 <span>✏️</span>
-              </button>
+              </button>` : ''}
+              ${isSuperAdmin ? `
               <button type="button" class="btn-table-action btn-del-action" onclick="window.beremApp.handleDeleteSegment('${seg.id}')" title="Hapus Ruas [${seg.id}]">
                 <span>🗑️</span>
-              </button>
+              </button>` : ''}
             </div>
           </td>
         </tr>
@@ -8660,17 +8674,29 @@ export class BeremUI {
     // ADMIN: Bisa tambah/edit/update segmen, regu, SPK penugasan, verifikasi QA, dan pengaturan. (Tidak bisa user dan log)
     // SUPER ADMIN: Akses penuh ke seluruh fitur dan penghapusan permanen.
 
-    // Create / Add buttons (Hanya Admin & Super Admin)
+    // QA/QC Verification Nav Tab & Workspace (Hanya Admin & Super Admin; Sembunyikan dari Pimpinan & Pengawas)
+    const navApproval = document.querySelector('a[data-view-tab="approval"]');
+    if (navApproval) navApproval.style.display = (isSuperAdmin || isAdmin) ? 'flex' : 'none';
+    const viewApproval = document.getElementById('view-approval');
+    if (viewApproval && isPimpinan) viewApproval.style.display = 'none';
+
+    // Tambah Ruas Jalan (Hanya Admin & Super Admin; Sembunyikan dari Pimpinan)
     const btnAddSegGIS = document.getElementById('btn-adv-seg-submit');
+    const btnAddSegGeodb = document.querySelector('.btn-geodb-add, .btn-open-new-segment, #btn-open-new-segment');
+    if (btnAddSegGIS) btnAddSegGIS.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnAddSegGeodb) btnAddSegGeodb.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+
+    // Tambah / Input Log Kerja Lapangan (Sembunyikan dari Pimpinan)
+    const btnInputLog = document.querySelector('button[title*="Simulasi Pengiriman Laporan Lapangan Baru"], #btn-input-log, .btn-input-log');
+    if (btnInputLog) btnInputLog.style.display = isPimpinan ? 'none' : 'inline-flex';
+
+    // Penugasan SPK & Tim (Sembunyikan dari Pimpinan)
     const btnCreateTask = document.querySelector('.btn-ops-mode-kanban + button, button[title*="SPK"], .btn-create-spk');
     const btnAddTeam = document.querySelector('button[title*="Regu"], .btn-add-team');
-    const btnInputLog = document.querySelector('button[title*="Simulasi Pengiriman Laporan Lapangan Baru"], #btn-input-log');
     const btnImportGeoJSON = document.getElementById('btn-import-geojson');
 
-    if (btnAddSegGIS) btnAddSegGIS.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
     if (btnCreateTask) btnCreateTask.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
     if (btnAddTeam) btnAddTeam.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
-    if (btnInputLog) btnInputLog.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
     if (btnImportGeoJSON) btnImportGeoJSON.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
 
     // Geodatabase edit buttons (Admin & Super Admin)
@@ -8678,8 +8704,8 @@ export class BeremUI {
       btn.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
     });
 
-    // Geodatabase delete buttons (Khusus Super Admin)
-    document.querySelectorAll('.btn-delete-segment, .btn-action-delete').forEach(btn => {
+    // Geodatabase delete buttons (Khusus Super Admin; Sembunyikan dari Pimpinan & Admin)
+    document.querySelectorAll('.btn-delete-segment, .btn-action-delete, .btn-del-action').forEach(btn => {
       btn.style.display = isSuperAdmin ? 'inline-flex' : 'none';
     });
 
@@ -8691,8 +8717,13 @@ export class BeremUI {
     // QA/QC Action buttons (Verifikasi hanya Admin & Super Admin)
     const btnApproveQA = document.getElementById('btn-qa-approve-selected');
     const btnRejectQA = document.getElementById('btn-qa-reject-selected');
+    const btnApproveAllQA = document.getElementById('btn-approval-approve-all');
     if (btnApproveQA) btnApproveQA.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
     if (btnRejectQA) btnRejectQA.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    if (btnApproveAllQA) btnApproveAllQA.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    document.querySelectorAll('.btn-approve, .btn-reject, .btn-approve-all').forEach(btn => {
+      btn.style.display = (isSuperAdmin || isAdmin) ? 'inline-flex' : 'none';
+    });
 
     // Save Settings buttons (Hanya Admin & Super Admin)
     const btnSaveSettings = document.getElementById('form-system-settings-btn-submit');
