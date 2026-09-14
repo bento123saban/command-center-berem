@@ -8269,23 +8269,56 @@ export class BeremUI {
     if (!container) return;
 
     if (!segments || segments.length === 0) {
-      container.innerHTML = `<div class="team-seg-empty-notice" style="grid-column: 1 / -1; text-align: center; color: #94a3b8; font-size: 0.76rem; padding: 12px;">Belum ada data ruas koridor terdaftar.</div>`;
+      container.innerHTML = `
+        <div class="team-seg-empty-notice" style="grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; color: #94a3b8; font-size: 0.82rem; gap: 8px; text-align: center;">
+          <span style="font-size: 2.2rem;">🛣️</span>
+          <span style="font-weight: 700; color: #f1f5f9;">Belum Ada Data Ruas Koridor</span>
+          <span style="font-size: 0.74rem; color: #64748b;">Silakan sinkronisasi data master ruas jalan di Geodatabase.</span>
+        </div>
+      `;
       return;
     }
 
     container.innerHTML = segments.map(seg => {
       const isChecked = preselectedIds.includes(seg.id);
+      const roadName = seg.name || seg.roadName || 'Ruas Jalan Tanpa Nama';
+      const district = seg.district || seg.subDistrict || 'Kota Ambon';
+      const roadType = seg.roadType === 'non_routine' ? 'Non-Rutin' : 'Rutin';
+      const lengthKm = seg.lengthKm ? Number(seg.lengthKm) : ((Number(seg.lengthMeter) || 0) / 1000);
+      const staStart = seg.staStart || 'STA 0+000';
+      const staEnd = seg.staEnd || (lengthKm > 0 ? `STA ${lengthKm.toFixed(2).replace('.', '+')}` : '-');
+
       return `
-        <label class="category-select-card team-seg-select-card ${isChecked ? 'active' : ''}">
+        <label class="category-select-card team-seg-select-card ${isChecked ? 'active' : ''}" data-seg-id="${seg.id}">
           <input type="checkbox" name="team-form-seg-cb" value="${seg.id}" ${isChecked ? 'checked' : ''} onchange="window.beremUI.handleTeamFormSegmentChange(this)" style="display: none;">
-          <div class="team-seg-card-info">
-            <span class="team-seg-id font-mono">${seg.id}</span>
-            <span class="team-seg-name" title="${seg.name || seg.roadName}">${seg.name || seg.roadName}</span>
-            <span class="team-seg-sta">${seg.staStart || 'STA 0'} s/d ${seg.staEnd || ''} (${((seg.lengthMeter || 0)/1000).toFixed(2)} Km)</span>
+          <div class="team-seg-card-inner">
+            <!-- Card Header: ID Tag + District Badge + Checkbox Indicator -->
+            <div class="team-seg-top-row">
+              <div class="team-seg-badges-group">
+                <span class="team-seg-id font-mono">🛣️ ${seg.id}</span>
+                <span class="badge ${roadType === 'Non-Rutin' ? 'badge-amber' : 'badge-cyan'} team-seg-type-badge">${roadType}</span>
+                <span class="team-seg-district-pill" title="Kecamatan: ${district}">📍 ${district}</span>
+              </div>
+              <span class="seg-check-box team-seg-check-box ${isChecked ? 'checked' : ''}">
+                ${isChecked ? '✓' : ''}
+              </span>
+            </div>
+
+            <!-- Card Body: Road Title -->
+            <div class="team-seg-title-row">
+              <h4 class="team-seg-name" title="${roadName}">${roadName}</h4>
+            </div>
+
+            <!-- Card Footer: Metric Badges (STA & Panjang) -->
+            <div class="team-seg-footer-row">
+              <span class="team-seg-sta-pill" title="Titik Rentang STA">
+                🚩 ${staStart} s/d ${staEnd}
+              </span>
+              <span class="team-seg-len-badge font-mono" title="Panjang Koridor">
+                📏 ${lengthKm.toFixed(2)} Km
+              </span>
+            </div>
           </div>
-          <span class="seg-check-box team-seg-check-box">
-            ${isChecked ? '✓' : ''}
-          </span>
         </label>
       `;
     }).join('');
@@ -8297,6 +8330,7 @@ export class BeremUI {
       card.classList.toggle('active', checkbox.checked);
       const box = card.querySelector('.seg-check-box');
       if (box) {
+        box.classList.toggle('checked', checkbox.checked);
         box.textContent = checkbox.checked ? '✓' : '';
       }
     }
@@ -8306,12 +8340,33 @@ export class BeremUI {
   filterTeamFormSegments(keyword) {
     const kwLower = (keyword || '').trim().toLowerCase();
     const checkboxes = document.querySelectorAll('input[name="team-form-seg-cb"]');
+    let visibleCount = 0;
     checkboxes.forEach(cb => {
       const card = cb.closest('.category-select-card');
       if (!card) return;
       const text = card.textContent.toLowerCase();
-      card.style.display = !kwLower || text.includes(kwLower) ? 'flex' : 'none';
+      const isMatch = !kwLower || text.includes(kwLower);
+      card.style.display = isMatch ? 'block' : 'none';
+      if (isMatch) visibleCount++;
     });
+
+    let noMatchEl = document.getElementById('team-seg-no-match');
+    const container = document.getElementById('team-form-segments-grid');
+    if (visibleCount === 0 && kwLower) {
+      if (!noMatchEl && container) {
+        noMatchEl = document.createElement('div');
+        noMatchEl.id = 'team-seg-no-match';
+        noMatchEl.style.cssText = 'grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; color: #94a3b8; font-size: 0.82rem; gap: 8px; text-align: center;';
+        noMatchEl.innerHTML = `
+          <span style="font-size: 2rem;">🔍</span>
+          <span style="font-weight: 700; color: #f1f5f9;">Ruas Tidak Ditemukan</span>
+          <span style="font-size: 0.74rem; color: #64748b;">Tidak ada ruas yang cocok dengan kata kunci "${this.escapeHTML(keyword)}"</span>
+        `;
+        container.appendChild(noMatchEl);
+      }
+    } else if (noMatchEl) {
+      noMatchEl.remove();
+    }
   }
 
   clearTeamFormSegments() {
@@ -8323,6 +8378,7 @@ export class BeremUI {
         card.classList.remove('active');
         const box = card.querySelector('.seg-check-box');
         if (box) {
+          box.classList.remove('checked');
           box.textContent = '';
         }
       }
