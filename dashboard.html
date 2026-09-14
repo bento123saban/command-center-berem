@@ -1752,15 +1752,20 @@
         </div>
       </div>
 
-      <!-- Executive Mode Read-Only Banner -->
+      <!-- Executive Mode Read-Only Banner (Slim & Compact) -->
       <div class="executive-mode-banner" id="executive-banner" style="display: none;">
         <div class="executive-banner-inner">
-          <span class="banner-icon">🏛️</span>
-          <div class="banner-content">
-            <strong>MODE TINJAUAN EKSEKUTIF (HAK AKSES PIMPINAN)</strong>
-            <span>Sistem beroperasi dalam mode tinjauan Read-Only. Anda dapat memantau seluruh peta GIS, SLD, dashboard analitik BI, dan data operasional tanpa izin modifikasi data.</span>
+          <div class="banner-lead">
+            <span class="banner-icon">🏛️</span>
+            <div class="banner-content">
+              <strong>MODE TINJAUAN:</strong>
+              <span class="banner-desc">Hak akses pimpinan Read-Only (pemantauan GIS, SLD &amp; BI tanpa modifikasi).</span>
+            </div>
           </div>
-          <span class="badge badge-purple font-mono" style="font-size: 0.72rem; padding: 4px 10px;">READ-ONLY ACCESS</span>
+          <div class="banner-actions">
+            <span class="badge badge-purple font-mono banner-badge">READ-ONLY</span>
+            <button type="button" class="btn-close-exec-banner" onclick="document.getElementById('executive-banner').style.display='none'" aria-label="Tutup Banner Mode Tinjauan" title="Sembunyikan pemberitahuan">✕</button>
+          </div>
         </div>
       </div>
 
