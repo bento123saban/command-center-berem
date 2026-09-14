@@ -1374,6 +1374,17 @@
     }
   }
 
+  /* Nonaktifkan Fitur Tambah & Edit SPK di Dashboard */
+  .btn-create-spk,
+  .btn-edit-spk,
+  .btn-kanban-card-edit,
+  .btn-delete-spk,
+  .btn-kanban-card-delete,
+  [onclick*="openAssignModal"],
+  [onclick*="openEditTaskModal"] {
+    display: none !important;
+  }
+
   </style>
 </head>
 
@@ -2059,10 +2070,7 @@
                 </div>
 
                 <!-- Quick Operations Buttons -->
-                <div class="action-buttons-grid">
-                  <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
-                    📋 Buat Penugasan
-                  </button>
+                <div class="action-buttons-grid" style="grid-template-columns: 1fr;">
                   <button type="button" class="btn-action-emerald" onclick="window.beremApp.switchView('worklogs')">
                     📝 Jurnal Log
                   </button>
@@ -2395,10 +2403,6 @@
                   ↺
                 </button>
 
-                <button type="button" class="btn-action-primary btn-create-spk"
-                  onclick="window.beremApp.openAssignModal()" title="Terbitkan Surat Perintah Kerja (SPK) Baru">
-                  ➕ <span class="btn-text-full">Buat Penugasan</span><span class="btn-text-short">SPK</span>
-                </button>
               </div>
             </div>
           </div>
@@ -4849,417 +4853,6 @@
   </aside>
 
   <!-- =========================================================================
-       MODAL: ADMIN TASK ASSIGNMENT (SPATIAL DISPATCHER)
-       ========================================================================= -->
-  <div class="modal-backdrop" id="modal-task-assign">
-    <div class="modal-content-card modal-task-assign-card">
-      <!-- TOP HEADER (Cyber-Enterprise Aesthetic) -->
-      <div class="modal-header adv-modal-header assign-modal-header">
-        <div class="adv-modal-title-group">
-          <div class="adv-modal-icon-badge" id="assign-modal-icon-badge">
-            📋
-          </div>
-          <div class="assign-modal-title-text-wrap">
-            <div class="adv-modal-main-title">
-              <h3 id="assign-modal-title">Penerbitan SPK Penugasan Lapangan</h3>
-              <span class="badge badge-cyan" id="assign-modal-badge">Enterprise Multi-Dispatch</span>
-            </div>
-            <p class="adv-modal-subtitle" id="assign-modal-subtitle">
-              Konfigurasi penugasan terpadu dengan multi-kategori, multi-ruas jalan, alokasi multi-regu, serta durasi operasional presisi.
-            </p>
-          </div>
-        </div>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-task-assign" title="Tutup Modal">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-
-      <form id="form-task-assign" class="assign-modal-form">
-        <div class="modal-body assign-modal-body">
-
-          <!-- Notice Banner for Edit Mode -->
-          <div id="assign-edit-notice-banner" class="assign-edit-notice-banner" style="display: none;">
-            <span class="assign-notice-icon">🛡️</span>
-            <div class="assign-notice-content">
-              <strong class="assign-notice-strong">Mode Edit SPK Administratif:</strong>
-              <span id="assign-edit-notice-text">Memperbarui konfigurasi tugas. Data fisik lapangan (capaian progress, foto dokumentasi, GPS, validasi QA/QC) diproteksi penuh dan tidak dapat diubah oleh form admin.</span>
-            </div>
-          </div>
-
-          <!-- 1. TINGKAT URGENSI & PRIORITAS PENUGASAN (BIG HIGH-CONTRAST HERO CARDS) -->
-          <div class="assign-section-box assign-section-priority">
-            <div class="assign-section-title">
-              <span class="assign-section-title-label">⚡ Tingkat Urgensi & Prioritas SPK</span>
-              <span class="badge badge-amber font-mono assign-section-badge">Live Dispatch Level</span>
-            </div>
-            <div class="priority-hero-grid">
-              <!-- Normal -->
-              <label class="priority-hero-card prio-hero-normal" id="card-prio-normal">
-                <input type="radio" name="assign-priority" value="Normal" style="display: none;">
-                <div class="priority-hero-icon">🟢</div>
-                <div class="priority-hero-name">Normal</div>
-                <span class="priority-hero-badge">Standar</span>
-              </label>
-
-              <!-- Tinggi (Default Active) -->
-              <label class="priority-hero-card prio-hero-tinggi active" id="card-prio-tinggi">
-                <input type="radio" name="assign-priority" value="Tinggi" checked style="display: none;">
-                <div class="priority-hero-icon">🔥</div>
-                <div class="priority-hero-name">Tinggi</div>
-                <span class="priority-hero-badge">Prioritas</span>
-              </label>
-
-              <!-- Kritis -->
-              <label class="priority-hero-card prio-hero-kritis" id="card-prio-kritis">
-                <input type="radio" name="assign-priority" value="Kritis" style="display: none;">
-                <div class="priority-hero-icon">⚠️</div>
-                <div class="priority-hero-name">Kritis</div>
-                <span class="priority-hero-badge">BKO Darurat</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- 2. SUMBER PENUGASAN SPK (6 CLEAN CYBER CARDS) -->
-          <div class="assign-section-box">
-            <div class="assign-section-title">
-              <span class="assign-section-title-label">🎯 Sumber Penugasan SPK</span>
-              <span class="badge badge-cyan font-mono assign-section-badge">Direktif & Asal Tugas</span>
-            </div>
-            <div class="source-select-grid">
-              <!-- 1. Arahan Pimpinan (Default Active) -->
-              <label class="source-radio-card source-urgent active" id="card-source-urgent" title="Instruksi Langsung Kepala Dinas / Pimpinan Daerah">
-                <input type="radio" name="assign-task-type" value="LEADERSHIP_URGENT" checked style="display: none;">
-                <div class="source-radio-card-body">
-                  <span class="source-radio-card-icon">🏛️</span>
-                  <span class="source-radio-card-title text-red">Arahan Pimpinan</span>
-                </div>
-                <span class="source-check-badge">✓</span>
-              </label>
-
-              <!-- 2. Aduan Masyarakat -->
-              <label class="source-radio-card source-citizen" id="card-source-citizen" title="Disposisi Laporan Warga / SP4N LAPOR!">
-                <input type="radio" name="assign-task-type" value="CITIZEN_REPORT" style="display: none;">
-                <div class="source-radio-card-body">
-                  <span class="source-radio-card-icon">📢</span>
-                  <span class="source-radio-card-title text-cyan">Aduan Warga</span>
-                </div>
-                <span class="source-check-badge">✓</span>
-              </label>
-
-              <!-- 3. Tanggap Darurat & BKO -->
-              <label class="source-radio-card source-bko" id="card-source-bko" title="Mobilisasi Tanggap Darurat BKO Lintas Wilayah">
-                <input type="radio" name="assign-task-type" value="EMERGENCY_BKO" style="display: none;">
-                <div class="source-radio-card-body">
-                  <span class="source-radio-card-icon">⚡</span>
-                  <span class="source-radio-card-title text-purple">Tanggap Darurat</span>
-                </div>
-                <span class="source-check-badge">✓</span>
-              </label>
-
-              <!-- 4. Sumber Lainnya -->
-              <label class="source-radio-card source-other" id="card-source-other" title="Sumber Disposisi Khusus atau Lainnya">
-                <input type="radio" name="assign-task-type" value="OTHER_SOURCE" style="display: none;">
-                <div class="source-radio-card-body">
-                  <span class="source-radio-card-icon">📌</span>
-                  <span class="source-radio-card-title" style="color: #22d3ee;">Lainnya</span>
-                </div>
-                <span class="source-check-badge">✓</span>
-              </label>
-
-              <!-- 5. Permohonan Lintas Instansi -->
-              <label class="source-radio-card source-agency" id="card-source-agency" title="Surat Permohonan Dukungan dari Instansi Mitra / Forkopimda">
-                <input type="radio" name="assign-task-type" value="INTER_AGENCY_REQUEST" style="display: none;">
-                <div class="source-radio-card-body">
-                  <span class="source-radio-card-icon">🏢</span>
-                  <span class="source-radio-card-title" style="color: #60a5fa;">Lintas Instansi</span>
-                </div>
-                <span class="source-check-badge">✓</span>
-              </label>
-
-              <!-- 6. Agenda & Event Kota -->
-              <label class="source-radio-card source-event" id="card-source-event" title="Sterilisasi Koridor Rute HUT Kota, Pawai, & Kunjungan VVIP">
-                <input type="radio" name="assign-task-type" value="CITY_EVENT" style="display: none;">
-                <div class="source-radio-card-body">
-                  <span class="source-radio-card-icon">🎪</span>
-                  <span class="source-radio-card-title" style="color: #818cf8;">Event Kota</span>
-                </div>
-                <span class="source-check-badge">✓</span>
-              </label>
-            </div>
-
-            <!-- FORM TAMBAHAN SESUAI SUMBER PENUGASAN -->
-            <div id="assign-directive-section" class="assign-directive-section" style="display: block;">
-              <div class="assign-section-title assign-directive-header">
-                <span id="assign-directive-title" class="text-red font-bold">🏛️ Arahan & Urgensi Pimpinan</span>
-                <span id="assign-directive-badge" class="badge badge-red font-mono">Prioritas Pimpinan</span>
-              </div>
-              <div class="assign-directive-grid">
-                <div>
-                  <label id="assign-directive-label-by" class="assign-field-label">Pemberi Instruksi / Pelapor</label>
-                  <input type="text" id="assign-directive-by" class="form-control-custom" value="Admin Pusat Berem">
-                </div>
-                <div>
-                  <label id="assign-directive-label-hotspot" class="assign-field-label">Lokasi / Target Hotspot</label>
-                  <input type="text" id="assign-directive-hotspot" class="form-control-custom" placeholder="mis: Tikungan KM 2 / Jembatan Merah Putih">
-                </div>
-              </div>
-              <div class="assign-directive-notes-wrap">
-                <label id="assign-directive-label-notes" class="assign-field-label">Catatan Rincian Sumber Penugasan</label>
-                <textarea id="assign-directive-notes" class="form-control-custom" rows="2"
-                  placeholder="Pemangkasan semak menghalangi jarak pandang rambu lalu lintas sebelum agenda peninjauan pimpinan..."></textarea>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. KATEGORI PEKERJAAN (MULTI-SELECT CYBER CARDS) -->
-          <div class="assign-section-box">
-            <div class="assign-section-title">
-              <span class="assign-section-title-label">🌿 Kategori Pekerjaan</span>
-              <span class="badge badge-emerald" id="assign-cat-count-badge">3 Kategori Dipilih</span>
-            </div>
-            <div class="category-select-grid">
-              <label class="category-select-card" id="card-cat-potong">
-                <input type="checkbox" name="assign-category-cb" value="Potong Rumput" checked style="display: none;">
-                <div class="cat-card-body">
-                  <span class="cat-icon">🌿</span>
-                  <div class="cat-info">
-                    <span class="cat-title">Potong Rumput</span>
-                  </div>
-                  <span class="cat-check-badge">✓</span>
-                </div>
-              </label>
-
-              <label class="category-select-card" id="card-cat-cabut">
-                <input type="checkbox" name="assign-category-cb" value="Cabut Rumput" checked style="display: none;">
-                <div class="cat-card-body">
-                  <span class="cat-icon">🌱</span>
-                  <div class="cat-info">
-                    <span class="cat-title">Cabut Rumput</span>
-                  </div>
-                  <span class="cat-check-badge">✓</span>
-                </div>
-              </label>
-
-              <label class="category-select-card" id="card-cat-lumut">
-                <input type="checkbox" name="assign-category-cb" value="Bersihkan Lumut" checked style="display: none;">
-                <div class="cat-card-body">
-                  <span class="cat-icon">⛏️</span>
-                  <div class="cat-info">
-                    <span class="cat-title">Bersihkan Lumut</span>
-                  </div>
-                  <span class="cat-check-badge">✓</span>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <!-- 4. TARGET RUAS JALAN (MULTI-SELECT & SPATIAL INTEGRATION) -->
-          <div class="assign-section-box">
-            <div class="assign-section-title">
-              <span class="assign-section-title-label">🛣️ Target Ruas Jalan (Multi-Select)</span>
-              <div class="assign-title-badges">
-                <span class="badge badge-cyan font-mono" id="assign-selected-seg-count">0 Ruas Terpilih</span>
-                <span class="badge badge-green font-mono" id="assign-selected-seg-dist">0 m</span>
-              </div>
-            </div>
-
-            <!-- Road Filter & Search Toolbar -->
-            <div class="assign-filter-toolbar">
-              <div class="assign-search-box-wrap">
-                <span class="assign-search-icon">🔍</span>
-                <input type="text" id="assign-seg-search" class="form-control-custom assign-search-input"
-                  placeholder="Cari nama jalan atau kecamatan...">
-              </div>
-              <div class="assign-search-actions">
-                <button type="button" id="btn-assign-seg-select-all" class="btn-input-accessory" title="Pilih Semua Ruas">
-                  ✓ Semua
-                </button>
-                <button type="button" id="btn-assign-seg-clear-all" class="btn-input-accessory" title="Reset Pilihan Ruas">
-                  ✕ Reset
-                </button>
-              </div>
-            </div>
-
-            <!-- Scrollable Multi-Select Road Segments Grid -->
-            <div id="assign-segments-grid" class="multi-select-scroll-grid">
-              <!-- Populated dynamically via ui.js -->
-            </div>
-
-            <!-- Spatial Custom Range Action Row & Applied Corridors Badge Bar -->
-            <div id="assign-custom-corridors-container" class="assign-custom-corridors-container" style="display: none;">
-              <div class="assign-corridors-header">
-                <span class="assign-corridors-title">🗺️ Custom Spatial Corridors Terpilih</span>
-                <span class="badge badge-emerald font-mono" id="assign-custom-corridors-total-dist">0 m</span>
-              </div>
-              <div id="assign-custom-corridors-chips" class="assign-corridors-chips-row">
-                <!-- Populated dynamically via ui.js -->
-              </div>
-            </div>
-
-            <div class="assign-spatial-cta-row">
-              <div class="assign-spatial-cta-text">
-                Butuh titik koordinat / range khusus di peta?
-              </div>
-              <button type="button" id="btn-assign-open-spatial-picker" class="btn-action-primary assign-btn-spatial">
-                🗺️ Buka Peta Spasial GIS (Custom Waypoint)
-              </button>
-            </div>
-          </div>
-
-          <!-- 5. ALOKASI REGU PELAKSANA LAPANGAN (MULTI-SELECT) -->
-          <div class="assign-section-box">
-            <div class="assign-section-title">
-              <span class="assign-section-title-label">👥 Alokasi Regu Pelaksana Lapangan</span>
-              <div class="assign-title-badges">
-                <span class="badge badge-cyan font-mono" id="assign-selected-team-count">0 Regu Terpilih</span>
-                <span class="badge badge-emerald font-mono" id="assign-selected-team-workforce">0 Personel</span>
-              </div>
-            </div>
-
-            <div id="assign-teams-grid" class="multi-team-grid">
-              <!-- Populated dynamically via ui.js -->
-            </div>
-          </div>
-
-          <!-- 6. JADWAL OPERASIONAL, WAKTU MULAI & DURASI PENGERJAAN -->
-          <div class="assign-section-box">
-            <div class="assign-section-title">
-              <span class="assign-section-title-label">⏱️ Jadwal Operasional & Durasi Pengerjaan</span>
-              <span class="badge badge-amber font-mono assign-section-badge">Live Estimasi Target</span>
-            </div>
-
-            <div class="assign-schedule-grid">
-              <!-- Waktu Mulai -->
-              <div class="assign-time-col">
-                <label for="assign-start-time" class="assign-field-label-bold">
-                  📅 Waktu Mulai Operasional <span class="text-red">*</span>
-                </label>
-                <input type="datetime-local" id="assign-start-time" class="form-control-custom" required>
-
-                <!-- Quick Time Presets -->
-                <div class="assign-preset-pills-row">
-                  <button type="button" class="btn-time-preset" data-preset="today_morning">Hari Ini 08:00</button>
-                  <button type="button" class="btn-time-preset" data-preset="tomorrow_morning">Besok Pagi 07:30</button>
-                  <button type="button" class="btn-time-preset" data-preset="day_after">Lusa 08:00</button>
-                </div>
-              </div>
-
-              <!-- Durasi Kerja -->
-              <div class="assign-duration-col">
-                <label for="assign-duration-val" class="assign-field-label-bold">
-                  ⏳ Durasi Pengerjaan <span class="text-red">*</span>
-                </label>
-                <div class="assign-duration-input-group">
-                  <input type="number" id="assign-duration-val" class="form-control-custom assign-duration-val" min="1" max="90" value="3" required>
-                  <select id="assign-duration-unit" class="form-control-custom assign-duration-unit">
-                    <option value="days" selected>Hari</option>
-                    <option value="hours">Jam</option>
-                  </select>
-                </div>
-
-                <!-- Quick Duration Chips -->
-                <div class="assign-preset-pills-row">
-                  <button type="button" class="btn-duration-preset" data-days="1">1 Hari</button>
-                  <button type="button" class="btn-duration-preset active" data-days="3">3 Hari</button>
-                  <button type="button" class="btn-duration-preset" data-days="5">5 Hari</button>
-                  <button type="button" class="btn-duration-preset" data-days="7">7 Hari</button>
-                  <button type="button" class="btn-duration-preset" data-days="14">14 Hari</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- LIVE ESTIMASI TARGET SELESAI BANNER -->
-            <div id="assign-eta-banner" class="assign-eta-card">
-              <div class="assign-eta-info-wrap">
-                <div class="assign-eta-icon">🏁</div>
-                <div class="assign-eta-text-group">
-                  <div class="assign-eta-sub-label">Target Penyelesaian SPK</div>
-                  <div id="assign-eta-text" class="assign-eta-value font-mono">Memuat kalkulasi...</div>
-                </div>
-              </div>
-              <div class="assign-eta-badge-wrap">
-                <span class="badge badge-emerald font-mono" id="assign-eta-badge">3 Hari Kerja</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- 7. CATATAN OPERASIONAL DISPATCHER -->
-          <div class="assign-section-box">
-            <label for="assign-notes" class="assign-field-label-bold">
-              📝 Catatan Operasional Dispatcher (Opsional)
-            </label>
-            <textarea id="assign-notes" class="form-control-custom assign-notes-textarea" rows="3"
-              placeholder="Instruksi khusus bagi pengawas & tim regu, titik kumpul armada, kebutuhan APD/mesin tambahan, atau akses masuk lokasi..."></textarea>
-          </div>
-
-          <!-- 8. EXECUTIVE LIVE TELEMETRY SUMMARY HUD -->
-          <div id="assign-summary-hud" class="assign-summary-hud-card">
-            <div class="assign-hud-header">
-              <span class="assign-hud-title">📊 Ringkasan Eksekutif SPK</span>
-              <span class="badge badge-cyan font-mono" style="font-size: 0.60rem;">Siap Terbit</span>
-            </div>
-            <div class="assign-hud-metrics-row">
-              <div class="assign-hud-chip">
-                <span class="assign-hud-chip-icon">🛣️</span>
-                <span class="assign-hud-chip-label">Ruas</span>
-                <strong id="hud-summary-segments" class="text-white assign-hud-chip-val">0 Ruas</strong>
-              </div>
-              <div class="assign-hud-chip">
-                <span class="assign-hud-chip-icon">📏</span>
-                <span class="assign-hud-chip-label">Panjang</span>
-                <strong id="hud-summary-distance" class="text-green font-mono assign-hud-chip-val">0 m (0,00 km)</strong>
-              </div>
-              <div class="assign-hud-chip">
-                <span class="assign-hud-chip-icon">👥</span>
-                <span class="assign-hud-chip-label">Pelaksana</span>
-                <strong id="hud-summary-teams" class="text-cyan assign-hud-chip-val">0 Regu (0 Org)</strong>
-              </div>
-              <div class="assign-hud-chip">
-                <span class="assign-hud-chip-icon">🌿</span>
-                <span class="assign-hud-chip-label">Pekerjaan</span>
-                <strong id="hud-summary-categories" class="text-emerald assign-hud-chip-val">3 Kategori</strong>
-              </div>
-              <div class="assign-hud-chip">
-                <span class="assign-hud-chip-icon">⏱️</span>
-                <span class="assign-hud-chip-label">Estimasi</span>
-                <strong id="hud-summary-eta" class="text-amber font-mono assign-hud-chip-val">-</strong>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        <!-- FOOTER ACTIONS -->
-        <div class="modal-footer assign-modal-footer">
-          <div class="assign-footer-left">
-            <button type="button" class="btn-clear-all-chips assign-btn-cancel" data-close-modal="modal-task-assign">
-              ✕ Batal
-            </button>
-            <button type="button" id="btn-delete-task-assign" class="btn-delete-spk"
-              style="display: none;"
-              onclick="window.beremApp.handleDeleteTask(window.beremApp.ui.currentEditingTaskId)" title="Hapus SPK Penugasan (Admin)">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="3 6 5 6 21 6" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                <line x1="10" y1="11" x2="10" y2="17" />
-                <line x1="14" y1="11" x2="14" y2="17" />
-              </svg>
-              <span>Hapus SPK</span>
-            </button>
-          </div>
-          <button type="submit" class="btn-action-primary assign-btn-submit" id="btn-submit-task-assign">
-            <span id="btn-submit-task-assign-icon">🚀</span>
-            <span id="btn-submit-task-assign-text">Terbitkan SPK Penugasan</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- =========================================================================
        MODAL: CREATE NEW MASTER ROAD SEGMENT
        ========================================================================= -->
   <!-- =========================================================================
@@ -6273,77 +5866,6 @@
   </div>
 
   <!-- =========================================================================
-       MODAL: KONFIRMASI PENERBITAN SURAT PERINTAH KERJA (SPK)
-       ========================================================================= -->
-  <div class="modal-backdrop" id="modal-confirm-assign-spk" style="z-index: 100000;">
-    <div class="modal-content-card" style="max-width: 540px; border: 1.5px solid rgba(56, 189, 248, 0.45); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85), 0 0 25px rgba(56, 189, 248, 0.25);">
-      <div class="modal-header" style="background: linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(15, 23, 42, 0.98)); border-bottom: 1px solid rgba(56, 189, 248, 0.35); padding: 14px 20px;">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div style="font-size: 1.6rem;">📋</div>
-          <div>
-            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Konfirmasi Penerbitan SPK</h3>
-            <span class="badge badge-amber font-mono" style="font-size: 0.60rem; padding: 1px 6px;">Verifikasi Operasional Sebelum Terbit</span>
-          </div>
-        </div>
-        <button type="button" class="btn-close-drawer" data-close-modal="modal-confirm-assign-spk" title="Tutup Modal">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-            stroke-linecap="round" stroke-linejoin="round">
-            <path d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
-      </div>
-      <div class="modal-body" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;">
-        <div style="font-size: 0.80rem; color: #cbd5e1; line-height: 1.4;">
-          Mohon periksa kembali rincian penugasan berikut sebelum SPK resmi diterbitkan dan didisposisikan ke regu lapangan:
-        </div>
-
-        <div style="background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 0.74rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
-            <span style="color: #94a3b8;">Tingkat Urgensi:</span>
-            <span id="confirm-spk-priority" class="font-bold">-</span>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
-            <span style="color: #94a3b8;">Sumber Penugasan:</span>
-            <span id="confirm-spk-source" class="font-bold text-cyan">-</span>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
-            <span style="color: #94a3b8;">Target Koridor / Ruas:</span>
-            <span id="confirm-spk-targets" class="font-bold text-white font-mono">-</span>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
-            <span style="color: #94a3b8;">Total Jarak Penanganan:</span>
-            <span id="confirm-spk-distance" class="font-bold text-green font-mono">-</span>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
-            <span style="color: #94a3b8;">Kategori Pekerjaan:</span>
-            <span id="confirm-spk-categories" class="font-bold text-emerald">-</span>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed rgba(255,255,255,0.08); padding-bottom: 6px;">
-            <span style="color: #94a3b8;">Regu Pelaksana:</span>
-            <span id="confirm-spk-teams" class="font-bold text-cyan">-</span>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: center;">
-            <span style="color: #94a3b8;">Target Penyelesaian:</span>
-            <span id="confirm-spk-eta" class="font-bold text-amber font-mono">-</span>
-          </div>
-        </div>
-
-        <div style="font-size: 0.72rem; color: #94a3b8; line-height: 1.35; padding: 8px 10px; background: rgba(245, 158, 11, 0.08); border: 1px dashed rgba(245, 158, 11, 0.35); border-radius: 6px;">
-          ⚡ <em>Setelah diterbitkan, SPK akan langsung berstatus <strong>In Progress</strong> dan tersinkronisasi ke portal petugas lapangan.</em>
-        </div>
-      </div>
-      <div class="modal-footer" style="padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.98); border-top: 1px solid rgba(255, 255, 255, 0.1);">
-        <button type="button" class="btn-clear-all-chips" data-close-modal="modal-confirm-assign-spk" style="padding: 8px 16px;">
-          ✕ Periksa Ulang
-        </button>
-        <button type="button" class="btn-action-primary" id="btn-confirm-execute-spk" style="padding: 8px 20px; font-weight: 700; font-size: 0.80rem; display: flex; align-items: center; gap: 6px;">
-          🚀 Ya, Terbitkan SPK Sekarang
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- =========================================================================
        MODAL: EDITOR PROFIL REGU & ARMADA OPERASIONAL (ENTERPRISE CRUD)
        ========================================================================= -->
   <div class="modal-backdrop modal-team-backdrop" id="modal-team-editor" style="z-index: 100000;">
@@ -6635,22 +6157,6 @@
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 6px;">
-        <button type="button" class="btn-edit-spk btn-edit-spk-header" onclick="window.beremApp.closeTaskDetailSidePanel(); window.beremApp.openEditTaskModal(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Edit SPK (Admin)">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-          </svg>
-          <span>Edit SPK</span>
-        </button>
-        <button type="button" class="btn-delete-spk btn-delete-spk-header" onclick="window.beremApp.handleDeleteTask(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Hapus SPK (Admin)">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="3 6 5 6 21 6" />
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-            <line x1="10" y1="11" x2="10" y2="17" />
-            <line x1="14" y1="11" x2="14" y2="17" />
-          </svg>
-          <span>Hapus SPK</span>
-        </button>
         <button type="button" class="side-panel-close-btn" onclick="window.beremApp.closeTaskDetailSidePanel()" title="Tutup Panel (Esc)">
           ✕
         </button>
@@ -6812,22 +6318,6 @@
 
     <!-- Drawer Footer Actions -->
     <div class="side-panel-footer" style="display: flex; gap: 8px;">
-      <button type="button" class="btn-delete-spk btn-delete-spk-footer" onclick="window.beremApp.handleDeleteTask(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Hapus SPK (Admin)">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="3 6 5 6 21 6" />
-          <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-          <line x1="10" y1="11" x2="10" y2="17" />
-          <line x1="14" y1="11" x2="14" y2="17" />
-        </svg>
-        <span>Hapus SPK</span>
-      </button>
-      <button type="button" class="btn-edit-spk btn-edit-spk-footer" onclick="window.beremApp.closeTaskDetailSidePanel(); window.beremApp.openEditTaskModal(window.beremApp.ui.currentSelectedDetailTask?.id)" title="Edit SPK (Admin)">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-        </svg>
-        <span>Edit SPK</span>
-      </button>
       <button type="button" class="btn-action-primary" id="btn-sp-focus-map" onclick="window.beremApp.focusTaskOnMap()" style="flex: 1; padding: 8px 14px; font-size: 0.78rem; display: flex; align-items: center; justify-content: center; gap: 6px;">
         📍 Lihat di Peta GIS
       </button>
