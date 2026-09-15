@@ -138,28 +138,41 @@ export class OSRMService {
     this.baseUrl = baseUrl;
     this.memoryCache = new Map(); // L1 In-Memory Fast Cache
     this.indexedDbCache = new OSRMIndexedDBCache(); // L2 Persistent Storage Cache
+    this.circuitBreakerUntil = 0;
+    this.consecutiveFailures = 0;
+    this.CIRCUIT_THRESHOLD = 3;
+    this.CIRCUIT_COOLDOWN = 30000; // 30s
+  }
+
+  /**
+   * Auto-detect and normalize coordinate pair.
+   * If Ambon coordinates are swapped ([lng, lat] instead of [lat, lng]), auto-correct.
+   */
+  normalizeCoord(pt) {
+    if (!pt || pt.length < 2) return [0, 0];
+    let lat = Number(pt[0]);
+    let lng = Number(pt[1]);
+    if (lat > 100 && lng < 0) {
+      const tmp = lat;
+      lat = lng;
+      lng = tmp;
+    }
+    return [Number(lat.toFixed(6)), Number(lng.toFixed(6))];
   }
 
   /**
    * Fetch real-world road-snapped polyline for an array of coordinates
-   * Flow: L1 Memory Cache -> L2 IndexedDB Store -> OSRM Server API -> Fallback
-   * @param {Array<[number, number]>} latLngPoints - Array of [lat, lng] coordinates
-   * @param {'route' | 'match'} mode - OSRM service endpoint ('route' or 'match')
-   * @returns {Promise<{ coordinates: Array<[number, number]>, distanceMeters: number, durationSeconds: number, success: boolean, source: string, cached: boolean }>}
-   */
-  /**
-   * Fetch real-world road-snapped polyline for an array of coordinates
-   * Using Pairwise Bidirectional Segment Snapping + Anti-Detour Reversal Engine.
+   * Using Pairwise Bidirectional Segment Snapping + Anti-Detour Reversal Engine + Circuit Breaker.
    * Guarantees direct road-following regardless of one-way traffic, U-turn bans, or opposite flow.
    * Flow: L1 Memory Cache -> L2 IndexedDB Store -> Multi-Segment OSRM -> Fallback
-   * @param {Array<[number, number]>} latLngPoints - Array of [lat, lng] coordinates
+   * @param {Array<[number, number]>} rawLatLngPoints - Array of [lat, lng] coordinates
    * @param {'route' | 'match'} mode - OSRM service endpoint ('route' or 'match')
    * @returns {Promise<{ coordinates: Array<[number, number]>, distanceMeters: number, durationSeconds: number, success: boolean, source: string, cached: boolean }>}
    */
-  async getSnappedRoute(latLngPoints, mode = 'route') {
-    if (!latLngPoints || latLngPoints.length < 2) {
+  async getSnappedRoute(rawLatLngPoints, mode = 'route') {
+    if (!rawLatLngPoints || rawLatLngPoints.length < 2) {
       return {
-        coordinates: latLngPoints || [],
+        coordinates: rawLatLngPoints || [],
         distanceMeters: 0,
         durationSeconds: 0,
         success: false,
@@ -167,6 +180,8 @@ export class OSRMService {
         cached: false
       };
     }
+
+    const latLngPoints = rawLatLngPoints.map(pt => this.normalizeCoord(pt));
 
     // Convert [lat, lng] to OSRM query string: lng,lat
     const coordsQuery = latLngPoints
@@ -352,6 +367,16 @@ export class OSRMService {
    */
   async fetchSingleSegment(ptA, ptB) {
     const directDist = this.calculateHaversine(ptA, ptB);
+
+    // Fast return direct connection if circuit breaker is active
+    if (Date.now() < this.circuitBreakerUntil) {
+      return {
+        coordinates: [ptA, ptB],
+        distanceMeters: Math.round(directDist),
+        streetNames: []
+      };
+    }
+
     const forwardQuery = `${Number(ptA[1]).toFixed(6)},${Number(ptA[0]).toFixed(6)};${Number(ptB[1]).toFixed(6)},${Number(ptB[0]).toFixed(6)}`;
     const reverseQuery = `${Number(ptB[1]).toFixed(6)},${Number(ptB[0]).toFixed(6)};${Number(ptA[1]).toFixed(6)},${Number(ptA[0]).toFixed(6)}`;
 
@@ -368,11 +393,18 @@ export class OSRMService {
         const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
         clearTimeout(timeoutId);
 
+        if (res.status === 429) {
+          this.circuitBreakerUntil = Date.now() + this.CIRCUIT_COOLDOWN;
+          console.warn('[OSRM] Public router rate-limited (HTTP 429). Circuit breaker enabled for 30s.');
+          break;
+        }
+
         if (!res.ok) continue;
         const json = await res.json();
         if (json.code === 'Ok') {
           const route = (json.routes && json.routes[0]) || (json.matchings && json.matchings[0]);
           if (route && route.geometry && route.geometry.coordinates) {
+            this.consecutiveFailures = 0;
             // Extract road / street names from steps and waypoints
             const streetNames = [];
             if (route.legs) {
@@ -411,6 +443,14 @@ export class OSRMService {
     }
 
     // 2. Forward routing took a one-way loop detour. Query reverse direction (ptB -> ptA) along the one-way road!
+    if (Date.now() < this.circuitBreakerUntil) {
+      return {
+        coordinates: [ptA, ptB],
+        distanceMeters: Math.round(directDist),
+        streetNames: []
+      };
+    }
+
     const reverseEndpoints = [
       `${this.baseUrl}/route/v1/driving/${reverseQuery}?overview=full&geometries=geojson&continue_straight=true&steps=true`,
       `${this.baseUrl}/match/v1/driving/${reverseQuery}?overview=full&geometries=geojson&steps=true`
@@ -423,11 +463,18 @@ export class OSRMService {
         const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
         clearTimeout(timeoutId);
 
+        if (res.status === 429) {
+          this.circuitBreakerUntil = Date.now() + this.CIRCUIT_COOLDOWN;
+          console.warn('[OSRM] Public router rate-limited (HTTP 429). Circuit breaker enabled for 30s.');
+          break;
+        }
+
         if (!res.ok) continue;
         const json = await res.json();
         if (json.code === 'Ok') {
           const route = (json.routes && json.routes[0]) || (json.matchings && json.matchings[0]);
           if (route && route.geometry && route.geometry.coordinates) {
+            this.consecutiveFailures = 0;
             const streetNames = [];
             if (route.legs) {
               route.legs.forEach(leg => {
@@ -465,6 +512,12 @@ export class OSRMService {
           }
         }
       } catch (e) {}
+    }
+
+    this.consecutiveFailures++;
+    if (this.consecutiveFailures >= this.CIRCUIT_THRESHOLD) {
+      this.circuitBreakerUntil = Date.now() + this.CIRCUIT_COOLDOWN;
+      console.warn(`[OSRM] Consecutive failures (${this.consecutiveFailures}) reached threshold. Circuit breaker enabled for 30s.`);
     }
 
     // 3. Fallback: Direct physical connection between ptA and ptB
