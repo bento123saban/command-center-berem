@@ -48,6 +48,49 @@ export class BeremCharts {
     }
   }
 
+  safeCreateChart(canvas, chartProp, config) {
+    if (!canvas || !window.Chart) return null;
+    try {
+      const existing = Chart.getChart(canvas);
+      if (existing) {
+        existing.destroy();
+      }
+    } catch (_) {}
+    try {
+      const ctx = canvas.getContext('2d');
+      const chartInstance = new Chart(ctx, config);
+      this[chartProp] = chartInstance;
+      return chartInstance;
+    } catch (e) {
+      console.warn(`[BeremCharts] Gagal inisialisasi chart ${chartProp}:`, e);
+      return null;
+    }
+  }
+
+  destroyAll() {
+    const allCharts = [
+      this.statusChart,
+      this.categoryChart,
+      this.teamChart,
+      this.biTrendChart,
+      this.biTeamChart,
+      this.biStatusChart,
+      this.biCategoryChart
+    ];
+    allCharts.forEach(c => {
+      if (c && typeof c.destroy === 'function') {
+        try { c.destroy(); } catch (_) {}
+      }
+    });
+    this.statusChart = null;
+    this.categoryChart = null;
+    this.teamChart = null;
+    this.biTrendChart = null;
+    this.biTeamChart = null;
+    this.biStatusChart = null;
+    this.biCategoryChart = null;
+  }
+
   resizeAll() {
     const allCharts = [
       this.statusChart,
@@ -118,8 +161,7 @@ export class BeremCharts {
       return;
     }
 
-    const ctx = this.statusCanvas.getContext('2d');
-    this.statusChart = new Chart(ctx, {
+    this.safeCreateChart(this.statusCanvas, 'statusChart', {
       type: 'doughnut',
       data: {
         labels: ['Selesai (Hijau)', 'Proses (Kuning)', 'Belum (Merah)'],
@@ -170,8 +212,7 @@ export class BeremCharts {
       return;
     }
 
-    const ctx = this.categoryCanvas.getContext('2d');
-    this.categoryChart = new Chart(ctx, {
+    this.safeCreateChart(this.categoryCanvas, 'categoryChart', {
       type: 'doughnut',
       data: {
         labels: labels,
@@ -243,8 +284,7 @@ export class BeremCharts {
       return;
     }
 
-    const ctx = this.teamCanvas.getContext('2d');
-    this.teamChart = new Chart(ctx, {
+    this.safeCreateChart(this.teamCanvas, 'teamChart', {
       type: 'bar',
       data: {
         labels: teamLabels,
@@ -385,8 +425,7 @@ export class BeremCharts {
       return;
     }
 
-    const ctx = this.trendCanvas.getContext('2d');
-    this.biTrendChart = new Chart(ctx, {
+    this.safeCreateChart(this.trendCanvas, 'biTrendChart', {
       type: 'line',
       data: {
         labels: dateLabels,
@@ -525,8 +564,7 @@ export class BeremCharts {
       return;
     }
 
-    const ctx = this.biTeamCanvas.getContext('2d');
-    this.biTeamChart = new Chart(ctx, {
+    this.safeCreateChart(this.biTeamCanvas, 'biTeamChart', {
       type: 'bar',
       data: {
         labels: labels,
@@ -596,8 +634,7 @@ export class BeremCharts {
       return;
     }
 
-    const ctx = this.biStatusCanvas.getContext('2d');
-    this.biStatusChart = new Chart(ctx, {
+    this.safeCreateChart(this.biStatusCanvas, 'biStatusChart', {
       type: 'doughnut',
       data: {
         labels: ['Selesai Terverifikasi', 'Dalam Pengerjaan', 'Belum Ditangani'],
@@ -679,8 +716,7 @@ export class BeremCharts {
       return;
     }
 
-    const ctx = this.biCategoryCanvas.getContext('2d');
-    this.biCategoryChart = new Chart(ctx, {
+    this.safeCreateChart(this.biCategoryCanvas, 'biCategoryChart', {
       type: 'doughnut',
       data: {
         labels: labels,
