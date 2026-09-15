@@ -141,14 +141,65 @@ export class CommandPalette {
     else this.open();
   }
 
+  fuzzyMatch(text, token) {
+    const t = text.toLowerCase();
+    const tok = token.toLowerCase();
+    if (t.includes(tok)) return true;
+    if (tok.length < 4) return false;
+
+    // Typo-tolerant comparison against words
+    const words = t.split(/[\s,()\-/[\]]+/);
+    for (const w of words) {
+      if (Math.abs(w.length - tok.length) <= 1) {
+        let diff = 0;
+        let pIdx = 0, wIdx = 0;
+        while (pIdx < tok.length && wIdx < w.length) {
+          if (tok[pIdx] !== w[wIdx]) {
+            diff++;
+            if (diff > 1) break;
+            if (tok.length > w.length) pIdx++;
+            else if (w.length > tok.length) wIdx++;
+            else { pIdx++; wIdx++; }
+          } else {
+            pIdx++;
+            wIdx++;
+          }
+        }
+        diff += (tok.length - pIdx) + (w.length - wIdx);
+        if (diff <= 1) return true;
+      }
+    }
+    return false;
+  }
+
   filter(query) {
     const q = query.toLowerCase().trim();
     if (!q) {
       this.filteredItems = [...this.items];
     } else {
-      this.filteredItems = this.items.filter(item => 
-        item.title.toLowerCase().includes(q) || item.cat.toLowerCase().includes(q)
-      );
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const scoredItems = [];
+
+      for (const item of this.items) {
+        const fullText = `${item.title} ${item.cat}`;
+        const fullTextLower = fullText.toLowerCase();
+
+        // Exact full phrase match
+        if (fullTextLower.includes(q)) {
+          const isPrefix = item.title.toLowerCase().startsWith(q);
+          scoredItems.push({ item, score: isPrefix ? 100 : 80 });
+          continue;
+        }
+
+        // Multi-token match with fuzzy tolerance
+        const allTokensMatch = tokens.every(tok => this.fuzzyMatch(fullText, tok));
+        if (allTokensMatch) {
+          scoredItems.push({ item, score: 50 });
+        }
+      }
+
+      scoredItems.sort((a, b) => b.score - a.score);
+      this.filteredItems = scoredItems.map(si => si.item);
     }
     this.selectedIndex = 0;
     this.renderResults();
