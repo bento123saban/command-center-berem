@@ -1,4 +1,4 @@
-﻿const http = require('http');
+const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
@@ -25,7 +25,7 @@ const MIME_TYPES = {
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
 
   if (req.method === 'OPTIONS') {
@@ -35,6 +35,41 @@ const server = http.createServer((req, res) => {
   }
 
   let reqPath = decodeURI(req.url.split('?')[0]);
+
+  // Local Dev Mock API Responder (eliminates 404 console errors in local testing)
+  if (reqPath.startsWith('/api/')) {
+    res.setHeader('Content-Type', 'application/json; charset=UTF-8');
+    if (reqPath === '/api/health') {
+      res.writeHead(200);
+      res.end(JSON.stringify({ status: 'ok', environment: 'local_development', version: '3.0.0', time: new Date().toISOString() }));
+      return;
+    }
+    if (reqPath === '/api/events-poll') {
+      res.writeHead(200);
+      res.end(JSON.stringify([]));
+      return;
+    }
+    if (reqPath === '/api/notify') {
+      res.writeHead(200);
+      res.end(JSON.stringify({ success: true, localDev: true, clientsNotified: 0 }));
+      return;
+    }
+    if (reqPath === '/api/photos') {
+      res.setHeader('Content-Type', 'image/svg+xml');
+      res.writeHead(200);
+      res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="#0f172a"/><text x="200" y="150" fill="#38bdf8" font-family="sans-serif" font-size="14" text-anchor="middle">BEREM LOCAL PHOTO ARCHIVE</text></svg>`);
+      return;
+    }
+    if (reqPath.startsWith('/api/sync') || reqPath.startsWith('/api/data/')) {
+      res.writeHead(200);
+      res.end(JSON.stringify(req.method === 'GET' ? null : { success: true }));
+      return;
+    }
+    res.writeHead(200);
+    res.end(JSON.stringify({ success: true, localDev: true }));
+    return;
+  }
+
   if (reqPath === '/' || reqPath === '') {
     reqPath = '/index.html';
   }
