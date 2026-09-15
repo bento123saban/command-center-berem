@@ -1015,7 +1015,7 @@ class BeremEnterpriseAPI {
    */
   async uploadToR2(image, filename = 'photo.jpg') {
     if (!image) return image;
-    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') {
+    if (!this.isCloudSyncEligible()) {
        return typeof image === 'string' ? image : URL.createObjectURL(image);
     }
 
@@ -2717,6 +2717,26 @@ class BeremEnterpriseAPI {
     const beforePhotoUrl = await this.uploadToR2(logData.beforePhoto || logData.photoBefore || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16'>[BEFORE] Kondisi Rumput</text></svg>", 'before.jpg');
     const afterPhotoUrl = await this.uploadToR2(logData.afterPhoto || logData.photoAfter || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%23064e3b'/><text x='30' y='50' fill='%2334d399' font-size='16'>[AFTER] Selesai Dipotong</text></svg>", 'after.jpg');
 
+    let finalPhotos = [beforePhotoUrl, afterPhotoUrl].filter(Boolean);
+    const rawPhotos = Array.isArray(logData.photos) && logData.photos.length > 0 
+      ? logData.photos 
+      : (Array.isArray(logData.documentationPhotos) && logData.documentationPhotos.length > 0 ? logData.documentationPhotos : null);
+
+    if (rawPhotos && rawPhotos.length > 0) {
+      try {
+        finalPhotos = await Promise.all(
+          rawPhotos.map(async (p, idx) => {
+            if (typeof p === 'string' && p.startsWith('data:')) {
+              return await this.uploadToR2(p, `photo_${idx + 1}.jpg`);
+            }
+            return p;
+          })
+        );
+      } catch (_) {
+        finalPhotos = rawPhotos;
+      }
+    }
+
     const waypoints = Array.isArray(logData.waypoints) ? logData.waypoints : [];
     const firstWp = waypoints.length > 0 ? waypoints[0] : null;
     const lastWp = waypoints.length > 1 ? waypoints[waypoints.length - 1] : firstWp;
@@ -2751,17 +2771,13 @@ class BeremEnterpriseAPI {
       verifiedBy: logData.verifiedBy || '-',
       verifiedAt: logData.verifiedAt || null,
       remarks: logData.remarks || 'Laporan hasil pengerjaan pemeliharaan di lapangan.',
-      beforePhoto: beforePhotoUrl,
-      afterPhoto: afterPhotoUrl,
-      photoBefore: beforePhotoUrl,
-      photoAfter: afterPhotoUrl,
-      photos: Array.isArray(logData.photos) && logData.photos.length > 0 
-        ? logData.photos 
-        : (Array.isArray(logData.documentationPhotos) && logData.documentationPhotos.length > 0 ? logData.documentationPhotos : [beforePhotoUrl, afterPhotoUrl].filter(Boolean)),
-      documentationPhotos: Array.isArray(logData.documentationPhotos) && logData.documentationPhotos.length > 0 
-        ? logData.documentationPhotos 
-        : (Array.isArray(logData.photos) && logData.photos.length > 0 ? logData.photos : [beforePhotoUrl, afterPhotoUrl].filter(Boolean)),
-      photoCount: (Array.isArray(logData.photos) && logData.photos.length) || (Array.isArray(logData.documentationPhotos) && logData.documentationPhotos.length) || (beforePhotoUrl ? (afterPhotoUrl ? 2 : 1) : 0)
+      beforePhoto: finalPhotos[0] || beforePhotoUrl,
+      afterPhoto: finalPhotos[1] || afterPhotoUrl || finalPhotos[0] || beforePhotoUrl,
+      photoBefore: finalPhotos[0] || beforePhotoUrl,
+      photoAfter: finalPhotos[1] || afterPhotoUrl || finalPhotos[0] || beforePhotoUrl,
+      photos: finalPhotos,
+      documentationPhotos: finalPhotos,
+      photoCount: finalPhotos.length
     };
 
     await this.putToStore(db, 'workLogs', newLog);

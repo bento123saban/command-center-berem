@@ -6692,6 +6692,9 @@
        * @returns {{ distance: number, closestPoint: [number, number] }} Jarak dalam meter dan titik terdekat
        */
       getDistanceToPolylineMeters(lat, lng, roadCoords) {
+        if (typeof analyticsEngine !== 'undefined' && typeof analyticsEngine.getDistanceToPolylineMeters === 'function') {
+          return analyticsEngine.getDistanceToPolylineMeters(lat, lng, roadCoords);
+        }
         if (!roadCoords || roadCoords.length < 2) return { distance: 0, closestPoint: [lat, lng] };
         let minDistance = Infinity;
         let closestPoint = null;
