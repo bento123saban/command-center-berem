@@ -5263,6 +5263,8 @@ export class BeremUI {
       let statusBadge = '';
       if (t.status === 'maintenance') {
         statusBadge = '<span class="badge badge-slate" style="font-size: 0.58rem; padding: 2px 6px;">🛠️ Off / Servis</span>';
+      } else if (activeTasksCount >= 3) {
+        statusBadge = `<span class="badge badge-red font-mono" style="font-size: 0.58rem; padding: 2px 6px; border: 1px solid #ef4444; background: rgba(239, 68, 68, 0.15); color: #f87171;">⚠️ Beban Tinggi (${activeTasksCount} Tugas)</span>`;
       } else if (hasActive) {
         statusBadge = `<span class="badge badge-amber blink" style="font-size: 0.58rem; padding: 2px 6px;">⚡ Bertugas (${activeTasksCount} Tugas)</span>`;
       } else {
