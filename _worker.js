@@ -65,10 +65,39 @@ function getDistanceToPolylineMeters(lat, lng, rawRoadCoords) {
   const roadCoords = normalizeGeoCoordinates(rawRoadCoords);
   if (!roadCoords || roadCoords.length === 0) return { distance: 0, closestPoint: [lat, lng] };
   if (roadCoords.length === 1) return { distance: calculateDistanceMeters(lat, lng, roadCoords[0][0], roadCoords[0][1]), closestPoint: roadCoords[0] };
+
+  // 1. Overall Polyline Bounding Box Pre-Check (Early Exit untuk titik jauh)
+  let polyMinLat = Infinity, polyMaxLat = -Infinity, polyMinLng = Infinity, polyMaxLng = -Infinity;
+  for (let i = 0; i < roadCoords.length; i++) {
+    const ptLat = roadCoords[i][0], ptLng = roadCoords[i][1];
+    if (ptLat < polyMinLat) polyMinLat = ptLat;
+    if (ptLat > polyMaxLat) polyMaxLat = ptLat;
+    if (ptLng < polyMinLng) polyMinLng = ptLng;
+    if (ptLng > polyMaxLng) polyMaxLng = ptLng;
+  }
+  const corridorMargin = 0.012; // ~1.3km margin
+  if (lat < polyMinLat - corridorMargin || lat > polyMaxLat + corridorMargin ||
+      lng < polyMinLng - corridorMargin || lng > polyMaxLng + corridorMargin) {
+    const dStart = calculateDistanceMeters(lat, lng, roadCoords[0][0], roadCoords[0][1]);
+    const dEnd = calculateDistanceMeters(lat, lng, roadCoords[roadCoords.length - 1][0], roadCoords[roadCoords.length - 1][1]);
+    return dStart < dEnd ? { distance: dStart, closestPoint: roadCoords[0] } : { distance: dEnd, closestPoint: roadCoords[roadCoords.length - 1] };
+  }
+
   const R = 6371000, toRad = Math.PI / 180;
   let minDistance = Infinity, closestPoint = null;
   for (let i = 1; i < roadCoords.length; i++) {
     const [aLat, aLng] = roadCoords[i - 1], [bLat, bLng] = roadCoords[i];
+
+    // 2. Segment Bounding Box Fast Filter (Skip sub-segmen jauh tanpa kalkulasi trigonometri berat)
+    const segMargin = 0.005; // ~550m
+    const minSegLat = Math.min(aLat, bLat) - segMargin;
+    const maxSegLat = Math.max(aLat, bLat) + segMargin;
+    const minSegLng = Math.min(aLng, bLng) - segMargin;
+    const maxSegLng = Math.max(aLng, bLng) + segMargin;
+    if (lat < minSegLat || lat > maxSegLat || lng < minSegLng || lng > maxSegLng) {
+      continue;
+    }
+
     const segLen = calculateDistanceMeters(aLat, aLng, bLat, bLng);
     if (segLen === 0) { const d = calculateDistanceMeters(lat, lng, aLat, aLng); if (d < minDistance) { minDistance = d; closestPoint = [aLat, aLng]; } continue; }
     const d13 = calculateDistanceMeters(aLat, aLng, lat, lng);
@@ -84,6 +113,13 @@ function getDistanceToPolylineMeters(lat, lng, rawRoadCoords) {
     else { dist = Math.abs(dXt); const f = Math.max(0, Math.min(1, dAt / segLen)); projLat = aLat + f * (bLat - aLat); projLng = aLng + f * (bLng - aLng); }
     if (dist < minDistance) { minDistance = dist; closestPoint = [projLat, projLng]; }
   }
+
+  // Fallback jika seluruh subsegmen terlewati
+  if (minDistance === Infinity) {
+    const dStart = calculateDistanceMeters(lat, lng, roadCoords[0][0], roadCoords[0][1]);
+    return { distance: dStart, closestPoint: roadCoords[0] };
+  }
+
   return { distance: minDistance, closestPoint };
 }
 

@@ -127,6 +127,23 @@ export class BeremAnalyticsEngine {
       return { distance: dist, closestPoint: roadCoords[0] };
     }
 
+    // 1. Overall Polyline Bounding Box Pre-Check (Early Exit untuk titik di luar koridor)
+    let polyMinLat = Infinity, polyMaxLat = -Infinity, polyMinLng = Infinity, polyMaxLng = -Infinity;
+    for (let i = 0; i < roadCoords.length; i++) {
+      const ptLat = roadCoords[i][0], ptLng = roadCoords[i][1];
+      if (ptLat < polyMinLat) polyMinLat = ptLat;
+      if (ptLat > polyMaxLat) polyMaxLat = ptLat;
+      if (ptLng < polyMinLng) polyMinLng = ptLng;
+      if (ptLng > polyMaxLng) polyMaxLng = ptLng;
+    }
+    const corridorMargin = 0.012; // ~1.3km margin
+    if (lat < polyMinLat - corridorMargin || lat > polyMaxLat + corridorMargin ||
+        lng < polyMinLng - corridorMargin || lng > polyMaxLng + corridorMargin) {
+      const dStart = this.calculateDistanceMeters(lat, lng, roadCoords[0][0], roadCoords[0][1]);
+      const dEnd = this.calculateDistanceMeters(lat, lng, roadCoords[roadCoords.length - 1][0], roadCoords[roadCoords.length - 1][1]);
+      return dStart < dEnd ? { distance: dStart, closestPoint: roadCoords[0] } : { distance: dEnd, closestPoint: roadCoords[roadCoords.length - 1] };
+    }
+
     const R = 6371000;
     const toRad = Math.PI / 180;
     let minDistance = Infinity;
@@ -137,6 +154,16 @@ export class BeremAnalyticsEngine {
       const aLng = roadCoords[i - 1][1];
       const bLat = roadCoords[i][0];
       const bLng = roadCoords[i][1];
+
+      // 2. Segment Bounding Box Fast Filter (Skip sub-segmen jauh tanpa kalkulasi trigonometri berat)
+      const segMargin = 0.005; // ~550m
+      const minSegLat = Math.min(aLat, bLat) - segMargin;
+      const maxSegLat = Math.max(aLat, bLat) + segMargin;
+      const minSegLng = Math.min(aLng, bLng) - segMargin;
+      const maxSegLng = Math.max(aLng, bLng) + segMargin;
+      if (lat < minSegLat || lat > maxSegLat || lng < minSegLng || lng > maxSegLng) {
+        continue;
+      }
 
       const segLen = this.calculateDistanceMeters(aLat, aLng, bLat, bLng);
       if (segLen === 0) {
@@ -182,6 +209,12 @@ export class BeremAnalyticsEngine {
         minDistance = dist;
         closestPoint = [projLat, projLng];
       }
+    }
+
+    // Fallback jika seluruh subsegmen terlewati
+    if (minDistance === Infinity) {
+      const dStart = this.calculateDistanceMeters(lat, lng, roadCoords[0][0], roadCoords[0][1]);
+      return { distance: dStart, closestPoint: roadCoords[0] };
     }
 
     return { distance: minDistance, closestPoint };
