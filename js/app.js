@@ -785,20 +785,49 @@ class BeremEnterpriseApp {
       this.ui.showToast('Tidak ada laporan berstatus pending yang perlu disetujui.', 'info');
       return;
     }
+
+    const flaggedLogs = pendingLogs.filter(l => l.geofenceValid === false);
+    const validCount = pendingLogs.length - flaggedLogs.length;
+
+    let confirmTitle = 'Persetujuan Massal (Bulk Approval)';
+    let confirmMessage = `Apakah Anda yakin ingin menyetujui sekaligus ${pendingLogs.length} berkas laporan pending? Tindakan ini akan memperbarui kemajuan segmen jalan terkait.`;
+    let confirmColor = '#10b981';
+    let confirmIcon = '✅';
+
+    if (flaggedLogs.length > 0) {
+      confirmTitle = '⚠️ Peringatan Integritas Anti-Fraud';
+      confirmMessage = `Ditemukan ${flaggedLogs.length} berkas laporan dengan koordinat di luar batas koridor toleransi (indikasi anomali/deviasi lintasan).\n\nTotal berkas: ${pendingLogs.length} (${validCount} valid, ${flaggedLogs.length} berdeviasi).\n\nApakah Anda yakin ingin tetap menyetujui seluruh berkas ini sekaligus?`;
+      confirmColor = '#f59e0b';
+      confirmIcon = '⚠️';
+    }
+
     const confirmed = await this.ui.showConfirmModal({
-      title: 'Persetujuan Massal (Bulk Approval)',
-      message: `Apakah Anda yakin ingin menyetujui sekaligus ${pendingLogs.length} berkas laporan pending? Tindakan ini akan memperbarui kemajuan segmen jalan terkait.`,
+      title: confirmTitle,
+      message: confirmMessage,
       confirmText: `Setujui ${pendingLogs.length} Laporan`,
-      confirmColor: '#10b981',
-      icon: '✅'
+      confirmColor: confirmColor,
+      icon: confirmIcon
     });
     if (!confirmed) return;
 
     try {
       const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
-      for (const log of pendingLogs) {
-        await api.approveWorkLog(log.id, approverName, 'Persetujuan Massal Meja Kendali (Bulk Approval)');
+      
+      // Process approvals in controlled parallel batches of 5 to ensure speed and stability
+      const chunkSize = 5;
+      for (let i = 0; i < pendingLogs.length; i += chunkSize) {
+        const chunk = pendingLogs.slice(i, i + chunkSize);
+        await Promise.all(
+          chunk.map(log => {
+            const isFlagged = log.geofenceValid === false;
+            const note = isFlagged 
+              ? 'Persetujuan Massal Meja Kendali [Peringatan: Deviasi Geofence Disahkan Verifikator]'
+              : 'Persetujuan Massal Meja Kendali (Bulk Approval)';
+            return api.approveWorkLog(log.id, approverName, note);
+          })
+        );
       }
+
       this.ui.showToast(`Sukses menyetujui ${pendingLogs.length} berkas laporan kerja!`, 'success');
       await this.refreshData();
       if (this.ui?.currentSelectedDetailTask) {
@@ -806,7 +835,7 @@ class BeremEnterpriseApp {
       }
     } catch (err) {
       console.error("Gagal batch approve:", err);
-      this.ui.showToast('Gagal memproses persetujuan berkas massal', 'error');
+      this.ui.showToast('Gagal memproses persetujuan berkas massal: ' + (err.message || err), 'error');
     }
   }
 

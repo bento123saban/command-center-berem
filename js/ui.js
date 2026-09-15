@@ -693,38 +693,63 @@ export class BeremUI {
     if (workspace) workspace.scrollTop = 0;
   }
 
-  // Interactive Before/After Split Slider Handler
+  // Interactive Before/After Split Slider Handler (Mouse & Touch Enabled)
   setupInteractiveSliders() {
-    document.addEventListener('mousedown', (e) => {
+    const handleStart = (e) => {
       const divider = e.target.closest('.slider-handle-divider');
       if (!divider) return;
 
       const container = divider.closest('.interactive-slider-wrapper');
       if (!container) return;
 
-      const afterLayer = container.querySelector('.slider-img-after-layer');
-      const rect = container.getBoundingClientRect();
+      if (e.cancelable && e.type === 'touchstart') {
+        e.preventDefault();
+      }
 
-      const onMouseMove = (moveEvent) => {
-        let x = moveEvent.clientX - rect.left;
+      const afterLayer = container.querySelector('.slider-img-after-layer');
+      let rect = container.getBoundingClientRect();
+
+      const updatePos = (clientX) => {
+        rect = container.getBoundingClientRect();
+        let x = clientX - rect.left;
         if (x < 0) x = 0;
         if (x > rect.width) x = rect.width;
 
-        const percent = (x / rect.width) * 100;
+        const percent = rect.width > 0 ? (x / rect.width) * 100 : 50;
         divider.style.left = `${percent}%`;
         if (afterLayer) {
           afterLayer.style.width = `${percent}%`;
         }
       };
 
-      const onMouseUp = () => {
+      const onMouseMove = (moveEvent) => {
+        updatePos(moveEvent.clientX);
+      };
+
+      const onTouchMove = (moveEvent) => {
+        if (moveEvent.touches && moveEvent.touches.length > 0) {
+          if (moveEvent.cancelable) moveEvent.preventDefault();
+          updatePos(moveEvent.touches[0].clientX);
+        }
+      };
+
+      const onEnd = () => {
         window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mouseup', onMouseUp);
+        window.removeEventListener('mouseup', onEnd);
+        window.removeEventListener('touchmove', onTouchMove);
+        window.removeEventListener('touchend', onEnd);
+        window.removeEventListener('touchcancel', onEnd);
       };
 
       window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onMouseUp);
-    });
+      window.addEventListener('mouseup', onEnd);
+      window.addEventListener('touchmove', onTouchMove, { passive: false });
+      window.addEventListener('touchend', onEnd);
+      window.addEventListener('touchcancel', onEnd);
+    };
+
+    document.addEventListener('mousedown', handleStart);
+    document.addEventListener('touchstart', handleStart, { passive: false });
   }
 
   createInteractiveSliderHTML(beforeImg, afterImg, height = 240) {
