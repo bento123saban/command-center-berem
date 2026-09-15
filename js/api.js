@@ -3227,6 +3227,10 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'users', newUser);
     await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat`, null, "MANAJEMEN_AKUN");
+    this.pushToCloudflare('users');
+    if (this.syncStream) {
+      this.syncStream.broadcast('USERS_UPDATED', { type: 'ADD', user: newUser });
+    }
     this.notifyChange();
     return newUser;
   }
@@ -3266,6 +3270,10 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'users', updated);
     await this.addAuditLog("Pembaruan Data Akun", `Data profil/peran akun ${updated.username} (${updated.roleLabel}) telah diperbarui`, null, "MANAJEMEN_AKUN");
+    this.pushToCloudflare('users');
+    if (this.syncStream) {
+      this.syncStream.broadcast('USERS_UPDATED', { type: 'UPDATE', user: updated });
+    }
     this.notifyChange();
 
     // If current logged in user is the one updated, sync session
@@ -3287,8 +3295,18 @@ class BeremEnterpriseAPI {
       throw new Error("Akun Super Administrator Utama (USR-001) tidak dapat dihapus!");
     }
 
+    // Prevent deleting the currently logged-in account
+    const current = this.getCurrentUser();
+    if (current && (current.id === id || current.username === existing.username)) {
+      throw new Error("Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan!");
+    }
+
     await this.deleteFromStore(db, 'users', id);
     await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username}) telah dihapus dari sistem`, null, "MANAJEMEN_AKUN");
+    this.pushToCloudflare('users');
+    if (this.syncStream) {
+      this.syncStream.broadcast('USERS_UPDATED', { type: 'DELETE', userId: id });
+    }
     this.notifyChange();
     return true;
   }
