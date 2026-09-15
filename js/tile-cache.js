@@ -102,7 +102,7 @@ class TileCacheEngine {
         if (response && response.ok) {
           const blob = await response.blob();
 
-          // Asynchronously write to CacheStorage
+          // Asynchronously write to CacheStorage (Primary)
           if (this.cacheAvailable) {
             caches.open(CACHE_NAME).then(cache => {
               try {
@@ -113,10 +113,8 @@ class TileCacheEngine {
                 // Ignore write quota errors
               }
             }).catch(() => {});
-          }
-
-          // Asynchronously write to IndexedDB
-          if (this.db) {
+          } else if (this.db) {
+            // Asynchronously write to IndexedDB HANYA jika CacheStorage tidak tersedia
             try {
               const tx = this.db.transaction(DB_STORE, 'readwrite');
               const store = tx.objectStore(DB_STORE);
@@ -207,7 +205,17 @@ export function createCachedTileLayer(urlPattern, options = {}) {
       return tile;
     },
 
+    _tileOnLoad: function(done, tile) {
+      if (tile && tile.src && tile.src.startsWith('blob:')) {
+        try { URL.revokeObjectURL(tile.src); } catch (_) {}
+      }
+      L.TileLayer.prototype._tileOnLoad.call(this, done, tile);
+    },
+
     _tileOnError: function(done, tile, e) {
+      if (tile && tile.src && tile.src.startsWith('blob:')) {
+        try { URL.revokeObjectURL(tile.src); } catch (_) {}
+      }
       // If error loading online tile, fallback to offline grid tile
       if (!tile.dataset.hasFallback) {
         tile.dataset.hasFallback = '1';
