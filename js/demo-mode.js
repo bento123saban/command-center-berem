@@ -9,6 +9,7 @@
   const isLocalDev = window.location.hostname === 'localhost' ||
                      window.location.hostname === '127.0.0.1' ||
                      window.location.protocol === 'file:' ||
+                     window.location.hostname.endsWith('.pages.dev') ||
                      new URLSearchParams(window.location.search).has('demo');
 
   if (!isLocalDev) return; // 🔒 100% Nonaktif di Server Publik / Produksi
@@ -54,8 +55,8 @@
     switchTo(target) {
       if (DEMO_USERS[target]) {
         sessionStorage.setItem('berem_gis_user', JSON.stringify(DEMO_USERS[target]));
-        const pages = { admin: './admin.html', dashboard: './dashboard.html', pengawas: './pengawas.html' };
-        window.location.href = pages[target] || './index.html';
+        const pages = { admin: 'admin.html', dashboard: 'dashboard.html', pengawas: 'pengawas.html' };
+        window.location.href = pages[target] || 'index.html';
       }
     }
   };

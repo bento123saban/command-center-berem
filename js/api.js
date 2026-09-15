@@ -3477,10 +3477,12 @@ class BeremEnterpriseAPI {
     const isLocal = typeof window !== 'undefined' && (
       window.location.hostname === 'localhost' ||
       window.location.hostname === '127.0.0.1' ||
-      window.location.protocol === 'file:'
+      window.location.protocol === 'file:' ||
+      window.location.hostname.endsWith('.pages.dev') ||
+      Boolean(window.__IS_LOCAL_DEMO__)
     );
     if (isLocal) {
-      console.warn('🔒 [LocalDev] 401 Unauthorized diterima (diabaikan pada mode dev lokal).');
+      console.warn('🔒 [Demo/Dev] 401 Unauthorized diterima (diabaikan agar sesi demo tetap berlanjut).');
       return;
     }
 
@@ -3550,7 +3552,8 @@ class BeremEnterpriseAPI {
         localStorage.removeItem('berem_gis_session_sync');
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: null }));
         const reasonParam = reason ? `?reason=${encodeURIComponent(reason)}` : '';
-        window.location.href = `./index.html${reasonParam}`;
+        const target = (window.location.pathname.includes('/admin') || window.location.pathname.includes('/dashboard') || window.location.pathname.includes('/pengawas')) ? 'index.html' : './index.html';
+        window.location.href = `${target}${reasonParam}`;
       }
     } catch (e) {
       if (typeof window !== 'undefined') {

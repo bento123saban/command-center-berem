@@ -8,6 +8,7 @@
       const isLocalDev = window.location.hostname === 'localhost' ||
                          window.location.hostname === '127.0.0.1' ||
                          window.location.protocol === 'file:' ||
+                         window.location.hostname.endsWith('.pages.dev') ||
                          new URLSearchParams(window.location.search).has('demo');
 
       let userStr = sessionStorage.getItem('berem_gis_user');
@@ -33,15 +34,15 @@
       if (isLocalDev) {
         // Jika peran pengawas mencoba akses admin, arahkan ke portal pengawas
         if (user && user.role === 'pengawas') {
-          window.location.href = './pengawas.html';
+          window.location.href = window.location.pathname.includes('/admin') ? 'pengawas.html' : './pengawas.html';
           return;
         }
         // Jika peran pimpinan mencoba akses admin, arahkan ke dashboard eksekutif
         if (user && user.role === 'pimpinan') {
-          window.location.href = './dashboard.html';
+          window.location.href = window.location.pathname.includes('/admin') ? 'dashboard.html' : './dashboard.html';
           return;
         }
-        // Mode Demo Lokal: auto-seed sesi Super Admin jika belum ada
+        // Mode Demo / Preview: auto-seed sesi Super Admin jika belum ada
         if (!user || !user.token || (user.role !== 'super_admin' && user.role !== 'admin')) {
           user = {
             id: 'USR-001',
@@ -63,13 +64,14 @@
         return;
       }
 
-      // 🔒 STRICT PRODUCTION AUTH GUARD
+      // 🔒 STRICT PRODUCTION AUTH GUARD (Private internal domains)
       if (!userStr || !user || !user.token) {
-        window.location.href = './index.html?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.');
+        const target = window.location.pathname.includes('/admin') ? 'index.html' : './index.html';
+        window.location.href = target + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.');
         return;
       }
       if (user.role !== 'super_admin' && user.role !== 'admin') {
-        const dest = user.role === 'pengawas' ? './pengawas.html' : './dashboard.html';
+        const dest = user.role === 'pengawas' ? (window.location.pathname.includes('/admin') ? 'pengawas.html' : './pengawas.html') : (window.location.pathname.includes('/admin') ? 'dashboard.html' : './dashboard.html');
         window.location.href = dest;
         return;
       }

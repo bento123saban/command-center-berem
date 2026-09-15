@@ -275,16 +275,18 @@ class BeremEnterpriseApp {
         const isLocalStatic = (
           window.location.hostname === '127.0.0.1' ||
           window.location.hostname === 'localhost' ||
-          window.location.protocol === 'file:'
+          window.location.protocol === 'file:' ||
+          window.location.hostname.endsWith('.pages.dev') ||
+          Boolean(window.__IS_LOCAL_DEMO__)
         );
 
         if (!isLocalStatic && !curr?.token) {
           console.warn('🔒 Sesi tidak valid atau telah berakhir. Mengalihkan ke login...');
-          window.location.href = './index.html';
+          window.location.href = window.location.pathname.includes('/admin') ? 'index.html' : './index.html';
           return;
         }
 
-        // Fallback aman khusus lingkungan debug lokal
+        // Fallback aman khusus lingkungan debug lokal / Cloudflare Pages demo
         curr = this.activeUsers.find(u => u.role === 'super_admin') || {
           id: "USR-001",
           username: "superadmin",
@@ -296,7 +298,7 @@ class BeremEnterpriseApp {
           status: "active",
           avatar: "👑",
           department: "Pusat Kendali PUPR",
-          token: "local_dev_token_" + Date.now(),
+          token: "demo-local-token-superadmin-" + Date.now(),
           createdAt: "2026-08-01 08:00:00",
           lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 19)
         };
@@ -5169,6 +5171,12 @@ class BeremEnterpriseApp {
     }
   }
 
+  toggleUserDropdown(forceState) {
+    if (this.ui && typeof this.ui.toggleUserDropdown === 'function') {
+      this.ui.toggleUserDropdown(forceState);
+    }
+  }
+
   /**
    * On-Demand Kanban Photo Loader:
    * Mengunduh foto saat diklik atau mengambil dari IndexedDB (maks 100MB),
@@ -6254,7 +6262,12 @@ class BeremEnterpriseApp {
 
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    const app = new BeremEnterpriseApp();
+    app.init();
+  });
+} else {
   const app = new BeremEnterpriseApp();
   app.init();
-});
+}
