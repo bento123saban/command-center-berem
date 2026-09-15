@@ -3284,21 +3284,32 @@ class BeremEnterpriseAPI {
 
   getCurrentUser() {
     try {
-      const storage = (typeof sessionStorage !== 'undefined')
+      const sessStorage = (typeof sessionStorage !== 'undefined')
         ? sessionStorage
         : ((typeof window !== 'undefined') ? window.sessionStorage : null);
-      if (storage) {
-        const stored = storage.getItem('berem_gis_user');
-        if (stored) {
-          const user = JSON.parse(stored);
-          // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)
-          if (user && user.expiresAt && Date.now() > user.expiresAt) {
-            console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
-            this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
-            return null;
-          }
-          return user;
+      const locStorage = (typeof localStorage !== 'undefined')
+        ? localStorage
+        : ((typeof window !== 'undefined') ? window.localStorage : null);
+
+      let stored = sessStorage ? sessStorage.getItem('berem_gis_user') : null;
+
+      // Cross-tab fallback: Jika sesi belum ada di sessionStorage tab baru, ambil dari localStorage sync
+      if (!stored && locStorage) {
+        stored = locStorage.getItem('berem_gis_session_sync');
+        if (stored && sessStorage) {
+          sessStorage.setItem('berem_gis_user', stored);
         }
+      }
+
+      if (stored) {
+        const user = JSON.parse(stored);
+        // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)
+        if (user && user.expiresAt && Date.now() > user.expiresAt) {
+          console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
+          this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
+          return null;
+        }
+        return user;
       }
     } catch (e) { /* ignore */ }
 
@@ -3314,9 +3325,12 @@ class BeremEnterpriseAPI {
           if (!user.expiresAt) {
             user.expiresAt = Date.now() + (24 * 60 * 60 * 1000);
           }
-          sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+          const userJson = JSON.stringify(user);
+          sessionStorage.setItem('berem_gis_user', userJson);
+          localStorage.setItem('berem_gis_session_sync', userJson);
         } else {
           sessionStorage.removeItem('berem_gis_user');
+          localStorage.removeItem('berem_gis_session_sync');
         }
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: user }));
       }
@@ -3328,6 +3342,7 @@ class BeremEnterpriseAPI {
       if (typeof window !== 'undefined') {
         sessionStorage.removeItem('berem_gis_user');
         localStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_session_sync');
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: null }));
         const reasonParam = reason ? `?reason=${encodeURIComponent(reason)}` : '';
         window.location.href = `./index.html${reasonParam}`;

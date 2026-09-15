@@ -11,8 +11,24 @@
         new URLSearchParams(window.location.search).has('demo');
 
       let userStr = sessionStorage.getItem('berem_gis_user');
+      if (!userStr) {
+        try {
+          userStr = localStorage.getItem('berem_gis_session_sync');
+          if (userStr) sessionStorage.setItem('berem_gis_user', userStr);
+        } catch (_) {}
+      }
       let user = null;
-      try { if (userStr) user = JSON.parse(userStr); } catch (_) { }
+      try { 
+        if (userStr) {
+          user = JSON.parse(userStr);
+          if (user && user.expiresAt && Date.now() > user.expiresAt) {
+            sessionStorage.removeItem('berem_gis_user');
+            localStorage.removeItem('berem_gis_session_sync');
+            user = null;
+            userStr = null;
+          }
+        }
+      } catch (_) { }
 
       if (isLocalDev) {
         // Jika peran admin/super_admin mencoba akses pengawas, arahkan ke admin.html
@@ -28,16 +44,19 @@
         // Mode Demo Lokal: auto-seed sesi Pengawas jika belum ada sesi aktif
         if (!user || !user.token) {
           user = {
-            id: 'USR-003',
+            id: 'USR-004',
             name: 'winchez',
             username: 'winchez',
             role: 'pengawas',
             roleLabel: 'Pengawas Lapangan',
             avatar: '👷',
             email: 'wiwinailiaparwak@gmail.com',
-            token: 'demo-local-token-pengawas-' + Date.now()
+            token: 'demo-local-token-pengawas-' + Date.now(),
+            expiresAt: Date.now() + (24 * 60 * 60 * 1000)
           };
-          sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+          const userJson = JSON.stringify(user);
+          sessionStorage.setItem('berem_gis_user', userJson);
+          localStorage.setItem('berem_gis_session_sync', userJson);
         }
         window.__IS_LOCAL_DEMO__ = true;
         return;
@@ -45,7 +64,7 @@
 
       // 🔒 STRICT PRODUCTION AUTH GUARD
       try {
-        if (!user || !user.token) { window.location.href = './index.html'; return; }
+        if (!user || !user.token) { window.location.href = './index.html?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.'); return; }
         if (user.role === 'super_admin' || user.role === 'admin') {
           window.location.href = './admin.html'; return;
         }

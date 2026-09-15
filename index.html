@@ -1029,15 +1029,26 @@
     }
 
     function determineUserRole(email = '') {
-      const e = email.toLowerCase();
-      if (e.includes('pengawas') || e.includes('lapangan')) return 'pengawas';
-      if (e.includes('kadis') || e.includes('pimpinan')) return 'pimpinan';
-      if (e.includes('admin') || e.includes('dispatcher')) return 'admin';
-      return 'super_admin';
+      const e = email.toLowerCase().trim();
+      // 1. Explicit verified super administrators
+      if (e === 'superadmin@berem.ambon.go.id' || e === 'benhard@berem.ambon.go.id' || e.startsWith('superadmin@') || e.includes('superadmin')) return 'super_admin';
+      // 2. Verified leaders / kadis
+      if (e.includes('kadis') || e.includes('pimpinan') || e === 'pimpinan@berem.ambon.go.id') return 'pimpinan';
+      // 3. Operational admins / dispatchers
+      if (e.includes('admin') || e.includes('dispatcher') || e === 'hendra@berem.ambon.go.id') return 'admin';
+      // 4. Field supervisors (default safe least-privilege role)
+      if (e.includes('pengawas') || e.includes('lapangan') || e === 'wiwinailiaparwak@gmail.com') return 'pengawas';
+      // Default aman: pengawas lapangan (TIDAK PERNAH memberikan hak super_admin ke email asing)
+      return 'pengawas';
     }
 
     function redirectByRole(user) {
-      sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+      if (!user.expiresAt) {
+        user.expiresAt = Date.now() + (24 * 60 * 60 * 1000);
+      }
+      const userJson = JSON.stringify(user);
+      sessionStorage.setItem('berem_gis_user', userJson);
+      localStorage.setItem('berem_gis_session_sync', userJson);
       if (user.role === 'super_admin' || user.role === 'admin') {
         window.location.href = './admin.html';
       } else if (user.role === 'pengawas') {
