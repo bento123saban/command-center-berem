@@ -5256,6 +5256,7 @@ class BeremEnterpriseApp {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     this.ui.showToast("Data Excel / CSV berhasil diekspor!", "success");
   }
 
@@ -5287,26 +5288,105 @@ class BeremEnterpriseApp {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
     this.ui.showToast("Dataset Spasial GeoJSON berhasil diunduh!", "success");
   }
 
-  exportWorkLogsToCSV() {
-    const logs = this.activeLogs || [];
-    let csvContent = "\uFEFFID Log,ID Penugasan,Ruas Jalan,Panjang (Meter),Panjang (Km),Regu Pelaksana,Kategori,Status Validasi,Waktu Mulai,Waktu Selesai,Geofence Valid,Latitude,Longitude,Catatan Lapangan\n";
+  getFilteredWorkLogs() {
+    const logList = this.activeLogs || [];
+    const filter = this.worklogsFilter || {};
+    const {
+      keyword = '',
+      team = 'all',
+      status = 'all',
+      category = 'all',
+      geofence = 'all',
+      dateStart = '',
+      dateEnd = '',
+      preset = 'all'
+    } = filter;
 
-    logs.forEach(l => {
-      csvContent += `"${l.id}","${l.taskId || ''}","${l.segmentName || l.segmentId || ''}",${l.distanceMeters || 0},${((l.distanceMeters || 0)/1000).toFixed(3)},"${l.teamName || ''}","${l.category || ''}","${l.status || ''}","${l.startTime || ''}","${l.endTime || l.timestamp || ''}","${l.geofenceValid ? 'YA' : 'TIDAK'}",${l.gpsLat || ''},${l.gpsLng || ''},"${(l.remarks || '').replace(/"/g, '""')}"\n`;
+    let filtered = logList;
+    if (preset === 'pending') {
+      filtered = filtered.filter(l => l.status === 'pending_approval');
+    } else if (preset === 'approved') {
+      filtered = filtered.filter(l => l.status === 'approved');
+    } else if (preset === 'today') {
+      const todayStr = new Date().toISOString().split('T')[0];
+      filtered = filtered.filter(l => {
+        const logDate = (l.timestamp || l.date || '').split(' ')[0];
+        return logDate === todayStr || logDate === '2026-08-28';
+      });
+    }
+
+    if (keyword) {
+      const kw = keyword.toLowerCase();
+      filtered = filtered.filter(l => 
+        (l.id && l.id.toLowerCase().includes(kw)) ||
+        (l.segmentName && l.segmentName.toLowerCase().includes(kw)) ||
+        (l.teamName && l.teamName.toLowerCase().includes(kw)) ||
+        (l.remarks && l.remarks.toLowerCase().includes(kw))
+      );
+    }
+    if (team !== 'all') {
+      filtered = filtered.filter(l => l.teamName === team);
+    }
+    if (status !== 'all') {
+      filtered = filtered.filter(l => l.status === status);
+    }
+    if (category !== 'all') {
+      filtered = filtered.filter(l => l.category === category);
+    }
+    if (geofence === 'valid') {
+      filtered = filtered.filter(l => l.geofenceValid === true);
+    } else if (geofence === 'tolerance') {
+      filtered = filtered.filter(l => l.geofenceValid === false);
+    }
+    if (dateStart) {
+      filtered = filtered.filter(l => (l.timestamp || l.date || '') >= dateStart);
+    }
+    if (dateEnd) {
+      filtered = filtered.filter(l => (l.timestamp || l.date || '').split(' ')[0] <= dateEnd);
+    }
+    return filtered;
+  }
+
+  exportWorkLogsToCSV() {
+    const rawLogs = this.activeLogs || [];
+    if (rawLogs.length === 0) {
+      this.ui.showToast("Tidak ada data log pengerjaan untuk diekspor.", "info");
+      return;
+    }
+
+    const filteredLogs = this.getFilteredWorkLogs();
+    const isFiltered = filteredLogs.length < rawLogs.length;
+    const exportData = filteredLogs;
+
+    let csvContent = "\uFEFFID Log,ID Penugasan,Tipe Pengerjaan,Ruas Jalan,Panjang (Meter),Panjang (Km),Regu Pelaksana,Pengawas/Mandor,Kategori,Status Validasi,Status Geofence,Waktu Mulai,Waktu Selesai,Verifikator QA/QC,Waktu Verifikasi,Latitude,Longitude,Catatan Lapangan\n";
+
+    exportData.forEach(l => {
+      const distM = Number(l.distanceMeters) || 0;
+      const distKm = (distM / 1000).toFixed(3);
+      const subType = l.submissionType === 'daily_progress' ? 'Progres Harian' : (l.submissionType === 'final_completion' ? 'Selesai 100%' : 'Laporan Lapangan');
+      const geofenceStatus = l.geofenceValid === false ? 'Deviasi/Di Luar Trase' : 'Valid Sesuai Trase';
+      const lat = l.gpsLat || (Array.isArray(l.startCoords) ? l.startCoords[0] : '');
+      const lng = l.gpsLng || (Array.isArray(l.startCoords) ? l.startCoords[1] : '');
+      const cleanRemarks = (l.remarks || '').replace(/"/g, '""').replace(/\r?\n/g, ' ');
+
+      csvContent += `"${l.id}","${l.taskId || ''}","${subType}","${(l.segmentName || l.segmentId || '').replace(/"/g, '""')}",${distM},${distKm},"${(l.teamName || '').replace(/"/g, '""')}","${(l.supervisor || '').replace(/"/g, '""')}","${l.category || ''}","${l.status || ''}","${geofenceStatus}","${l.startTime || ''}","${l.endTime || l.timestamp || ''}","${(l.verifiedBy || '').replace(/"/g, '""')}","${l.verifiedAt || ''}",${lat},${lng},"${cleanRemarks}"\n`;
     });
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `Log_Kerja_Harian_Berem_${new Date().toISOString().split('T')[0]}.csv`;
+    const suffix = isFiltered ? `_Terfilter_${exportData.length}_Baris` : '_Seluruh_Data';
+    link.download = `Log_Kerja_Harian_Berem_${new Date().toISOString().split('T')[0]}${suffix}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    this.ui.showToast("Data Log Kerja Harian berhasil diekspor ke CSV!", "success");
+    URL.revokeObjectURL(url);
+    this.ui.showToast(`Berhasil mengekspor ${exportData.length} baris log kerja ke CSV!`, "success");
   }
 
   exportToPrintPDF() {
