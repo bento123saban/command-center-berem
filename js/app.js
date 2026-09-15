@@ -4714,13 +4714,15 @@ class BeremEnterpriseApp {
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     if (format === 'json') {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(list, null, 2));
+      const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", "berem_audit_ledger_" + timestamp + ".json");
+      downloadAnchor.href = url;
+      downloadAnchor.download = `berem_audit_ledger_${timestamp}.json`;
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
-      downloadAnchor.remove();
+      document.body.removeChild(downloadAnchor);
+      URL.revokeObjectURL(url);
       this.ui.showToast('Audit Ledger diekspor (' + list.length + ' entri JSON)!', 'success');
     } else {
       // CSV Format
@@ -4735,17 +4737,19 @@ class BeremEnterpriseApp {
         '"' + (item.actorName || item.operator || 'System').replace(/"/g, '""') + '"',
         '"' + (item.roleLabel || item.userRole || 'Admin').replace(/"/g, '""') + '"',
         item.forensicHash || '-',
-        '"' + (item.details || '').replace(/"/g, '""') + '"'
+        '"' + (item.details || '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"'
       ]);
 
-      const csvContent = "data:text/csv;charset=utf-8,\uFEFF" + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-      const encodedUri = encodeURI(csvContent);
+      const csvContent = "\uFEFF" + [headers.join(','), ...rows.map(e => e.join(','))].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      link.setAttribute("href", encodedUri);
-      link.setAttribute("download", "berem_audit_ledger_" + timestamp + ".csv");
+      link.href = url;
+      link.download = `berem_audit_ledger_${timestamp}.csv`;
       document.body.appendChild(link);
       link.click();
-      link.remove();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
       this.ui.showToast('Audit Ledger diekspor (' + list.length + ' entri CSV)!', 'success');
     }
 
