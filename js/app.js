@@ -920,6 +920,20 @@ class BeremEnterpriseApp {
             this.debouncedRefreshData(50);
             if (payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.taskId);
           }).catch(() => {});
+        } else if (type === 'LOG_UPDATED') {
+          this.ui.showToast(`✏️ [Jurnal Log Diperbarui] Log ${payload?.id || ''} telah diperbarui`, 'info');
+          if (payload?.log) {
+            api.updateWorkLogLocally(payload.log).catch(() => {});
+          }
+          Promise.all([
+            api.pullStoreFromCloudflare('workLogs'),
+            api.pullStoreFromCloudflare('tasks'),
+            api.pullStoreFromCloudflare('segments'),
+            api.pullStoreFromCloudflare('teams')
+          ]).then(() => {
+            this.debouncedRefreshData(50);
+            if (payload?.taskId) this.refreshOpenTaskDrawerIfMatches(payload.taskId);
+          }).catch(() => {});
         } else if (type === 'LOG_DELETED') {
           const deletedLogId = payload?.id || payload?.logId;
           if (deletedLogId) {
@@ -4057,6 +4071,155 @@ class BeremEnterpriseApp {
         this.ui.showToast(`Gagal menolak laporan: ${err.message}`, 'error');
       }
     }
+  async openEditWorkLogModal(logId) {
+    if (!logId) return;
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak mengedit data jurnal log kerja!', 'error');
+      return;
+    }
+
+    const log = (this.activeLogs || []).find(l => String(l.id) === String(logId)) || ((await api.getWorkLogs()) || []).find(l => String(l.id) === String(logId));
+    if (!log) {
+      this.ui.showToast(`Data log [${logId}] tidak ditemukan!`, 'error');
+      return;
+    }
+
+    const segments = this.activeSegments || (await api.getSegments()) || [];
+    const teams = this.activeTeams || (await api.getTeams()) || [];
+    const tasks = this.activeTasks || (await api.getTasks()) || [];
+
+    this.ui.openEditWorkLogModal(log, segments, teams, tasks);
+  }
+
+  async handleUpdateWorkLogSubmit(event) {
+    if (event) event.preventDefault();
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak memperbarui data log kerja!', 'error');
+      return;
+    }
+
+    const logId = document.getElementById('edit-worklog-id')?.value;
+    if (!logId) {
+      this.ui.showToast('ID Log tidak valid!', 'error');
+      return;
+    }
+
+    const submitBtn = document.getElementById('btn-submit-worklog-edit');
+    const origBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>⏳</span> Menyimpan Perubahan...';
+    }
+
+    try {
+      const segmentSelect = document.getElementById('edit-worklog-segment');
+      const taskSelect = document.getElementById('edit-worklog-task');
+      const teamSelect = document.getElementById('edit-worklog-team');
+      const supervisorInput = document.getElementById('edit-worklog-supervisor');
+      const categorySelect = document.getElementById('edit-worklog-category');
+      const distanceInput = document.getElementById('edit-worklog-distance');
+      const submissionTypeSelect = document.getElementById('edit-worklog-submission-type');
+      const statusSelect = document.getElementById('edit-worklog-status');
+      const timestampInput = document.getElementById('edit-worklog-timestamp');
+      const staInput = document.getElementById('edit-worklog-sta');
+      const geofenceSelect = document.getElementById('edit-worklog-geofence');
+      const remarksInput = document.getElementById('edit-worklog-remarks');
+      const approvalNotesInput = document.getElementById('edit-worklog-approval-notes');
+
+      const selectedSegmentId = segmentSelect?.value;
+      const selectedSegmentName = segmentSelect?.selectedOptions[0]?.getAttribute('data-name') || selectedSegmentId;
+      const selectedTeamName = teamSelect?.value;
+      const selectedTeamId = teamSelect?.selectedOptions[0]?.getAttribute('data-team-id') || '';
+
+      const distanceMeters = Number(distanceInput?.value) || 0;
+      if (distanceMeters <= 0) {
+        this.ui.showToast('Panjang/Jarak realisasi fisik harus lebih besar dari 0 meter!', 'warning');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = origBtnHtml; }
+        return;
+      }
+
+      const photos = Array.isArray(this.ui.editingWorkLogPhotos) ? [...this.ui.editingWorkLogPhotos] : [];
+
+      const updates = {
+        segmentId: selectedSegmentId,
+        segmentName: selectedSegmentName,
+        taskId: taskSelect?.value || null,
+        teamId: selectedTeamId,
+        teamName: selectedTeamName,
+        supervisor: supervisorInput?.value?.trim() || selectedTeamName,
+        category: categorySelect?.value || 'Potong Rumput',
+        distanceMeters: distanceMeters,
+        submissionType: submissionTypeSelect?.value || 'daily_progress',
+        status: statusSelect?.value || 'pending_approval',
+        timestamp: timestampInput?.value?.trim() || new Date().toISOString().replace('T', ' ').slice(0, 19),
+        staClaim: staInput?.value?.trim() || null,
+        geofenceValid: geofenceSelect?.value === 'true',
+        remarks: remarksInput?.value?.trim() || 'Laporan hasil pengerjaan pemeliharaan di lapangan.',
+        approvalNotes: approvalNotesInput?.value?.trim() || null,
+        photos: photos
+      };
+
+      const result = await api.updateWorkLog(logId, updates);
+      if (result) {
+        this.ui.closeModal('modal-worklog-edit');
+        this.ui.showToast(`Jurnal Log [${logId}] berhasil diperbarui!`, 'success');
+        await this.refreshData();
+
+        if (updates.taskId) {
+          await this.refreshOpenTaskDrawerIfMatches(updates.taskId);
+        }
+      }
+    } catch (err) {
+      console.error('[App] handleUpdateWorkLogSubmit error:', err);
+      this.ui.showToast(`Gagal memperbarui log: ${err.message}`, 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = origBtnHtml;
+      }
+    }
+  }
+
+  addPhotoToEditedWorkLog() {
+    const input = document.getElementById('edit-worklog-new-photo-url');
+    if (!input) return;
+    const url = input.value.trim();
+    if (!url) {
+      this.ui.showToast('Masukkan tautan URL foto terlebih dahulu!', 'warning');
+      return;
+    }
+    if (!this.ui.editingWorkLogPhotos) this.ui.editingWorkLogPhotos = [];
+    this.ui.editingWorkLogPhotos.push(url);
+    input.value = '';
+    this.ui.renderEditingWorkLogPhotos();
+    this.ui.showToast('Foto berhasil ditambahkan ke pratinjau!', 'info');
+  }
+
+  handleUploadPhotoToEditedWorkLog(event) {
+    const file = event.target?.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.ui.showToast('Berkas harus berupa gambar (PNG/JPG)!', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target.result;
+      if (!this.ui.editingWorkLogPhotos) this.ui.editingWorkLogPhotos = [];
+      this.ui.editingWorkLogPhotos.push(dataUrl);
+      this.ui.renderEditingWorkLogPhotos();
+      this.ui.showToast('Foto lokal berhasil dimuat!', 'success');
+    };
+    reader.readAsDataURL(file);
+    event.target.value = '';
+  }
+
+  removePhotoFromEditedWorkLog(index) {
+    if (!this.ui.editingWorkLogPhotos) return;
+    if (index >= 0 && index < this.ui.editingWorkLogPhotos.length) {
+      this.ui.editingWorkLogPhotos.splice(index, 1);
+      this.ui.renderEditingWorkLogPhotos();
+    }
   }
 
   async handleDeleteWorkLog(logId) {
@@ -4838,6 +5001,20 @@ class BeremEnterpriseApp {
         showCount: true,
         emptyText: 'Tidak ada foto fisik yang dilampirkan pada laporan log ini.'
       });
+    }
+
+    const editBtn = document.getElementById('btn-edit-log-modal');
+    if (editBtn) {
+      if (!this.currentUser || ['super_admin', 'admin'].includes(this.currentUser?.role)) {
+        editBtn.style.display = 'inline-flex';
+        editBtn.onclick = () => {
+          this.ui.closeModal('modal-log-detail');
+          this.openEditWorkLogModal(log.id);
+        };
+      } else {
+        editBtn.style.display = 'none';
+        editBtn.onclick = null;
+      }
     }
 
     const deleteBtn = document.getElementById('btn-delete-log-modal');

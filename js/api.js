@@ -2867,6 +2867,153 @@ class BeremEnterpriseAPI {
     return await this.submitWorkLog(logData);
   }
 
+  /**
+   * Enterprise Edit: Memperbarui data berkas jurnal log kerja lapangan
+   * Khusus hak akses Admin / Super Admin. Otomatis mengoreksi progres penugasan (SPK)
+   * terkait, status penugasan, akumulasi km regu, audit log, dan sinkronisasi Cloudflare KV.
+   * @param {string} logId ID log pengerjaan
+   * @param {Object} updates Data yang akan diperbarui
+   * @returns {Promise<Object>}
+   */
+  async updateWorkLog(logId, updates) {
+    this.assertAdminOrSuperAdmin('memperbarui data log kerja');
+    const db = await this.getDB();
+    const log = await this.getFromStore(db, 'workLogs', logId);
+    if (!log) throw new Error(`Log kerja [${logId}] tidak ditemukan.`);
+
+    const oldStatus = log.status;
+    const oldDistance = Number(log.distanceMeters || log.calculatedDistanceMeters) || 0;
+    const oldTeamId = log.teamId;
+    const oldTaskId = log.taskId;
+    const oldSegmentId = log.segmentId;
+
+    const sanitizedUpdates = { ...updates };
+    delete sanitizedUpdates.id; // ID tidak boleh dimutasi
+
+    if (sanitizedUpdates.distanceMeters !== undefined) {
+      sanitizedUpdates.distanceMeters = Number(sanitizedUpdates.distanceMeters) || 0;
+      sanitizedUpdates.calculatedDistanceMeters = sanitizedUpdates.distanceMeters;
+    }
+
+    const updatedLog = {
+      ...log,
+      ...sanitizedUpdates,
+      id: logId,
+      lastEditedAt: this.getTimestamp(),
+      lastEditedBy: this.getCurrentUser()?.name || 'Admin Pusat Kendali'
+    };
+
+    if (sanitizedUpdates.photos && Array.isArray(sanitizedUpdates.photos)) {
+      updatedLog.photos = sanitizedUpdates.photos;
+      updatedLog.documentationPhotos = sanitizedUpdates.photos;
+      updatedLog.photoCount = sanitizedUpdates.photos.length;
+      if (sanitizedUpdates.photos.length > 0) {
+        updatedLog.beforePhoto = sanitizedUpdates.photos[0];
+        updatedLog.photoBefore = sanitizedUpdates.photos[0];
+        if (sanitizedUpdates.photos.length > 1) {
+          updatedLog.afterPhoto = sanitizedUpdates.photos[1];
+          updatedLog.photoAfter = sanitizedUpdates.photos[1];
+        } else {
+          updatedLog.afterPhoto = sanitizedUpdates.photos[0];
+          updatedLog.photoAfter = sanitizedUpdates.photos[0];
+        }
+      }
+    }
+
+    await this.putToStore(db, 'workLogs', updatedLog);
+
+    // 1. Rekalkulasi akumulasi progres dan status SPK (Task) terkait
+    const tasksToSync = new Set([updatedLog.taskId, oldTaskId].filter(t => t && !t.startsWith('RUTIN-')));
+    for (const tId of tasksToSync) {
+      const task = await this.getFromStore(db, 'tasks', tId);
+      if (task) {
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const validTaskLogs = allLogs.filter(l => 
+          l.status !== 'rejected' && 
+          String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
+        );
+        const distSum = validTaskLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+        const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || distSum);
+        task.progressLengthMeter = Math.min(targetLen, distSum);
+
+        const hasFinalApproved = validTaskLogs.some(l => l.status === 'approved' && (l.submissionType === 'final_completion' || l.sourceType === 'routine'));
+        const hasFinalPending = validTaskLogs.some(l => l.status === 'pending_approval' && (l.submissionType === 'final_completion' || l.sourceType === 'routine'));
+
+        if (hasFinalApproved) {
+          task.status = 'approved';
+          task.completedDate = this.getTimestamp().split(' ')[0];
+          task.progressLengthMeter = Math.max(task.progressLengthMeter, targetLen);
+        } else if (hasFinalPending) {
+          task.status = 'waiting_approval';
+        } else if (distSum > 0) {
+          task.status = 'in_progress';
+        } else {
+          task.status = 'scheduled';
+        }
+
+        await this.putToStore(db, 'tasks', task);
+        await this.pushToCloudflare('tasks').catch(() => {});
+      }
+    }
+
+    // 2. Rekalkulasi akumulasi km regu (completedKm) jika ada perubahan status/jarak
+    const teamsToSync = new Set([updatedLog.teamId, oldTeamId].filter(Boolean));
+    for (const tId of teamsToSync) {
+      const team = await this.getFromStore(db, 'teams', tId);
+      if (team) {
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const approvedTeamLogs = allLogs.filter(l => 
+          l.status === 'approved' && 
+          (l.teamId === team.id || l.teamName === team.name)
+        );
+        const totalTeamKm = approvedTeamLogs.reduce((sum, l) => sum + ((Number(l.distanceMeters) || 0) / 1000), 0);
+        team.completedKm = Number(totalTeamKm.toFixed(3));
+        await this.putToStore(db, 'teams', team);
+        await this.pushToCloudflare('teams').catch(() => {});
+      }
+    }
+
+    // 3. Update segmen jika status tuntas disetujui
+    const segsToSync = new Set([updatedLog.segmentId, oldSegmentId].filter(Boolean));
+    for (const sId of segsToSync) {
+      const seg = await this.getFromStore(db, 'segments', sId);
+      if (seg) {
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const segLogs = allLogs.filter(l => l.segmentId === sId && l.status !== 'rejected');
+        const hasApproved = segLogs.some(l => l.status === 'approved');
+        const hasPending = segLogs.some(l => l.status === 'pending_approval');
+        
+        const segUpdates = { lastUpdate: this.getTimestamp() };
+        if (hasApproved && updatedLog.status === 'approved') {
+          segUpdates.status = 'approved';
+          segUpdates.lastWorkDate = updatedLog.timestamp || this.getTimestamp();
+          segUpdates.lastWork = segUpdates.lastWorkDate;
+        } else if (hasPending) {
+          segUpdates.status = 'waiting_approval';
+        } else if (segLogs.length > 0) {
+          segUpdates.status = 'in_progress';
+        }
+        await this.updateSegment(sId, segUpdates);
+        await this.pushToCloudflare('segments').catch(() => {});
+      }
+    }
+
+    // 4. Catat Audit Log Forensik
+    const currentUser = this.getCurrentUser();
+    const actorName = currentUser?.name ? `${currentUser.name} (${currentUser.roleLabel || currentUser.role})` : "Admin Operasional";
+    const changeSummary = `ID [${logId}], Ruas: ${updatedLog.segmentName || updatedLog.segmentId}, Jarak: ${updatedLog.distanceMeters}m, Status: ${updatedLog.status}`;
+    await this.addAuditLog("Edit Log Kerja", `Memperbarui rekaman log: ${changeSummary}`, actorName, "QA_QC");
+
+    // 5. Sinkronisasi Cloudflare KV & Siaran Event Lintas Tab/Perangkat
+    await this.pushToCloudflare('workLogs').catch(() => {});
+    if (this.syncStream) {
+      this.syncStream.broadcast('LOG_UPDATED', updatedLog);
+    }
+    await this.notifyCloudflare('LOG_UPDATED', { id: logId, log: updatedLog }).catch(() => {});
+
+    return updatedLog;
+  }
+
   async approveWorkLog(id, verifiedBy = null, notes = null) {
     this.assertAdminOrSuperAdmin('menyetujui laporan fisik QA/QC');
     const db = await this.getDB();
@@ -3129,6 +3276,17 @@ class BeremEnterpriseAPI {
       };
       req.onerror = () => reject(req.error);
     });
+  }
+
+  /**
+   * Perbarui berkas log di IndexedDB lokal tanpa validasi role (khusus menangani event remote)
+   */
+  async updateWorkLogLocally(updatedLog) {
+    if (!updatedLog || !updatedLog.id) return false;
+    const db = await this.getDB();
+    await this.putToStore(db, 'workLogs', updatedLog);
+    this.notifyChange();
+    return true;
   }
 
 

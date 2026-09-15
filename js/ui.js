@@ -2766,6 +2766,7 @@ export class BeremUI {
     const segmentMap = new Map((segments || []).map(s => [s.id, s]));
 
     const isSuperAdmin = (window.beremApp?.currentUser?.role === 'super_admin');
+    const canEdit = !window.beremApp?.currentUser || ['super_admin', 'admin'].includes(window.beremApp?.currentUser?.role);
 
     tbody.innerHTML = paginatedLogs.map(log => {
       const isApproved = log.status === 'approved';
@@ -2804,6 +2805,11 @@ export class BeremUI {
               <button type="button" class="btn-table-action btn-view-action" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Buka Detail Log Lengkap & Galeri Foto Lapangan [${log.id}]">
                 <span>🔍</span>
               </button>
+              ${canEdit ? `
+                <button type="button" class="btn-table-action btn-edit-action" onclick="window.beremApp.openEditWorkLogModal('${log.id}')" title="Edit Data Jurnal Log [${log.id}]">
+                  <span>✏️</span>
+                </button>
+              ` : ''}
               ${isSuperAdmin ? `
                 <button type="button" class="btn-table-action btn-delete-action" onclick="window.beremApp.handleDeleteWorkLog('${log.id}')" title="Hapus Berkas Log [${log.id}] Secara Permanen (Khusus Super Admin)">
                   <span>🗑️</span>
@@ -3691,6 +3697,233 @@ export class BeremUI {
     this.openAssignModal(null, task);
   }
 
+  // =========================================================================
+  // MODAL: EDIT JURNAL LOG KERJA LAPANGAN (ENTERPRISE FORM & PHOTO MANAGER)
+  // =========================================================================
+  openEditWorkLogModal(log, activeSegments = [], activeTeams = [], activeTasks = []) {
+    if (!log) return;
+    const modal = document.getElementById('modal-worklog-edit');
+    if (!modal) return;
+
+    this.currentEditingLogId = log.id;
+
+    // 1. Identitas Header & Hidden ID
+    const idInput = document.getElementById('edit-worklog-id');
+    const badgeId = document.getElementById('edit-worklog-badge-id');
+    const footerInfo = document.getElementById('edit-worklog-footer-info');
+    if (idInput) idInput.value = log.id;
+    if (badgeId) badgeId.textContent = log.id;
+    if (footerInfo) footerInfo.textContent = `ID Log: ${log.id} • Dibuat: ${log.timestamp || log.startTime || '-'}`;
+
+    // 2. Populasi Dropdown Ruas Jalan
+    const segSelect = document.getElementById('edit-worklog-segment');
+    const segInfo = document.getElementById('edit-worklog-segment-info');
+    if (segSelect) {
+      const segs = activeSegments && activeSegments.length > 0 ? activeSegments : [];
+      let optionsHtml = '';
+      let matchedSeg = null;
+
+      segs.forEach(s => {
+        const isSelected = (s.id === log.segmentId);
+        if (isSelected) matchedSeg = s;
+        const lenFormatted = (Number(s.lengthMeter) || 0).toLocaleString('id-ID');
+        optionsHtml += `<option value="${s.id}" data-name="${s.name || s.id}" data-len="${s.lengthMeter || 0}" ${isSelected ? 'selected' : ''}>
+          ${s.id}: ${s.name || 'Ruas Jalan'} (${lenFormatted} m)
+        </option>`;
+      });
+
+      if (!matchedSeg && log.segmentId) {
+        optionsHtml = `<option value="${log.segmentId}" data-name="${log.segmentName || log.segmentId}" selected>
+          ${log.segmentId}: ${log.segmentName || 'Ruas Jalan'}
+        </option>` + optionsHtml;
+      }
+
+      segSelect.innerHTML = optionsHtml;
+
+      const updateSegInfo = () => {
+        const opt = segSelect.selectedOptions[0];
+        if (opt && segInfo) {
+          const len = opt.getAttribute('data-len');
+          segInfo.textContent = len ? `Panjang Ruas: ${Number(len).toLocaleString('id-ID')} m` : '';
+        }
+      };
+      segSelect.onchange = updateSegInfo;
+      updateSegInfo();
+    }
+
+    // 3. Populasi Dropdown SPK Penugasan
+    const taskSelect = document.getElementById('edit-worklog-task');
+    if (taskSelect) {
+      const tasks = activeTasks && activeTasks.length > 0 ? activeTasks : [];
+      let taskOptions = `<option value="">(Tanpa SPK / Pemeliharaan Mandiri / Rutin)</option>`;
+
+      tasks.forEach(t => {
+        const isSelected = (String(t.id).trim().toLowerCase() === String(log.taskId || '').trim().toLowerCase());
+        const tLen = (Number(t.targetLengthMeter) || 0).toLocaleString('id-ID');
+        taskOptions += `<option value="${t.id}" ${isSelected ? 'selected' : ''}>
+          ${t.id}: ${t.segmentName || t.segmentId} (${tLen} m • ${t.teamName || 'Regu'})
+        </option>`;
+      });
+
+      if (log.taskId && !tasks.some(t => String(t.id).toLowerCase() === String(log.taskId).toLowerCase())) {
+        taskOptions += `<option value="${log.taskId}" selected>${log.taskId} (SPK Terlampir)</option>`;
+      }
+
+      taskSelect.innerHTML = taskOptions;
+    }
+
+    // 4. Populasi Dropdown Regu Pelaksana & Supervisor
+    const teamSelect = document.getElementById('edit-worklog-team');
+    const supervisorInput = document.getElementById('edit-worklog-supervisor');
+    if (teamSelect) {
+      const teams = activeTeams && activeTeams.length > 0 ? activeTeams : [];
+      let teamOptions = '';
+      let matchedTeam = null;
+
+      teams.forEach(t => {
+        const isSelected = (t.name === log.teamName || t.id === log.teamId);
+        if (isSelected) matchedTeam = t;
+        teamOptions += `<option value="${t.name}" data-team-id="${t.id}" data-supervisor="${t.supervisor || ''}" ${isSelected ? 'selected' : ''}>
+          👥 ${t.name} (${t.supervisor || 'Mandor Lapangan'})
+        </option>`;
+      });
+
+      if (!matchedTeam && log.teamName) {
+        teamOptions = `<option value="${log.teamName}" data-team-id="${log.teamId || ''}" data-supervisor="${log.supervisor || ''}" selected>
+          👥 ${log.teamName}
+        </option>` + teamOptions;
+      }
+
+      teamSelect.innerHTML = teamOptions;
+
+      teamSelect.onchange = () => {
+        const opt = teamSelect.selectedOptions[0];
+        if (opt && supervisorInput) {
+          const sup = opt.getAttribute('data-supervisor');
+          if (sup && (!supervisorInput.value || supervisorInput.value === '-' || supervisorInput.value === 'Pengawas Lapangan')) {
+            supervisorInput.value = sup;
+          }
+        }
+      };
+    }
+
+    if (supervisorInput) {
+      supervisorInput.value = log.supervisor || (log.verifiedBy !== '-' ? log.verifiedBy : '') || '';
+    }
+
+    // 5. Kategori Pemeliharaan
+    const catSelect = document.getElementById('edit-worklog-category');
+    if (catSelect) {
+      catSelect.value = log.category || 'Potong Rumput';
+      if (!catSelect.value) {
+        const opt = document.createElement('option');
+        opt.value = log.category;
+        opt.textContent = `🛠️ ${log.category}`;
+        opt.selected = true;
+        catSelect.appendChild(opt);
+      }
+    }
+
+    // 6. Realisasi Fisik (Meter & Km preview)
+    const distInput = document.getElementById('edit-worklog-distance');
+    const distKmEl = document.getElementById('edit-worklog-distance-km');
+    const distVal = Number(log.distanceMeters || log.calculatedDistanceMeters) || 0;
+    if (distInput) {
+      distInput.value = distVal;
+      const updateKm = () => {
+        const m = Number(distInput.value) || 0;
+        if (distKmEl) distKmEl.textContent = `${(m / 1000).toFixed(2)} km`;
+      };
+      distInput.oninput = updateKm;
+      updateKm();
+    }
+
+    // 7. Jenis Laporan (Submission Type) & Status QA/QC
+    const subTypeSelect = document.getElementById('edit-worklog-submission-type');
+    if (subTypeSelect) {
+      subTypeSelect.value = log.submissionType || (log.isFinal ? 'final_completion' : 'daily_progress');
+    }
+
+    const statusSelect = document.getElementById('edit-worklog-status');
+    if (statusSelect) {
+      statusSelect.value = log.status || 'pending_approval';
+    }
+
+    // 8. Waktu, STA, Radius GPS
+    const timeInput = document.getElementById('edit-worklog-timestamp');
+    if (timeInput) {
+      timeInput.value = log.timestamp || log.endTime || '';
+    }
+
+    const staInput = document.getElementById('edit-worklog-sta');
+    if (staInput) {
+      staInput.value = log.staClaim || '';
+    }
+
+    const geofenceSelect = document.getElementById('edit-worklog-geofence');
+    if (geofenceSelect) {
+      geofenceSelect.value = String(log.geofenceValid !== false);
+    }
+
+    // 9. Catatan Lapangan & Catatan QA/QC
+    const remarksInput = document.getElementById('edit-worklog-remarks');
+    if (remarksInput) {
+      remarksInput.value = log.remarks || '';
+    }
+
+    const approvalNotesInput = document.getElementById('edit-worklog-approval-notes');
+    if (approvalNotesInput) {
+      approvalNotesInput.value = log.approvalNotes || '';
+    }
+
+    // 10. Inisialisasi Koleksi Foto untuk Form Edit
+    this.editingWorkLogPhotos = this.extractLogPhotos(log);
+    this.renderEditingWorkLogPhotos();
+
+    const newPhotoUrlInput = document.getElementById('edit-worklog-new-photo-url');
+    if (newPhotoUrlInput) newPhotoUrlInput.value = '';
+
+    // Buka Modal
+    this.openModal('modal-worklog-edit');
+  }
+
+  // Render galeri thumbnail interaktif foto pada form edit log (dengan tombol hapus per foto)
+  renderEditingWorkLogPhotos() {
+    const container = document.getElementById('edit-worklog-photos-container');
+    const counter = document.getElementById('edit-worklog-photo-counter');
+    if (!container) return;
+
+    const photos = Array.isArray(this.editingWorkLogPhotos) ? this.editingWorkLogPhotos : [];
+    if (counter) {
+      counter.textContent = `${photos.length} Foto`;
+    }
+
+    if (photos.length === 0) {
+      container.innerHTML = `
+        <div style="width: 100%; padding: 12px 14px; border-radius: 6px; background: rgba(15, 23, 42, 0.4); border: 1px dashed rgba(255, 255, 255, 0.12); text-align: center; color: #94a3b8; font-size: 0.74rem;">
+          📷 Belum ada foto dokumentasi terlampir. Tambahkan URL atau unggah berkas di bawah.
+        </div>
+      `;
+      return;
+    }
+
+    container.innerHTML = photos.map((url, idx) => {
+      const safeUrl = (url || '').replace(/'/g, "\\'");
+      return `
+        <div class="edit-photo-thumb-card" style="position: relative; width: 88px; height: 66px; border-radius: 6px; overflow: hidden; border: 1px solid rgba(56, 189, 248, 0.35); background: #090e1a; flex-shrink: 0;">
+          <img src="${url}" alt="Dokumentasi #${idx + 1}" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" 
+               onclick="window.beremApp ? window.beremApp.previewPhotoModal('${safeUrl}', ${idx + 1}, ${photos.length}) : window.open('${safeUrl}', '_blank')"
+               onerror="this.src='data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' width=\\'88\\' height=\\'66\\' fill=\\'%231e293b\\'><text x=\\'14\\' y=\\'38\\' fill=\\'%2394a3b8\\' font-size=\\'10\\'>Foto #${idx + 1}</text></svg>'">
+          <span style="position: absolute; bottom: 2px; left: 3px; font-size: 0.55rem; font-family: monospace; background: rgba(0,0,0,0.8); color: #38bdf8; padding: 1px 4px; border-radius: 3px; font-weight: 700;">#${idx + 1}</span>
+          <button type="button" class="edit-photo-delete-btn" onclick="window.beremApp.removePhotoFromEditedWorkLog(${idx})" title="Hapus foto ini dari laporan"
+                  style="position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; background: rgba(239, 68, 68, 0.9); color: #ffffff; font-size: 11px; font-weight: bold; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.4); cursor: pointer; line-height: 1; padding: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.5);">
+            ✕
+          </button>
+        </div>
+      `;
+    }).join('');
+  }
+
 
   // Render View 7: Audit Trail Ledger (with Forensic KPI Barometer, Multi-Filter, & Pagination)
   renderAuditTrail(auditLogs, pagination = { page: 1, pageSize: 10 }, filter = { keyword: '', role: 'all', category: 'all' }) {
@@ -4117,6 +4350,7 @@ export class BeremUI {
     }
 
     const isSuperAdmin = (window.beremApp?.currentUser?.role === 'super_admin');
+    const canEdit = !window.beremApp?.currentUser || ['super_admin', 'admin'].includes(window.beremApp?.currentUser?.role);
 
     tbody.innerHTML = logs.map(log => {
       const statusBadge = this.getLogStatusBadge(log.status);
@@ -4139,6 +4373,11 @@ export class BeremUI {
               <button type="button" class="btn-table-action btn-view-action" onclick="window.beremApp.openLogDetailModal('${log.id}')" title="Detail & Validasi QA/QC [${log.id}]">
                 <span>🔍</span>
               </button>
+              ${canEdit ? `
+                <button type="button" class="btn-table-action btn-edit-action" onclick="window.beremApp.openEditWorkLogModal('${log.id}')" title="Edit Data Jurnal Log [${log.id}]">
+                  <span>✏️</span>
+                </button>
+              ` : ''}
               ${isSuperAdmin ? `
                 <button type="button" class="btn-table-action btn-delete-action" onclick="window.beremApp.handleDeleteWorkLog('${log.id}')" title="Hapus Berkas Log [${log.id}] (Khusus Super Admin)">
                   <span>🗑️</span>

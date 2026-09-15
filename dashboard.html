@@ -3008,7 +3008,7 @@
                         <div class="table-sort-wrap" style="justify-content: center;"><span>Status Validasi</span><span
                             class="table-sort-icon" id="sort-icon-wl-status">↕</span></div>
                       </th>
-                      <th style="text-align: center; width: 85px;">Aksi</th>
+                      <th style="text-align: center; width: 110px;">Aksi</th>
                     </tr>
                     <tr class="table-column-filter-row">
                       <th><input type="text" id="colfilter-wl-id" class="table-col-filter-input"
@@ -5275,10 +5275,214 @@
       <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center;">
         <span class="text-xs text-muted font-mono" id="modal-log-footer-id">ID Log: -</span>
         <div style="display: inline-flex; align-items: center; gap: 8px;">
+          <button type="button" id="btn-edit-log-modal" class="btn-action-primary" style="display: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600; background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(14, 165, 233, 0.15)); border: 1px solid rgba(56, 189, 248, 0.45); color: #38bdf8; border-radius: 6px; cursor: pointer; transition: all 0.2s ease;" title="Edit Data Log Ini (Admin)">
+            ✏️ Edit Log
+          </button>
           <button type="button" id="btn-delete-log-modal" class="btn-action-danger" style="display: none; padding: 6px 14px; font-size: 0.78rem; font-weight: 600; background: rgba(239, 68, 68, 0.18); border: 1px solid rgba(239, 68, 68, 0.45); color: #f87171; border-radius: 6px; cursor: pointer; transition: all 0.2s ease;" title="Hapus Berkas Log Ini Secara Permanen (Khusus Super Admin)">
             🗑️ Hapus Log
           </button>
           <button type="button" class="btn-action-primary" data-close-modal="modal-log-detail">Tutup Detail</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: WORK LOG EDIT FORM (SUPER ADVANCED, ROBUST & ENTERPRISE GRADE)
+       ========================================================================= -->
+  <div class="modal-backdrop" id="modal-worklog-edit" style="z-index: 100002;">
+    <div class="modal-content-card" style="max-width: 720px; width: 94%; max-height: 90vh; display: flex; flex-direction: column;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <div style="width: 32px; height: 32px; border-radius: 8px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.35); display: flex; align-items: center; justify-content: center; font-size: 1rem;">
+            ✏️
+          </div>
+          <div>
+            <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #f8fafc; display: flex; align-items: center; gap: 8px;">
+              <span>Edit Jurnal Log Kerja Lapangan</span>
+              <span id="edit-worklog-badge-id" class="badge badge-cyan font-mono" style="font-size: 0.72rem; padding: 2px 8px;">LOG-000</span>
+            </h3>
+            <span style="font-size: 0.72rem; color: #94a3b8;">Perbarui rekaman pengerjaan fisik, verifikasi QA/QC, atau telemetri lapangan.</span>
+          </div>
+        </div>
+        <button type="button" class="btn-close-drawer" data-close-modal="modal-worklog-edit" title="Tutup Modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div class="modal-body" style="overflow-y: auto; padding: 18px 20px; flex: 1;">
+        <!-- Banner Info Integritas Data -->
+        <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 10px;">
+          <span style="font-size: 1.1rem; line-height: 1;">🛡️</span>
+          <div style="font-size: 0.75rem; color: #bae6fd; line-height: 1.45;">
+            <strong>Sinkronisasi & Integritas Otomatis:</strong> Perubahan realisasi jarak (meter) atau status QA/QC akan otomatis mengoreksi akumulasi penugasan (SPK) terkait, rekaman kilometer regu, jejak audit, dan tersinkronisasi langsung ke Cloudflare KV.
+          </div>
+        </div>
+
+        <form id="form-worklog-edit" onsubmit="window.beremApp.handleUpdateWorkLogSubmit(event)">
+          <input type="hidden" id="edit-worklog-id">
+
+          <!-- Row 1: Ruas Jalan & SPK Penugasan -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+              <label class="flyout-label" for="edit-worklog-segment" style="display: flex; justify-content: space-between;">
+                <span>🛣️ Ruas Jalan Master</span>
+                <span class="text-xs text-muted" id="edit-worklog-segment-info"></span>
+              </label>
+              <select id="edit-worklog-segment" class="form-control-custom font-semibold" required>
+                <!-- Populated by JS -->
+              </select>
+            </div>
+            <div>
+              <label class="flyout-label" for="edit-worklog-task">
+                <span>📋 SPK Penugasan Terkait</span>
+              </label>
+              <select id="edit-worklog-task" class="form-control-custom font-mono">
+                <!-- Populated by JS -->
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 2: Regu Pelaksana, Pengawas, & Kategori -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+              <label class="flyout-label" for="edit-worklog-team">
+                <span>👥 Regu Pelaksana</span>
+              </label>
+              <select id="edit-worklog-team" class="form-control-custom font-semibold" required>
+                <!-- Populated by JS -->
+              </select>
+            </div>
+            <div>
+              <label class="flyout-label" for="edit-worklog-supervisor">
+                <span>👷 Pengawas / Mandor</span>
+              </label>
+              <input type="text" id="edit-worklog-supervisor" class="form-control-custom" placeholder="Nama Pengawas" required>
+            </div>
+            <div>
+              <label class="flyout-label" for="edit-worklog-category">
+                <span>🏷️ Kategori Pemeliharaan</span>
+              </label>
+              <select id="edit-worklog-category" class="form-control-custom font-semibold" required>
+                <option value="Potong Rumput">🌿 Potong Rumput</option>
+                <option value="Cabut Rumput">🌱 Cabut Rumput</option>
+                <option value="Bersihkan Lumut">🧼 Bersihkan Lumut</option>
+                <option value="Pembersihan Saluran">🌊 Pembersihan Saluran</option>
+                <option value="Perapihan Bahu Jalan">🚜 Perapihan Bahu Jalan</option>
+                <option value="Penanganan Darurat">🚨 Penanganan Darurat</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 3: Realisasi Jarak, Tipe Laporan, & Status QA/QC -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+              <label class="flyout-label" for="edit-worklog-distance" style="display: flex; justify-content: space-between;">
+                <span>📏 Realisasi Fisik (Meter)</span>
+                <span class="text-xs font-mono text-cyan" id="edit-worklog-distance-km">0.00 km</span>
+              </label>
+              <div style="position: relative;">
+                <input type="number" id="edit-worklog-distance" class="form-control-custom font-mono font-bold text-green" min="1" step="1" required style="padding-right: 36px;">
+                <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 0.75rem; color: #94a3b8; pointer-events: none;">m</span>
+              </div>
+            </div>
+            <div>
+              <label class="flyout-label" for="edit-worklog-submission-type">
+                <span>📑 Jenis Laporan</span>
+              </label>
+              <select id="edit-worklog-submission-type" class="form-control-custom font-semibold">
+                <option value="daily_progress">⚡ Progres Harian (Bertahap)</option>
+                <option value="final_completion">🏁 Tuntas 100% (Final SPK)</option>
+              </select>
+            </div>
+            <div>
+              <label class="flyout-label" for="edit-worklog-status">
+                <span>⚖️ Status Validasi QA/QC</span>
+              </label>
+              <select id="edit-worklog-status" class="form-control-custom font-semibold">
+                <option value="pending_approval">⏳ Menunggu Validasi (Pending)</option>
+                <option value="approved">✅ Disetujui (Approved)</option>
+                <option value="rejected">❌ Ditolak (Rejected)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 4: Waktu & Telemetri GPS -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div>
+              <label class="flyout-label" for="edit-worklog-timestamp">
+                <span>🕒 Waktu Selesai / Submit</span>
+              </label>
+              <input type="text" id="edit-worklog-timestamp" class="form-control-custom font-mono" placeholder="YYYY-MM-DD HH:mm:ss">
+            </div>
+            <div>
+              <label class="flyout-label" for="edit-worklog-sta">
+                <span>📍 Titik / Rentang STA</span>
+              </label>
+              <input type="text" id="edit-worklog-sta" class="form-control-custom font-mono" placeholder="mis: STA 01+200 - STA 01+350">
+            </div>
+            <div>
+              <label class="flyout-label" for="edit-worklog-geofence">
+                <span>🛰️ Validasi Radius GPS</span>
+              </label>
+              <select id="edit-worklog-geofence" class="form-control-custom font-semibold">
+                <option value="true">✅ Sesuai Radius (Valid GPS)</option>
+                <option value="false">⚠️ Toleransi Manual / Luar Radius</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Row 5: Catatan Lapangan & Catatan QA/QC -->
+          <div style="margin-bottom: 14px;">
+            <label class="flyout-label" for="edit-worklog-remarks">
+              <span>📝 Catatan Lapangan / Keterangan Teknis</span>
+            </label>
+            <textarea id="edit-worklog-remarks" class="form-control-custom" rows="2" placeholder="Catatan kondisi lapangan atau kendala operasional..."></textarea>
+          </div>
+
+          <div style="margin-bottom: 14px;" id="edit-worklog-approval-notes-wrap">
+            <label class="flyout-label" for="edit-worklog-approval-notes">
+              <span>🔍 Catatan / Rekomendasi Tim QA/QC</span>
+            </label>
+            <input type="text" id="edit-worklog-approval-notes" class="form-control-custom" placeholder="Catatan verifikasi mutu pemeliharaan...">
+          </div>
+
+          <!-- Row 6: Foto Dokumentasi Lapangan (Interactive Gallery & Manager) -->
+          <div style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(51, 65, 85, 0.6); border-radius: 8px; padding: 12px 14px; margin-bottom: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+              <span class="text-xs font-bold text-white uppercase tracking-wider" style="display: flex; align-items: center; gap: 6px;">
+                <span>📸</span> Dokumentasi Foto Fisik Lapangan
+              </span>
+              <span class="text-xs text-cyan font-mono" id="edit-worklog-photo-counter">0 Foto</span>
+            </div>
+            
+            <div id="edit-worklog-photos-container" style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
+              <!-- Photos thumbnails with delete badges will be rendered here -->
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <input type="text" id="edit-worklog-new-photo-url" class="form-control-custom font-mono text-xs" style="flex: 1; min-width: 200px;" placeholder="URL foto baru (https://... atau data:image...)">
+              <button type="button" class="btn-action-neutral" style="padding: 6px 12px; font-size: 0.74rem; font-weight: 600;" onclick="window.beremApp.addPhotoToEditedWorkLog()">
+                + Tambah URL
+              </button>
+              <label class="btn-action-neutral" style="padding: 6px 12px; font-size: 0.74rem; font-weight: 600; cursor: pointer; margin: 0; display: inline-flex; align-items: center; gap: 4px;">
+                📁 Unggah File
+                <input type="file" id="edit-worklog-file-input" accept="image/*" style="display: none;" onchange="window.beremApp.handleUploadPhotoToEditedWorkLog(event)">
+              </label>
+            </div>
+          </div>
+        </form>
+      </div>
+
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; border-top: 1px solid rgba(51, 65, 85, 0.5);">
+        <span class="text-xs text-muted font-mono" id="edit-worklog-footer-info">ID Log: -</span>
+        <div style="display: flex; gap: 8px;">
+          <button type="button" class="btn-action-neutral" data-close-modal="modal-worklog-edit" style="padding: 7px 16px; font-size: 0.80rem;">
+            Batal
+          </button>
+          <button type="submit" form="form-worklog-edit" id="btn-submit-worklog-edit" class="btn-action-primary" style="padding: 7px 20px; font-size: 0.80rem; font-weight: 700; background: linear-gradient(135deg, #0284c7, #06b6d4); border-color: #38bdf8; display: inline-flex; align-items: center; gap: 6px;">
+            <span>💾</span> Simpan Perubahan
+          </button>
         </div>
       </div>
     </div>
