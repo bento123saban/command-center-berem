@@ -7,9 +7,7 @@
     (function() {
       const isLocalDev = window.location.hostname === 'localhost' ||
                          window.location.hostname === '127.0.0.1' ||
-                         window.location.protocol === 'file:' ||
-                         window.location.hostname.endsWith('.pages.dev') ||
-                         new URLSearchParams(window.location.search).has('demo');
+                         window.location.protocol === 'file:';
 
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {

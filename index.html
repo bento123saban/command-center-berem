@@ -733,18 +733,6 @@
           <span class="btn-text">Google Sign-In</span>
         </button>
 
-        <div style="display: flex; align-items: center; gap: 10px; margin: 12px 0 10px 0; width: 100%;">
-          <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.12);"></div>
-          <span style="font-size: 0.72rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600;">atau</span>
-          <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.12);"></div>
-        </div>
-
-        <button type="button" class="btn-demo-quick" id="btn-demo-quick-access" onclick="handleQuickDemoAccess()"
-          style="width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; border-radius: 10px; background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35); color: #38bdf8; font-weight: 700; font-size: 0.84rem; cursor: pointer; transition: all 0.2s ease;">
-          <span>⚡</span>
-          <span>Masuk Mode Demo (Super Admin)</span>
-        </button>
-
         <div class="login-security-tag">
           <span>🔒</span>
           <span>Akses Terenkripsi &amp; Otorisasi Sesi Aman</span>
@@ -1043,7 +1031,7 @@
     function determineUserRole(email = '') {
       const e = email.toLowerCase().trim();
       // 1. Explicit verified super administrators
-      if (e === 'superadmin@berem.ambon.go.id' || e === 'benhard@berem.ambon.go.id' || e.startsWith('superadmin@') || e.includes('superadmin')) return 'super_admin';
+      if (e === 'superadmin@berem.ambon.go.id' || e === 'benhard@berem.ambon.go.id' || e === 'bendhard16@gmail.com' || e.startsWith('superadmin@') || e.includes('superadmin')) return 'super_admin';
       // 2. Verified leaders / kadis
       if (e.includes('kadis') || e.includes('pimpinan') || e === 'pimpinan@berem.ambon.go.id') return 'pimpinan';
       // 3. Operational admins / dispatchers
@@ -1052,22 +1040,6 @@
       if (e.includes('pengawas') || e.includes('lapangan') || e === 'wiwinailiaparwak@gmail.com') return 'pengawas';
       // Default aman: pengawas lapangan (TIDAK PERNAH memberikan hak super_admin ke email asing)
       return 'pengawas';
-    }
-
-    function handleQuickDemoAccess() {
-      const user = {
-        id: 'USR-001',
-        name: 'Super Administrator',
-        username: 'superadmin',
-        email: 'superadmin@berem.ambon.go.id',
-        role: 'super_admin',
-        roleLabel: 'Super Admin',
-        avatar: '👑',
-        token: 'demo-local-token-superadmin-' + Date.now(),
-        department: 'Pusat Kendali PUPR',
-        loginAt: new Date().toISOString()
-      };
-      redirectByRole(user);
     }
 
     function redirectByRole(user) {

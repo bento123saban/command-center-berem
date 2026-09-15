@@ -8,9 +8,7 @@
 (function () {
   const isLocalDev = window.location.hostname === 'localhost' ||
                      window.location.hostname === '127.0.0.1' ||
-                     window.location.protocol === 'file:' ||
-                     window.location.hostname.endsWith('.pages.dev') ||
-                     new URLSearchParams(window.location.search).has('demo');
+                     window.location.protocol === 'file:';
 
   if (!isLocalDev) return; // 🔒 100% Nonaktif di Server Publik / Produksi
 

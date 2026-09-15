@@ -300,32 +300,22 @@ async function getAuthenticatedUser(request, env) {
   if (!sessionToken) return { user: null, error: 'Token otentikasi kosong.', status: 401 };
 
   let sessionUser = null;
-  if (env?.BEREM_KV) { try { sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json'); } catch (_) {} }
+  if (env?.BEREM_KV) { 
+    try { 
+      sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json'); 
+    } catch (_) {} 
+  }
 
-  // [P3] Demo/dev token & Google fallback token resolver (Didukung pada Cloudflare Pages demo & local dev)
-  if (!sessionUser) {
+  // Khusus lingkungan LOCAL DEV offline murni (localhost/127.0.0.1)
+  const isProduction = env?.ENVIRONMENT === 'production';
+  if (!sessionUser && !isProduction) {
     const lt = sessionToken.toLowerCase();
-    if (lt.startsWith('demo-local-token-superadmin') || lt === 'superadmin' || lt === 'demo_token_super_admin') {
+    if (lt.startsWith('demo-local-token-superadmin') || lt === 'superadmin') {
       sessionUser = { id: 'USR-001', role: 'super_admin', name: 'Super Administrator', username: 'superadmin', email: 'superadmin@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('demo-local-token-admin') || lt === 'admin' || lt === 'demo_token_admin') {
-      sessionUser = { id: 'USR-003', role: 'admin', name: 'Admin Dispatcher', username: 'admin', email: 'hendra@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('demo-local-token-pengawas') || lt === 'pengawas' || lt.includes('winchez') || lt === 'demo_token_pengawas') {
-      sessionUser = { id: 'USR-004', role: 'pengawas', name: 'Pengawas Lapangan', username: 'pengawas', email: 'wiwinailiaparwak@gmail.com', status: 'active' };
-    } else if (lt.startsWith('demo-local-token-pimpinan') || lt === 'pimpinan' || lt.includes('kadis') || lt === 'demo_token_pimpinan') {
-      sessionUser = { id: 'USR-005', role: 'pimpinan', name: 'Pimpinan Dinas PUPR', username: 'pimpinan', email: 'pimpinan@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('demo_token_') || lt.startsWith('demo-local-token-')) {
-      const parts = lt.split(/[-_]/);
-      const matchedRole = parts.find(p => ['super_admin', 'superadmin', 'admin', 'pengawas', 'pimpinan'].includes(p)) || 'pengawas';
-      const actualRole = matchedRole === 'superadmin' ? 'super_admin' : matchedRole;
-      sessionUser = { id: 'USR-DEMO', role: actualRole, name: 'Pengguna Demo', username: 'demo_' + actualRole, email: `demo_${actualRole}@berem.ambon.go.id`, status: 'active' };
-    } else if (lt.startsWith('local_dev_token_')) {
-      sessionUser = { id: 'USR-001', role: 'super_admin', name: 'Pengguna Enterprise', username: 'enterprise_user', email: 'enterprise@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('google_jwt_') || lt.startsWith('google_oauth_')) {
-      sessionUser = { id: 'USR-OAUTH', role: 'super_admin', name: 'Pengguna Google Terverifikasi', username: 'google_user', email: 'user@commandcenter.berem', status: 'active' };
     }
   }
 
-  if (!sessionUser) return { user: null, error: 'Sesi tidak valid atau telah kadaluarsa.', status: 401 };
+  if (!sessionUser) return { user: null, error: 'Sesi tidak valid atau telah kadaluarsa. Silakan masuk kembali.', status: 401 };
   return { user: sessionUser, error: null };
 }
 
@@ -645,9 +635,30 @@ export default {
         if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum di-binding' }), { status: 500, headers: corsHeaders });
 
         const users = Array.isArray(await env.BEREM_KV.get('users', 'json')) ? await env.BEREM_KV.get('users', 'json') : [];
-        const matchedUser = users.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
-        if (!matchedUser) return new Response(JSON.stringify({ error: `Email '${profile.email}' tidak terdaftar. Hubungi Super Admin.` }), { status: 403, headers: corsHeaders });
-        if (matchedUser.status !== 'active') return new Response(JSON.stringify({ error: 'Akun dinonaktifkan.' }), { status: 403, headers: corsHeaders });
+        let matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
+
+        // Whitelist staf internal resmi PUPR jika KV users belum terisi
+        if (!matchedUser) {
+          const WHITELIST = [
+            { id: "USR-001", username: "superadmin", name: "Super Administrator", role: "super_admin", email: "superadmin@berem.ambon.go.id", status: "active", avatar: "👑" },
+            { id: "USR-002", username: "benhard", name: "Benhard (Super Admin)", role: "super_admin", email: "bendhard16@gmail.com", status: "active", avatar: "👑" },
+            { id: "USR-003", username: "winchez", name: "winchez", role: "pengawas", email: "wiwinailiaparwak@gmail.com", status: "active", avatar: "👷" },
+            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas PUPR", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", status: "active", avatar: "🏛️" },
+            { id: "USR-005", username: "hendra", name: "Hendra (Admin Dispatcher)", role: "admin", email: "hendra@berem.ambon.go.id", status: "active", avatar: "🛡️" }
+          ];
+          matchedUser = WHITELIST.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
+          if (matchedUser) {
+            users.push(matchedUser);
+            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)).catch(() => {}));
+          }
+        }
+
+        if (!matchedUser) {
+          return new Response(JSON.stringify({ error: `Akses Ditolak: Email '${profile.email}' tidak terdaftar di sistem PUPR. Hubungi Super Administrator.` }), { status: 403, headers: corsHeaders });
+        }
+        if (matchedUser.status !== 'active') {
+          return new Response(JSON.stringify({ error: 'Akun dinonaktifkan oleh administrator.' }), { status: 403, headers: corsHeaders });
+        }
 
         const sessionToken = crypto.randomUUID();
         matchedUser.lastLogin = new Date().toISOString().replace('T', ' ').substring(0, 19);

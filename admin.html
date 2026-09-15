@@ -7,9 +7,7 @@
     (function() {
       const isLocalDev = window.location.hostname === 'localhost' ||
                          window.location.hostname === '127.0.0.1' ||
-                         window.location.protocol === 'file:' ||
-                         window.location.hostname.endsWith('.pages.dev') ||
-                         new URLSearchParams(window.location.search).has('demo');
+                         window.location.protocol === 'file:';
 
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
@@ -42,7 +40,7 @@
           window.location.href = window.location.pathname.includes('/admin') ? 'dashboard.html' : './dashboard.html';
           return;
         }
-        // Mode Demo / Preview: auto-seed sesi Super Admin jika belum ada
+        // Mode Demo Lokal: auto-seed sesi Super Admin khusus di localhost/offline
         if (!user || !user.token || (user.role !== 'super_admin' && user.role !== 'admin')) {
           user = {
             id: 'USR-001',
@@ -64,10 +62,10 @@
         return;
       }
 
-      // 🔒 STRICT PRODUCTION AUTH GUARD (Private internal domains)
+      // 🔒 STRICT PRODUCTION AUTH GUARD
       if (!userStr || !user || !user.token) {
         const target = window.location.pathname.includes('/admin') ? 'index.html' : './index.html';
-        window.location.href = target + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.');
+        window.location.href = target + '?reason=' + encodeURIComponent('Akses Terbatas: Silakan masuk terlebih dahulu menggunakan Akun Resmi PUPR.');
         return;
       }
       if (user.role !== 'super_admin' && user.role !== 'admin') {

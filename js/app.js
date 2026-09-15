@@ -275,9 +275,7 @@ class BeremEnterpriseApp {
         const isLocalStatic = (
           window.location.hostname === '127.0.0.1' ||
           window.location.hostname === 'localhost' ||
-          window.location.protocol === 'file:' ||
-          window.location.hostname.endsWith('.pages.dev') ||
-          Boolean(window.__IS_LOCAL_DEMO__)
+          window.location.protocol === 'file:'
         );
 
         if (!isLocalStatic && !curr?.token) {
