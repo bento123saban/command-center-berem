@@ -788,7 +788,25 @@ export default {
           return response;
         }
 
-        // Non-workLog stores
+        // Non-workLog stores — Intelligent Upsert Merge untuk mencegah race condition / lost updates
+        if (Array.isArray(data) && ['tasks', 'teams', 'segments', 'users'].includes(key)) {
+          const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
+          if (!isReplaceAll && env?.BEREM_KV) {
+            try {
+              const existingItems = await env.BEREM_KV.get(key, 'json');
+              if (Array.isArray(existingItems) && existingItems.length > 0) {
+                const itemMap = new Map(existingItems.map(item => [item?.id, item]));
+                for (const item of data) {
+                  if (item?.id) {
+                    itemMap.set(item.id, { ...(itemMap.get(item.id) || {}), ...item });
+                  }
+                }
+                finalData = Array.from(itemMap.values());
+              }
+            } catch (_) {}
+          }
+        }
+
         const et = key.toUpperCase().includes('SETTINGS') ? 'SETTINGS_UPDATED' : 'DATA_UPDATED';
         const ep = { key, store: key, timestamp: new Date().toISOString() };
         const response = new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });

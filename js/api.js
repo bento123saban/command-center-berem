@@ -533,9 +533,22 @@ class BeremEnterpriseAPI {
   }
 
   // ==========================================
+  // CLOUDSYNC ELIGIBILITY & HEALTH CHECK
+  // ==========================================
+
+  isCloudSyncEligible() {
+    if (typeof window === 'undefined') return false;
+    if (window.location.protocol === 'file:') return false;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return false;
+    if (new URLSearchParams(window.location.search).has('mock_offline')) return false;
+    return true;
+  }
 
   async syncFromCloudflare(db = null) {
-    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
+    if (!this.isCloudSyncEligible()) {
+      console.log('🔄 [CloudSync] Mode lokal/offline aktif: lewati sinkronisasi Cloudflare.');
+      return;
+    }
     
     console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV...');
     if (!db) db = await this.getDB();
@@ -820,7 +833,7 @@ class BeremEnterpriseAPI {
   }
 
   async pushToCloudflare(storeName) {
-    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
+    if (!this.isCloudSyncEligible()) return true;
     
     // RBAC Safety: Pengawas hanya diizinkan push tabel langsung ke 'workLogs'
     const user = this.getCurrentUser();
@@ -902,8 +915,8 @@ class BeremEnterpriseAPI {
    * Safely flushes all offline mutations to Cloudflare KV when connection recovers
    */
   async syncAllPendingStores() {
-    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') {
-      console.log('🔄 [CloudSync] Lingkungan lokal/static: skip cloud sync.');
+    if (!this.isCloudSyncEligible()) {
+      console.log('🔄 [CloudSync] Lingkungan lokal/offline: skip cloud sync.');
       return { success: true, localOnly: true };
     }
 
