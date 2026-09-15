@@ -21,9 +21,9 @@ export class BeremSyncStream {
     this.onStatusChange = options.onStatusChange || null;
     this.onEventReceived = options.onEventReceived || null;
 
-    // KV polling state
+    // KV polling state (Adaptive Real-Time Failover)
     this._pollTimer = null;
-    this._pollIntervalMs = options.pollIntervalMs || 120000; // default hemat kuota: 2 menit (bukan 1 menit)
+    this._pollIntervalMs = options.pollIntervalMs || 25000; // 25 detik default saat aktif (near real-time)
     this._basePollIntervalMs = this._pollIntervalMs;
     this._lastPollTimestamp = Date.now(); // hanya ambil event setelah ini
     this._pollingActive = false;
@@ -221,7 +221,7 @@ export class BeremSyncStream {
         // Tab aktif kembali: jika dalam mode polling, jalankan sinkronisasi cepat
         if (this._pollingActive) {
           const elapsed = Date.now() - (this._lastPollTimestamp || 0);
-          if (elapsed > 45000) {
+          if (elapsed > 15000) {
             this._doPoll();
           } else {
             this._schedulePoll();
@@ -504,12 +504,11 @@ export class BeremSyncStream {
     if (this._pollingActive) return;
     if (typeof window === 'undefined') return;
 
-    const isLocalStatic = (
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname === 'localhost' ||
-      window.location.protocol === 'file:'
+    const isMockOffline = (
+      window.location.protocol === 'file:' ||
+      new URLSearchParams(window.location.search).has('mock_offline')
     );
-    if (isLocalStatic) return; // Tidak ada Worker di localhost
+    if (isMockOffline) return;
 
     this._pollingActive = true;
     this._lastPollTimestamp = Date.now();
@@ -559,13 +558,16 @@ export class BeremSyncStream {
         }
       } else {
         this._consecutivePollErrors = (this._consecutivePollErrors || 0) + 1;
-        // Jika server mengembalikan non-OK, perlambat polling ke 4 menit
+        // Jika server mengembalikan non-OK, perlambat polling ke 3 menit
         if (this._consecutivePollErrors >= 2) {
-          this._pollIntervalMs = 240000;
+          this._pollIntervalMs = 180000;
         }
       }
     } catch (err) {
-      // Diam saja — mungkin offline sesaat
+      this._consecutivePollErrors = (this._consecutivePollErrors || 0) + 1;
+      if (this._consecutivePollErrors >= 3) {
+        this._pollIntervalMs = 240000; // Perlambat polling jika server offline
+      }
     } finally {
       this._schedulePoll(); // jadwalkan poll berikutnya
     }

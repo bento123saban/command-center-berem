@@ -385,8 +385,12 @@ export default {
         if (!env.BEREM_KV) return new Response(JSON.stringify([]), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
         const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
         let events = [];
-        try { const recent = await env.BEREM_KV.get('evtq_recent', 'json'); if (Array.isArray(recent)) events = recent.filter(e => (e.timestamp || 0) > sinceMs); } catch (_) {}
-        if (events.length === 0) {
+        let recent = null;
+        try { recent = await env.BEREM_KV.get('evtq_recent', 'json'); } catch (_) {}
+        if (Array.isArray(recent)) {
+          events = recent.filter(e => (e.timestamp || 0) > sinceMs);
+        } else {
+          // Hanya fallback ke KV list jika buffer evtq_recent belum diinisialisasi (hemat operasi list KV)
           try {
             const keys = ((await env.BEREM_KV.list({ prefix: 'evtq_' }))?.keys || []).filter(k => k.name !== 'evtq_recent' && parseInt((k.name || '').split('_')[1] || '0', 10) > sinceMs).slice(-15);
             for (const key of keys) { try { const raw = await env.BEREM_KV.get(key.name, 'json'); if (raw) events.push(raw); } catch (_) {} }
