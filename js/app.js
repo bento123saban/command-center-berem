@@ -2251,13 +2251,15 @@ class BeremEnterpriseApp {
             customSpatial: document.getElementById('setting-color-custom-spatial')?.value || '#a855f7'
           },
           gis: {
-            lineWeight: parseInt(document.getElementById('setting-line-weight').value) || 6,
-            defaultBasemap: document.getElementById('setting-default-basemap').value,
-            defaultZoom: parseInt(document.getElementById('setting-default-zoom').value) || 13
+            ...(this.activeSettings?.gis || {}),
+            lineWeight: parseInt(document.getElementById('setting-line-weight')?.value) || 6,
+            defaultBasemap: document.getElementById('setting-default-basemap')?.value || 'satellite',
+            defaultZoom: parseInt(document.getElementById('setting-default-zoom')?.value) || 13
           },
           operational: {
-            dailyProductivityMeter: parseInt(document.getElementById('setting-productivity-target').value) || 100,
-            approvalMode: document.getElementById('setting-approval-mode').value
+            ...(this.activeSettings?.operational || {}),
+            dailyProductivityMeter: parseInt(document.getElementById('setting-productivity-target')?.value) || 100,
+            approvalMode: document.getElementById('setting-approval-mode')?.value || 'manual'
           }
         };
 
