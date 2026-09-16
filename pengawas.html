@@ -3984,7 +3984,7 @@
           return hasTeamMatch || hasSegmentMatch || hasDirectSupMatch || hasTaskMatch;
         });
 
-        // Fallback jika belum ada asosiasi regu khusus atau dalam mode demo mandiri pengawas:
+        // Fallback jika belum ada asosiasi regu khusus:
         if (segments.length === 0 && (this.activeSegments || []).length > 0) {
           const supervisorSegs = (this.activeSegments || []).filter(seg => {
             const supStr = String(seg.supervisor || '').toLowerCase();
