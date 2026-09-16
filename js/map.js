@@ -869,14 +869,15 @@ export class BeremMap {
       // 2. Floating Road Name Label Marker
       const midIdx = Math.floor(coords.length / 2);
       const centerCoord = coords[midIdx];
-      const kmText = (seg.lengthMeter / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+      const lenM = Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0;
+      const kmText = (lenM / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
       const labelIcon = L.divIcon({
         className: 'road-floating-label-wrapper',
         html: `
           <div class="road-name-floating-label" style="--road-color: #38bdf8;">
             <span class="road-floating-title">${hasExecutiveHotspot ? '🔥 ' : ''}${seg.name}</span>
-            <span class="road-floating-meta">${seg.lengthMeter.toLocaleString('id-ID')} m (${kmText} km)</span>
+            <span class="road-floating-meta">${lenM.toLocaleString('id-ID')} m (${kmText} km)</span>
           </div>
         `,
         iconSize: [0, 0],
@@ -1123,15 +1124,18 @@ export class BeremMap {
       `;
     }
 
+    const segLenM = Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0;
+    const segKmText = (segLenM / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+
     return `
       <div class="spatial-inspector-popup">
         <div class="popup-header">
           <div class="popup-title">${seg.name}</div>
-          <div class="popup-sta font-mono">📏 ${(seg.lengthMeter).toLocaleString('id-ID')} Meter</div>
+          <div class="popup-sta font-mono">📏 ${segLenM.toLocaleString('id-ID')} Meter</div>
         </div>
         <div class="popup-status-row">
           ${statusMap[seg.status] || ''}
-          <span class="popup-len font-mono">📏 ${(seg.lengthMeter).toLocaleString('id-ID')} m (${(seg.lengthMeter/1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</span>
+          <span class="popup-len font-mono">📏 ${segLenM.toLocaleString('id-ID')} m (${segKmText} km)</span>
         </div>
         <div class="popup-meta-grid">
           <div><strong>Kategori:</strong> ${seg.category || '-'}</div>
