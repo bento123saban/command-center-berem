@@ -280,6 +280,161 @@
       box-shadow: 0 0 14px rgba(239, 68, 68, 0.35);
     }
 
+    .btn-hero-action.btn-hero-settings {
+      background: rgba(16, 185, 129, 0.10);
+      border-color: rgba(16, 185, 129, 0.30);
+      color: #34d399;
+    }
+
+    .btn-hero-action.btn-hero-settings:hover {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: #10b981;
+      color: #fff;
+      transform: translateY(-1px);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.40);
+    }
+
+    /* ── Header Account Quick Button ── */
+    .btn-header-profile {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 20px;
+      padding: 3px 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .btn-header-profile:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: #38bdf8;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+    }
+
+    .header-incomplete-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      animation: pulseIncomplete 1.5s infinite;
+    }
+
+    @keyframes pulseIncomplete {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.7; }
+    }
+
+    /* ── Incomplete Profile Alert Strip ── */
+    .pengawas-profile-alert-strip {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(217, 119, 6, 0.08));
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.12);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .pengawas-profile-alert-strip:hover {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.14));
+      border-color: #f59e0b;
+      transform: translateY(-1px);
+    }
+
+    .alert-strip-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .alert-strip-icon {
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+
+    .alert-strip-content {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .alert-strip-title {
+      font-size: 0.80rem;
+      font-weight: 800;
+      color: #fbbf24;
+      line-height: 1.25;
+    }
+
+    .alert-strip-desc {
+      font-size: 0.68rem;
+      color: #cbd5e1;
+      line-height: 1.3;
+      margin-top: 1px;
+    }
+
+    .btn-alert-strip-action {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #020817;
+      font-weight: 800;
+      font-size: 0.70rem;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+
+    .btn-alert-strip-action:hover {
+      transform: scale(1.04);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.4);
+    }
+
+    /* ── Avatar Picker Buttons ── */
+    .btn-acc-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1.5px solid rgba(255, 255, 255, 0.12);
+      font-size: 1.3rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      padding: 0;
+    }
+
+    .btn-acc-avatar:hover {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: #38bdf8;
+      transform: scale(1.08);
+    }
+
+    .btn-acc-avatar.active {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: #10b981;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+      transform: scale(1.08);
+    }
+
     /* ── Bottom Navigation Dock (Fixed Bottom Mobile-First) ── */
     .mobile-bottom-dock {
       position: fixed;
@@ -2267,6 +2422,13 @@
     </div>
 
     <div class="header-right" style="display: flex !important; align-items: center; gap: 8px;">
+      <button type="button" id="btn-header-profile-quick" class="btn-header-profile" onclick="window.pengawasApp.openAccountModal()"
+        title="Pengaturan Akun Pengawas">
+        <span id="header-avatar-mini" style="font-size: 0.90rem;">👷</span>
+        <span id="header-user-name" style="font-size: 0.68rem; font-weight: 700; color: #f8fafc;">winchez</span>
+        <span id="header-incomplete-indicator" class="header-incomplete-dot" style="display: none;" title="Data akun belum lengkap"></span>
+      </button>
+
       <div id="pengawas-offline-badge" class="header-live-badge" title="Status Jaringan &amp; Penyimpanan Offline"
         style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 3px 9px; display: flex; align-items: center; gap: 5px;">
         <span id="pengawas-offline-dot" class="header-live-dot"
@@ -2287,7 +2449,7 @@
 
       <!-- HERO PROFILE CARD (MOBILE-FIRST COMPACT ENTERPRISE STRIP) -->
       <div class="pengawas-profile-hero">
-        <div class="pengawas-hero-identity">
+        <div class="pengawas-hero-identity" role="button" tabindex="0" onclick="window.pengawasApp.openAccountModal()" title="Klik untuk Pengaturan Akun" style="cursor: pointer;">
           <div class="pengawas-hero-avatar-wrap">
             <div class="pengawas-hero-avatar" id="hero-avatar">👷</div>
             <div class="pengawas-hero-online-dot" title="Sistem Aktif &amp; Terhubung"></div>
@@ -2297,13 +2459,26 @@
               <span class="pengawas-role-pill">Pengawas Lapangan</span>
               <span class="badge badge-cyan font-mono" id="hero-user-id"
                 style="font-size: 0.60rem; padding: 1px 5px;">USR-003</span>
+              <span id="hero-profile-badge" class="badge badge-amber font-mono" style="font-size: 0.58rem; padding: 1px 6px; cursor: pointer;">⚠️ Belum Lengkap</span>
             </div>
             <h2 class="pengawas-hero-title" id="hero-name">winchez</h2>
             <div class="pengawas-hero-email font-mono" id="hero-email">pengawas@berem.ambon.go.id</div>
+            <div class="pengawas-hero-meta-row" id="hero-meta-row" style="font-size: 0.64rem; color: #94a3b8; margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span id="hero-phone" style="display: inline-flex; align-items: center; gap: 3px;">📱 <span id="hero-phone-val">Belum diisi</span></span>
+              <span>•</span>
+              <span id="hero-dept" style="display: inline-flex; align-items: center; gap: 3px;">🏢 <span id="hero-dept-val">DLHP Kota Ambon</span></span>
+            </div>
           </div>
         </div>
 
         <div class="pengawas-hero-actions">
+          <button type="button" class="btn-hero-action btn-hero-settings" onclick="window.pengawasApp.openAccountModal()"
+            title="Pengaturan Akun &amp; Profil Pengawas" aria-label="Pengaturan Akun">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
           <button type="button" class="btn-hero-action btn-hero-refresh" onclick="window.pengawasApp.refreshData()"
             title="Segarkan Data Operasional" aria-label="Segarkan Data">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"
@@ -2319,6 +2494,18 @@
             </svg>
           </button>
         </div>
+      </div>
+
+      <!-- INCOMPLETE PROFILE WARNING BANNER -->
+      <div id="pengawas-profile-alert-strip" class="pengawas-profile-alert-strip" style="display: none;" onclick="window.pengawasApp.openAccountModal()">
+        <div class="alert-strip-left">
+          <span class="alert-strip-icon">⚠️</span>
+          <div class="alert-strip-content">
+            <div class="alert-strip-title">Data Profil Akun Belum Lengkap</div>
+            <div class="alert-strip-desc">Lengkapi Nama Lengkap, Nomor Kontak WhatsApp &amp; Unit Kerja Anda agar penugasan regu berjalan optimal.</div>
+          </div>
+        </div>
+        <button type="button" class="btn-alert-strip-action">Lengkapi Sekarang &rarr;</button>
       </div>
 
       <!-- KPI Scorecard Grid -->
@@ -2778,6 +2965,145 @@
       <span class="dock-label">Peta</span>
     </button>
   </nav>
+
+  <!-- ========================================================================= -->
+  <!-- MODAL: PENGATURAN AKUN & KELENGKAPAN DATA PENGAWAS                       -->
+  <!-- ========================================================================= -->
+  <div id="modal-pengawas-account" class="modal-backdrop" style="display: none; z-index: 100060; background: rgba(2, 6, 23, 0.85); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); position: fixed; inset: 0; align-items: center; justify-content: center; padding: 16px;"
+    onclick="if(event.target === this) window.pengawasApp.closeAccountModal()">
+    <div class="modal-card modal-card-advance" style="max-width: 560px; max-height: 90vh; border-radius: 16px !important; margin: auto; height: auto !important; border: 1px solid rgba(16, 185, 129, 0.35) !important; box-shadow: 0 20px 50px rgba(0,0,0,0.8), 0 0 30px rgba(16, 185, 129, 0.15) !important;" onclick="event.stopPropagation()">
+      
+      <!-- Modal Header -->
+      <div class="modal-advance-header" style="border-radius: 16px 16px 0 0; background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 0.98)); padding: 14px 18px;">
+        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+          <div style="width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(56, 189, 248, 0.2)); border: 1.5px solid #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
+            👤
+          </div>
+          <div style="min-width: 0;">
+            <h3 style="margin: 0; font-size: 0.98rem; font-weight: 800; color: #fff; letter-spacing: -0.01em;">
+              Pengaturan Akun Pengawas
+            </h3>
+            <span style="font-size: 0.68rem; color: #94a3b8; display: block;">Profil Lapangan, Nomor WhatsApp &amp; Unit Kerja</span>
+          </div>
+        </div>
+        <button type="button" onclick="window.pengawasApp.closeAccountModal()"
+          style="background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); width: 32px; height: 32px; border-radius: 8px; color: #cbd5e1; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.15s ease; flex-shrink: 0;" title="Tutup">✕</button>
+      </div>
+
+      <!-- Form Body -->
+      <form id="form-pengawas-account" onsubmit="window.pengawasApp.handleSaveAccount(event)" style="display: flex; flex-direction: column; overflow: hidden; margin: 0;">
+        <div class="modal-advance-body" style="padding: 16px; gap: 12px; max-height: calc(90vh - 130px); overflow-y: auto;">
+
+          <!-- Dynamic Status Banner: Belum Lengkap vs Sudah Lengkap -->
+          <div id="acc-modal-status-banner">
+            <!-- Rendered by JS -->
+          </div>
+
+          <!-- Section 1: Data Identitas Login (Readonly) -->
+          <div class="worklog-card-section" style="padding: 10px 12px; background: rgba(15, 23, 42, 0.5);">
+            <div class="modal-section-title" style="margin-bottom: 8px; color: #94a3b8;">
+              <span>🔒 Kredensial Login &amp; Hak Akses</span>
+              <span class="badge badge-cyan font-mono" id="acc-role-badge">Pengawas Lapangan</span>
+            </div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+              <div>
+                <label style="font-size: 0.65rem; color: #64748b; display: block; font-weight: 600; margin-bottom: 2px;">ID Pengguna</label>
+                <div id="acc-display-id" class="font-mono" style="font-size: 0.78rem; font-weight: 700; color: #38bdf8; background: rgba(56, 189, 248, 0.08); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.2);">USR-003</div>
+              </div>
+              <div>
+                <label style="font-size: 0.65rem; color: #64748b; display: block; font-weight: 600; margin-bottom: 2px;">Username</label>
+                <div id="acc-display-username" class="font-mono" style="font-size: 0.78rem; font-weight: 700; color: #f8fafc; background: rgba(255, 255, 255, 0.05); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1);">winchez</div>
+              </div>
+            </div>
+            <div style="margin-top: 8px;">
+              <label style="font-size: 0.65rem; color: #64748b; display: block; font-weight: 600; margin-bottom: 2px;">Email Terdaftar (Google OAuth)</label>
+              <div id="acc-display-email" class="font-mono" style="font-size: 0.76rem; color: #cbd5e1; background: rgba(255, 255, 255, 0.04); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.08); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">-</div>
+            </div>
+          </div>
+
+          <!-- Section 2: Data Kelengkapan Pengawas (Editable) -->
+          <div class="worklog-card-section" style="padding: 12px 14px; border-color: rgba(16, 185, 129, 0.28);">
+            <div class="modal-section-title" style="margin-bottom: 10px; color: #34d399;">
+              <span>📝 Data Profil Lapangan (Wajib Lengkap)</span>
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <label for="acc-input-name" style="font-size: 0.72rem; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <span>👤 Nama Lengkap &amp; Gelar <span style="color: #ef4444;">*</span></span>
+                <span id="acc-hint-name" style="font-size: 0.62rem; color: #94a3b8; font-weight: normal;">Sesuai SK / Identitas Resmi</span>
+              </label>
+              <input type="text" id="acc-input-name" class="form-control-custom font-sans" required
+                placeholder="Contoh: Ir. Wiwin Ailiaparwak, ST"
+                style="background: rgba(2, 6, 23, 0.7); border: 1.5px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 8px 12px; color: #fff; font-size: 0.82rem; width: 100%; box-sizing: border-box;">
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <label for="acc-input-phone" style="font-size: 0.72rem; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <span>📱 Nomor Kontak / WhatsApp <span style="color: #ef4444;">*</span></span>
+                <span id="acc-hint-phone" style="font-size: 0.62rem; color: #f59e0b; font-weight: 600;">Wajib untuk koordinasi regu</span>
+              </label>
+              <input type="tel" id="acc-input-phone" class="form-control-custom font-mono" required
+                placeholder="Contoh: 0812-4411-0003"
+                style="background: rgba(2, 6, 23, 0.7); border: 1.5px solid rgba(245, 158, 11, 0.45); border-radius: 8px; padding: 8px 12px; color: #fbbf24; font-size: 0.85rem; width: 100%; box-sizing: border-box;">
+              <div style="font-size: 0.64rem; color: #94a3b8; margin-top: 3px;">Nomor WhatsApp aktif untuk menerima disposisi tugas &amp; laporan harian regu.</div>
+            </div>
+
+            <div style="margin-bottom: 10px;">
+              <label for="acc-input-dept" style="font-size: 0.72rem; font-weight: 700; color: #cbd5e1; display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <span>🏢 Unit Kerja / Bidang Kedinasan <span style="color: #ef4444;">*</span></span>
+              </label>
+              <input type="text" id="acc-input-dept" class="form-control-custom" required
+                placeholder="Contoh: Bidang Tata Lingkungan DLHP"
+                style="background: rgba(2, 6, 23, 0.7); border: 1.5px solid rgba(56, 189, 248, 0.35); border-radius: 8px; padding: 8px 12px; color: #fff; font-size: 0.82rem; width: 100%; box-sizing: border-box;">
+            </div>
+
+            <!-- Avatar Selection -->
+            <div>
+              <label style="font-size: 0.72rem; font-weight: 700; color: #cbd5e1; display: block; margin-bottom: 6px;">
+                👷 Avatar Pengawas
+              </label>
+              <div id="acc-avatar-options" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-acc-avatar active" data-avatar="👷" onclick="window.pengawasApp.selectAccountAvatar('👷')">👷</button>
+                <button type="button" class="btn-acc-avatar" data-avatar="👨‍💼" onclick="window.pengawasApp.selectAccountAvatar('👨‍💼')">👨‍💼</button>
+                <button type="button" class="btn-acc-avatar" data-avatar="👩‍💼" onclick="window.pengawasApp.selectAccountAvatar('👩‍💼')">👩‍💼</button>
+                <button type="button" class="btn-acc-avatar" data-avatar="🧑‍🔧" onclick="window.pengawasApp.selectAccountAvatar('🧑‍🔧')">🧑‍🔧</button>
+                <button type="button" class="btn-acc-avatar" data-avatar="🦺" onclick="window.pengawasApp.selectAccountAvatar('🦺')">🦺</button>
+                <button type="button" class="btn-acc-avatar" data-avatar="🛣️" onclick="window.pengawasApp.selectAccountAvatar('🛣️')">🛣️</button>
+              </div>
+              <input type="hidden" id="acc-input-avatar" value="👷">
+            </div>
+
+          </div>
+
+          <!-- Section 3: Keamanan & Password (Opsional) -->
+          <div class="worklog-card-section" style="padding: 10px 12px; background: rgba(15, 23, 42, 0.4);">
+            <div class="modal-section-title" style="margin-bottom: 6px; color: #94a3b8;">
+              <span>🔑 Ganti Kata Sandi (Opsional)</span>
+            </div>
+            <div>
+              <input type="password" id="acc-input-new-pwd" class="form-control-custom font-mono"
+                placeholder="Kosongkan jika tidak ingin mengubah password"
+                style="background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 7px 10px; color: #cbd5e1; font-size: 0.78rem; width: 100%; box-sizing: border-box;">
+              <div style="font-size: 0.62rem; color: #64748b; margin-top: 3px;">Min. 6 karakter. Digunakan untuk login alternatif tanpa Google OAuth.</div>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="modal-advance-footer" style="border-radius: 0 0 16px 16px; padding: 12px 16px;">
+          <button type="button" onclick="window.pengawasApp.closeAccountModal()"
+            style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); padding: 8px 16px; border-radius: 8px; color: #cbd5e1; font-size: 0.80rem; font-weight: 600; cursor: pointer;">
+            Batal
+          </button>
+          <button type="submit" id="btn-save-acc-profile"
+            style="background: linear-gradient(135deg, #10b981, #059669); border: none; padding: 8px 20px; border-radius: 8px; color: #fff; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);">
+            <span>💾</span> Simpan &amp; Lengkapi Data
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- ========================================================================= -->
   <!-- MODAL: INFO LEGENDA & SIMULASI PROYEKSI KEBERSIHAN -->
@@ -3245,17 +3571,24 @@
           window.location.href = './index.html?reason=' + encodeURIComponent('Sesi pengawas tidak valid atau belum masuk.');
           return;
         }
+
+        // Sinkronisasi data user terbaru dari database lokal (termasuk phone & department)
+        if (user && user.id) {
+          try {
+            const dbUser = await api.getUserById(user.id);
+            if (dbUser) {
+              user = { ...user, ...dbUser };
+              api.setCurrentUser(user);
+            }
+          } catch (_) {}
+        }
         this.currentUser = user;
 
         // Update UI headers & Enterprise Hero Card
-        const nameEl = document.getElementById('header-user-name');
-        if (nameEl) nameEl.textContent = (user.name || 'Pengawas').split(' ')[0];
-        const heroName = document.getElementById('hero-name');
-        if (heroName) heroName.textContent = user.name || 'Pengawas Lapangan';
-        const heroEmail = document.getElementById('hero-email');
-        if (heroEmail) heroEmail.textContent = user.email || 'pengawas@berem.ambon.go.id';
-        const heroUserId = document.getElementById('hero-user-id');
-        if (heroUserId) heroUserId.textContent = user.id || 'USR-003';
+        this.updateHeroProfileUI();
+
+        // Evaluasi kelengkapan data akun pengawas & auto-prompt jika login baru
+        this.checkProfileCompleteness(true);
 
         // 2. Setup Offline Detection & Sync Listeners
         this.initOfflineDetection();
@@ -3289,6 +3622,266 @@
               })
               .catch(() => {});
           }, 3500);
+        }
+      }
+
+      /**
+       * Memperbarui informasi profil pengawas pada UI Hero Card & Header
+       */
+      updateHeroProfileUI() {
+        const user = this.currentUser;
+        if (!user) return;
+
+        const heroName = document.getElementById('hero-name');
+        if (heroName) heroName.textContent = user.name || user.username || 'Pengawas Lapangan';
+
+        const heroEmail = document.getElementById('hero-email');
+        if (heroEmail) heroEmail.textContent = user.email || 'pengawas@berem.ambon.go.id';
+
+        const heroUserId = document.getElementById('hero-user-id');
+        if (heroUserId) heroUserId.textContent = user.id || 'USR-003';
+
+        const heroAvatar = document.getElementById('hero-avatar');
+        if (heroAvatar) heroAvatar.textContent = user.avatar || '👷';
+
+        const headerName = document.getElementById('header-user-name');
+        if (headerName) headerName.textContent = (user.name || user.username || 'Pengawas').split(' ')[0];
+
+        const headerAvatar = document.getElementById('header-avatar-mini');
+        if (headerAvatar) headerAvatar.textContent = user.avatar || '👷';
+
+        const phoneVal = document.getElementById('hero-phone-val');
+        if (phoneVal) {
+          const hasPhone = user.phone && user.phone.trim() !== '' && user.phone !== '-';
+          phoneVal.textContent = hasPhone ? user.phone : 'Belum diisi';
+          phoneVal.style.color = hasPhone ? '#38bdf8' : '#f59e0b';
+        }
+
+        const deptVal = document.getElementById('hero-dept-val');
+        if (deptVal) {
+          const hasDept = user.department && user.department.trim() !== '' && user.department !== '-';
+          deptVal.textContent = hasDept ? user.department : 'DLHP Kota Ambon';
+          deptVal.style.color = hasDept ? '#94a3b8' : '#f59e0b';
+        }
+      }
+
+      /**
+       * Cek kelengkapan data akun pengawas & tampilkan banner / prompt jika belum lengkap
+       */
+      checkProfileCompleteness(autoPromptOnLogin = true) {
+        const user = this.currentUser;
+        if (!user) return;
+        const isIncomplete = api.isProfileIncomplete(user);
+
+        const alertStrip = document.getElementById('pengawas-profile-alert-strip');
+        const profileBadge = document.getElementById('hero-profile-badge');
+        const headerDot = document.getElementById('header-incomplete-indicator');
+
+        if (isIncomplete) {
+          if (alertStrip) alertStrip.style.display = 'flex';
+          if (headerDot) headerDot.style.display = 'block';
+          if (profileBadge) {
+            profileBadge.className = 'badge badge-amber font-mono';
+            profileBadge.textContent = '⚠️ Belum Lengkap';
+            profileBadge.title = 'Data profil belum lengkap: klik untuk melengkapi';
+          }
+
+          // Auto-prompt jika pengawas baru login dan data akun belum lengkap
+          const justLoggedIn = sessionStorage.getItem('berem_just_logged_in') === 'true';
+          const sessionPromptKey = 'berem_prompted_incomplete_' + (user.id || user.username);
+          const alreadyPrompted = sessionStorage.getItem(sessionPromptKey);
+
+          if (autoPromptOnLogin && (justLoggedIn || !alreadyPrompted)) {
+            sessionStorage.setItem(sessionPromptKey, 'true');
+            sessionStorage.removeItem('berem_just_logged_in');
+            setTimeout(() => {
+              this.openAccountModal({ isRequiredPrompt: true });
+            }, 800);
+          }
+        } else {
+          if (alertStrip) alertStrip.style.display = 'none';
+          if (headerDot) headerDot.style.display = 'none';
+          if (profileBadge) {
+            profileBadge.className = 'badge badge-emerald font-mono';
+            profileBadge.textContent = '✓ Profil Lengkap';
+            profileBadge.title = 'Data profil akun pengawas lengkap dan terverifikasi';
+          }
+        }
+      }
+
+      /**
+       * Buka modal Pengaturan Akun & Lengkapi Data Pengawas
+       */
+      openAccountModal(options = {}) {
+        const user = this.currentUser;
+        if (!user) return;
+
+        const modal = document.getElementById('modal-pengawas-account');
+        if (!modal) return;
+
+        const idEl = document.getElementById('acc-display-id');
+        if (idEl) idEl.textContent = user.id || 'USR-003';
+
+        const usernameEl = document.getElementById('acc-display-username');
+        if (usernameEl) usernameEl.textContent = user.username || '-';
+
+        const emailEl = document.getElementById('acc-display-email');
+        if (emailEl) emailEl.textContent = user.email || '-';
+
+        const nameInput = document.getElementById('acc-input-name');
+        if (nameInput) {
+          const isNamePlaceholder = user.name && user.name.toLowerCase() === (user.username || '').toLowerCase();
+          nameInput.value = isNamePlaceholder ? '' : (user.name || '');
+        }
+
+        const phoneInput = document.getElementById('acc-input-phone');
+        if (phoneInput) {
+          phoneInput.value = (user.phone && user.phone !== '-') ? user.phone : '';
+        }
+
+        const deptInput = document.getElementById('acc-input-dept');
+        if (deptInput) {
+          deptInput.value = (user.department && user.department !== '-') ? user.department : 'Bidang Tata Lingkungan DLHP';
+        }
+
+        const pwdInput = document.getElementById('acc-input-new-pwd');
+        if (pwdInput) pwdInput.value = '';
+
+        this.selectAccountAvatar(user.avatar || '👷');
+
+        // Render dynamic status banner in modal
+        const statusBanner = document.getElementById('acc-modal-status-banner');
+        const isIncomplete = api.isProfileIncomplete(user);
+        if (statusBanner) {
+          if (isIncomplete) {
+            statusBanner.innerHTML = `
+              <div style="background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); color: #fbbf24; border-radius: 9px; padding: 10px 12px; width: 100%; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px;">
+                <span style="font-size: 1.15rem; flex-shrink: 0;">⚠️</span>
+                <div>
+                  <div style="font-weight: 800; font-size: 0.76rem; color: #fbbf24;">Data Profil Pengawas Belum Lengkap</div>
+                  <div style="font-size: 0.68rem; color: #e2e8f0; margin-top: 2px; line-height: 1.35;">
+                    Mohon lengkapi <strong>Nama Lengkap &amp; Gelar</strong> serta <strong>Nomor WhatsApp Aktif</strong>. Data ini diperlukan untuk penugasan regu lapangan dan komunikasi operasional.
+                  </div>
+                </div>
+              </div>`;
+          } else {
+            statusBanner.innerHTML = `
+              <div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399; border-radius: 9px; padding: 10px 12px; width: 100%; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px;">
+                <span style="font-size: 1.15rem; flex-shrink: 0;">✅</span>
+                <div>
+                  <div style="font-weight: 800; font-size: 0.76rem; color: #34d399;">Data Profil Terverifikasi Lengkap</div>
+                  <div style="font-size: 0.68rem; color: #cbd5e1; margin-top: 2px; line-height: 1.35;">
+                    Data akun Anda sudah lengkap. Anda dapat memperbarui kontak atau unit kerja sewaktu-waktu jika diperlukan.
+                  </div>
+                </div>
+              </div>`;
+          }
+        }
+
+        modal.style.display = 'flex';
+
+        // Auto-focus ke input yang masih kosong
+        setTimeout(() => {
+          if (!nameInput?.value) {
+            nameInput?.focus();
+          } else if (!phoneInput?.value) {
+            phoneInput?.focus();
+          }
+        }, 150);
+      }
+
+      closeAccountModal() {
+        const modal = document.getElementById('modal-pengawas-account');
+        if (modal) modal.style.display = 'none';
+      }
+
+      selectAccountAvatar(emoji) {
+        const input = document.getElementById('acc-input-avatar');
+        if (input) input.value = emoji;
+        const btns = document.querySelectorAll('.btn-acc-avatar');
+        btns.forEach(b => {
+          b.classList.toggle('active', b.dataset.avatar === emoji);
+        });
+      }
+
+      async handleSaveAccount(event) {
+        event.preventDefault();
+        const user = this.currentUser;
+        if (!user) return;
+
+        const nameInput = document.getElementById('acc-input-name');
+        const phoneInput = document.getElementById('acc-input-phone');
+        const deptInput = document.getElementById('acc-input-dept');
+        const avatarInput = document.getElementById('acc-input-avatar');
+        const pwdInput = document.getElementById('acc-input-new-pwd');
+        const saveBtn = document.getElementById('btn-save-acc-profile');
+
+        const name = (nameInput?.value || '').trim();
+        const phone = (phoneInput?.value || '').trim();
+        const department = (deptInput?.value || '').trim();
+        const avatar = avatarInput?.value || '👷';
+        const password = (pwdInput?.value || '').trim();
+
+        if (!name || name.length < 3) {
+          this.showToast('Nama Lengkap wajib diisi minimal 3 karakter!', 'warning');
+          if (nameInput) nameInput.focus();
+          return;
+        }
+
+        const digitsOnly = phone.replace(/\D/g, '');
+        if (!phone || digitsOnly.length < 8) {
+          this.showToast('Nomor HP / WhatsApp wajib diisi minimal 8 digit!', 'warning');
+          if (phoneInput) phoneInput.focus();
+          return;
+        }
+
+        if (!department || department.length < 3) {
+          this.showToast('Unit Kerja / Bidang Kedinasan wajib diisi!', 'warning');
+          if (deptInput) deptInput.focus();
+          return;
+        }
+
+        if (password && password.length < 6) {
+          this.showToast('Password baru minimal 6 karakter!', 'warning');
+          if (pwdInput) pwdInput.focus();
+          return;
+        }
+
+        try {
+          if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<span>⏳</span> Menyimpan...';
+          }
+
+          const updatePayload = {
+            name,
+            phone,
+            department,
+            avatar
+          };
+          if (password) {
+            updatePayload.password = password;
+          }
+
+          const updated = await api.updateUser(user.id, updatePayload);
+          this.currentUser = updated;
+
+          this.updateHeroProfileUI();
+          this.checkProfileCompleteness(false);
+          this.closeAccountModal();
+
+          this.showToast('Data akun pengawas berhasil disimpan & dilengkapi!', 'success');
+          if (typeof navigator !== 'undefined' && navigator.vibrate) {
+            try { navigator.vibrate([60, 30, 60]); } catch (_) {}
+          }
+        } catch (err) {
+          console.error('[PengawasApp] Gagal memperbarui akun:', err);
+          this.showToast(`Gagal menyimpan akun: ${err.message || 'Terjadi kesalahan sistem'}`, 'error');
+        } finally {
+          if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<span>💾</span> Simpan &amp; Lengkapi Data';
+          }
         }
       }
 
@@ -3569,6 +4162,13 @@
             const cycleDays = dc.cycleDays || 30;
             this.showToast(`⚙️ Pengaturan siklus degradasi (${cycleDays} hari) disinkronkan dari Admin Pusat`, 'info');
           }).catch(() => { });
+        } else if (eventType === 'USERS_UPDATED' || eventType === 'USER_UPDATED') {
+          const updatedUser = payload?.user;
+          if (updatedUser && (updatedUser.id === this.currentUser?.id || updatedUser.username === this.currentUser?.username)) {
+            this.currentUser = { ...this.currentUser, ...updatedUser };
+            this.updateHeroProfileUI();
+            this.checkProfileCompleteness(false);
+          }
         } else if (eventType === 'SYNC_BATCH' || eventType === 'URGENT_HOTSPOT') {
           this.debouncedRefreshData({ silent: true });
         }

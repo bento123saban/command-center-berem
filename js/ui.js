@@ -8805,11 +8805,24 @@ export class BeremUI {
     if (!opt) return;
     const phone = opt.dataset?.supervisorPhone || '';
     const contactInput = document.getElementById('team-form-contact');
+    const hint = document.getElementById('team-form-supervisor-hint');
+
     if (contactInput && phone && phone !== '-' && phone.trim() !== '') {
       contactInput.value = phone;
       // Visual feedback
       contactInput.style.borderColor = 'rgba(16, 185, 129, 0.6)';
       setTimeout(() => { contactInput.style.borderColor = ''; }, 1500);
+      if (hint) hint.style.display = 'none';
+    } else if (opt.value) {
+      if (contactInput && (!contactInput.value || contactInput.value === '-')) {
+        contactInput.value = '';
+      }
+      if (hint) {
+        hint.innerHTML = '⚠️ Pengawas ini belum memiliki nomor kontak WhatsApp terdaftar. Anda dapat melengkapinya di <strong>Pengaturan Akun &amp; Hak Akses</strong>.';
+        hint.style.display = 'block';
+      }
+    } else if (hint) {
+      hint.style.display = 'none';
     }
   }
 
@@ -9039,11 +9052,12 @@ export class BeremUI {
     const adminCount = rawUsers.filter(u => u.role === 'admin').length;
     const pengawasCount = rawUsers.filter(u => u.role === 'pengawas').length;
     const pimpinanCount = rawUsers.filter(u => u.role === 'pimpinan').length;
+    const incompletePengawasCount = rawUsers.filter(u => u.role === 'pengawas' && (window.api ? window.api.isProfileIncomplete(u) : false)).length;
 
     this.setText('users-stat-all', `${totalCount} User`);
     this.setText('users-stat-super_admin', superAdminCount);
     this.setText('users-stat-admin', adminCount);
-    this.setText('users-stat-pengawas', pengawasCount);
+    this.setText('users-stat-pengawas', incompletePengawasCount > 0 ? `${pengawasCount} (${incompletePengawasCount} ⚠️)` : pengawasCount);
     this.setText('users-stat-pimpinan', pimpinanCount);
     this.setText('badge-users-count', `${totalCount} User`);
     this.setText('users-count-live-badge', `${totalCount} Akun Terdaftar`);
@@ -9123,6 +9137,14 @@ export class BeremUI {
       const safeId = this.escapeHtml(u.id || '');
       const safeAvatar = this.escapeHtml(u.avatar || '👤');
 
+      const isPengawas = u.role === 'pengawas';
+      const isProfileIncomplete = window.api ? window.api.isProfileIncomplete(u) : false;
+      const completenessBadge = isPengawas
+        ? (isProfileIncomplete
+            ? `<div style="margin-top: 3px;"><span class="badge badge-amber font-mono" style="font-size:0.58rem; cursor:pointer;" onclick="window.beremApp.openUserModal('${safeId}')" title="Data profil pengawas belum lengkap. Klik untuk melengkapi.">⚠️ Belum Lengkap</span></div>`
+            : `<div style="margin-top: 3px;"><span class="badge badge-emerald font-mono" style="font-size:0.58rem;" title="Data profil pengawas lengkap">✓ Lengkap</span></div>`)
+        : '';
+
       return `
         <tr>
           <td style="text-align: center;">
@@ -9135,10 +9157,15 @@ export class BeremUI {
           <td>
             <span class="font-mono text-cyan font-bold" style="background: rgba(56, 189, 248, 0.08); padding: 2px 6px; border-radius: 4px;">${safeUsername}</span>
           </td>
-          <td>${roleBadges[u.role] || u.roleLabel || u.role}</td>
+          <td>
+            ${roleBadges[u.role] || u.roleLabel || u.role}
+            ${completenessBadge}
+          </td>
           <td>
             <div style="font-size: 0.76rem; color: #e2e8f0;">${safeEmail}</div>
-            <div class="text-xs text-muted font-mono">${safePhone}</div>
+            <div class="text-xs font-mono" style="margin-top: 2px; color: ${(isPengawas && isProfileIncomplete) ? '#fbbf24' : '#94a3b8'};">
+              📱 ${safePhone === '-' ? '<span style="color:#f59e0b; font-weight:600;">(Belum diisi)</span>' : safePhone}
+            </div>
           </td>
           <td>
             <span style="font-size: 0.74rem; color: #94a3b8;">${safeDept}</span>

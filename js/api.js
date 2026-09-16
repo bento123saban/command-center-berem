@@ -3240,6 +3240,28 @@ class BeremEnterpriseAPI {
     return users.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }
 
+  /**
+   * Evaluasi kelengkapan data akun pengguna (khususnya Pengawas Lapangan)
+   * @param {Object} user 
+   * @returns {boolean} true jika masih ada field esensial yang belum terisi
+   */
+  isProfileIncomplete(user) {
+    if (!user) return false;
+    const name = (user.name || '').trim();
+    const username = (user.username || '').trim();
+    // 1. Nama lengkap: belum terisi atau hanya mengulang username yang sama
+    const isNameIncomplete = !name || name.length < 3 || (username && name.toLowerCase() === username.toLowerCase());
+    // 2. Nomor HP / WhatsApp: belum terisi, tanda strip, atau digit kurang dari 8
+    const rawPhone = (user.phone || '').trim();
+    const digitsOnly = rawPhone.replace(/\D/g, '');
+    const isPhoneIncomplete = !rawPhone || rawPhone === '-' || rawPhone === '0' || digitsOnly.length < 8;
+    // 3. Unit Kerja / Bidang: belum terisi
+    const dept = (user.department || '').trim();
+    const isDeptIncomplete = !dept || dept === '-';
+
+    return isNameIncomplete || isPhoneIncomplete || isDeptIncomplete;
+  }
+
   async getUserById(id) {
     const db = await this.getDB();
     return await this.getFromStore(db, 'users', id);
@@ -3413,7 +3435,59 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'users', updated);
     await this.addAuditLog("Pembaruan Data Akun", `Data profil/peran akun ${updated.username} (${updated.roleLabel}) telah diperbarui`, null, "MANAJEMEN_AKUN");
-    this.pushToCloudflare('users');
+
+    // Sinkronisasi PATCH ke Cloudflare KV untuk akun individual
+    if (this.isCloudSyncEligible()) {
+      try {
+        const patchRes = await fetch(`/api/data/users/${encodeURIComponent(id)}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
+          body: JSON.stringify({
+            name: updated.name,
+            phone: updated.phone,
+            department: updated.department,
+            avatar: updated.avatar,
+            ...(payload.passwordHash ? { passwordHash: payload.passwordHash } : {})
+          })
+        });
+        if (patchRes.ok) {
+          console.log('☁️ [CloudSync] Profil pengguna berhasil tersinkron ke Cloudflare KV');
+        }
+      } catch (cloudErr) {
+        console.warn('⚠️ [CloudSync] Gagal push PATCH pengguna:', cloudErr);
+      }
+    }
+    if (current && current.role === 'super_admin') {
+      this.pushToCloudflare('users');
+    }
+
+    // Sinkronisasi otomatis ke regu jika akun yang diperbarui adalah pengawas
+    if (updated.role === 'pengawas') {
+      try {
+        const teams = await this.getAllFromStore(db, 'teams');
+        let teamsUpdated = false;
+        for (const t of teams) {
+          if (t && (t.supervisorId === id || t.supervisor === existing.name)) {
+            t.supervisor = updated.name;
+            t.supervisorId = id;
+            if (updated.phone && updated.phone !== '-') {
+              t.supervisorPhone = updated.phone;
+            }
+            await this.putToStore(db, 'teams', t);
+            teamsUpdated = true;
+          }
+        }
+        if (teamsUpdated) {
+          this.pushToCloudflare('teams');
+          if (this.syncStream) {
+            this.syncStream.broadcast('TEAMS_UPDATED', { type: 'SUPERVISOR_PROFILE_SYNC' });
+          }
+        }
+      } catch (tErr) {
+        console.warn('[API] Warning sync supervisor to teams:', tErr);
+      }
+    }
+
     if (this.syncStream) {
       this.syncStream.broadcast('USERS_UPDATED', { type: 'UPDATE', user: updated });
     }

@@ -774,11 +774,11 @@ export default {
         // Whitelist staf internal resmi DLHP Kota Ambon jika KV users belum terisi
         if (!matchedUser) {
           const WHITELIST = [
-            { id: "USR-001", username: "superadmin", name: "Super Administrator", role: "super_admin", email: "superadmin@berem.ambon.go.id", status: "active", avatar: "👑" },
-            { id: "USR-002", username: "benhard", name: "Benhard (Super Admin)", role: "super_admin", email: "bendhard16@gmail.com", status: "active", avatar: "👑" },
-            { id: "USR-003", username: "winchez", name: "winchez", role: "pengawas", email: "wiwinailiaparwak@gmail.com", status: "active", avatar: "👷" },
-            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas DLHP", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", status: "active", avatar: "🏛️" },
-            { id: "USR-005", username: "hendra", name: "Hendra (Admin Dispatcher)", role: "admin", email: "hendra@berem.ambon.go.id", status: "active", avatar: "🛡️" }
+            { id: "USR-001", username: "superadmin", name: "Super Administrator", role: "super_admin", email: "superadmin@berem.ambon.go.id", phone: "0811-4400-0001", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "👑" },
+            { id: "USR-002", username: "benhard", name: "Benhard (Super Admin)", role: "super_admin", email: "bendhard16@gmail.com", phone: "-", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "👑" },
+            { id: "USR-003", username: "winchez", name: "winchez", role: "pengawas", email: "wiwinailiaparwak@gmail.com", phone: "", department: "", status: "active", avatar: "👷" },
+            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas DLHP", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", phone: "0811-4400-0004", department: "Dinas Lingkungan Hidup dan Persampahan (DLHP)", status: "active", avatar: "🏛️" },
+            { id: "USR-005", username: "hendra", name: "Hendra (Admin Dispatcher)", role: "admin", email: "hendra@berem.ambon.go.id", phone: "0812-4411-0001", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "🛡️" }
           ];
           matchedUser = WHITELIST.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
           if (matchedUser) {
@@ -814,6 +814,8 @@ export default {
             username: matchedUser.username,
             name: matchedUser.name,
             email: matchedUser.email,
+            phone: matchedUser.phone || '',
+            department: matchedUser.department || '',
             role: matchedUser.role,
             roleLabel: matchedUser.role === 'super_admin' ? 'Super Admin' : (matchedUser.role === 'admin' ? 'Administrator' : (matchedUser.role === 'pimpinan' ? 'Pimpinan Eksekutif' : 'Pengawas Lapangan')),
             avatar: profile.picture || matchedUser.avatar
@@ -835,8 +837,11 @@ export default {
       if (['PUT', 'POST', 'PATCH', 'DELETE'].includes(method)) {
         if (sessionUser.role === 'pimpinan') return new Response(JSON.stringify({ error: 'Akses Ditolak: Pimpinan hanya memiliki izin akses baca (Read-Only).' }), { status: 403, headers: corsHeaders });
         const targetStore = path.replace('/api/data/', '').split('/')[0];
-        if (sessionUser.role === 'pengawas' && targetStore !== 'workLogs') return new Response(JSON.stringify({ error: 'Akses Ditolak: Pengawas hanya dapat mengirim workLogs.' }), { status: 403, headers: corsHeaders });
-        if (['users', 'auditLogs'].includes(targetStore) && sessionUser.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat memodifikasi user atau log audit.' }), { status: 403, headers: corsHeaders });
+        const targetItemId = path.replace('/api/data/', '').split('/')[1];
+        const isSelfUserUpdate = (targetStore === 'users' && method === 'PATCH' && targetItemId && (targetItemId === sessionUser.id || targetItemId === sessionUser.username));
+
+        if (sessionUser.role === 'pengawas' && targetStore !== 'workLogs' && !isSelfUserUpdate) return new Response(JSON.stringify({ error: 'Akses Ditolak: Pengawas hanya dapat mengirim workLogs atau memperbarui profil akun sendiri.' }), { status: 403, headers: corsHeaders });
+        if (['users', 'auditLogs'].includes(targetStore) && sessionUser.role !== 'super_admin' && !isSelfUserUpdate) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat memodifikasi user atau log audit.' }), { status: 403, headers: corsHeaders });
         if (['settings'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang dapat memodifikasi pengaturan sistem.' }), { status: 403, headers: corsHeaders });
         if (['segments', 'teams', 'tasks'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin / Super Admin yang dapat memodifikasi data.' }), { status: 403, headers: corsHeaders });
         if (method === 'DELETE' && targetStore === 'segments' && sessionUser.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus ruas jalan.' }), { status: 403, headers: corsHeaders });
@@ -871,6 +876,14 @@ export default {
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang berhak melihat log audit.' }), { status: 403, headers: corsHeaders });
         }
         if (key === 'users' && !['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
+          if (itemId && (sessionUser.id === itemId || sessionUser.username === itemId)) {
+            const rawUsers = await env.BEREM_KV.get('users', 'json');
+            const userArr = Array.isArray(rawUsers) ? rawUsers : [];
+            const me = userArr.find(u => u.id === itemId || u.username === itemId);
+            if (me) {
+              return new Response(JSON.stringify(sanitizeUserData(me)), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+          }
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
         const val = await env.BEREM_KV.get(key, 'json');
@@ -884,11 +897,26 @@ export default {
         if (bodyErr) return new Response(JSON.stringify({ error: bodyErr }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         const arr = await env.BEREM_KV.get(key, 'json');
         if (!Array.isArray(arr)) return new Response(JSON.stringify({ error: `Store '${key}' bukan array.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-        const idx = arr.findIndex(item => item.id === itemId);
+        const idx = arr.findIndex(item => item.id === itemId || item.username === itemId);
         if (idx === -1) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
         if (key === 'users') {
           const targetUser = arr[idx];
+          const isSelf = (sessionUser.id === targetUser.id || sessionUser.username === targetUser.username || sessionUser.id === itemId || sessionUser.username === itemId);
+
+          if (!isSelf && sessionUser.role !== 'super_admin') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda hanya dapat memperbarui profil akun Anda sendiri.' }), { status: 403, headers: corsHeaders });
+          }
+
+          // If not super_admin, sanitize forbidden fields
+          if (sessionUser.role !== 'super_admin') {
+            delete patchBody.role;
+            delete patchBody.roleLabel;
+            delete patchBody.id;
+            delete patchBody.status;
+            delete patchBody.email;
+          }
+
           const isRoot = (targetUser.id === 'USR-001' || targetUser.id === 'USR-002' || targetUser.username === 'superadmin' || targetUser.username === 'benhard' || targetUser.email === 'bendhard16@gmail.com');
           if (isRoot) {
             if (patchBody.role && patchBody.role !== 'super_admin') {
@@ -903,9 +931,24 @@ export default {
           }
         }
 
-        arr[idx] = { ...arr[idx], ...patchBody, id: itemId };
+        arr[idx] = { ...arr[idx], ...patchBody, id: arr[idx].id };
         await env.BEREM_KV.put(key, JSON.stringify(arr));
-        const ep = { store: key, id: itemId, timestamp: new Date().toISOString() };
+
+        // Sync active session if the updated user is the current session user
+        if (sessionUser.id === arr[idx].id || sessionUser.username === arr[idx].username) {
+          const authHeader = request.headers.get('Authorization') || '';
+          const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+          if (token) {
+            try {
+              const currentSession = await env.BEREM_KV.get('session_' + token, 'json');
+              if (currentSession) {
+                await env.BEREM_KV.put('session_' + token, JSON.stringify({ ...currentSession, ...arr[idx] }), { expirationTtl: 86400 });
+              }
+            } catch (_) {}
+          }
+        }
+
+        const ep = { store: key, id: arr[idx].id, timestamp: new Date().toISOString() };
         const response = new Response(JSON.stringify({ success: true, item: (key === 'users' ? sanitizeUserData(arr[idx]) : arr[idx]) }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
         ctx.waitUntil(Promise.all([pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })()]));
         return response;
