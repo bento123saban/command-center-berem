@@ -3665,7 +3665,7 @@ export class BeremUI {
           </td>
           <td>${roadTypeBadge}</td>
           <td><span class="badge badge-slate">${seg.district || '-'}</span></td>
-          <td class="font-mono">${(seg.lengthMeter).toLocaleString('id-ID')} m (${(seg.lengthMeter/1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</td>
+          <td class="font-mono">${(Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0).toLocaleString('id-ID')} m (${((Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0) / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</td>
           <td>${catBadge}</td>
           <td>${cycleBadge}</td>
           <td>${statusBadge}</td>
@@ -4927,8 +4927,9 @@ export class BeremUI {
         : `<span class="badge badge-purple" style="font-size:0.65rem; padding: 2px 7px; background: rgba(168,85,247,0.2); border: 1px solid #a855f7; color: #d8b4fe;">⚡ Klasifikasi: Non-Rutin</span>`;
     }
 
-    const kmText = (seg.lengthMeter / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
-    this.setText('sp-detail-length', `${seg.lengthMeter.toLocaleString('id-ID')} m (${kmText} km)`);
+    const segLenM = Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0;
+    const kmText = (segLenM / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+    this.setText('sp-detail-length', `${segLenM.toLocaleString('id-ID')} m (${kmText} km)`);
     
     // Multiple-to-Multiple Teams & Supervisors Info
     let teamNameDisplay = 'Belum Ditugaskan';
@@ -4993,7 +4994,7 @@ export class BeremUI {
               </div>
               <div class="road-log-meta">
                 <span class="font-semibold text-white">🌿 ${log.category || 'Pemeliharaan'}</span>
-                <span class="font-mono text-slate-300">📏 ${(log.distanceMeters || seg.lengthMeter).toLocaleString('id-ID')} m</span>
+                <span class="font-mono text-slate-300">📏 ${(Number(log.distanceMeters || seg.lengthMeter || (seg.lengthKm ? seg.lengthKm * 1000 : 0)) || 0).toLocaleString('id-ID')} m</span>
               </div>
               <div class="road-log-meta">
                 <span class="text-slate-400">👷 ${log.teamName || teamName}</span>
