@@ -591,6 +591,7 @@ class BeremEnterpriseAPI {
 
                     // 1. Tulis seluruh entitas dari cloud snapshot ke IndexedDB
                     for (const item of cloudData) {
+                      if (!item || typeof item !== 'object' || !item.id) continue;
                       if (storeName === 'tasks') {
                         const localT = localItems.find(lt => lt.id === item.id);
                         if (localT && (Number(localT.progressLengthMeter) || 0) > (Number(item.progressLengthMeter) || 0)) {
@@ -625,6 +626,7 @@ class BeremEnterpriseAPI {
                 });
               } else if (cloudData && typeof cloudData === 'object' && storeName === 'settings') {
                 dataFound = true;
+                if (!cloudData.id) cloudData.id = 'system_settings';
                 await new Promise((resolve, reject) => {
                   const tx = db.transaction(storeName, 'readwrite');
                   tx.objectStore(storeName).put(cloudData);
@@ -671,6 +673,7 @@ class BeremEnterpriseAPI {
                 const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
 
                 for (const item of cloudData) {
+                  if (!item || typeof item !== 'object' || !item.id) continue;
                   if (storeName === 'tasks') {
                     const localT = localItems.find(lt => lt.id === item.id);
                     if (localT && (Number(localT.progressLengthMeter) || 0) > (Number(item.progressLengthMeter) || 0)) {
@@ -701,6 +704,7 @@ class BeremEnterpriseAPI {
             });
           } else if (cloudData && typeof cloudData === 'object' && storeName === 'settings') {
             dataFound = true;
+            if (!cloudData.id) cloudData.id = 'system_settings';
             await new Promise((resolve, reject) => {
               const tx = db.transaction(storeName, 'readwrite');
               tx.objectStore(storeName).put(cloudData);

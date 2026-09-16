@@ -4075,6 +4075,8 @@ class BeremEnterpriseApp {
         this.ui.showToast(`Gagal menolak laporan: ${err.message}`, 'error');
       }
     }
+  }
+
   async openEditWorkLogModal(logId) {
     if (!logId) return;
     if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
