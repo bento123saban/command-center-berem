@@ -3522,18 +3522,6 @@ class BeremEnterpriseAPI {
   }
 
   handleUnauthorizedSession(reason = 'Sesi Anda telah berakhir atau tidak valid. Silakan login kembali.') {
-    const isLocal = typeof window !== 'undefined' && (
-      window.location.hostname === 'localhost' ||
-      window.location.hostname === '127.0.0.1' ||
-      window.location.protocol === 'file:' ||
-      window.location.hostname.endsWith('.pages.dev') ||
-      Boolean(window.__IS_LOCAL_DEMO__)
-    );
-    if (isLocal) {
-      console.warn('🔒 [Demo/Dev] 401 Unauthorized diterima (diabaikan agar sesi demo tetap berlanjut).');
-      return;
-    }
-
     this.logout(reason);
   }
 

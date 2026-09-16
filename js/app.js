@@ -271,39 +271,11 @@ class BeremEnterpriseApp {
 
       // Resolve active authenticated user session
       let curr = api.getCurrentUser();
-      if (!curr || !curr.role || curr.role === 'Administrator' || !['super_admin', 'admin', 'pengawas', 'pimpinan'].includes(curr.role)) {
-        const isLocalStatic = (
-          window.location.hostname === '127.0.0.1' ||
-          window.location.hostname === 'localhost' ||
-          window.location.protocol === 'file:' ||
-          window.location.hostname.endsWith('.pages.dev') ||
-          Boolean(window.__IS_LOCAL_DEMO__)
-        );
-
-        if (!isLocalStatic && !curr?.token) {
-          console.warn('🔒 Sesi tidak valid atau telah berakhir. Mengalihkan ke login...');
-          const isFile = window.location.protocol === 'file:';
-          window.location.href = isFile ? 'index.html' : '/';
-          return;
-        }
-
-        // Fallback aman khusus lingkungan debug lokal / Cloudflare Pages demo
-        curr = this.activeUsers.find(u => u.role === 'super_admin') || {
-          id: "USR-001",
-          username: "superadmin",
-          name: "Super Administrator (Pusat Kendali)",
-          role: "super_admin",
-          roleLabel: "Super Admin",
-          email: "superadmin@berem.ambon.go.id",
-          phone: "0811-4400-0001",
-          status: "active",
-          avatar: "👑",
-          department: "Bidang Tata Lingkungan DLHP Kota Ambon",
-          token: "demo-local-token-superadmin-" + Date.now(),
-          createdAt: "2026-08-01 08:00:00",
-          lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 19)
-        };
-        api.setCurrentUser(curr);
+      if (!curr || !curr.role || !['super_admin', 'admin', 'pengawas', 'pimpinan'].includes(curr.role) || !curr.token) {
+        console.warn('🔒 Sesi tidak valid atau belum masuk. Mengalihkan ke halaman login...');
+        const isFile = window.location.protocol === 'file:';
+        window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi otentikasi diperlukan. Silakan masuk terlebih dahulu.');
+        return;
       }
       this.currentUser = curr;
 
@@ -2403,28 +2375,6 @@ class BeremEnterpriseApp {
       });
     }
 
-    const btnResetDemo = document.getElementById('btn-settings-reset-demo');
-    if (btnResetDemo) {
-      btnResetDemo.addEventListener('click', async () => {
-        if (this.currentUser && this.currentUser.role !== 'super_admin') {
-          this.ui.showToast('Akses Ditolak: Fitur reset basis data hanya dapat dilakukan oleh Super Admin!', 'error');
-          return;
-        }
-        const confirmed = await this.ui.showConfirmModal({
-          title: 'Reset Database Enterprise',
-          message: 'PERINGATAN: Seluruh basis data dan akun akan direset ke kondisi awal demo enterprise. Tindakan ini tidak dapat dibatalkan.',
-          confirmText: 'Reset Sekarang',
-          confirmColor: '#ef4444',
-          icon: '⚠️'
-        });
-        if (confirmed) {
-          await api.resetData();
-          await this.refreshData();
-          this.ui.showToast('Database berhasil direset ke kondisi default demo.', 'success');
-        }
-      });
-    }
-
     // 6. Desktop Windows/OS Notifications Toggle
     const btnEnableNotifications = document.getElementById('btn-enable-notifications');
     if (btnEnableNotifications) {
@@ -2468,35 +2418,6 @@ class BeremEnterpriseApp {
         this.ui.closeModal(modalId);
       });
     });
-
-    // Reset Demo Data Button
-    const btnResetData = document.getElementById('btn-reset-demo-data');
-    if (btnResetData) {
-      btnResetData.addEventListener('click', async () => {
-        if (this.currentUser && this.currentUser.role !== 'super_admin') {
-          this.ui.showToast('Akses Ditolak: Fitur reset basis data hanya dapat dilakukan oleh Super Admin!', 'error');
-          return;
-        }
-        const confirmed = await this.ui.showConfirmModal({
-          title: 'Reset Basis Data',
-          message: 'Reset seluruh data dan akun ke kondisi awal demo enterprise? Semua perubahan lokal akan dihapus.',
-          confirmText: 'Reset Data',
-          confirmColor: '#ef4444',
-          icon: '⚠️'
-        });
-        if (confirmed) {
-          try {
-            this.ui.showToast("Mereset basis data ke kondisi awal...", "info");
-            await api.resetData();
-            await this.refreshData();
-            this.ui.showToast("Database dan akun berhasil direset ke kondisi default.", "success");
-          } catch (err) {
-            console.error("Gagal mereset data:", err);
-            this.ui.showToast(`Gagal mereset database: ${err.message}`, "error");
-          }
-        }
-      });
-    }
 
     // Live Simulation Button (Enterprise Feature)
     const btnSimulateLive = document.getElementById('btn-simulate-live');

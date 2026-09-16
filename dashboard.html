@@ -3,15 +3,9 @@
 
 <head>
   <script>
-    // 🔒 AUTH GUARD & LOCAL DEMO MODE
+    // 🔒 STRICT PRODUCTION AUTH GUARD
     (function() {
       const isFile = window.location.protocol === 'file:';
-      const isDemoEnv = window.location.hostname === 'localhost' ||
-                        window.location.hostname === '127.0.0.1' ||
-                        isFile ||
-                        window.location.hostname.endsWith('.pages.dev') ||
-                        new URLSearchParams(window.location.search).has('demo');
-
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
         try {
@@ -32,50 +26,17 @@
         }
       } catch (_) {}
 
-      if (isDemoEnv) {
-        // Jika peran pengawas mencoba akses dashboard, arahkan ke portal pengawas
-        if (user && user.role === 'pengawas') {
-          window.location.href = isFile ? 'pengawas.html' : '/pengawas';
-          return;
-        }
-        // Jika peran admin/super_admin mencoba akses dashboard, arahkan ke admin
-        if (user && (user.role === 'super_admin' || user.role === 'admin')) {
-          window.location.href = isFile ? 'admin.html' : '/admin';
-          return;
-        }
-        // Mode Demo / Preview: auto-seed sesi Pimpinan jika belum ada sesi valid
-        if (!user || !user.token) {
-          user = {
-            id: 'USR-004',
-            username: 'pimpinan',
-            name: 'Kepala Dinas DLHP',
-            role: 'pimpinan',
-            roleLabel: 'Pimpinan Eksekutif',
-            avatar: '🏛️',
-            email: 'pimpinan@berem.ambon.go.id',
-            token: 'demo-local-token-pimpinan-' + Date.now(),
-            department: 'Dinas Lingkungan Hidup dan Persampahan (DLHP) Kota Ambon',
-            expiresAt: Date.now() + (24 * 60 * 60 * 1000)
-          };
-          const userJson = JSON.stringify(user);
-          sessionStorage.setItem('berem_gis_user', userJson);
-          localStorage.setItem('berem_gis_session_sync', userJson);
-        }
-        window.__IS_LOCAL_DEMO__ = true;
+      // Tolak akses tanpa sesi dan token yang sah
+      if (!userStr || !user || !user.token) {
+        window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir atau belum masuk. Silakan masuk terlebih dahulu.');
         return;
       }
 
-      // 🔒 STRICT PRODUCTION AUTH GUARD
-      if (!userStr || !user || !user.token) {
-        window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.');
-        return;
-      }
-      // Redirect admins to admin if they accidentally land here
+      // Redirect role yang tidak sesuai
       if (user.role === 'super_admin' || user.role === 'admin') {
         window.location.href = isFile ? 'admin.html' : '/admin';
         return;
       }
-      // Redirect pengawas to their dedicated portal
       if (user.role === 'pengawas') {
         window.location.href = isFile ? 'pengawas.html' : '/pengawas';
         return;
@@ -4301,11 +4262,6 @@
                 </label>
                 <input type="file" id="input-settings-restore-json" accept=".json" style="display: none;" aria-label="Pilih File Cadangan JSON">
 
-                <!-- Reset to Default Demo Enterprise -->
-                <button type="button" class="btn-action-danger" id="btn-settings-reset-demo"
-                  style="padding: 11px; font-size: 0.8rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 4px;">
-                  ⚠️ Reset Basis Data ke Nilai Awal Demo Enterprise
-                </button>
               </div>
             </div>
           </div>
@@ -6027,8 +5983,6 @@
 
   <!-- ES6 Modules Entry Point -->
   <script type="module" src="js/app.js?v=3.6"></script>
-  <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
-  <script src="js/demo-mode.js"></script>
 
   <!-- =========================================================================
        MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)

@@ -223,7 +223,7 @@ async function pruneIDBTilesSafe() {
 // SECTION 2: SMART ASSET CACHE (Network-First local + SWR for CDN)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'berem-smart-cache-v6';
+const CACHE_NAME = 'berem-smart-cache-v7';
 
 // Domains that should NEVER be cached
 const BYPASS_DOMAINS = [

@@ -303,34 +303,25 @@ async function getAuthenticatedUser(request, env) {
     sessionToken = authHeader.replace('Bearer ', '').trim();
   } else if (tokenFromQuery) {
     sessionToken = tokenFromQuery.trim();
-  } else if (url.hostname.endsWith('pages.dev') || url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
-    sessionToken = 'demo-local-token-admin';
   }
 
-  if (!sessionToken) return { user: null, error: 'Akses Ditolak. Token otentikasi tidak ditemukan.', status: 401 };
+  if (!sessionToken) {
+    return { user: null, error: 'Akses Ditolak. Token otentikasi tidak ditemukan.', status: 401 };
+  }
+
+  if (!env?.BEREM_KV) {
+    return { user: null, error: 'Database otentikasi KV belum dikonfigurasi.', status: 500 };
+  }
 
   let sessionUser = null;
-  if (env?.BEREM_KV) { 
-    try { 
-      sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json'); 
-    } catch (_) {} 
+  try {
+    sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json');
+  } catch (_) {}
+
+  if (!sessionUser || sessionUser.status !== 'active') {
+    return { user: null, error: 'Sesi otentikasi tidak valid atau telah berakhir. Silakan masuk kembali.', status: 401 };
   }
 
-  // Demo / Preview / Local / Fallback Token Resolver (Memastikan preview Pages.dev & QA selalu dapat berjalan)
-  if (!sessionUser) {
-    const lt = sessionToken.toLowerCase();
-    if (lt.startsWith('demo-local-token-superadmin') || lt === 'superadmin' || lt === 'demo_token_super_admin' || lt.startsWith('local_dev_token_') || lt.startsWith('google_jwt_') || lt.startsWith('google_oauth_')) {
-      sessionUser = { id: 'USR-001', role: 'super_admin', name: 'Super Administrator', username: 'superadmin', email: 'superadmin@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('demo-local-token-admin') || lt === 'admin' || lt === 'demo_token_admin') {
-      sessionUser = { id: 'USR-005', role: 'admin', name: 'Hendra (Admin Dispatcher)', username: 'hendra', email: 'hendra@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('demo-local-token-pimpinan') || lt === 'pimpinan' || lt === 'demo_token_pimpinan' || lt.includes('kadis')) {
-      sessionUser = { id: 'USR-004', role: 'pimpinan', name: 'Kepala Dinas DLHP', username: 'pimpinan', email: 'pimpinan@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('demo-local-token-pengawas') || lt === 'pengawas' || lt === 'demo_token_pengawas' || lt === 'winchez' || lt.includes('wiwin')) {
-      sessionUser = { id: 'USR-003', role: 'pengawas', name: 'winchez', username: 'winchez', email: 'pengawas@berem.ambon.go.id', status: 'active' };
-    }
-  }
-
-  if (!sessionUser) return { user: null, error: 'Sesi tidak valid atau telah kadaluarsa. Silakan masuk kembali.', status: 401 };
   return { user: sessionUser, error: null };
 }
 
@@ -678,6 +669,14 @@ export default {
           return new Response(JSON.stringify({ error: 'Gagal memverifikasi profil Google.' }), { status: 401, headers: corsHeaders });
         }
 
+        const expectedAud = env.GOOGLE_CLIENT_ID || '682153086273-cvnoual5uc002rbisi3t1ctbgmd5dot2.apps.googleusercontent.com';
+        if (credential && profile.aud && profile.aud !== expectedAud) {
+          return new Response(JSON.stringify({ error: 'Kredensial tidak diterbitkan untuk aplikasi ini.' }), { status: 401, headers: corsHeaders });
+        }
+        if (credential && profile.email_verified !== 'true' && profile.email_verified !== true) {
+          return new Response(JSON.stringify({ error: 'Email Google belum diverifikasi.' }), { status: 401, headers: corsHeaders });
+        }
+
         if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum dikonfigurasi.' }), { status: 500, headers: corsHeaders });
 
         const rawUsers = await env.BEREM_KV.get('users', 'json');
@@ -775,7 +774,13 @@ export default {
 
       // GET all stores
       if (key === 'all' && method === 'GET') {
-        const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
+        const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings'];
+        if (['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
+          stores.push('users');
+        }
+        if (['super_admin', 'admin'].includes(sessionUser.role)) {
+          stores.push('auditLogs');
+        }
         const allData = {};
         await Promise.all(stores.map(async s => { allData[s] = await env.BEREM_KV.get(s, 'json'); }));
         return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
@@ -783,6 +788,12 @@ export default {
 
       // GET single store
       if (method === 'GET') {
+        if (key === 'auditLogs' && !['super_admin', 'admin'].includes(sessionUser.role)) {
+          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang berhak melihat log audit.' }), { status: 403, headers: corsHeaders });
+        }
+        if (key === 'users' && !['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
+          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
+        }
         const val = await env.BEREM_KV.get(key, 'json');
         return new Response(JSON.stringify(val || null), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }

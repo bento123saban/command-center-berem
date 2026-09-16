@@ -3,15 +3,9 @@
 
 <head>
   <script>
-    // 🔒 AUTH GUARD & LOCAL DEMO MODE — Pengawas Portal
+    // 🔒 STRICT PRODUCTION AUTH GUARD — Pengawas Portal
     (function () {
       const isFile = window.location.protocol === 'file:';
-      const isDemoEnv = window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        isFile ||
-        window.location.hostname.endsWith('.pages.dev') ||
-        new URLSearchParams(window.location.search).has('demo');
-
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
         try {
@@ -32,50 +26,19 @@
         }
       } catch (_) { }
 
-      if (isDemoEnv) {
-        // Jika peran admin/super_admin mencoba akses pengawas, arahkan ke admin
-        if (user && (user.role === 'super_admin' || user.role === 'admin')) {
-          window.location.href = isFile ? 'admin.html' : '/admin';
-          return;
-        }
-        // Jika peran pimpinan mencoba akses pengawas, arahkan ke dashboard
-        if (user && user.role === 'pimpinan') {
-          window.location.href = isFile ? 'dashboard.html' : '/dashboard';
-          return;
-        }
-        // Mode Demo / Preview: auto-seed sesi Pengawas jika belum ada sesi aktif
-        if (!user || !user.token) {
-          user = {
-            id: 'USR-003',
-            name: 'winchez',
-            username: 'winchez',
-            role: 'pengawas',
-            roleLabel: 'Pengawas Lapangan',
-            avatar: '👷',
-            email: 'pengawas@berem.ambon.go.id',
-            token: 'demo-local-token-pengawas-' + Date.now(),
-            department: 'Regu Pemeliharaan DLHP Kota Ambon',
-            expiresAt: Date.now() + (24 * 60 * 60 * 1000)
-          };
-          const userJson = JSON.stringify(user);
-          sessionStorage.setItem('berem_gis_user', userJson);
-          localStorage.setItem('berem_gis_session_sync', userJson);
-        }
-        window.__IS_LOCAL_DEMO__ = true;
+      // Tolak akses tanpa sesi dan token yang sah
+      if (!userStr || !user || !user.token) {
+        window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir atau belum masuk. Silakan masuk terlebih dahulu.');
         return;
       }
 
-      // 🔒 STRICT PRODUCTION AUTH GUARD
-      try {
-        if (!user || !user.token) { window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.'); return; }
-        if (user.role === 'super_admin' || user.role === 'admin') {
-          window.location.href = isFile ? 'admin.html' : '/admin'; return;
-        }
-        if (user.role !== 'pengawas') {
-          window.location.href = isFile ? 'dashboard.html' : '/dashboard'; return;
-        }
-      } catch (e) {
-        window.location.href = isFile ? 'index.html' : '/';
+      if (user.role === 'super_admin' || user.role === 'admin') {
+        window.location.href = isFile ? 'admin.html' : '/admin';
+        return;
+      }
+      if (user.role !== 'pengawas') {
+        window.location.href = isFile ? 'dashboard.html' : '/dashboard';
+        return;
       }
     })();
   </script>
@@ -3199,9 +3162,6 @@
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-  <!-- Local Dev & Demo Mode Helper (Auto-inactive on Production) -->
-  <script src="js/demo-mode.js"></script>
-
   <!-- ES6 APP LOGIC MODULE -->
   <script type="module">
     import { api } from './js/api.js';
@@ -3275,32 +3235,10 @@
 
         // 1. Authenticate user & RBAC Verification
         let user = api.getCurrentUser();
-        const isLocalDev = (
-          window.location.hostname === 'localhost' ||
-          window.location.hostname === '127.0.0.1' ||
-          window.location.protocol === 'file:' ||
-          new URLSearchParams(window.location.search).has('demo')
-        );
-
-        if (!user || user.role !== 'pengawas') {
-          if (isLocalDev) {
-            // In local dev/demo, auto mock supervisor if not set
-            user = {
-              id: 'USR-003',
-              name: 'winchez',
-              username: 'winchez',
-              role: 'pengawas',
-              roleLabel: 'Pengawas Lapangan',
-              avatar: '👷',
-              email: 'pengawas@berem.ambon.go.id',
-              token: 'demo-local-token-pengawas'
-            };
-            api.setCurrentUser(user);
-          } else {
-            console.warn('🔒 Akses ditolak: Sesi pengawas tidak valid. Mengalihkan ke login...');
-            window.location.href = './index.html';
-            return;
-          }
+        if (!user || user.role !== 'pengawas' || !user.token) {
+          console.warn('🔒 Akses ditolak: Sesi pengawas tidak valid. Mengalihkan ke login...');
+          window.location.href = './index.html?reason=' + encodeURIComponent('Sesi pengawas tidak valid atau belum masuk.');
+          return;
         }
         this.currentUser = user;
 
