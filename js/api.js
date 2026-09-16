@@ -422,6 +422,17 @@ class BeremEnterpriseAPI {
                           }
                         }
                       }
+                      if (storeName === 'users') {
+                        const localU = localItems.find(lu => lu.id === item.id);
+                        if (localU && localU.updatedAt && item.updatedAt) {
+                          const localMs = new Date(localU.updatedAt.replace(' ', 'T')).getTime();
+                          const cloudMs = new Date(item.updatedAt.replace(' ', 'T')).getTime();
+                          if (!isNaN(localMs) && !isNaN(cloudMs) && localMs > cloudMs) {
+                            store.put(localU);
+                            continue;
+                          }
+                        }
+                      }
                       store.put(item);
                     }
 
@@ -437,6 +448,14 @@ class BeremEnterpriseAPI {
                         } else if (cloudData.length === 0 && ['segments', 'teams', 'tasks', 'users'].includes(storeName)) {
                           // Cloud belum memiliki dataset atau KV kosong: jangan pernah hapus data lokal!
                           store.put(localItem);
+                        } else if (storeName === 'users' && localItem.createdAt) {
+                          // Lindungi akun yang baru dibuat dalam 45 detik terakhir agar tidak terhapus akibat propagasi KV
+                          const createdMs = new Date(localItem.createdAt.replace(' ', 'T')).getTime();
+                          if (!isNaN(createdMs) && (Date.now() - createdMs < 45000)) {
+                            store.put(localItem);
+                          } else {
+                            store.delete(localItem.id);
+                          }
                         } else {
                           // Entitas telah dihapus di cloud secara eksplisit, sinkronkan ke IndexedDB lokal
                           store.delete(localItem.id);
@@ -504,6 +523,17 @@ class BeremEnterpriseAPI {
                       item.progressLengthMeter = localT.progressLengthMeter;
                     }
                   }
+                  if (storeName === 'users') {
+                    const localU = localItems.find(lu => lu.id === item.id);
+                    if (localU && localU.updatedAt && item.updatedAt) {
+                      const localMs = new Date(localU.updatedAt.replace(' ', 'T')).getTime();
+                      const cloudMs = new Date(item.updatedAt.replace(' ', 'T')).getTime();
+                      if (!isNaN(localMs) && !isNaN(cloudMs) && localMs > cloudMs) {
+                        store.put(localU);
+                        continue;
+                      }
+                    }
+                  }
                   store.put(item);
                 }
 
@@ -516,6 +546,14 @@ class BeremEnterpriseAPI {
                     } else if (cloudData.length === 0 && storeName === 'users') {
                       // Cloud belum memiliki dataset users: pertahankan akun lokal!
                       store.put(localItem);
+                    } else if (storeName === 'users' && localItem.createdAt) {
+                      // Lindungi akun yang baru dibuat dalam 45 detik terakhir agar tidak terhapus akibat propagasi KV
+                      const createdMs = new Date(localItem.createdAt.replace(' ', 'T')).getTime();
+                      if (!isNaN(createdMs) && (Date.now() - createdMs < 45000)) {
+                        store.put(localItem);
+                      } else {
+                        store.delete(localItem.id);
+                      }
                     } else {
                       store.delete(localItem.id);
                     }
@@ -670,7 +708,7 @@ class BeremEnterpriseAPI {
     this._pushTimers.set(storeName, timer);
   }
 
-  async pushToCloudflare(storeName) {
+  async pushToCloudflare(storeName, options = {}) {
     if (!this.isCloudSyncEligible()) return true;
     
     // RBAC Safety: Pengawas hanya diizinkan push tabel langsung ke 'workLogs'
@@ -712,9 +750,14 @@ class BeremEnterpriseAPI {
         });
       }
 
+      const headers = { 'Content-Type': 'application/json', ...this.getAuthHeader() };
+      if (options && (options.actionMode === 'replace_all' || options.replaceAll)) {
+        headers['X-Action-Mode'] = 'replace_all';
+      }
+
       const res = await fetch(`/api/data/${storeName}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
+        headers,
         body: JSON.stringify(data)
       });
       
@@ -3358,7 +3401,7 @@ class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'users', newUser);
     await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat`, null, "MANAJEMEN_AKUN");
-    this.pushToCloudflare('users');
+    await this.pushToCloudflare('users');
     if (this.syncStream) {
       this.syncStream.broadcast('USERS_UPDATED', { type: 'ADD', user: newUser });
     }
@@ -3431,16 +3474,25 @@ class BeremEnterpriseAPI {
     // Sinkronisasi PATCH ke Cloudflare KV untuk akun individual
     if (this.isCloudSyncEligible()) {
       try {
+        const patchBody = {
+          name: updated.name,
+          username: updated.username,
+          phone: updated.phone,
+          department: updated.department,
+          avatar: updated.avatar,
+          ...(payload.passwordHash ? { passwordHash: payload.passwordHash } : {})
+        };
+        if (current.role === 'super_admin') {
+          patchBody.role = updated.role;
+          patchBody.roleLabel = updated.roleLabel;
+          patchBody.status = updated.status;
+          patchBody.email = updated.email;
+        }
+
         const patchRes = await fetch(`/api/data/users/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
-          body: JSON.stringify({
-            name: updated.name,
-            phone: updated.phone,
-            department: updated.department,
-            avatar: updated.avatar,
-            ...(payload.passwordHash ? { passwordHash: payload.passwordHash } : {})
-          })
+          body: JSON.stringify(patchBody)
         });
         if (patchRes.ok) {
           console.log('☁️ [CloudSync] Profil pengguna berhasil tersinkron ke Cloudflare KV');
@@ -3450,7 +3502,7 @@ class BeremEnterpriseAPI {
       }
     }
     if (current && current.role === 'super_admin') {
-      this.pushToCloudflare('users');
+      await this.pushToCloudflare('users');
     }
 
     // Sinkronisasi otomatis ke regu jika akun yang diperbarui adalah pengawas
@@ -3470,7 +3522,7 @@ class BeremEnterpriseAPI {
           }
         }
         if (teamsUpdated) {
-          this.pushToCloudflare('teams');
+          await this.pushToCloudflare('teams');
           if (this.syncStream) {
             this.syncStream.broadcast('TEAMS_UPDATED', { type: 'SUPERVISOR_PROFILE_SYNC' });
           }
@@ -3505,14 +3557,14 @@ class BeremEnterpriseAPI {
     }
 
     // Direct DELETE request to server KV endpoint if online
-    if (this.isOnline && this.syncUrl) {
+    if (this.isCloudSyncEligible()) {
       try {
-        const token = this.getSessionToken ? this.getSessionToken() : null;
-        await fetch(`${this.syncUrl}/api/data/users/${encodeURIComponent(id)}`, {
+        const authHeader = this.getAuthHeader();
+        await fetch(`/api/data/users/${encodeURIComponent(id)}`, {
           method: 'DELETE',
           headers: {
             'Content-Type': 'application/json',
-            ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+            ...authHeader
           }
         });
       } catch (cloudErr) {
@@ -3522,12 +3574,11 @@ class BeremEnterpriseAPI {
 
     await this.deleteFromStore(db, 'users', id);
     await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username} - ${existing.roleLabel || existing.role}) telah dihapus dari sistem`, null, "MANAJEMEN_AKUN");
-    this.pushToCloudflare('users');
+    await this.pushToCloudflare('users', { actionMode: 'replace_all' });
     if (this.syncStream) {
       this.syncStream.broadcast('USERS_UPDATED', { type: 'DELETE', userId: id });
     }
     this.notifyChange();
-    return true;
   }
 
   async resetUserPassword(id, newPassword = 'berem2026') {
