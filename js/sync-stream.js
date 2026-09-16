@@ -301,7 +301,19 @@ export class BeremSyncStream {
         this.eventSource = null;
       }
 
-      this.eventSource = new EventSource(this.sseEndpoint);
+      let sseUrl = this.sseEndpoint;
+      try {
+        const userStr = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('berem_gis_user') : null;
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          if (user?.token) {
+            const sep = sseUrl.includes('?') ? '&' : '?';
+            sseUrl += `${sep}token=${encodeURIComponent(user.token)}`;
+          }
+        }
+      } catch (_) {}
+
+      this.eventSource = new EventSource(sseUrl);
 
       this.eventSource.onopen = () => {
         this.reconnectAttempts = 0;
