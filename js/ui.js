@@ -9122,12 +9122,28 @@ export class BeremUI {
       pimpinan: '<span class="badge badge-role-pimpinan">🏛️ Pimpinan</span>'
     };
 
+    const currentUser = window.beremApp?.currentUser || (window.api ? window.api.getCurrentUser() : null);
+
     tbody.innerHTML = pageUsers.map(u => {
+      const isSelf = !!(currentUser && (
+        u.id === currentUser.id ||
+        u.username === currentUser.username ||
+        (u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase())
+      ));
       const isRoot = (u.id === 'USR-001' || u.id === 'USR-002' || u.username === 'superadmin' || u.username === 'benhard');
+      const canDelete = !isSelf && !isRoot;
+
       const statusBadge = u.status === 'active' || u.status === true
         ? '<span class="badge badge-emerald" style="font-size:0.65rem;">🟢 Aktif</span>'
         : '<span class="badge badge-red" style="font-size:0.65rem;">🔴 Nonaktif</span>';
-      const rootBadge = isRoot ? '<span class="badge badge-amber font-mono" style="font-size:0.6rem; padding: 1px 5px; margin-left: 4px;" title="Akun Super Admin Utama (Terkunci Mutlak)">👑 ROOT</span>' : '';
+
+      let identityBadges = '';
+      if (isSelf) {
+        identityBadges += '<span class="badge badge-indigo font-mono" style="font-size:0.6rem; padding: 1px 5px; margin-left: 4px;" title="Akun Anda yang sedang aktif digunakan">👤 ANDA</span>';
+      }
+      if (isRoot) {
+        identityBadges += '<span class="badge badge-amber font-mono" style="font-size:0.6rem; padding: 1px 5px; margin-left: 4px;" title="Akun Super Admin Utama (Terkunci Mutlak)">👑 ROOT</span>';
+      }
 
       const safeName = this.escapeHtml(u.name || '');
       const safeUsername = this.escapeHtml(u.username || '');
@@ -9151,7 +9167,7 @@ export class BeremUI {
             <div class="user-table-avatar-cell">${safeAvatar}</div>
           </td>
           <td>
-            <div style="font-weight: 700; color: #fff;">${safeName} ${rootBadge}</div>
+            <div style="font-weight: 700; color: #fff;">${safeName} ${identityBadges}</div>
             <div class="text-xs text-muted font-mono" style="margin-top: 2px;">ID: ${safeId}</div>
           </td>
           <td>
@@ -9177,17 +9193,23 @@ export class BeremUI {
           <td class="table-actions-cell">
             <div class="table-actions-wrapper">
               <button type="button" class="btn-table-action btn-edit-action"
-                onclick="window.beremApp.openUserModal('${safeId}')" title="Edit Profil Pengguna" aria-label="Edit Profil">
+                onclick="window.beremApp.openUserModal('${safeId}')" title="${isSelf ? 'Edit Profil Akun Anda' : 'Edit Profil Pengguna'}" aria-label="Edit Profil">
                 <span>✏️</span>
               </button>
               <button type="button" class="btn-table-action btn-view-action"
                 onclick="window.beremApp.resetUserPasswordPrompt('${safeId}')" title="Reset Password ke Bawaan (berem2026)" aria-label="Reset Password">
                 <span>🔑</span>
               </button>
-              ${isRoot ? '' : `
+              ${canDelete ? `
               <button type="button" class="btn-table-action btn-del-action"
-                onclick="window.beremApp.deleteUserPrompt('${safeId}')" title="Hapus Pengguna" aria-label="Hapus Pengguna">
+                onclick="window.beremApp.deleteUserPrompt('${safeId}')" title="Hapus Pengguna (${safeName})" aria-label="Hapus Pengguna">
                 <span>🗑️</span>
+              </button>
+              ` : `
+              <button type="button" class="btn-table-action btn-del-action" disabled
+                style="opacity: 0.32; cursor: not-allowed; filter: grayscale(1);"
+                title="${isSelf ? 'Akun Super Admin Anda sendiri tidak pernah bisa dihapus!' : 'Akun Super Admin Utama tidak dapat dihapus!'}" aria-label="Akun Tidak Dapat Dihapus">
+                <span>🔒</span>
               </button>
               `}
             </div>
@@ -9223,11 +9245,22 @@ export class BeremUI {
     if (userId && window.beremApp?.activeUsers) {
       const user = window.beremApp.activeUsers.find(u => u.id === userId);
       if (user) {
+        const currentUser = window.beremApp?.currentUser || (window.api ? window.api.getCurrentUser() : null);
+        const isSelf = !!(currentUser && (
+          user.id === currentUser.id ||
+          user.username === currentUser.username ||
+          (user.email && currentUser.email && user.email.toLowerCase() === currentUser.email.toLowerCase())
+        ));
         const isRoot = (user.username === 'superadmin' || user.username === 'benhard' || user.id === 'USR-001' || user.id === 'USR-002');
+
         if (title) {
-          title.innerHTML = isRoot
-            ? `Edit Akun: ${this.escapeHtml(user.name)} <span class="badge badge-amber font-mono" style="font-size:0.7rem; vertical-align: middle;">🔒 ROOT TERKUNCI</span>`
-            : `Edit Akun: ${this.escapeHtml(user.name)}`;
+          if (isSelf) {
+            title.innerHTML = `Edit Akun Saya: ${this.escapeHtml(user.name)} <span class="badge badge-indigo font-mono" style="font-size:0.7rem; vertical-align: middle;">👤 AKUN ANDA</span>`;
+          } else if (isRoot) {
+            title.innerHTML = `Edit Akun: ${this.escapeHtml(user.name)} <span class="badge badge-amber font-mono" style="font-size:0.7rem; vertical-align: middle;">🔒 ROOT TERKUNCI</span>`;
+          } else {
+            title.innerHTML = `Edit Akun: ${this.escapeHtml(user.name)}`;
+          }
         }
         if (formId) formId.value = user.id;
         if (formName) formName.value = user.name || '';
@@ -9242,17 +9275,18 @@ export class BeremUI {
         if (formDepartment) formDepartment.value = user.department || '';
         if (formStatus) {
           formStatus.checked = (user.status === 'active' || user.status === true);
-          formStatus.disabled = isRoot;
+          // Only root or self cannot be deactivated; other accounts CAN be deactivated by superadmin
+          formStatus.disabled = (isRoot || isSelf);
         }
 
-        // Lock/unlock role radios for root user
+        // Lock role radios if root or self; unlock for ANY other user
         roleRadios.forEach(r => {
-          r.disabled = isRoot;
+          r.disabled = (isRoot || isSelf);
         });
 
         const statusBadge = document.getElementById('adv-status-badge');
         const headerIcon = document.getElementById('adv-modal-header-icon');
-        if (headerIcon) headerIcon.textContent = isRoot ? '👑' : '✏️';
+        if (headerIcon) headerIcon.textContent = (isRoot || (isSelf && user.role === 'super_admin')) ? '👑' : '✏️';
         if (statusBadge && formStatus) {
           statusBadge.textContent = formStatus.checked ? 'AKTIF' : 'NONAKTIF';
           statusBadge.classList.toggle('inactive', !formStatus.checked);

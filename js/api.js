@@ -3389,6 +3389,16 @@ class BeremEnterpriseAPI {
       }
     }
 
+    // Protect logged-in super admin from self-demotion or self-deactivation
+    if (current.role === 'super_admin' && (current.id === id || current.username === existing.username)) {
+      if (userData.role && userData.role !== 'super_admin') {
+        throw new Error("Akses Ditolak: Anda tidak dapat menurunkan peran (role) akun Super Admin Anda sendiri.");
+      }
+      if (userData.status && userData.status !== 'active') {
+        throw new Error("Akses Ditolak: Anda tidak dapat menonaktifkan akun Super Admin Anda sendiri.");
+      }
+    }
+
     // Role enum check
     if (userData.role) {
       const ALLOWED_ROLES = ['super_admin', 'admin', 'pengawas', 'pimpinan'];
@@ -3509,25 +3519,41 @@ class BeremEnterpriseAPI {
 
     // Prevent deleting the primary superadmin account
     if (existing.username === 'superadmin' || existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com') {
-      throw new Error("Akun Super Administrator Utama tidak dapat dihapus!");
+      throw new Error("Akses Ditolak: Akun Super Administrator Utama sistem tidak dapat dihapus demi integritas sistem!");
     }
 
-    // Prevent deleting the currently logged-in account
+    // Prevent deleting the currently logged-in account (super admin can never delete self)
     const current = this.getCurrentUser();
-    if (current && (current.id === id || current.username === existing.username)) {
-      throw new Error("Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan!");
+    if (current && (current.id === id || current.username === existing.username || (current.email && existing.email && current.email.toLowerCase() === existing.email.toLowerCase()))) {
+      throw new Error("Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!");
     }
 
     if (existing.role === 'super_admin') {
       const allUsers = await this.getUsers();
       const remainingSuperAdmins = allUsers.filter(u => u.role === 'super_admin' && u.id !== id && (u.status === 'active' || u.status === undefined));
       if (remainingSuperAdmins.length === 0) {
-        throw new Error("Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif!");
+        throw new Error("Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif di sistem!");
+      }
+    }
+
+    // Direct DELETE request to server KV endpoint if online
+    if (this.isOnline && this.syncUrl) {
+      try {
+        const token = this.getSessionToken ? this.getSessionToken() : null;
+        await fetch(`${this.syncUrl}/api/data/users/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+          }
+        });
+      } catch (cloudErr) {
+        console.warn('⚠️ Gagal memanggil endpoint DELETE server, fallback ke pushToCloudflare:', cloudErr);
       }
     }
 
     await this.deleteFromStore(db, 'users', id);
-    await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username}) telah dihapus dari sistem`, null, "MANAJEMEN_AKUN");
+    await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username} - ${existing.roleLabel || existing.role}) telah dihapus dari sistem`, null, "MANAJEMEN_AKUN");
     this.pushToCloudflare('users');
     if (this.syncStream) {
       this.syncStream.broadcast('USERS_UPDATED', { type: 'DELETE', userId: id });

@@ -6180,6 +6180,17 @@ class BeremEnterpriseApp {
           userData.status = 'active';
         }
 
+        // Protect logged-in super admin from self-demotion or self-deactivation
+        const isSelf = this.currentUser && (
+          this.currentUser.id === id ||
+          this.currentUser.username === username ||
+          (this.currentUser.email && email && this.currentUser.email.toLowerCase() === email.toLowerCase())
+        );
+        if (isSelf && this.currentUser.role === 'super_admin') {
+          userData.role = 'super_admin';
+          userData.status = 'active';
+        }
+
         // Only attach password if user filled it in
         if (password) {
           if (password.length < 6) {
@@ -6213,14 +6224,36 @@ class BeremEnterpriseApp {
     const user = this.activeUsers.find(u => u.id === userId);
     if (!user) return;
     
-    if (user.role === 'super_admin') {
-      this.ui.showToast('Tidak dapat menghapus akun Super Admin utama!', 'error');
+    // Check if user is attempting to delete their own account (super admin can never delete self)
+    const isSelf = this.currentUser && (
+      this.currentUser.id === user.id ||
+      this.currentUser.username === user.username ||
+      (this.currentUser.email && user.email && this.currentUser.email.toLowerCase() === user.email.toLowerCase())
+    );
+    if (isSelf) {
+      this.ui.showToast('Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!', 'error');
       return;
+    }
+
+    // Check if user is a protected root account
+    const isRoot = (user.id === 'USR-001' || user.id === 'USR-002' || user.username === 'superadmin' || user.username === 'benhard' || user.email === 'bendhard16@gmail.com');
+    if (isRoot) {
+      this.ui.showToast('Akses Ditolak: Akun Super Admin Utama sistem tidak dapat dihapus!', 'error');
+      return;
+    }
+
+    // If target user is another super admin, ensure at least one active super admin remains
+    if (user.role === 'super_admin') {
+      const activeSuperAdmins = (this.activeUsers || []).filter(u => u.role === 'super_admin' && u.id !== user.id && (u.status === 'active' || u.status === true || u.status === undefined));
+      if (activeSuperAdmins.length === 0) {
+        this.ui.showToast('Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif di sistem!', 'error');
+        return;
+      }
     }
 
     const confirmed = await this.ui.showConfirmModal({
       title: 'Hapus Akun Pengguna',
-      message: `AWAS: Apakah Anda yakin ingin menghapus akun ${user.name} (${user.username}) secara permanen? Akun tidak akan dapat dipulihkan kembali.`,
+      message: `AWAS: Apakah Anda yakin ingin menghapus akun ${user.name} (${user.username} - ${user.roleLabel || user.role}) secara permanen? Akun tidak akan dapat dipulihkan kembali.`,
       confirmText: 'Hapus Pengguna',
       confirmColor: '#ef4444',
       icon: '🗑️'
@@ -6229,7 +6262,7 @@ class BeremEnterpriseApp {
     if (confirmed) {
       try {
         await api.deleteUser(userId);
-        this.ui.showToast(`Akun ${user.username} berhasil dihapus`, 'success');
+        this.ui.showToast(`Akun ${user.username} (${user.name}) berhasil dihapus`, 'success');
         await this.refreshData();
       } catch (err) {
         console.error("Gagal menghapus pengguna:", err);
