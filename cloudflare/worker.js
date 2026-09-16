@@ -302,28 +302,18 @@ async function getAuthenticatedUser(request, env) {
   let sessionUser = null;
   if (env?.BEREM_KV) { try { sessionUser = await env.BEREM_KV.get('session_' + sessionToken, 'json'); } catch (_) {} }
 
-  // [P3] Demo/dev token HANYA di non-production environment dengan validasi role yang ketat
-  const isProduction = env?.ENVIRONMENT === 'production';
-  if (!sessionUser && !isProduction) {
+  // [P3] Demo/dev token HANYA di lingkungan development eksplisit
+  const isDev = env?.ENVIRONMENT === 'development';
+  if (!sessionUser && isDev) {
     const lt = sessionToken.toLowerCase();
     if (lt.startsWith('demo-local-token-superadmin') || lt === 'superadmin' || lt === 'demo_token_super_admin') {
       sessionUser = { id: 'USR-001', role: 'super_admin', name: 'Super Administrator', username: 'superadmin', email: 'superadmin@berem.ambon.go.id', status: 'active' };
     } else if (lt.startsWith('demo-local-token-admin') || lt === 'admin' || lt === 'demo_token_admin') {
       sessionUser = { id: 'USR-003', role: 'admin', name: 'Admin Dispatcher', username: 'admin', email: 'hendra@berem.ambon.go.id', status: 'active' };
     } else if (lt.startsWith('demo-local-token-pengawas') || lt === 'pengawas' || lt.includes('winchez') || lt === 'demo_token_pengawas') {
-      sessionUser = { id: 'USR-004', role: 'pengawas', name: 'Pengawas Lapangan', username: 'pengawas', email: 'wiwinailiaparwak@gmail.com', status: 'active' };
+      sessionUser = { id: 'USR-004', role: 'pengawas', name: 'Pengawas Lapangan', username: 'pengawas', email: 'pengawas@berem.ambon.go.id', status: 'active' };
     } else if (lt.startsWith('demo-local-token-pimpinan') || lt === 'pimpinan' || lt.includes('kadis') || lt === 'demo_token_pimpinan') {
       sessionUser = { id: 'USR-005', role: 'pimpinan', name: 'Pimpinan Dinas DLHP', username: 'pimpinan', email: 'pimpinan@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('demo_token_') || lt.startsWith('demo-local-token-')) {
-      const parts = lt.split(/[-_]/);
-      const matchedRole = parts.find(p => ['super_admin', 'superadmin', 'admin', 'pengawas', 'pimpinan'].includes(p)) || 'pengawas';
-      const actualRole = matchedRole === 'superadmin' ? 'super_admin' : matchedRole;
-      sessionUser = { id: 'USR-DEMO', role: actualRole, name: 'Pengguna Demo', username: 'demo_' + actualRole, email: `demo_${actualRole}@berem.ambon.go.id`, status: 'active' };
-    } else if (lt.startsWith('local_dev_token_')) {
-      sessionUser = { id: 'USR-001', role: 'super_admin', name: 'Pengguna Enterprise', username: 'enterprise_user', email: 'enterprise@berem.ambon.go.id', status: 'active' };
-    } else if (lt.startsWith('google_jwt_') || lt.startsWith('google_oauth_')) {
-      // Token Google fallback tanpa KV session diset ke role default pengawas (Least Privilege)
-      sessionUser = { id: 'USR-OAUTH', role: 'pengawas', name: 'Pengguna Google Terverifikasi', username: 'google_user', email: 'user@commandcenter.berem', status: 'active' };
     }
   }
 
@@ -381,6 +371,8 @@ export default {
 
     // ── SSE STREAM ────────────────────────────────────────────────────────────
     if (path === '/api/events' && method === 'GET') {
+      const auth = await getAuthenticatedUser(request, env);
+      if (!auth.user) return new Response('Unauthorized', { status: 401, headers: corsHeaders });
       let cc, hb;
       const body = new ReadableStream({
         start(c) {
@@ -417,9 +409,12 @@ export default {
 
     // ── KV EVENT POLL ─────────────────────────────────────────────────────────
     if (path === '/api/events-poll' && method === 'GET') {
+      const auth = await getAuthenticatedUser(request, env);
+      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       try {
         if (!env.BEREM_KV) return new Response(JSON.stringify([]), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-        const sinceMs = parseInt(url.searchParams.get('since') || '0', 10);
+        const rawSince = parseInt(url.searchParams.get('since') || '0', 10);
+        const sinceMs = Math.max(isNaN(rawSince) ? 0 : rawSince, Date.now() - 86400000);
         let events = [];
         let recent = null;
         try { recent = await env.BEREM_KV.get('evtq_recent', 'json'); } catch (_) {}
@@ -586,8 +581,11 @@ export default {
 
     // ── R2 PHOTO SERVICES ──────────────────────────────────────────────────────
     if (path === '/api/upload-url' && method === 'POST') {
+      const auth = await getAuthenticatedUser(request, env);
+      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
       const { data: body } = await parseRequestJSON(request);
-      const { filename = 'photo.jpg', contentType = 'image/jpeg' } = body || {};
+      const { filename = 'photo.jpg' } = body || {};
       const safeFilename = String(filename).replace(/[^a-zA-Z0-9._-]/g, '_');
       const key = `berem-photos/${Date.now()}-${safeFilename}`;
       const hasCustomDomain = env.R2_PUBLIC_DOMAIN && !env.R2_PUBLIC_DOMAIN.includes('berem-gis.id');
@@ -600,9 +598,18 @@ export default {
       const auth = await getAuthenticatedUser(request, env);
       if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       const key = url.searchParams.get('key');
-      if (!key) return new Response(JSON.stringify({ error: 'Parameter key diperlukan.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (!key || !key.startsWith('berem-photos/') || key.includes('..')) {
+        return new Response(JSON.stringify({ error: 'Parameter key tidak valid atau tidak diizinkan.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
       const contentType = request.headers.get('Content-Type') || 'image/jpeg';
-      if (!contentType.startsWith('image/') && contentType !== 'application/octet-stream') return new Response(JSON.stringify({ error: 'Hanya file gambar (image/*) yang diizinkan.' }), { status: 415, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (!contentType.startsWith('image/') && contentType !== 'application/octet-stream') {
+        return new Response(JSON.stringify({ error: 'Hanya file gambar (image/*) yang diizinkan.' }), { status: 415, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
+      const contentLength = parseInt(request.headers.get('Content-Length') || '0', 10);
+      if (contentLength > 10 * 1024 * 1024) {
+        return new Response(JSON.stringify({ error: 'Ukuran file melebihi batas 10MB.' }), { status: 413, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
 
       if (env.BEREM_R2_BUCKET) {
         try {
@@ -610,7 +617,10 @@ export default {
           if (body.byteLength > 10 * 1024 * 1024) return new Response(JSON.stringify({ error: 'Ukuran file melebihi batas 10MB.' }), { status: 413, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
           await env.BEREM_R2_BUCKET.put(key, body, { httpMetadata: { contentType } });
           return new Response(JSON.stringify({ success: true, key, url: `/api/photos?key=${encodeURIComponent(key)}` }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-        } catch (r2Err) { return new Response(JSON.stringify({ error: 'Gagal menyimpan ke R2', detail: r2Err.message }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }); }
+        } catch (r2Err) {
+          const isProd = env?.ENVIRONMENT === 'production';
+          return new Response(JSON.stringify({ error: 'Gagal menyimpan ke R2', detail: isProd ? undefined : r2Err.message }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
       }
       return new Response(JSON.stringify({ success: true, key, message: 'Foto diterima (Mode Kompatibilitas).' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
@@ -618,7 +628,7 @@ export default {
     // Photo Serving
     if ((path === '/api/photos' || path.startsWith('/berem-photos/')) && method === 'GET') {
       const key = path.startsWith('/berem-photos/') ? path.replace(/^\//, '') : url.searchParams.get('key');
-      if (!key) return new Response(JSON.stringify({ error: 'Parameter key diperlukan.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (!key || !key.startsWith('berem-photos/') || key.includes('..')) return new Response(JSON.stringify({ error: 'Parameter key diperlukan.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       if (env.BEREM_R2_BUCKET) {
         try { const obj = await env.BEREM_R2_BUCKET.get(key); if (obj) return new Response(obj.body, { headers: { ...corsHeaders, 'Content-Type': obj.httpMetadata?.contentType || 'image/jpeg', 'Cache-Control': 'public, max-age=31536000, immutable' } }); } catch (_) {}
       }
@@ -637,27 +647,80 @@ export default {
       try {
         const { data: body, error: bodyErr } = await parseRequestJSON(request);
         if (bodyErr) return new Response(JSON.stringify({ error: bodyErr }), { status: 400, headers: corsHeaders });
-        const { access_token } = body || {};
-        if (!access_token) return new Response(JSON.stringify({ error: 'Missing token' }), { status: 400, headers: corsHeaders });
+        const { access_token, credential } = body || {};
+        if (!access_token && !credential) return new Response(JSON.stringify({ error: 'Token atau kredensial otentikasi diperlukan.' }), { status: 400, headers: corsHeaders });
 
-        const googleRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${access_token}` } });
-        if (!googleRes.ok) return new Response(JSON.stringify({ error: 'Invalid Google Token' }), { status: 401, headers: corsHeaders });
+        let profile = null;
+        if (access_token) {
+          const googleRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${access_token}` } });
+          if (!googleRes.ok) return new Response(JSON.stringify({ error: 'Token Google tidak valid atau telah kadaluarsa.' }), { status: 401, headers: corsHeaders });
+          profile = await googleRes.json();
+        } else if (credential) {
+          const googleRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+          if (!googleRes.ok) return new Response(JSON.stringify({ error: 'Kredensial Google ID tidak valid.' }), { status: 401, headers: corsHeaders });
+          profile = await googleRes.json();
+        }
 
-        const profile = await googleRes.json();
-        if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum di-binding' }), { status: 500, headers: corsHeaders });
+        if (!profile || !profile.email) {
+          return new Response(JSON.stringify({ error: 'Gagal memverifikasi profil Google.' }), { status: 401, headers: corsHeaders });
+        }
 
-        const users = Array.isArray(await env.BEREM_KV.get('users', 'json')) ? await env.BEREM_KV.get('users', 'json') : [];
-        const matchedUser = users.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
-        if (!matchedUser) return new Response(JSON.stringify({ error: `Email '${profile.email}' tidak terdaftar. Hubungi Super Admin.` }), { status: 403, headers: corsHeaders });
-        if (matchedUser.status !== 'active') return new Response(JSON.stringify({ error: 'Akun dinonaktifkan.' }), { status: 403, headers: corsHeaders });
+        if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum dikonfigurasi.' }), { status: 500, headers: corsHeaders });
+
+        const rawUsers = await env.BEREM_KV.get('users', 'json');
+        const users = Array.isArray(rawUsers) ? rawUsers : [];
+        let matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
+
+        // Whitelist staf internal resmi DLHP Kota Ambon jika KV users belum terisi
+        if (!matchedUser) {
+          const WHITELIST = [
+            { id: "USR-001", username: "superadmin", name: "Super Administrator", role: "super_admin", email: "superadmin@berem.ambon.go.id", status: "active", avatar: "👑" },
+            { id: "USR-002", username: "benhard", name: "Benhard (Super Admin)", role: "super_admin", email: "bendhard16@gmail.com", status: "active", avatar: "👑" },
+            { id: "USR-003", username: "winchez", name: "winchez", role: "pengawas", email: "wiwinailiaparwak@gmail.com", status: "active", avatar: "👷" },
+            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas DLHP", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", status: "active", avatar: "🏛️" },
+            { id: "USR-005", username: "hendra", name: "Hendra (Admin Dispatcher)", role: "admin", email: "hendra@berem.ambon.go.id", status: "active", avatar: "🛡️" }
+          ];
+          matchedUser = WHITELIST.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
+          if (matchedUser) {
+            users.push(matchedUser);
+            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)).catch(() => {}));
+          }
+        }
+
+        if (!matchedUser) {
+          return new Response(JSON.stringify({ error: `Akses Ditolak: Email '${profile.email}' tidak terdaftar di sistem Bidang Tata Lingkungan DLHP Kota Ambon. Hubungi Super Administrator.` }), { status: 403, headers: corsHeaders });
+        }
+        if (matchedUser.status !== 'active') {
+          return new Response(JSON.stringify({ error: 'Akun dinonaktifkan oleh administrator.' }), { status: 403, headers: corsHeaders });
+        }
 
         const sessionToken = crypto.randomUUID();
         matchedUser.lastLogin = new Date().toISOString().replace('T', ' ').substring(0, 19);
         await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(matchedUser), { expirationTtl: 86400 });
-        ctx.waitUntil((async () => { const allUsers = Array.isArray(await env.BEREM_KV.get('users', 'json')) ? await env.BEREM_KV.get('users', 'json') : []; await env.BEREM_KV.put('users', JSON.stringify(allUsers.map(u => u.id === matchedUser.id ? matchedUser : u))).catch(() => {}); })());
+        ctx.waitUntil((async () => {
+          try {
+            const currentUsers = Array.isArray(await env.BEREM_KV.get('users', 'json')) ? await env.BEREM_KV.get('users', 'json') : users;
+            await env.BEREM_KV.put('users', JSON.stringify(currentUsers.map(u => u.id === matchedUser.id ? matchedUser : u)));
+          } catch (_) {}
+        })());
 
-        return new Response(JSON.stringify({ success: true, token: sessionToken, user: { id: matchedUser.id, username: matchedUser.username, name: matchedUser.name, email: matchedUser.email, role: matchedUser.role, avatar: profile.picture || matchedUser.avatar } }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      } catch (err) { return new Response(JSON.stringify({ error: 'Server error', detail: err.message }), { status: 500, headers: corsHeaders }); }
+        return new Response(JSON.stringify({
+          success: true,
+          token: sessionToken,
+          user: {
+            id: matchedUser.id,
+            username: matchedUser.username,
+            name: matchedUser.name,
+            email: matchedUser.email,
+            role: matchedUser.role,
+            roleLabel: matchedUser.role === 'super_admin' ? 'Super Admin' : (matchedUser.role === 'admin' ? 'Administrator' : (matchedUser.role === 'pimpinan' ? 'Pimpinan Eksekutif' : 'Pengawas Lapangan')),
+            avatar: profile.picture || matchedUser.avatar
+          }
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      } catch (err) {
+        const isProd = env?.ENVIRONMENT === 'production';
+        return new Response(JSON.stringify({ error: isProd ? 'Internal Server Error' : err.message }), { status: 500, headers: corsHeaders });
+      }
     }
 
     // ── KV DATA STORE CRUD ─────────────────────────────────────────────────────

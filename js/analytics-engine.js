@@ -576,7 +576,20 @@ export class BeremAnalyticsEngine {
   computeGrassDegradation(segment, workLogs = [], cycleDays = 30) {
     if (!segment) return null;
     const sld = this.getSLDMetrics(segment, null, workLogs);
-    const daysSinceLastWork = Math.min(...sld.intervals.map(i => i.daysSinceLastWork));
+    if (!sld || !sld.intervals || sld.intervals.length === 0) {
+      return {
+        segmentId: segment.id,
+        segmentName: segment.name || segment.roadName,
+        daysSinceLastWork: cycleDays,
+        cycleDays,
+        degradationPct: 100,
+        cleanPct: 0,
+        nextDueDate: new Date().toISOString().split('T')[0],
+        nextDueDaysRemaining: 0,
+        isUrgent: true
+      };
+    }
+    const daysSinceLastWork = Math.max(...sld.intervals.map(i => i.daysSinceLastWork));
     const degradationPct = Math.min(100, Math.round((daysSinceLastWork / cycleDays) * 100));
     const nextDueDays = Math.max(0, cycleDays - daysSinceLastWork);
     const nextDueDate = new Date(Date.now() + nextDueDays * 24 * 3600 * 1000);

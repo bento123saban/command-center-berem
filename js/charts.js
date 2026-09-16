@@ -21,6 +21,16 @@ export class BeremCharts {
     this.biCategoryChart = null;
   }
 
+  escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
   init(statusCanvasId, categoryCanvasId, teamCanvasId, trendCanvasId = null) {
     // Sidebar mini canvases
     this.statusCanvas = document.getElementById(statusCanvasId || 'chart-status');
@@ -155,7 +165,7 @@ export class BeremCharts {
       Number(lengthsKm.pending.toFixed(1))
     ];
 
-    if (this.statusChart) {
+    if (this.statusChart && this.statusChart.canvas?.isConnected) {
       this.statusChart.data.datasets[0].data = dataValues;
       this.statusChart.update('none');
       return;
@@ -628,7 +638,7 @@ export class BeremCharts {
     const elPend = document.getElementById('bi-status-pending-km');
     if (elPend) elPend.textContent = `${pendKm.toFixed(1)} Km (${((pendKm / total) * 100).toFixed(0)}%)`;
 
-    if (this.biStatusChart) {
+    if (this.biStatusChart && this.biStatusChart.canvas?.isConnected) {
       this.biStatusChart.data.datasets[0].data = dataValues;
       this.biStatusChart.update('none');
       return;
@@ -924,18 +934,23 @@ export class BeremCharts {
         ? `<span class="badge badge-amber blink">⚡ Sedang Bertugas</span>`
         : `<span class="badge badge-green">🟢 Siaga</span>`;
 
+      const safeName = this.escapeHtml(t.name);
+      const safeId = this.escapeHtml(t.id);
+      const safeSup = this.escapeHtml(t.supervisor || '-');
+      const safeContact = this.escapeHtml(t.contact || '-');
+
       return `
         <tr>
           <td style="text-align: center;">${rankBadge}</td>
-          <td><strong class="text-white">${t.name}</strong> <span class="text-xs text-muted font-mono">(${t.id})</span></td>
-          <td><span class="text-slate-200">${t.supervisor || '-'}</span> <span class="text-xs text-muted font-mono">(${t.contact || '-'})</span></td>
+          <td><strong class="text-white">${safeName}</strong> <span class="text-xs text-muted font-mono">(${safeId})</span></td>
+          <td><span class="text-slate-200">${safeSup}</span> <span class="text-xs text-muted font-mono">(${safeContact})</span></td>
           <td style="text-align: center;"><span class="font-mono text-cyan font-bold">${t.membersCount || 0}</span> Orang</td>
           <td><span class="font-mono font-bold text-green">${t.completedKm.toFixed(2)} Km</span> <span class="text-xs text-muted font-mono">(${(t.completedKm * 1000).toLocaleString('id-ID')} m)</span></td>
           <td style="text-align: center;"><span class="font-mono ${t.activeTasks > 0 ? 'text-yellow font-bold' : 'text-muted'}">${t.activeTasks} Segmen</span></td>
           <td style="text-align: center;"><span class="font-mono font-bold ${t.performanceIndex >= 90 ? 'text-green' : (t.performanceIndex > 0 ? 'text-yellow' : 'text-slate-400')}" style="font-size: 0.92rem;">${t.performanceIndex}%</span></td>
           <td style="text-align: center;">${statusBadge}</td>
           <td style="text-align: center;">
-            <button class="btn-table-action" onclick="window.beremApp.ui.openTeamModal('${t.id}')" title="Detail Regu">🔍</button>
+            <button class="btn-table-action" onclick="window.beremApp.ui.openTeamModal('${safeId}')" title="Detail Regu">🔍</button>
           </td>
         </tr>
       `;

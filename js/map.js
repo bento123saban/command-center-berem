@@ -29,9 +29,25 @@ export class BeremMap {
     this.segmentLayersMap = new Map();
     this.hasFittedBounds = false;
     this.currentSegments = [];
+    this.currentTasks = [];
     this.currentWaypoints = [];
     this.roadTypeFilter = 'all';
     this.isInitialized = false;
+    this._invalidateTimers = [];
+    this._resizeObserver = null;
+    this._onResize = null;
+    this._moveEndTimer = null;
+    this._moveEndHandler = null;
+  }
+
+  escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
   }
 
   async init() {
@@ -40,7 +56,11 @@ export class BeremMap {
     // 1. Ensure Leaflet is loaded
     if (typeof L === 'undefined') {
       console.warn("Leaflet library belum terdeteksi di window.L, menunggu hingga termuat...");
-      await this.waitForLeaflet();
+      const loaded = await this.waitForLeaflet();
+      if (!loaded || typeof L === 'undefined') {
+        console.error("Leaflet library gagal dimuat!");
+        return this;
+      }
     }
 
     const container = document.getElementById(this.mapContainerId);
@@ -234,43 +254,85 @@ export class BeremMap {
 
   triggerInvalidateSequence() {
     if (!this.map) return;
+    if (this._invalidateTimers) {
+      this._invalidateTimers.forEach(id => clearTimeout(id));
+    }
+    this._invalidateTimers = [];
     const delays = [50, 150, 350, 700, 1200, 2500];
     delays.forEach(d => {
-      setTimeout(() => {
+      const timerId = setTimeout(() => {
         if (this.map) {
           this.map.invalidateSize();
         }
       }, d);
+      this._invalidateTimers.push(timerId);
     });
   }
 
   setupResizeSentinel() {
     // 1. Window Resize
-    window.addEventListener('resize', () => {
+    if (this._onResize) {
+      window.removeEventListener('resize', this._onResize);
+    }
+    this._onResize = () => {
       if (this.map) this.map.invalidateSize();
-    });
+    };
+    window.addEventListener('resize', this._onResize);
 
     // 2. ResizeObserver on Map Container
     const container = document.getElementById(this.mapContainerId);
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
     if (container && window.ResizeObserver) {
-      const ro = new ResizeObserver(() => {
+      this._resizeObserver = new ResizeObserver(() => {
         if (this.map) this.map.invalidateSize();
       });
-      ro.observe(container);
+      this._resizeObserver.observe(container);
     }
 
     // 3. moveend debounce → trigger SW tile cache prune
-    // When user finishes panning/zooming, tell the Service Worker to prune if needed.
-    // Debounced at 2s so rapid pan gestures only fire one prune check.
-    let moveEndTimer = null;
-    this.map.on('moveend', () => {
-      clearTimeout(moveEndTimer);
-      moveEndTimer = setTimeout(() => {
+    if (this._moveEndHandler) {
+      this.map.off('moveend', this._moveEndHandler);
+    }
+    this._moveEndTimer = null;
+    this._moveEndHandler = () => {
+      clearTimeout(this._moveEndTimer);
+      this._moveEndTimer = setTimeout(() => {
         if (navigator.serviceWorker && navigator.serviceWorker.controller) {
           navigator.serviceWorker.controller.postMessage({ type: 'PRUNE_TILE_CACHE' });
         }
       }, 2000);
-    });
+    };
+    this.map.on('moveend', this._moveEndHandler);
+  }
+
+  destroy() {
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
+    if (this._onResize) {
+      window.removeEventListener('resize', this._onResize);
+      this._onResize = null;
+    }
+    if (this._moveEndTimer) {
+      clearTimeout(this._moveEndTimer);
+      this._moveEndTimer = null;
+    }
+    if (this._invalidateTimers) {
+      this._invalidateTimers.forEach(id => clearTimeout(id));
+      this._invalidateTimers = [];
+    }
+    if (this.map) {
+      if (this._moveEndHandler) {
+        this.map.off('moveend', this._moveEndHandler);
+        this._moveEndHandler = null;
+      }
+      this.map.remove();
+      this.map = null;
+    }
   }
 
   setupLiveCoordinateHUD() {

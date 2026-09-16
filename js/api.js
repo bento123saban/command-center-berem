@@ -140,7 +140,7 @@ const DEFAULT_INITIAL_DATA = {
       "department": "Bidang Tata Lingkungan DLHP",
       "createdAt": "2026-08-01 08:00:00",
       "lastLogin": "2026-09-02 15:45:00",
-      "passwordHash": "c005b6b19a1656eb3a778007a4a8dbdb01b1bbf86eefbd7ba36e1c4558e80718" // hashed 'superadmin123'
+      "passwordHash": "c005b6b19a1656eb3a778007a4a8dbdb01b1bbf86eefbd7ba36e1c4558e80718"
     },
     {
       "id": "USR-002",
@@ -155,7 +155,7 @@ const DEFAULT_INITIAL_DATA = {
       "department": "Bidang Tata Lingkungan DLHP",
       "createdAt": "2026-09-04 13:00:00",
       "lastLogin": "",
-      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
+      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785"
     },
     {
       "id": "USR-003",
@@ -170,7 +170,7 @@ const DEFAULT_INITIAL_DATA = {
       "department": "Bidang Tata Lingkungan DLHP",
       "createdAt": "2026-08-10 08:00:00",
       "lastLogin": "2026-09-08 08:00:00",
-      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
+      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785"
     },
     {
       "id": "USR-004",
@@ -185,7 +185,7 @@ const DEFAULT_INITIAL_DATA = {
       "department": "Dinas Lingkungan Hidup dan Persampahan (DLHP)",
       "createdAt": "2026-08-01 08:00:00",
       "lastLogin": "",
-      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
+      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785"
     }
 
   ],
@@ -420,8 +420,11 @@ class BeremEnterpriseAPI {
    */
   assertAdminOrSuperAdmin(actionDesc = 'Aksi ini') {
     const user = this.getCurrentUser();
-    if (user && user.role === 'pengawas') {
-      throw new Error(`Akses Ditolak: Pengawas Lapangan tidak memiliki izin untuk ${actionDesc}.`);
+    if (!user) {
+      throw new Error(`Akses Ditolak: Silakan login terlebih dahulu untuk ${actionDesc}.`);
+    }
+    if (user.role !== 'super_admin' && user.role !== 'admin') {
+      throw new Error(`Akses Ditolak: Role '${user.roleLabel || user.role}' tidak memiliki izin untuk ${actionDesc}.`);
     }
   }
 
@@ -502,8 +505,12 @@ class BeremEnterpriseAPI {
 
       request.onsuccess = async (event) => {
         const db = event.target.result;
-        await this.syncFromCloudflare(db);
-        await this.seedInitialDataIfEmpty(db);
+        try {
+          await this.syncFromCloudflare(db);
+          await this.seedInitialDataIfEmpty(db);
+        } catch (err) {
+          console.error('[initDB] Post-open sequence error:', err);
+        }
         resolve(db);
       };
 
@@ -1077,13 +1084,15 @@ class BeremEnterpriseAPI {
       tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
       DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
 
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         tx.oncomplete = () => {
           console.log('✅ Inisialisasi Master Data Berhasil!');
           this.pushToCloudflare('settings');
           this.pushToCloudflare('users');
           resolve();
         };
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
       });
     } else {
       // Self-healing: pastikan akun pengawas USR-003 terdaftar di database users
@@ -1261,13 +1270,14 @@ class BeremEnterpriseAPI {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
-      const req = store.put(item);
-      req.onsuccess = () => {
+      store.put(item);
+      tx.oncomplete = () => {
         this.notifyChange();
         this.debouncedPushToCloudflare(storeName);
         resolve(item);
       };
-      req.onerror = () => reject(req.error);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
   }
 
@@ -1275,13 +1285,14 @@ class BeremEnterpriseAPI {
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
-      const req = store.delete(key);
-      req.onsuccess = () => {
+      store.delete(key);
+      tx.oncomplete = () => {
         this.notifyChange();
         this.debouncedPushToCloudflare(storeName);
         resolve(true);
       };
-      req.onerror = () => reject(req.error);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
   }
 
@@ -1516,17 +1527,12 @@ class BeremEnterpriseAPI {
   // =========================================================================
 
   async resetData() {
-    this.assertAdminOrSuperAdmin('mereset basis data sistem');
+    this.assertSuperAdmin('mereset basis data sistem');
     const db = await this.getDB();
-    await this.clearStore(db, 'segments');
-    await this.clearStore(db, 'teams');
-    await this.clearStore(db, 'tasks');
-    await this.clearStore(db, 'workLogs');
-    await this.clearStore(db, 'auditLogs');
-    await this.clearStore(db, 'settings');
-    await this.clearStore(db, 'users');
+    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings', 'users'];
+    const tx = db.transaction(stores, 'readwrite');
+    stores.forEach(s => tx.objectStore(s).clear());
 
-    const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings', 'users'], 'readwrite');
     DEFAULT_INITIAL_DATA.segments.forEach(item => tx.objectStore('segments').put(item));
     DEFAULT_INITIAL_DATA.teams.forEach(item => tx.objectStore('teams').put(item));
     DEFAULT_INITIAL_DATA.tasks.forEach(item => tx.objectStore('tasks').put(item));
@@ -1537,15 +1543,22 @@ class BeremEnterpriseAPI {
       DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
     }
 
-    await new Promise((resolve) => { tx.oncomplete = resolve; });
+    await new Promise((resolve, reject) => {
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
 
     try {
       localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_INITIAL_DATA.settings));
     } catch (e) { /* ignore */ }
 
     // Sinkronisasi pemulihan ke Cloudflare
-    this.pushToCloudflare('settings');
-    this.pushToCloudflare('users');
+    this.debouncedPushToCloudflare('settings');
+    this.debouncedPushToCloudflare('users');
+    this.debouncedPushToCloudflare('segments');
+    this.debouncedPushToCloudflare('teams');
+    this.debouncedPushToCloudflare('tasks');
 
     await this.addAuditLog("Reset Database IndexedDB", "Seluruh dataset dikembalikan ke kondisi default rute OSRM Kota Ambon", null, "SISTEM");
     this.notifyChange();
@@ -2319,11 +2332,13 @@ class BeremEnterpriseAPI {
 
     // Update segment assignment
     if (taskData.segmentId) {
+      const seg = await this.getSegmentById(taskData.segmentId);
+      const isAdvanced = seg && ['waiting_approval', 'approved'].includes(seg.status);
       await this.updateSegment(taskData.segmentId, {
         teamId: newTask.teamId,
         assignedTo: newTask.teamName,
         supervisor: newTask.supervisor,
-        status: newTask.status === 'scheduled' ? 'pending' : (newTask.status === 'in_progress' ? 'in_progress' : 'waiting_approval')
+        status: isAdvanced ? seg.status : (newTask.status === 'scheduled' ? 'pending' : (newTask.status === 'in_progress' ? 'in_progress' : 'pending'))
       });
     }
 
@@ -2747,7 +2762,7 @@ class BeremEnterpriseAPI {
     const newLog = {
       ...logData,
       id: newId,
-      taskId: logData.taskId || `TSK-${newId.replace('LOG-', '')}`,
+      taskId: logData.taskId || null,
       sourceType: logData.sourceType || (logData.taskId && logData.taskId.startsWith('RUTIN-') ? 'routine' : 'spk'),
       submissionType: submissionType,
       segmentId: logData.segmentId,
@@ -2799,13 +2814,9 @@ class BeremEnterpriseAPI {
 
         const allLogs = await this.getAllFromStore(db, 'workLogs');
         const validTaskLogs = allLogs.filter(l => 
-          l.id !== newLog.id &&
           l.status !== 'rejected' && 
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
         );
-        if (!validTaskLogs.some(l => l.id === newLog.id)) {
-          validTaskLogs.push(newLog);
-        }
         const distSum = validTaskLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
         const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || distSum);
         task.progressLengthMeter = Math.min(targetLen, Math.max(Number(task.progressLengthMeter) || 0, distSum));
@@ -3079,13 +3090,19 @@ class BeremEnterpriseAPI {
       }
     }
 
-    // 3. Update team's completedKm
+    // 3. Update team's completedKm (dihitung ulang secara presisi dari seluruh log terverifikasi)
     if (log.teamId) {
       const team = await this.getFromStore(db, 'teams', log.teamId);
       if (team) {
-        const addedKm = (Number(log.distanceMeters) || 0) / 1000;
-        team.completedKm = Number(((team.completedKm || 0) + addedKm).toFixed(3));
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const approvedTeamLogs = allLogs.filter(l => 
+          (l.id === log.id ? 'approved' : l.status) === 'approved' && 
+          (l.teamId === team.id || l.teamName === team.name)
+        );
+        const totalTeamKm = approvedTeamLogs.reduce((sum, l) => sum + ((Number(l.distanceMeters) || 0) / 1000), 0);
+        team.completedKm = Number(totalTeamKm.toFixed(3));
         await this.putToStore(db, 'teams', team);
+        this.debouncedPushToCloudflare('teams');
       }
     }
 
@@ -3116,10 +3133,11 @@ class BeremEnterpriseAPI {
     const activeUser = this.getCurrentUser();
     const verifierName = verifier || (activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || 'Verifikator'})` : "Admin Operasional");
 
+    const baseRemarks = (log.remarks || '').replace(/\s*\[DITOLAK:[^\]]*\]/g, '').trim();
     log.status = 'rejected';
     log.verifiedBy = verifierName;
     log.verifiedAt = this.getTimestamp();
-    log.remarks = `${log.remarks || ''} [DITOLAK: ${reason}]`;
+    log.remarks = baseRemarks ? `${baseRemarks} [DITOLAK: ${reason}]` : `[DITOLAK: ${reason}]`;
 
     await this.putToStore(db, 'workLogs', log);
 
@@ -3146,6 +3164,23 @@ class BeremEnterpriseAPI {
         const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
         task.progressLengthMeter = Math.min(targetLen, validDistSum);
         await this.putToStore(db, 'tasks', task);
+      }
+    }
+
+    // 3. Recalculate team's completedKm after rejection
+    if (log.teamId) {
+      const team = await this.getFromStore(db, 'teams', log.teamId);
+      if (team) {
+        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const approvedTeamLogs = allLogs.filter(l => 
+          l.id !== id && 
+          l.status === 'approved' && 
+          (l.teamId === team.id || l.teamName === team.name)
+        );
+        const totalTeamKm = approvedTeamLogs.reduce((sum, l) => sum + ((Number(l.distanceMeters) || 0) / 1000), 0);
+        team.completedKm = Number(totalTeamKm.toFixed(3));
+        await this.putToStore(db, 'teams', team);
+        this.debouncedPushToCloudflare('teams');
       }
     }
 
@@ -3394,6 +3429,15 @@ class BeremEnterpriseAPI {
   }
 
   async updateUser(id, userData) {
+    const current = this.getCurrentUser();
+    if (!current) throw new Error('Akses Ditolak: Silakan login terlebih dahulu.');
+    if (userData.role && current.role !== 'super_admin') {
+      throw new Error('Akses Ditolak: Hanya Super Administrator yang dapat mengubah peran akun.');
+    }
+    if (current.role !== 'super_admin' && current.role !== 'admin' && current.id !== id) {
+      throw new Error('Akses Ditolak: Anda tidak memiliki izin memperbarui akun pengguna lain.');
+    }
+
     const db = await this.getDB();
     const existing = await this.getUserById(id);
     if (!existing) throw new Error(`Pengguna dengan ID ${id} tidak ditemukan!`);
@@ -3435,7 +3479,6 @@ class BeremEnterpriseAPI {
     this.notifyChange();
 
     // If current logged in user is the one updated, sync session
-    const current = this.getCurrentUser();
     if (current && (current.id === id || current.username === updated.username)) {
       this.setCurrentUser(updated);
     }
@@ -3444,6 +3487,7 @@ class BeremEnterpriseAPI {
   }
 
   async deleteUser(id) {
+    this.assertSuperAdmin('menghapus akun pengguna');
     const db = await this.getDB();
     const existing = await this.getUserById(id);
     if (!existing) return false;
@@ -3530,7 +3574,9 @@ class BeremEnterpriseAPI {
           if (!user.expiresAt) {
             user.expiresAt = Date.now() + (24 * 60 * 60 * 1000);
           }
-          const userJson = JSON.stringify(user);
+          const safeUser = { ...user };
+          delete safeUser.passwordHash;
+          const userJson = JSON.stringify(safeUser);
           sessionStorage.setItem('berem_gis_user', userJson);
           localStorage.setItem('berem_gis_session_sync', userJson);
         } else {

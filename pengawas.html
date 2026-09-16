@@ -6,8 +6,7 @@
     // 🔒 AUTH GUARD & LOCAL DEMO MODE — Pengawas Portal
     (function () {
       const isLocalDev = window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1' ||
-        window.location.protocol === 'file:';
+        window.location.hostname === '127.0.0.1';
 
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
@@ -44,12 +43,12 @@
         if (!user || !user.token) {
           user = {
             id: 'USR-004',
-            name: 'winchez',
-            username: 'winchez',
+            name: 'Pengawas Lapangan',
+            username: 'pengawas',
             role: 'pengawas',
             roleLabel: 'Pengawas Lapangan',
             avatar: '👷',
-            email: 'wiwinailiaparwak@gmail.com',
+            email: 'pengawas@berem.ambon.go.id',
             token: 'demo-local-token-pengawas-' + Date.now(),
             expiresAt: Date.now() + (24 * 60 * 60 * 1000)
           };
@@ -2331,7 +2330,7 @@
                 style="font-size: 0.60rem; padding: 1px 5px;">USR-003</span>
             </div>
             <h2 class="pengawas-hero-title" id="hero-name">winchez</h2>
-            <div class="pengawas-hero-email font-mono" id="hero-email">wiwinailiaparwak@gmail.com</div>
+            <div class="pengawas-hero-email font-mono" id="hero-email">pengawas@berem.ambon.go.id</div>
           </div>
         </div>
 
@@ -3288,7 +3287,7 @@
               role: 'pengawas',
               roleLabel: 'Pengawas Lapangan',
               avatar: '👷',
-              email: 'wiwinailiaparwak@gmail.com',
+              email: 'pengawas@berem.ambon.go.id',
               token: 'demo-local-token-pengawas'
             };
             api.setCurrentUser(user);
@@ -3306,7 +3305,7 @@
         const heroName = document.getElementById('hero-name');
         if (heroName) heroName.textContent = user.name || 'Pengawas Lapangan';
         const heroEmail = document.getElementById('hero-email');
-        if (heroEmail) heroEmail.textContent = user.email || 'wiwinailiaparwak@gmail.com';
+        if (heroEmail) heroEmail.textContent = user.email || 'pengawas@berem.ambon.go.id';
         const heroUserId = document.getElementById('hero-user-id');
         if (heroUserId) heroUserId.textContent = user.id || 'USR-003';
 
@@ -5854,7 +5853,7 @@
             if (label) label.textContent = 'Gagal Deteksi';
             this.showToast('Gagal membaca GPS: ' + err.message, 'warning');
           },
-          { enableHighAccuracy: true, timeout: 10000 }
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
         );
       }
 
@@ -6679,7 +6678,7 @@
             this.renderTrajectoryWaypoints();
             this.showToast('Gagal membaca GPS: ' + err.message, 'warning');
           },
-          { enableHighAccuracy: true, timeout: 10000 }
+          { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
         );
       }
 
@@ -6846,11 +6845,14 @@
             }
 
             if (maxDeviation <= tol) {
+              this.isGeofenceValid = true;
               geofenceStatus.innerHTML = `<span style="color: #34d399; font-weight: 700;">✓ Tepat di Jalur (Deviasi: ${maxDeviation.toFixed(1)}m ≤ ${tol}m)</span>`;
             } else {
+              this.isGeofenceValid = false;
               geofenceStatus.innerHTML = `<span style="color: #ef4444; font-weight: 700;">⛔ Di Luar Jalur (${maxDeviation.toFixed(1)}m > ${tol}m)</span>`;
             }
           } else {
+            this.isGeofenceValid = true;
             geofenceStatus.textContent = validPoints.length >= 2 ? `Lintasan Terkalibrasi (Toleransi: ±${tol}m)` : 'Minimal 2 Titik';
           }
         }
@@ -7260,6 +7262,14 @@
         let successCount = 0;
         for (let i = 0; i < filesToProcess.length; i++) {
           const file = filesToProcess[i];
+          if (!file.type || !file.type.startsWith('image/')) {
+            this.showToast(`File "${file.name}" dilewati: hanya format gambar yang diizinkan.`, 'warning');
+            continue;
+          }
+          if (file.size > 20 * 1024 * 1024) {
+            this.showToast(`File "${file.name}" dilewati: ukuran melebihi batas 20MB.`, 'warning');
+            continue;
+          }
           try {
             const { base64, originalKB, compressedKB } = await this.compressImageFile(file, 1280, 0.77, watermarkMeta);
             const photoObj = {
@@ -7308,7 +7318,7 @@
         this.worklogPhotos.forEach((photo, idx) => {
           html += `
             <div class="photo-card-enterprise">
-              <img src="${photo.base64}" alt="Foto Lapangan #${idx + 1}" class="photo-card-img" onclick="window.pengawasApp.previewPhotoModal('${photo.base64}', ${idx + 1})" title="Klik untuk memperbesar foto">
+              <img src="${photo.base64}" alt="Foto Lapangan #${idx + 1}" class="photo-card-img" onclick="window.pengawasApp.previewPhotoModal(${idx})" title="Klik untuk memperbesar foto">
               <div class="photo-card-badge">Foto #${idx + 1}</div>
               <button type="button" class="photo-card-del-btn" onclick="window.pengawasApp.removeWorklogPhoto(${idx})" title="Hapus foto #${idx + 1}">✕</button>
               <div class="photo-card-meta">${photo.compressedKB} KB • ${photo.timestamp}</div>
@@ -7533,7 +7543,7 @@
         const isRoutine = this.worklogSourceType === 'routine';
         const remarks = document.getElementById('log-remarks')?.value || '';
 
-        const isGeofenceValid = document.getElementById('hud-geofence-status')?.textContent.includes('Tepat') ?? true;
+        const isGeofenceValid = this.isGeofenceValid !== undefined ? this.isGeofenceValid : true;
 
         const photoList = (this.worklogPhotos || []).map(p => p.base64);
         const defaultFallbackPhoto = "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80";
@@ -7809,14 +7819,22 @@
         }
       }
 
-      previewPhotoModal(imgSrc, photoIdx = 1) {
+      previewPhotoModal(imgSrcOrIdx, photoIdx = 1) {
         const modal = document.getElementById('pengawas-photo-lightbox-modal');
         const img = document.getElementById('lightbox-img');
         const title = document.getElementById('lightbox-title');
         if (!modal || !img) return;
 
-        img.src = imgSrc;
-        if (title) title.textContent = `Foto Dokumentasi Lapangan #${photoIdx}`;
+        let resolvedSrc = imgSrcOrIdx;
+        let resolvedIdx = photoIdx;
+        if (typeof imgSrcOrIdx === 'number') {
+          resolvedSrc = this.worklogPhotos?.[imgSrcOrIdx]?.base64;
+          resolvedIdx = imgSrcOrIdx + 1;
+        }
+        if (!resolvedSrc) return;
+
+        img.src = resolvedSrc;
+        if (title) title.textContent = `Foto Dokumentasi Lapangan #${resolvedIdx}`;
         modal.style.display = 'flex';
       }
 

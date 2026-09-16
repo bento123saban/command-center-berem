@@ -42,7 +42,7 @@
       role: 'pengawas',
       roleLabel: 'Pengawas Lapangan',
       avatar: '👷',
-      email: 'wiwinailiaparwak@gmail.com',
+      email: 'pengawas@berem.ambon.go.id',
       token: 'demo-local-token-pengawas'
     }
   };
