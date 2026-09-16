@@ -961,8 +961,10 @@ export default {
 
     // 404 fallback
     return new Response(JSON.stringify({
-      status: 'Command Center Berem Worker API Active', version: '3.0.0',
+      error: 'Endpoint tidak ditemukan',
+      status: 404,
+      version: '3.0.0',
       endpoints: ['/api/health', '/api/events', '/api/events-poll', '/api/notify', '/api/data/:store', '/api/data/:store/:id', '/api/workLogs/:id/approve', '/api/workLogs/:id/reject', '/api/workLogs/:id (DELETE)', '/api/workLogs/stats', '/api/tasks/:id/start', '/api/upload-url', '/api/r2-upload', '/api/photos', '/api/auth/login']
-    }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   }
 };
