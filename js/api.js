@@ -968,7 +968,7 @@ class BeremEnterpriseAPI {
       }
 
       const tasks = await this.getAllFromStore(db, 'tasks');
-      const dummyTasks = tasks.filter(t => t.id?.startsWith('TSK-10'));
+      const dummyTasks = tasks.filter(t => t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true || (t.segmentId && t.segmentId.startsWith('SEG-00')) || (t.teamId && t.teamId.startsWith('TEAM-00')));
       if (dummyTasks.length > 0) {
         console.log(`🧹 [Purge] Menghapus ${dummyTasks.length} dummy SPK tugas dari IndexedDB...`);
         const tx = db.transaction('tasks', 'readwrite');
@@ -2540,6 +2540,32 @@ class BeremEnterpriseAPI {
 
     this.notifyChange();
     return true;
+  }
+
+  /**
+   * Hapus seluruh kartu penugasan SPK dari IndexedDB & Cloudflare KV
+   */
+  async clearAllTasks() {
+    this.assertAdminOrSuperAdmin('menghapus seluruh data tugas SPK');
+    const db = await this.getDB();
+    const tasks = await this.getAllFromStore(db, 'tasks');
+    for (const t of tasks) {
+      await this.deleteFromStore(db, 'tasks', t.id);
+      if (t.segmentId) {
+        try {
+          await this.updateSegment(t.segmentId, { assignedTo: 'Belum Ditugaskan', teamId: '' });
+        } catch (_) {}
+      }
+    }
+    await this.pushToCloudflare('tasks');
+    const activeUser = this.getCurrentUser();
+    const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Admin Operasional";
+    await this.addAuditLog("Pembersihan Kanban", `Menghapus seluruh (${tasks.length}) data penugasan SPK kanban dari sistem.`, operatorName, "PENUGASAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('TASKS_CLEARED', { count: tasks.length });
+    }
+    this.notifyChange();
+    return { success: true, count: tasks.length };
   }
 
   getTaskTypeBadge(taskType) {

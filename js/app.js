@@ -205,6 +205,7 @@ class BeremEnterpriseApp {
     }
 
     console.log("✅ Enterprise Command Center Berem Suite Siap!");
+    this.isInitialized = true;
   }
 
   debouncedRefreshData(delay = 300) {
@@ -1779,38 +1780,45 @@ class BeremEnterpriseApp {
         // 5. IF THIS IS AN EDIT OPERATION ON AN EXISTING SPK (Admin Edit Mode)
         if (this.ui.currentEditingTaskId) {
           const editTaskId = this.ui.currentEditingTaskId;
-          const primarySegId = selectedSegIds[0] || null;
+          const currentTask = (this.activeTasks || []).find(t => String(t.id) === String(editTaskId));
+          const primarySegId = selectedSegIds[0] || currentTask?.segmentId || null;
           const primarySeg = (this.activeSegments || []).find(s => s.id === primarySegId);
-          const primaryTeamId = selectedTeamIds[0] || null;
+          const primaryTeamId = selectedTeamIds[0] || currentTask?.teamId || null;
           const primaryTeam = (this.activeTeams || []).find(t => t.id === primaryTeamId);
 
           const updatedFields = {
-            segmentId: primarySegId,
-            segmentName: primarySeg ? (primarySeg.name || primarySeg.roadName) : undefined,
-            teamId: primaryTeamId,
-            teamName: primaryTeam ? primaryTeam.name : undefined,
             priority: priority,
             taskType: taskType,
-            category: selectedCategories[0] || 'Potong Rumput',
-            categories: selectedCategories,
-            assignedDate: startTimeInput ? startTimeInput.split('T')[0] : undefined,
-            dueDate: dueDate,
-            targetLengthMeter: primarySeg ? (primarySeg.lengthMeter || 1000) : undefined,
-            staRange: primarySeg ? `${primarySeg.staStart || 'STA 0'} s/d ${primarySeg.staEnd || ''}` : undefined,
-            instructions: notes || directiveNote || '',
-            notes: notes || directiveNote || '',
-            directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
-            hotspotLocation: hotspotLocation,
-            directiveNote: directiveNote,
+            category: selectedCategories[0] || currentTask?.category || 'Potong Rumput',
+            categories: selectedCategories.length > 0 ? selectedCategories : (currentTask?.categories || ['Potong Rumput']),
+            instructions: notes || directiveNote || currentTask?.instructions || '',
+            notes: notes || directiveNote || currentTask?.notes || '',
+            directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : (currentTask?.directiveIssuedBy || 'Admin Pusat Berem'),
+            hotspotLocation: hotspotLocation || currentTask?.hotspotLocation || '',
+            directiveNote: directiveNote || currentTask?.directiveNote || '',
             executiveDirectives: {
               hasDirective: taskType === 'LEADERSHIP_URGENT' || taskType === 'EMERGENCY_BKO' || !!directiveIssuedBy,
-              issuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
-              instructionNote: directiveNote || '',
-              hotspotLocation: hotspotLocation || '',
-              targetDate: dueDate || ''
+              issuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : (currentTask?.directiveIssuedBy || 'Admin Pusat Berem'),
+              instructionNote: directiveNote || currentTask?.directiveNote || '',
+              hotspotLocation: hotspotLocation || currentTask?.hotspotLocation || '',
+              targetDate: dueDate || currentTask?.dueDate || ''
             },
             _source: 'admin_edit'
           };
+
+          if (primarySegId) updatedFields.segmentId = primarySegId;
+          if (primarySeg) {
+            updatedFields.segmentName = primarySeg.name || primarySeg.roadName;
+            if (primarySeg.lengthMeter) updatedFields.targetLengthMeter = primarySeg.lengthMeter;
+            if (primarySeg.staStart || primarySeg.staEnd) updatedFields.staRange = `${primarySeg.staStart || 'STA 0'} s/d ${primarySeg.staEnd || ''}`;
+          }
+          if (primaryTeamId) updatedFields.teamId = primaryTeamId;
+          if (primaryTeam) {
+            updatedFields.teamName = primaryTeam.name;
+            if (primaryTeam.supervisor) updatedFields.supervisor = primaryTeam.supervisor;
+          }
+          if (startTimeInput) updatedFields.assignedDate = startTimeInput.split('T')[0];
+          if (dueDate) updatedFields.dueDate = dueDate;
 
           this.handleUpdateTaskSubmit(editTaskId, updatedFields);
           this.ui.currentEditingTaskId = null;
@@ -5364,6 +5372,40 @@ class BeremEnterpriseApp {
       } catch (err) {
         console.error("[App] Gagal menghapus penugasan:", err);
         this.ui.showToast(`Gagal menghapus penugasan: ${err.message}`, 'error');
+      }
+    }
+  }
+
+  async clearAllKanbanTasks() {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak membersihkan data kanban!', 'error');
+      return;
+    }
+    const count = (this.activeTasks || []).length;
+    if (count === 0) {
+      this.ui.showToast('Papan Kanban sudah bersih (tidak ada penugasan SPK aktif).', 'info');
+      return;
+    }
+
+    const confirmed = await this.ui.showConfirmModal({
+      title: 'Hapus Seluruh Data SPK Kanban',
+      message: `Apakah Anda yakin ingin menghapus seluruh (${count}) kartu penugasan SPK dari papan kanban secara permanen?`,
+      confirmText: '🗑️ Ya, Hapus Semua SPK',
+      cancelText: 'Batal',
+      confirmColor: 'linear-gradient(135deg, #ef4444, #dc2626)',
+      icon: '🗑️'
+    });
+
+    if (confirmed) {
+      try {
+        await api.clearAllTasks();
+        this.activeTasks = [];
+        this.closeTaskDetailSidePanel();
+        this.ui.showToast(`Berhasil menghapus seluruh (${count}) penugasan SPK dari papan kanban.`, 'success');
+        await this.refreshData();
+      } catch (err) {
+        console.error('[App] clearAllKanbanTasks error:', err);
+        this.ui.showToast(`Gagal membersihkan data kanban: ${err.message}`, 'error');
       }
     }
   }

@@ -5525,11 +5525,20 @@ export class BeremUI {
 
   renderAssignTeamsList() {
     const grid = document.getElementById('assign-teams-grid');
-    if (!grid) return;
+    const teams = this.assignAvailableTeams || [];
+    if (teams.length === 0) {
+      grid.innerHTML = `
+        <div style="grid-column: 1 / -1; text-align: center; padding: 20px; color: #94a3b8; font-size: 0.75rem; background: rgba(15,23,42,0.4); border: 1px dashed rgba(255,255,255,0.1); border-radius: 8px;">
+          ⚠️ Belum ada data regu pelaksana terdaftar di Master Regu DLHP.
+        </div>
+      `;
+      this.updateAssignTeamBadges();
+      return;
+    }
 
     const allTasks = window.beremApp?.activeTasks || [];
 
-    grid.innerHTML = (this.assignAvailableTeams || []).map(t => {
+    grid.innerHTML = teams.map(t => {
       const isChecked = this.assignSelectedTeamIds.has(t.id);
       const supervisor = t.supervisor || t.leader || 'Mandor Lapangan';
       const count = t.membersCount || t.members || 6;

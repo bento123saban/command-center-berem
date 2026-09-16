@@ -2362,6 +2362,7 @@
 }
 
 .kanban-workspace .btn-create-spk,
+.kanban-workspace .btn-clear-kanban-all,
 .fleet-workspace .btn-add-team,
 .worklogs-workspace .btn-export-csv,
 .worklogs-workspace .btn-input-log,
@@ -13443,6 +13444,8 @@ body.role-pimpinan .btn-import-geojson,
 body.role-pimpinan #btn-kanban-create-spk,
 body.role-pimpinan #btn-create-task,
 body.role-pimpinan .btn-create-spk,
+body.role-pimpinan #btn-clear-kanban-all,
+body.role-pimpinan .btn-clear-kanban-all,
 body.role-pimpinan #btn-open-team-modal,
 body.role-pimpinan .btn-add-team,
 body.role-pimpinan #btn-sp-assign-team,
