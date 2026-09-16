@@ -513,8 +513,8 @@ class BeremEnterpriseAPI {
                       store.put(localItem);
                     } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
                       store.put(localItem);
-                    } else if (cloudData.length === 0 && ['segments', 'teams', 'tasks', 'users'].includes(storeName)) {
-                      // Cloud belum memiliki dataset: jangan pernah hapus data lokal!
+                    } else if (cloudData.length === 0 && storeName === 'users') {
+                      // Cloud belum memiliki dataset users: pertahankan akun lokal!
                       store.put(localItem);
                     } else {
                       store.delete(localItem.id);
@@ -947,49 +947,45 @@ class BeremEnterpriseAPI {
       }
     }
 
-    // 2. Master Ruas Jalan & Koordinat Geospasial Seeding (Kota Ambon)
-    const segments = await this.getAllFromStore(db, 'segments');
-    if (segments.length === 0 && DEFAULT_INITIAL_DATA.segments && DEFAULT_INITIAL_DATA.segments.length > 0) {
-      console.log('🌱 [Seeding] Menginisialisasi 10 master koordinat ruas jalan Kota Ambon ke IndexedDB...');
-      const tx = db.transaction('segments', 'readwrite');
-      DEFAULT_INITIAL_DATA.segments.forEach(item => tx.objectStore('segments').put(item));
-      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
-      console.log('✅ [Seeding] 10 master koordinat ruas jalan Kota Ambon tersimpan di IndexedDB!');
-      if (this.isCloudSyncEligible()) {
-        this.debouncedPushToCloudflare('segments');
+    // 2. Auto-purge any legacy dummy records from IndexedDB
+    try {
+      const segs = await this.getAllFromStore(db, 'segments');
+      const dummySegs = segs.filter(s => s.id?.startsWith('SEG-') && (s.name?.includes('Protokol') || s.roadName?.includes('Poka') || s.name?.includes('Jembatan Merah Putih')));
+      if (dummySegs.length > 0) {
+        console.log(`🧹 [Purge] Menghapus ${dummySegs.length} dummy ruas jalan dari IndexedDB...`);
+        const tx = db.transaction('segments', 'readwrite');
+        dummySegs.forEach(s => tx.objectStore('segments').delete(s.id));
+        await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
       }
-    }
 
-    // 3. Tim Lapangan Seeding
-    const teams = await this.getAllFromStore(db, 'teams');
-    if (teams.length === 0 && DEFAULT_INITIAL_DATA.teams && DEFAULT_INITIAL_DATA.teams.length > 0) {
-      console.log('🌱 [Seeding] Menginisialisasi tim lapangan resmi DLHP ke IndexedDB...');
-      const tx = db.transaction('teams', 'readwrite');
-      DEFAULT_INITIAL_DATA.teams.forEach(item => tx.objectStore('teams').put(item));
-      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
-      if (this.isCloudSyncEligible()) {
-        this.debouncedPushToCloudflare('teams');
+      const teams = await this.getAllFromStore(db, 'teams');
+      const dummyTeams = teams.filter(t => t.id?.startsWith('TEAM-00') && (t.name?.includes('Merah Putih') || t.name?.includes('Pattimura') || t.name?.includes('Siwalima') || t.name?.includes('Martha Christina')));
+      if (dummyTeams.length > 0) {
+        console.log(`🧹 [Purge] Menghapus ${dummyTeams.length} dummy regu dari IndexedDB...`);
+        const tx = db.transaction('teams', 'readwrite');
+        dummyTeams.forEach(t => tx.objectStore('teams').delete(t.id));
+        await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
       }
-    }
 
-    // 4. Penugasan & SPK Seeding
-    const tasks = await this.getAllFromStore(db, 'tasks');
-    if (tasks.length === 0 && DEFAULT_INITIAL_DATA.tasks && DEFAULT_INITIAL_DATA.tasks.length > 0) {
-      console.log('🌱 [Seeding] Menginisialisasi penugasan operasional ke IndexedDB...');
-      const tx = db.transaction('tasks', 'readwrite');
-      DEFAULT_INITIAL_DATA.tasks.forEach(item => tx.objectStore('tasks').put(item));
-      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
-      if (this.isCloudSyncEligible()) {
-        this.debouncedPushToCloudflare('tasks');
+      const tasks = await this.getAllFromStore(db, 'tasks');
+      const dummyTasks = tasks.filter(t => t.id?.startsWith('TSK-10'));
+      if (dummyTasks.length > 0) {
+        console.log(`🧹 [Purge] Menghapus ${dummyTasks.length} dummy SPK tugas dari IndexedDB...`);
+        const tx = db.transaction('tasks', 'readwrite');
+        dummyTasks.forEach(t => tx.objectStore('tasks').delete(t.id));
+        await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
       }
-    }
 
-    // 5. WorkLogs Seeding
-    const workLogs = await this.getAllFromStore(db, 'workLogs');
-    if (workLogs.length === 0 && DEFAULT_INITIAL_DATA.workLogs && DEFAULT_INITIAL_DATA.workLogs.length > 0) {
-      const tx = db.transaction('workLogs', 'readwrite');
-      DEFAULT_INITIAL_DATA.workLogs.forEach(item => tx.objectStore('workLogs').put(item));
-      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
+      const workLogs = await this.getAllFromStore(db, 'workLogs');
+      const dummyLogs = workLogs.filter(l => l.id?.startsWith('LOG-90'));
+      if (dummyLogs.length > 0) {
+        console.log(`🧹 [Purge] Menghapus ${dummyLogs.length} dummy log pengerjaan dari IndexedDB...`);
+        const tx = db.transaction('workLogs', 'readwrite');
+        dummyLogs.forEach(l => tx.objectStore('workLogs').delete(l.id));
+        await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
+      }
+    } catch (purgeErr) {
+      console.warn('⚠️ [Purge] Peringatan pembersihan dummy data:', purgeErr);
     }
   }
 
@@ -1454,18 +1450,6 @@ class BeremEnterpriseAPI {
   async getSegments() {
     const db = await this.getDB();
     let segments = await this.getAllFromStore(db, 'segments');
-
-    // Offline auto-recovery fallback: jika IndexedDB segments kosong, ambil dari master initial dataset
-    if ((!segments || segments.length === 0) && DEFAULT_INITIAL_DATA.segments && DEFAULT_INITIAL_DATA.segments.length > 0) {
-      console.log('📦 [Offline Cache] IndexedDB segments kosong, memulihkan master koordinat ruas jalan Ambon...');
-      segments = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.segments));
-      try {
-        const tx = db.transaction('segments', 'readwrite');
-        const store = tx.objectStore('segments');
-        segments.forEach(s => store.put(s));
-      } catch (_) {}
-    }
-
     let allLogs = null;
 
     // Self-healing migration for legacy SEG-0010 id typo & canonical lastWorkDate
@@ -1851,14 +1835,7 @@ class BeremEnterpriseAPI {
 
     async getTeams() {
     const db = await this.getDB();
-    let teams = await this.getAllFromStore(db, 'teams');
-    if ((!teams || teams.length === 0) && DEFAULT_INITIAL_DATA.teams && DEFAULT_INITIAL_DATA.teams.length > 0) {
-      teams = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.teams));
-      try {
-        const tx = db.transaction('teams', 'readwrite');
-        teams.forEach(t => tx.objectStore('teams').put(t));
-      } catch (_) {}
-    }
+    const teams = await this.getAllFromStore(db, 'teams');
     const tasks = await this.getAllFromStore(db, 'tasks');
 
     return teams.map(team => {
@@ -2099,14 +2076,7 @@ class BeremEnterpriseAPI {
 
   async getTasks() {
     const db = await this.getDB();
-    let tasks = await this.getAllFromStore(db, 'tasks');
-    if ((!tasks || tasks.length === 0) && DEFAULT_INITIAL_DATA.tasks && DEFAULT_INITIAL_DATA.tasks.length > 0) {
-      tasks = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.tasks));
-      try {
-        const tx = db.transaction('tasks', 'readwrite');
-        tasks.forEach(t => tx.objectStore('tasks').put(t));
-      } catch (_) {}
-    }
+    const tasks = await this.getAllFromStore(db, 'tasks');
     return tasks.map(t => {
       if (t.directiveIssuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
         t.directiveIssuedBy = 'Admin Pusat Berem';
@@ -2586,14 +2556,7 @@ class BeremEnterpriseAPI {
 
   async getWorkLogs() {
     const db = await this.getDB();
-    let logs = await this.getAllFromStore(db, 'workLogs');
-    if ((!logs || logs.length === 0) && DEFAULT_INITIAL_DATA.workLogs && DEFAULT_INITIAL_DATA.workLogs.length > 0) {
-      logs = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.workLogs));
-      try {
-        const tx = db.transaction('workLogs', 'readwrite');
-        logs.forEach(l => tx.objectStore('workLogs').put(l));
-      } catch (_) {}
-    }
+    const logs = await this.getAllFromStore(db, 'workLogs');
     return logs.sort((a, b) => new Date(b.timestamp || b.startTime) - new Date(a.timestamp || a.startTime));
   }
 
