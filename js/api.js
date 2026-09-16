@@ -12,6 +12,134 @@ const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
 import { DEFAULT_INITIAL_DATA } from './initial-data.js';
 export { DEFAULT_INITIAL_DATA };
 
+/**
+ * ROLE_BLUEPRINTS - Standar Struktur & Otorisasi Baku Akun Pengguna (RBAC)
+ * Menetapkan struktur fundamental, hak izin (permissions), tier, avatar, dan departemen bawaan untuk tiap role.
+ */
+export const ROLE_BLUEPRINTS = {
+  super_admin: {
+    role: 'super_admin',
+    roleLabel: 'Super Admin',
+    tier: 'ROOT',
+    avatar: '👑',
+    department: 'Bidang Tata Lingkungan DLHP Kota Ambon',
+    scope: 'all',
+    portalAccess: 'admin',
+    portalUrl: '/admin',
+    description: 'Akses penuh mutlak seluruh sistem, manajemen akun, audit ledger, dan infrastruktur GIS.',
+    permissions: {
+      canManageUsers: true,
+      canManageSettings: true,
+      canViewAuditTrail: true,
+      canManageGeodatabase: true,
+      canDeletePermanently: true,
+      canVerifyQAQC: true,
+      canDispatchTasks: true,
+      canInputFieldLogs: true,
+      canAccessExecutiveBI: true,
+      canAccessPortalPengawas: false
+    },
+    roleMetadata: {
+      securityTier: 1,
+      isRoot: true,
+      immutable: true,
+      auditLoggingLevel: 'DETAILED'
+    }
+  },
+  admin: {
+    role: 'admin',
+    roleLabel: 'Admin Operasional',
+    tier: 'OPS',
+    avatar: '🛡️',
+    department: 'Bidang Bina Marga & Preservasi Jalan',
+    scope: 'operations',
+    portalAccess: 'admin',
+    portalUrl: '/admin',
+    description: 'Pusat operasional, disposisi tugas SPK, verifikasi mutu QA/QC, dan geodatabase jalan.',
+    permissions: {
+      canManageUsers: false,
+      canManageSettings: true,
+      canViewAuditTrail: false,
+      canManageGeodatabase: true,
+      canDeletePermanently: false,
+      canVerifyQAQC: true,
+      canDispatchTasks: true,
+      canInputFieldLogs: true,
+      canAccessExecutiveBI: true,
+      canAccessPortalPengawas: false
+    },
+    roleMetadata: {
+      securityTier: 2,
+      dispatchAuthority: true,
+      qaqcApprovalAuthority: true,
+      auditLoggingLevel: 'STANDARD'
+    }
+  },
+  pengawas: {
+    role: 'pengawas',
+    roleLabel: 'Pengawas Lapangan',
+    tier: 'FIELD',
+    avatar: '👷',
+    department: 'Seksi Pengawasan Preservasi Jalan DLHP',
+    scope: 'field',
+    portalAccess: 'pengawas',
+    portalUrl: '/pengawas',
+    description: 'Pelaksana lapangan: input realisasi log kerja, dokumentasi foto R2, dan pelaporan SPK.',
+    permissions: {
+      canManageUsers: false,
+      canManageSettings: false,
+      canViewAuditTrail: false,
+      canManageGeodatabase: false,
+      canDeletePermanently: false,
+      canVerifyQAQC: false,
+      canDispatchTasks: false,
+      canInputFieldLogs: true,
+      canAccessExecutiveBI: false,
+      canAccessPortalPengawas: true
+    },
+    roleMetadata: {
+      securityTier: 4,
+      assignedTeams: [],
+      fieldUnit: 'Wilayah Kerja Kota Ambon',
+      mobileOptimized: true,
+      auditLoggingLevel: 'ACTIVITY'
+    }
+  },
+  pimpinan: {
+    role: 'pimpinan',
+    roleLabel: 'Kepala Dinas (Pimpinan)',
+    tier: 'EXEC',
+    avatar: '🏛️',
+    department: 'Dinas Lingkungan Hidup dan Persampahan (DLHP)',
+    scope: 'executive_read_only',
+    portalAccess: 'executive',
+    portalUrl: '/admin',
+    description: 'Pimpinan dinas: pemantauan eksekutif SLD, GIS koridor, dan analitik BI (Read-Only).',
+    permissions: {
+      canManageUsers: false,
+      canManageSettings: false,
+      canViewAuditTrail: false,
+      canManageGeodatabase: false,
+      canDeletePermanently: false,
+      canVerifyQAQC: false,
+      canDispatchTasks: false,
+      canInputFieldLogs: false,
+      canAccessExecutiveBI: true,
+      canAccessPortalPengawas: false
+    },
+    roleMetadata: {
+      securityTier: 3,
+      readOnlyMode: true,
+      executiveDashboardAccess: true,
+      auditLoggingLevel: 'STANDARD'
+    }
+  }
+};
+
+if (typeof window !== 'undefined') {
+  window.ROLE_BLUEPRINTS = ROLE_BLUEPRINTS;
+}
+
 
 const PHOTO_CACHE_DB_NAME = 'BEREM_PHOTO_CACHE_DB';
 const PHOTO_CACHE_DB_VERSION = 1;
@@ -210,7 +338,7 @@ export class BeremPhotoCache {
 
 import { BeremSyncStream } from './sync-stream.js';
 
-class BeremEnterpriseAPI {
+export class BeremEnterpriseAPI {
   constructor() {
     this.dbPromise = (typeof indexedDB !== 'undefined') ? this.initDB() : Promise.resolve(null);
     this.syncStream = new BeremSyncStream();
@@ -3276,11 +3404,17 @@ class BeremEnterpriseAPI {
     const users = await this.getAllFromStore(db, 'users');
     if (users.length === 0 && DEFAULT_INITIAL_DATA.users) {
       for (const u of DEFAULT_INITIAL_DATA.users) {
-        await this.putToStore(db, 'users', u);
+        const structured = this.applyRoleStructure(u, u.role || 'pengawas');
+        await this.putToStore(db, 'users', structured);
       }
-      return DEFAULT_INITIAL_DATA.users;
+      return DEFAULT_INITIAL_DATA.users.map(u => this.applyRoleStructure(u, u.role || 'pengawas'));
     }
-    return users.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+    return users.map(u => {
+      if (!u.tier || !u.permissions || !u.portalAccess) {
+        return this.applyRoleStructure(u, u.role || 'pengawas');
+      }
+      return u;
+    }).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
   }
 
   /**
@@ -3305,9 +3439,102 @@ class BeremEnterpriseAPI {
     return isNameIncomplete || isPhoneIncomplete || isDeptIncomplete;
   }
 
+  /**
+   * Mengambil blueprint struktur standar untuk role tertentu
+   * @param {string} role 
+   * @returns {Object}
+   */
+  getRoleBlueprint(role) {
+    return ROLE_BLUEPRINTS[role] || ROLE_BLUEPRINTS.pengawas;
+  }
+
+  /**
+   * Menilai apakah string departemen merupakan bawaan template default dari salah satu role
+   * @param {string} dept 
+   * @returns {boolean}
+   */
+  isDefaultRoleDepartment(dept) {
+    if (!dept) return true;
+    const clean = String(dept).trim();
+    if (!clean || clean === '-') return true;
+    const knownDefaults = [
+      'Bidang Tata Lingkungan DLHP',
+      'Bidang Tata Lingkungan DLHP Kota Ambon',
+      'Bidang Bina Marga & Preservasi Jalan',
+      'Bidang Bina Marga & Preservasi',
+      'Seksi Pengawasan Preservasi Jalan DLHP',
+      'Dinas Lingkungan Hidup dan Persampahan (DLHP)',
+      'Pusat Komando Berem',
+      'Pusat Operasional Berem'
+    ];
+    return knownDefaults.some(kd => kd.toLowerCase() === clean.toLowerCase());
+  }
+
+  /**
+   * Mentransformasi struktur akun secara instan sesuai dengan blueprint role terbarunya.
+   * Setiap role memiliki struktur fundamental baku: tier, avatar, scope, permissions, portalAccess, dan department.
+   * @param {Object} user 
+   * @param {string} targetRole 
+   * @param {Object} options 
+   * @returns {Object}
+   */
+  applyRoleStructure(user, targetRole, options = {}) {
+    const blueprint = this.getRoleBlueprint(targetRole);
+    if (!blueprint) return user;
+
+    const oldRole = user.role;
+    const isRoleChanging = Boolean(oldRole && oldRole !== targetRole);
+
+    // Evaluasi apakah departemen saat ini adalah bawaan template default
+    const isOldDefaultDept = this.isDefaultRoleDepartment(user.department);
+
+    const structuredUser = {
+      ...user,
+      role: blueprint.role,
+      roleLabel: blueprint.roleLabel,
+      tier: blueprint.tier,
+      avatar: blueprint.avatar,
+      scope: blueprint.scope,
+      portalAccess: blueprint.portalAccess,
+      portalUrl: blueprint.portalUrl,
+      permissions: {
+        ...blueprint.permissions
+      },
+      roleMetadata: isRoleChanging
+        ? { ...blueprint.roleMetadata }
+        : {
+            ...blueprint.roleMetadata,
+            ...(user.roleMetadata || {})
+          },
+      department: (isOldDefaultDept || options.forceDepartment || !user.department)
+        ? blueprint.department
+        : (user.department || blueprint.department)
+    };
+
+    // Bersihkan atau sesuaikan metadata khusus transisi peran
+    if (isRoleChanging) {
+      if (oldRole === 'pengawas') {
+        if (structuredUser.roleMetadata && structuredUser.roleMetadata.assignedTeams) {
+          delete structuredUser.roleMetadata.assignedTeams;
+        }
+      }
+      if (targetRole === 'pengawas') {
+        if (!structuredUser.roleMetadata.assignedTeams) {
+          structuredUser.roleMetadata.assignedTeams = [];
+        }
+      }
+    }
+
+    return structuredUser;
+  }
+
   async getUserById(id) {
     const db = await this.getDB();
-    return await this.getFromStore(db, 'users', id);
+    const u = await this.getFromStore(db, 'users', id);
+    if (u && (!u.tier || !u.permissions || !u.portalAccess)) {
+      return this.applyRoleStructure(u, u.role || 'pengawas');
+    }
+    return u;
   }
 
   async getUserByUsername(username) {
@@ -3328,11 +3555,11 @@ class BeremEnterpriseAPI {
       const hashBuffer = await crypto.subtle.digest('SHA-256', data);
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-    } catch (err) {
-      console.warn('[API] crypto.subtle fallback hash:', err);
+    } catch (_) {
       let hash = 0;
       for (let i = 0; i < password.length; i++) {
-        hash = ((hash << 5) - hash + password.charCodeAt(i)) | 0;
+        hash = ((hash << 5) - hash) + password.charCodeAt(i);
+        hash |= 0;
       }
       return '0x' + (hash >>> 0).toString(16).padStart(8, '0');
     }
@@ -3369,38 +3596,28 @@ class BeremEnterpriseAPI {
     }
 
     const nextId = this.generateNextId('USR', users);
-    const roleLabels = {
-      admin: 'Admin Operasional',
-      pengawas: 'Pengawas Lapangan',
-      pimpinan: 'Kepala Dinas (Pimpinan)'
-    };
-    const roleAvatars = {
-      admin: '🛡️',
-      pengawas: '👷',
-      pimpinan: '🏛️'
-    };
-
     const rawPassword = userData.password || 'berem2026';
     const passwordHash = await this.hashPassword(rawPassword);
 
-    const newUser = {
+    let newUser = {
       id: nextId,
       username: userData.username.trim().toLowerCase(),
       name: userData.name.trim(),
       role: chosenRole,
-      roleLabel: roleLabels[chosenRole] || 'Pengawas Lapangan',
       email: userData.email ? userData.email.trim() : `${userData.username.trim().toLowerCase()}@berem.ambon.go.id`,
       phone: userData.phone ? userData.phone.trim() : '-',
       status: userData.status !== undefined ? userData.status : 'active',
-      avatar: roleAvatars[chosenRole] || '👤',
-      department: userData.department ? userData.department.trim() : 'Bidang Tata Lingkungan DLHP Kota Ambon',
+      department: userData.department ? userData.department.trim() : '',
       passwordHash: passwordHash,
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
       lastLogin: '-'
     };
 
+    // Terapkan struktur baku role secara menyeluruh
+    newUser = this.applyRoleStructure(newUser, chosenRole);
+
     await this.putToStore(db, 'users', newUser);
-    await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat`, null, "MANAJEMEN_AKUN");
+    await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat dengan struktur [${newUser.tier}]`, null, "MANAJEMEN_AKUN");
     await this.pushToCloudflare('users');
     if (this.syncStream) {
       this.syncStream.broadcast('USERS_UPDATED', { type: 'ADD', user: newUser });
@@ -3440,36 +3657,33 @@ class BeremEnterpriseAPI {
       }
     }
 
-    const roleLabels = {
-      super_admin: 'Super Admin',
-      admin: 'Admin Operasional',
-      pengawas: 'Pengawas Lapangan',
-      pimpinan: 'Kepala Dinas (Pimpinan)'
-    };
-    const roleAvatars = {
-      super_admin: '👑',
-      admin: '🛡️',
-      pengawas: '👷',
-      pimpinan: '🏛️'
-    };
-
     const payload = { ...userData };
     if (payload.password) {
       payload.passwordHash = await this.hashPassword(payload.password);
       delete payload.password; // Hindari penyimpanan plain-text
     }
 
-    const updated = {
+    const targetRole = payload.role || existing.role;
+    const isRoleChanged = Boolean(targetRole && targetRole !== existing.role);
+
+    let updated = {
       ...existing,
       ...payload,
       id,
-      roleLabel: roleLabels[payload.role || existing.role] || existing.roleLabel,
-      avatar: roleAvatars[payload.role || existing.role] || existing.avatar,
       updatedAt: new Date().toISOString().replace('T', ' ').substring(0, 19)
     };
 
+    // Terapkan struktur baku sesuai role terbaru
+    updated = this.applyRoleStructure(updated, targetRole, {
+      forceDepartment: isRoleChanged && (!payload.department || this.isDefaultRoleDepartment(payload.department))
+    });
+
     await this.putToStore(db, 'users', updated);
-    await this.addAuditLog("Pembaruan Data Akun", `Data profil/peran akun ${updated.username} (${updated.roleLabel}) telah diperbarui`, null, "MANAJEMEN_AKUN");
+
+    const auditDesc = isRoleChanged
+      ? `Perubahan peran & struktur akun ${updated.username}: dari [${existing.roleLabel || existing.role}] menjadi [${updated.roleLabel}] (Tier: ${updated.tier}). Struktur hak akses diperbarui.`
+      : `Data profil akun ${updated.username} (${updated.roleLabel}) telah diperbarui.`;
+    await this.addAuditLog("Pembaruan Data Akun", auditDesc, null, "MANAJEMEN_AKUN");
 
     // Sinkronisasi PATCH ke Cloudflare KV untuk akun individual
     if (this.isCloudSyncEligible()) {
@@ -3480,6 +3694,17 @@ class BeremEnterpriseAPI {
           phone: updated.phone,
           department: updated.department,
           avatar: updated.avatar,
+          role: updated.role,
+          roleLabel: updated.roleLabel,
+          tier: updated.tier,
+          scope: updated.scope,
+          portalAccess: updated.portalAccess,
+          portalUrl: updated.portalUrl,
+          permissions: updated.permissions,
+          roleMetadata: updated.roleMetadata,
+          status: updated.status,
+          email: updated.email,
+          updatedAt: updated.updatedAt,
           ...(payload.passwordHash ? { passwordHash: payload.passwordHash } : {})
         };
         if (current.role === 'super_admin') {
@@ -3495,7 +3720,7 @@ class BeremEnterpriseAPI {
           body: JSON.stringify(patchBody)
         });
         if (patchRes.ok) {
-          console.log('☁️ [CloudSync] Profil pengguna berhasil tersinkron ke Cloudflare KV');
+          console.log('☁️ [CloudSync] Profil & struktur pengguna berhasil tersinkron ke Cloudflare KV');
         }
       } catch (cloudErr) {
         console.warn('⚠️ [CloudSync] Gagal push PATCH pengguna:', cloudErr);
@@ -3505,7 +3730,33 @@ class BeremEnterpriseAPI {
       await this.pushToCloudflare('users');
     }
 
-    // Sinkronisasi otomatis ke regu jika akun yang diperbarui adalah pengawas
+    // Transisi relasi tim:
+    // 1. Jika peran berubah DARI pengawas ke peran non-pengawas: lepaskan penugasan pengawas pada regu
+    if (existing.role === 'pengawas' && updated.role !== 'pengawas') {
+      try {
+        const teams = await this.getAllFromStore(db, 'teams');
+        let teamsUpdated = false;
+        for (const t of teams) {
+          if (t && (t.supervisorId === id || t.supervisor === existing.name)) {
+            t.supervisor = '-';
+            t.supervisorId = null;
+            t.supervisorPhone = '-';
+            await this.putToStore(db, 'teams', t);
+            teamsUpdated = true;
+          }
+        }
+        if (teamsUpdated) {
+          await this.pushToCloudflare('teams');
+          if (this.syncStream) {
+            this.syncStream.broadcast('TEAMS_UPDATED', { type: 'SUPERVISOR_DETACHED', supervisorId: id });
+          }
+        }
+      } catch (tErr) {
+        console.warn('[API] Warning detach supervisor from teams:', tErr);
+      }
+    }
+
+    // 2. Jika akun adalah pengawas (atau baru diubah jadi pengawas): perbarui info kontak pada regu terkait
     if (updated.role === 'pengawas') {
       try {
         const teams = await this.getAllFromStore(db, 'teams');
@@ -3609,7 +3860,7 @@ class BeremEnterpriseAPI {
       }
 
       if (stored) {
-        const user = JSON.parse(stored);
+        let user = JSON.parse(stored);
         const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
         // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)
         // HANYA invalidasi saat online. Jika sedang offline di lapangan, izinkan grace period agar pengawas tidak terkunci tanpa sinyal.
@@ -3617,6 +3868,9 @@ class BeremEnterpriseAPI {
           console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
           this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
           return null;
+        }
+        if (user && (!user.tier || !user.permissions || !user.portalAccess)) {
+          user = this.applyRoleStructure(user, user.role || 'pengawas');
         }
         return user;
       }
@@ -3630,6 +3884,9 @@ class BeremEnterpriseAPI {
     try {
       if (typeof window !== 'undefined') {
         if (user) {
+          if (!user.tier || !user.permissions || !user.portalAccess) {
+            user = this.applyRoleStructure(user, user.role || 'pengawas');
+          }
           // Tetapkan masa aktif sesi client 24 jam jika belum ada
           if (!user.expiresAt) {
             user.expiresAt = Date.now() + (24 * 60 * 60 * 1000);

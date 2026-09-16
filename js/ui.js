@@ -9313,7 +9313,7 @@ export class BeremUI {
     if (formPhone) formPhone.value = '';
     if (formPassword) formPassword.value = '';
     if (pwdHint) pwdHint.textContent = '(Min. 6 karakter)';
-    if (formDepartment) formDepartment.value = 'Bidang Bina Marga & Preservasi';
+    if (formDepartment) formDepartment.value = '';
     if (formStatus) formStatus.checked = true;
 
     const statusBadge = document.getElementById('adv-status-badge');
@@ -9361,7 +9361,7 @@ export class BeremUI {
     const bannerEl = document.getElementById('user-detail-security-banner');
 
     if (iconEl) iconEl.textContent = user.avatar || (isSuperAdmin ? '👑' : '👤');
-    if (tierEl) tierEl.textContent = isSuperAdmin ? 'SUPER ADMIN (ROOT)' : 'USER DETAIL';
+    if (tierEl) tierEl.textContent = isSuperAdmin ? 'SUPER ADMIN (ROOT)' : (user.tier ? `TIER: ${user.tier}` : 'USER DETAIL');
     if (titleEl) titleEl.textContent = isSuperAdmin ? 'Detail Akun Super Admin' : 'Detail Akun Pengguna';
     if (avatarEl) avatarEl.textContent = user.avatar || (isSuperAdmin ? '👑' : '👤');
     if (nameEl) nameEl.textContent = user.name || '-';
@@ -9395,6 +9395,29 @@ export class BeremUI {
     radios.forEach(r => {
       r.checked = (r.value === role);
     });
+
+    const blueprint = (window.api && typeof window.api.getRoleBlueprint === 'function')
+      ? window.api.getRoleBlueprint(role)
+      : (window.ROLE_BLUEPRINTS ? window.ROLE_BLUEPRINTS[role] : null);
+
+    if (blueprint) {
+      const formDepartment = document.getElementById('user-form-department') || document.getElementById('user-department-input');
+      if (formDepartment) {
+        const curDept = formDepartment.value.trim();
+        const isDefault = !curDept || (window.api && typeof window.api.isDefaultRoleDepartment === 'function'
+          ? window.api.isDefaultRoleDepartment(curDept)
+          : true);
+        if (isDefault) {
+          formDepartment.value = blueprint.department;
+        }
+        formDepartment.placeholder = blueprint.department;
+      }
+
+      const headerIcon = document.getElementById('adv-modal-header-icon');
+      if (headerIcon && blueprint.avatar) {
+        headerIcon.textContent = blueprint.avatar;
+      }
+    }
   }
 
   toggleUsersGuide(forceState = null) {
