@@ -248,11 +248,11 @@ class BeremEnterpriseApp {
       this.activeTasks = await api.getTasks();
       if (Array.isArray(this.activeTasks)) {
         this.activeTasks.forEach(t => {
-          if (t.directiveIssuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
+          if (t.directiveIssuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
             t.directiveIssuedBy = 'Admin Pusat Berem';
           }
           if (t.executiveDirectives) {
-            if (t.executiveDirectives.issuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
+            if (t.executiveDirectives.issuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
               t.executiveDirectives.issuedBy = 'Admin Pusat Berem';
             }
             if (!t.directiveIssuedBy && t.executiveDirectives.issuedBy) {
@@ -295,7 +295,7 @@ class BeremEnterpriseApp {
           phone: "0811-4400-0001",
           status: "active",
           avatar: "👑",
-          department: "Pusat Kendali PUPR",
+          department: "Bidang Tata Lingkungan DLHP",
           token: "demo-local-token-superadmin-" + Date.now(),
           createdAt: "2026-08-01 08:00:00",
           lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 19)
@@ -1609,7 +1609,7 @@ class BeremEnterpriseApp {
         themeBorder: 'rgba(168, 85, 247, 0.45)',
         themeBg: 'rgba(168, 85, 247, 0.08)',
         labelBy: 'Dasar Perintah / Posko BKO',
-        defaultBy: 'Posko Siaga Darurat BKO Dinas PUPR',
+        defaultBy: 'Posko Siaga Bidang Tata Lingkungan DLHP',
         labelHotspot: 'Sektor Operasi Tanggap Darurat',
         placeholderHotspot: 'mis: Ruas JMP - Hative Besar',
         labelNotes: 'Instruksi Tanggap Cepat',
@@ -1781,12 +1781,12 @@ class BeremEnterpriseApp {
             staRange: primarySeg ? `${primarySeg.staStart || 'STA 0'} s/d ${primarySeg.staEnd || ''}` : undefined,
             instructions: notes || directiveNote || '',
             notes: notes || directiveNote || '',
-            directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
+            directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
             hotspotLocation: hotspotLocation,
             directiveNote: directiveNote,
             executiveDirectives: {
               hasDirective: taskType === 'LEADERSHIP_URGENT' || taskType === 'EMERGENCY_BKO' || !!directiveIssuedBy,
-              issuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
+              issuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
               instructionNote: directiveNote || '',
               hotspotLocation: hotspotLocation || '',
               targetDate: dueDate || ''
@@ -1943,7 +1943,7 @@ class BeremEnterpriseApp {
                 dueDate: dueDate,
                 targetLengthMeter,
                 duration: durationLabel,
-                directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
+                directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
                 hotspotLocation,
                 directiveNote,
                 notes: notes ? `${notes} (Regu: ${combinedTeamNames})` : `Multi-Dispatch SPK: ${categoryLabel}`
@@ -1972,7 +1972,7 @@ class BeremEnterpriseApp {
                 dueDate: dueDate,
                 targetLengthMeter,
                 duration: durationLabel,
-                directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
+                directiveIssuedBy: (directiveIssuedBy && directiveIssuedBy.trim() && directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? directiveIssuedBy.trim() : 'Admin Pusat Berem',
                 hotspotLocation: hotspotLocation || corridorName,
                 directiveNote,
                 isCustomSpatial: true,
@@ -3353,7 +3353,7 @@ class BeremEnterpriseApp {
     // Header
     ctx.font = `bold ${fontSizeTitle}px sans-serif`;
     ctx.fillStyle = '#38bdf8';
-    ctx.fillText('COMMAND CENTER BEREM • PUPR KOTA AMBON', padX, bannerY + fontSizeTitle);
+    ctx.fillText('COMMAND CENTER BEREM • DLHP KOTA AMBON', padX, bannerY + fontSizeTitle);
 
     // Line 1: Ruas & STA
     ctx.font = `600 ${fontSizeText}px monospace`;

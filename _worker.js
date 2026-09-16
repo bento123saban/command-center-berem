@@ -637,13 +637,13 @@ export default {
         const users = Array.isArray(await env.BEREM_KV.get('users', 'json')) ? await env.BEREM_KV.get('users', 'json') : [];
         let matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
 
-        // Whitelist staf internal resmi PUPR jika KV users belum terisi
+        // Whitelist staf internal resmi DLHP Kota Ambon jika KV users belum terisi
         if (!matchedUser) {
           const WHITELIST = [
             { id: "USR-001", username: "superadmin", name: "Super Administrator", role: "super_admin", email: "superadmin@berem.ambon.go.id", status: "active", avatar: "👑" },
             { id: "USR-002", username: "benhard", name: "Benhard (Super Admin)", role: "super_admin", email: "bendhard16@gmail.com", status: "active", avatar: "👑" },
             { id: "USR-003", username: "winchez", name: "winchez", role: "pengawas", email: "wiwinailiaparwak@gmail.com", status: "active", avatar: "👷" },
-            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas PUPR", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", status: "active", avatar: "🏛️" },
+            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas DLHP", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", status: "active", avatar: "🏛️" },
             { id: "USR-005", username: "hendra", name: "Hendra (Admin Dispatcher)", role: "admin", email: "hendra@berem.ambon.go.id", status: "active", avatar: "🛡️" }
           ];
           matchedUser = WHITELIST.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
@@ -654,7 +654,7 @@ export default {
         }
 
         if (!matchedUser) {
-          return new Response(JSON.stringify({ error: `Akses Ditolak: Email '${profile.email}' tidak terdaftar di sistem PUPR. Hubungi Super Administrator.` }), { status: 403, headers: corsHeaders });
+          return new Response(JSON.stringify({ error: `Akses Ditolak: Email '${profile.email}' tidak terdaftar di sistem Bidang Tata Lingkungan DLHP Kota Ambon. Hubungi Super Administrator.` }), { status: 403, headers: corsHeaders });
         }
         if (matchedUser.status !== 'active') {
           return new Response(JSON.stringify({ error: 'Akun dinonaktifkan oleh administrator.' }), { status: 403, headers: corsHeaders });

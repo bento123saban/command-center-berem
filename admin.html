@@ -51,7 +51,7 @@
             avatar: '👑',
             email: 'superadmin@berem.ambon.go.id',
             token: 'demo-local-token-superadmin-' + Date.now(),
-            department: 'Pusat Kendali PUPR',
+            department: 'Bidang Tata Lingkungan DLHP',
             expiresAt: Date.now() + (24 * 60 * 60 * 1000)
           };
           const userJson = JSON.stringify(user);
@@ -65,7 +65,7 @@
       // 🔒 STRICT PRODUCTION AUTH GUARD
       if (!userStr || !user || !user.token) {
         const target = window.location.pathname.includes('/admin') ? 'index.html' : './index.html';
-        window.location.href = target + '?reason=' + encodeURIComponent('Akses Terbatas: Silakan masuk terlebih dahulu menggunakan Akun Resmi PUPR.');
+        window.location.href = target + '?reason=' + encodeURIComponent('Akses Terbatas: Silakan masuk terlebih dahulu menggunakan Akun Resmi DLHP Kota Ambon.');
         return;
       }
       if (user.role !== 'super_admin' && user.role !== 'admin') {

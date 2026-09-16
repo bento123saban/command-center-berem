@@ -22,18 +22,18 @@
       avatar: '👑',
       email: 'superadmin@berem.ambon.go.id',
       token: 'demo-local-token-superadmin',
-      department: 'Pusat Kendali PUPR'
+      department: 'Bidang Tata Lingkungan DLHP'
     },
     dashboard: {
       id: 'USR-004',
       username: 'pimpinan',
-      name: 'Kepala Dinas PUPR',
+      name: 'Kepala Dinas DLHP',
       role: 'pimpinan',
       roleLabel: 'Pimpinan Eksekutif',
       avatar: '🏛️',
       email: 'pimpinan@berem.ambon.go.id',
       token: 'demo-local-token-pimpinan',
-      department: 'Dinas PUPR'
+      department: 'Dinas Lingkungan Hidup dan Persampahan (DLHP)'
     },
     pengawas: {
       id: 'USR-003',

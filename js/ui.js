@@ -5337,7 +5337,7 @@ export class BeremUI {
     if (dirSection) dirSection.style.display = 'block';
     const dirBy = document.getElementById('assign-directive-by');
     let initialIssuer = isEditMode ? (taskToEdit.directiveIssuedBy || taskToEdit.executiveDirectives?.issuedBy || 'Admin Pusat Berem') : 'Admin Pusat Berem';
-    if (initialIssuer === 'Kepala Dinas PUPR Kota Ambon' || initialIssuer === 'Pimpinan') initialIssuer = 'Admin Pusat Berem';
+    if (initialIssuer === 'Kepala Dinas DLHP Kota Ambon' || initialIssuer === 'Pimpinan') initialIssuer = 'Admin Pusat Berem';
     if (dirBy) dirBy.value = initialIssuer;
     const dirHotspot = document.getElementById('assign-directive-hotspot');
     if (dirHotspot) dirHotspot.value = isEditMode ? (taskToEdit.hotspotLocation || taskToEdit.staRange || '') : '';
@@ -9122,7 +9122,7 @@ export class BeremUI {
             <div class="text-xs text-muted font-mono">${u.phone || '-'}</div>
           </td>
           <td>
-            <span style="font-size: 0.74rem; color: #94a3b8;">${u.department || 'Dinas PUPR'}</span>
+            <span style="font-size: 0.74rem; color: #94a3b8;">${u.department || 'Bidang Tata Lingkungan DLHP'}</span>
           </td>
           <td>${statusBadge}</td>
           <td>

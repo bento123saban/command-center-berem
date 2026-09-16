@@ -313,7 +313,7 @@ async function getAuthenticatedUser(request, env) {
     } else if (lt.startsWith('demo-local-token-pengawas') || lt === 'pengawas' || lt.includes('winchez') || lt === 'demo_token_pengawas') {
       sessionUser = { id: 'USR-004', role: 'pengawas', name: 'Pengawas Lapangan', username: 'pengawas', email: 'wiwinailiaparwak@gmail.com', status: 'active' };
     } else if (lt.startsWith('demo-local-token-pimpinan') || lt === 'pimpinan' || lt.includes('kadis') || lt === 'demo_token_pimpinan') {
-      sessionUser = { id: 'USR-005', role: 'pimpinan', name: 'Pimpinan Dinas PUPR', username: 'pimpinan', email: 'pimpinan@berem.ambon.go.id', status: 'active' };
+      sessionUser = { id: 'USR-005', role: 'pimpinan', name: 'Pimpinan Dinas DLHP', username: 'pimpinan', email: 'pimpinan@berem.ambon.go.id', status: 'active' };
     } else if (lt.startsWith('demo_token_') || lt.startsWith('demo-local-token-')) {
       const parts = lt.split(/[-_]/);
       const matchedRole = parts.find(p => ['super_admin', 'superadmin', 'admin', 'pengawas', 'pimpinan'].includes(p)) || 'pengawas';

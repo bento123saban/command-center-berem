@@ -137,7 +137,7 @@ const DEFAULT_INITIAL_DATA = {
       "phone": "0811-4400-0001",
       "status": "active",
       "avatar": "👑",
-      "department": "Pusat Kendali PUPR",
+      "department": "Bidang Tata Lingkungan DLHP",
       "createdAt": "2026-08-01 08:00:00",
       "lastLogin": "2026-09-02 15:45:00",
       "passwordHash": "c005b6b19a1656eb3a778007a4a8dbdb01b1bbf86eefbd7ba36e1c4558e80718" // hashed 'superadmin123'
@@ -152,7 +152,7 @@ const DEFAULT_INITIAL_DATA = {
       "phone": "-",
       "status": "active",
       "avatar": "👑",
-      "department": "Pusat Kendali PUPR",
+      "department": "Bidang Tata Lingkungan DLHP",
       "createdAt": "2026-09-04 13:00:00",
       "lastLogin": "",
       "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
@@ -167,7 +167,7 @@ const DEFAULT_INITIAL_DATA = {
       "phone": "0812-4411-0003",
       "status": "active",
       "avatar": "👷",
-      "department": "Preservasi Lapangan PUPR",
+      "department": "Bidang Tata Lingkungan DLHP",
       "createdAt": "2026-08-10 08:00:00",
       "lastLogin": "2026-09-08 08:00:00",
       "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
@@ -175,14 +175,14 @@ const DEFAULT_INITIAL_DATA = {
     {
       "id": "USR-004",
       "username": "pimpinan",
-      "name": "Kepala Dinas PUPR",
+      "name": "Kepala Dinas DLHP",
       "role": "pimpinan",
       "roleLabel": "Pimpinan Eksekutif",
       "email": "pimpinan@berem.ambon.go.id",
       "phone": "0811-4400-0004",
       "status": "active",
       "avatar": "🏛️",
-      "department": "Dinas PUPR",
+      "department": "Dinas Lingkungan Hidup dan Persampahan (DLHP)",
       "createdAt": "2026-08-01 08:00:00",
       "lastLogin": "",
       "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785" // hashed 'berem2026'
@@ -2192,11 +2192,11 @@ class BeremEnterpriseAPI {
     const db = await this.getDB();
     const tasks = await this.getAllFromStore(db, 'tasks');
     return tasks.map(t => {
-      if (t.directiveIssuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
+      if (t.directiveIssuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
         t.directiveIssuedBy = 'Admin Pusat Berem';
       }
       if (t.executiveDirectives) {
-        if (t.executiveDirectives.issuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
+        if (t.executiveDirectives.issuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
           t.executiveDirectives.issuedBy = 'Admin Pusat Berem';
         }
         if (!t.directiveIssuedBy && t.executiveDirectives.issuedBy) {
@@ -2217,11 +2217,11 @@ class BeremEnterpriseAPI {
     const db = await this.getDB();
     const t = await this.getFromStore(db, 'tasks', taskId);
     if (!t) return null;
-    if (t.directiveIssuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
+    if (t.directiveIssuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
       t.directiveIssuedBy = 'Admin Pusat Berem';
     }
     if (t.executiveDirectives) {
-      if (t.executiveDirectives.issuedBy === 'Kepala Dinas PUPR Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
+      if (t.executiveDirectives.issuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
         t.executiveDirectives.issuedBy = 'Admin Pusat Berem';
       }
       if (!t.directiveIssuedBy && t.executiveDirectives.issuedBy) {
@@ -2304,10 +2304,10 @@ class BeremEnterpriseAPI {
       coordinates: taskData.isCustomSpatial === true ? (Array.isArray(taskData.coordinates) ? taskData.coordinates : []) : [],
       hotspotLocation: taskData.hotspotLocation || null,
       notes: taskData.notes || null,
-      directiveIssuedBy: (taskData.directiveIssuedBy && taskData.directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? taskData.directiveIssuedBy : 'Admin Pusat Berem',
+      directiveIssuedBy: (taskData.directiveIssuedBy && taskData.directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? taskData.directiveIssuedBy : 'Admin Pusat Berem',
       executiveDirectives: taskData.executiveDirectives || {
         hasDirective: taskData.taskType === 'LEADERSHIP_URGENT' || taskData.taskType === 'EMERGENCY_BKO' || !!taskData.directiveIssuedBy,
-        issuedBy: (taskData.directiveIssuedBy && taskData.directiveIssuedBy !== 'Kepala Dinas PUPR Kota Ambon') ? taskData.directiveIssuedBy : 'Admin Pusat Berem',
+        issuedBy: (taskData.directiveIssuedBy && taskData.directiveIssuedBy !== 'Kepala Dinas DLHP Kota Ambon') ? taskData.directiveIssuedBy : 'Admin Pusat Berem',
         instructionNote: taskData.directiveNote || 'Instruksi pimpinan segera ditindaklanjuti.',
         hotspotSTARange: taskData.hotspotSTARange || taskData.staRange || 'STA 00+000 - STA 00+100',
         targetDate: taskData.dueDate || this.getTimestamp().split(' ')[0]
@@ -2366,7 +2366,7 @@ class BeremEnterpriseAPI {
     // Ensure executiveDirectives and directiveIssuedBy remain synchronized
     if (updates.directiveIssuedBy !== undefined) {
       const rawIssuer = (updates.directiveIssuedBy && updates.directiveIssuedBy.trim()) ? updates.directiveIssuedBy.trim() : 'Admin Pusat Berem';
-      const issuer = (rawIssuer === 'Kepala Dinas PUPR Kota Ambon' || rawIssuer === 'Pimpinan') ? 'Admin Pusat Berem' : rawIssuer;
+      const issuer = (rawIssuer === 'Kepala Dinas DLHP Kota Ambon' || rawIssuer === 'Pimpinan') ? 'Admin Pusat Berem' : rawIssuer;
       updates.directiveIssuedBy = issuer;
       updates.executiveDirectives = {
         ...(task.executiveDirectives || {}),
@@ -2376,7 +2376,7 @@ class BeremEnterpriseAPI {
       };
     } else if (updates.executiveDirectives && updates.executiveDirectives.issuedBy) {
       let issuer = updates.executiveDirectives.issuedBy;
-      if (issuer === 'Kepala Dinas PUPR Kota Ambon' || issuer === 'Pimpinan') {
+      if (issuer === 'Kepala Dinas DLHP Kota Ambon' || issuer === 'Pimpinan') {
         issuer = 'Admin Pusat Berem';
         updates.executiveDirectives.issuedBy = issuer;
       }
@@ -3377,7 +3377,7 @@ class BeremEnterpriseAPI {
       phone: userData.phone ? userData.phone.trim() : '-',
       status: userData.status !== undefined ? userData.status : 'active',
       avatar: roleAvatars[userData.role] || '👤',
-      department: userData.department ? userData.department.trim() : 'Dinas PUPR Kota Ambon',
+      department: userData.department ? userData.department.trim() : 'Bidang Tata Lingkungan DLHP Kota Ambon',
       passwordHash: passwordHash,
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
       lastLogin: '-'

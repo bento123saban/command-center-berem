@@ -729,7 +729,7 @@ export class BeremMap {
       let hotspotIssuer = 'Admin Pusat Berem';
       if (segTask) {
         const raw = segTask.directiveIssuedBy || segTask.executiveDirectives?.issuedBy;
-        if (raw && raw !== 'Kepala Dinas PUPR Kota Ambon' && raw !== 'Pimpinan') {
+        if (raw && raw !== 'Kepala Dinas DLHP Kota Ambon' && raw !== 'Pimpinan') {
           hotspotIssuer = raw;
         } else {
           hotspotIssuer = 'Admin Pusat Berem';
