@@ -9100,48 +9100,57 @@ export class BeremUI {
     };
 
     tbody.innerHTML = pageUsers.map(u => {
-      const isRoot = (u.id === 'USR-001' || u.username === 'superadmin');
+      const isRoot = (u.id === 'USR-001' || u.id === 'USR-002' || u.username === 'superadmin' || u.username === 'benhard');
       const statusBadge = u.status === 'active' || u.status === true
         ? '<span class="badge badge-emerald" style="font-size:0.65rem;">🟢 Aktif</span>'
         : '<span class="badge badge-red" style="font-size:0.65rem;">🔴 Nonaktif</span>';
+      const rootBadge = isRoot ? '<span class="badge badge-amber font-mono" style="font-size:0.6rem; padding: 1px 5px; margin-left: 4px;" title="Akun Super Admin Utama (Terkunci Mutlak)">👑 ROOT</span>' : '';
+
+      const safeName = this.escapeHtml(u.name || '');
+      const safeUsername = this.escapeHtml(u.username || '');
+      const safeEmail = this.escapeHtml(u.email || '-');
+      const safePhone = this.escapeHtml(u.phone || '-');
+      const safeDept = this.escapeHtml(u.department || 'Bidang Tata Lingkungan DLHP');
+      const safeId = this.escapeHtml(u.id || '');
+      const safeAvatar = this.escapeHtml(u.avatar || '👤');
 
       return `
         <tr>
           <td style="text-align: center;">
-            <div class="user-table-avatar-cell">${u.avatar || '👤'}</div>
+            <div class="user-table-avatar-cell">${safeAvatar}</div>
           </td>
           <td>
-            <div style="font-weight: 700; color: #fff;">${u.name}</div>
-            <div class="text-xs text-muted font-mono" style="margin-top: 2px;">ID: ${u.id}</div>
+            <div style="font-weight: 700; color: #fff;">${safeName} ${rootBadge}</div>
+            <div class="text-xs text-muted font-mono" style="margin-top: 2px;">ID: ${safeId}</div>
           </td>
           <td>
-            <span class="font-mono text-cyan font-bold" style="background: rgba(56, 189, 248, 0.08); padding: 2px 6px; border-radius: 4px;">${u.username}</span>
+            <span class="font-mono text-cyan font-bold" style="background: rgba(56, 189, 248, 0.08); padding: 2px 6px; border-radius: 4px;">${safeUsername}</span>
           </td>
           <td>${roleBadges[u.role] || u.roleLabel || u.role}</td>
           <td>
-            <div style="font-size: 0.76rem; color: #e2e8f0;">${u.email || '-'}</div>
-            <div class="text-xs text-muted font-mono">${u.phone || '-'}</div>
+            <div style="font-size: 0.76rem; color: #e2e8f0;">${safeEmail}</div>
+            <div class="text-xs text-muted font-mono">${safePhone}</div>
           </td>
           <td>
-            <span style="font-size: 0.74rem; color: #94a3b8;">${u.department || 'Bidang Tata Lingkungan DLHP'}</span>
+            <span style="font-size: 0.74rem; color: #94a3b8;">${safeDept}</span>
           </td>
           <td>${statusBadge}</td>
           <td>
-            <span class="font-mono text-xs text-muted">${u.lastLogin || '-'}</span>
+            <span class="font-mono text-xs text-muted">${this.escapeHtml(u.lastLogin || '-')}</span>
           </td>
           <td class="table-actions-cell">
             <div class="table-actions-wrapper">
               <button type="button" class="btn-table-action btn-edit-action"
-                onclick="window.beremApp.openUserModal('${u.id}')" title="Edit Profil Pengguna" aria-label="Edit Profil">
+                onclick="window.beremApp.openUserModal('${safeId}')" title="Edit Profil Pengguna" aria-label="Edit Profil">
                 <span>✏️</span>
               </button>
               <button type="button" class="btn-table-action btn-view-action"
-                onclick="window.beremApp.resetUserPasswordPrompt('${u.id}')" title="Reset Password ke Bawaan (berem2026)" aria-label="Reset Password">
+                onclick="window.beremApp.resetUserPasswordPrompt('${safeId}')" title="Reset Password ke Bawaan (berem2026)" aria-label="Reset Password">
                 <span>🔑</span>
               </button>
               ${isRoot ? '' : `
               <button type="button" class="btn-table-action btn-del-action"
-                onclick="window.beremApp.deleteUserPrompt('${u.id}')" title="Hapus Pengguna" aria-label="Hapus Pengguna">
+                onclick="window.beremApp.deleteUserPrompt('${safeId}')" title="Hapus Pengguna" aria-label="Hapus Pengguna">
                 <span>🗑️</span>
               </button>
               `}
@@ -9173,26 +9182,41 @@ export class BeremUI {
       if (pwdToggle) pwdToggle.textContent = '👁️';
     }
 
+    const roleRadios = document.querySelectorAll('input[name="user-role-select"]');
+
     if (userId && window.beremApp?.activeUsers) {
       const user = window.beremApp.activeUsers.find(u => u.id === userId);
       if (user) {
-        if (title) title.textContent = `Edit Akun: ${user.name}`;
+        const isRoot = (user.username === 'superadmin' || user.username === 'benhard' || user.id === 'USR-001' || user.id === 'USR-002');
+        if (title) {
+          title.innerHTML = isRoot
+            ? `Edit Akun: ${this.escapeHtml(user.name)} <span class="badge badge-amber font-mono" style="font-size:0.7rem; vertical-align: middle;">🔒 ROOT TERKUNCI</span>`
+            : `Edit Akun: ${this.escapeHtml(user.name)}`;
+        }
         if (formId) formId.value = user.id;
         if (formName) formName.value = user.name || '';
         if (formUsername) {
           formUsername.value = user.username || '';
-          formUsername.readOnly = (user.username === 'superadmin' || user.id === 'USR-001');
+          formUsername.readOnly = isRoot;
         }
         if (formEmail) formEmail.value = user.email || '';
         if (formPhone) formPhone.value = user.phone || '';
         if (formPassword) formPassword.value = '';
         if (pwdHint) pwdHint.textContent = '(Kosongkan jika tidak ingin mengubah)';
         if (formDepartment) formDepartment.value = user.department || '';
-        if (formStatus) formStatus.checked = (user.status === 'active' || user.status === true);
+        if (formStatus) {
+          formStatus.checked = (user.status === 'active' || user.status === true);
+          formStatus.disabled = isRoot;
+        }
+
+        // Lock/unlock role radios for root user
+        roleRadios.forEach(r => {
+          r.disabled = isRoot;
+        });
 
         const statusBadge = document.getElementById('adv-status-badge');
         const headerIcon = document.getElementById('adv-modal-header-icon');
-        if (headerIcon) headerIcon.textContent = '✏️';
+        if (headerIcon) headerIcon.textContent = isRoot ? '👑' : '✏️';
         if (statusBadge && formStatus) {
           statusBadge.textContent = formStatus.checked ? 'AKTIF' : 'NONAKTIF';
           statusBadge.classList.toggle('inactive', !formStatus.checked);
@@ -9203,7 +9227,10 @@ export class BeremUI {
       }
     }
 
-    // New User mode
+    // New User mode — ensure controls are unlocked
+    roleRadios.forEach(r => { r.disabled = false; });
+    if (formStatus) formStatus.disabled = false;
+
     if (title) title.textContent = 'Tambah Akun Pengguna Baru';
     if (formId) formId.value = '';
     if (formName) formName.value = '';

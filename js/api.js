@@ -3389,6 +3389,21 @@ class BeremEnterpriseAPI {
       throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
     }
 
+    // Check duplicate email
+    if (userData.email && userData.email.trim()) {
+      const emailLower = userData.email.trim().toLowerCase();
+      const emailDup = users.find(u => u.email && u.email.trim().toLowerCase() === emailLower);
+      if (emailDup) {
+        throw new Error(`Email "${userData.email}" sudah terdaftar pada akun lain!`);
+      }
+    }
+
+    const ALLOWED_ROLES = ['super_admin', 'admin', 'pengawas', 'pimpinan'];
+    const chosenRole = userData.role || 'pengawas';
+    if (!ALLOWED_ROLES.includes(chosenRole)) {
+      throw new Error(`Peran "${chosenRole}" tidak valid. Pilihan: ${ALLOWED_ROLES.join(', ')}`);
+    }
+
     const nextId = this.generateNextId('USR', users);
     const roleLabels = {
       super_admin: 'Super Admin',
@@ -3410,12 +3425,12 @@ class BeremEnterpriseAPI {
       id: nextId,
       username: userData.username.trim().toLowerCase(),
       name: userData.name.trim(),
-      role: userData.role || 'pengawas',
-      roleLabel: roleLabels[userData.role] || 'Pengawas Lapangan',
-      email: userData.email ? userData.email.trim() : `${userData.username}@berem.ambon.go.id`,
+      role: chosenRole,
+      roleLabel: roleLabels[chosenRole] || 'Pengawas Lapangan',
+      email: userData.email ? userData.email.trim() : `${userData.username.trim().toLowerCase()}@berem.ambon.go.id`,
       phone: userData.phone ? userData.phone.trim() : '-',
       status: userData.status !== undefined ? userData.status : 'active',
-      avatar: roleAvatars[userData.role] || '👤',
+      avatar: roleAvatars[chosenRole] || '👤',
       department: userData.department ? userData.department.trim() : 'Bidang Tata Lingkungan DLHP Kota Ambon',
       passwordHash: passwordHash,
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
@@ -3445,6 +3460,33 @@ class BeremEnterpriseAPI {
     const db = await this.getDB();
     const existing = await this.getUserById(id);
     if (!existing) throw new Error(`Pengguna dengan ID ${id} tidak ditemukan!`);
+
+    // Root superadmin protection
+    const isRoot = (existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'superadmin' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com');
+    if (isRoot) {
+      if (userData.role && userData.role !== 'super_admin') {
+        throw new Error("Akses Ditolak: Peran akun Super Admin Utama terkunci mutlak pada 'super_admin' dan tidak dapat diubah!");
+      }
+      if (userData.status && userData.status !== 'active') {
+        throw new Error("Akses Ditolak: Status akun Super Admin Utama tidak dapat dinonaktifkan!");
+      }
+    }
+
+    // Role enum check
+    if (userData.role) {
+      const ALLOWED_ROLES = ['super_admin', 'admin', 'pengawas', 'pimpinan'];
+      if (!ALLOWED_ROLES.includes(userData.role)) {
+        throw new Error(`Peran "${userData.role}" tidak valid.`);
+      }
+      // Check that demoting this user does not leave 0 active super admins
+      if (userData.role !== 'super_admin' && existing.role === 'super_admin') {
+        const allUsers = await this.getUsers();
+        const activeSuperAdmins = allUsers.filter(u => u.role === 'super_admin' && u.id !== id && (u.status === 'active' || u.status === undefined));
+        if (activeSuperAdmins.length === 0) {
+          throw new Error("Akses Ditolak: Tidak dapat mengubah peran satu-satunya Super Administrator aktif!");
+        }
+      }
+    }
 
     const roleLabels = {
       super_admin: 'Super Admin',
@@ -3497,14 +3539,22 @@ class BeremEnterpriseAPI {
     if (!existing) return false;
 
     // Prevent deleting the primary superadmin account
-    if (existing.username === 'superadmin' || existing.id === 'USR-001') {
-      throw new Error("Akun Super Administrator Utama (USR-001) tidak dapat dihapus!");
+    if (existing.username === 'superadmin' || existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com') {
+      throw new Error("Akun Super Administrator Utama tidak dapat dihapus!");
     }
 
     // Prevent deleting the currently logged-in account
     const current = this.getCurrentUser();
     if (current && (current.id === id || current.username === existing.username)) {
       throw new Error("Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif digunakan!");
+    }
+
+    if (existing.role === 'super_admin') {
+      const allUsers = await this.getUsers();
+      const remainingSuperAdmins = allUsers.filter(u => u.role === 'super_admin' && u.id !== id && (u.status === 'active' || u.status === undefined));
+      if (remainingSuperAdmins.length === 0) {
+        throw new Error("Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif!");
+      }
     }
 
     await this.deleteFromStore(db, 'users', id);

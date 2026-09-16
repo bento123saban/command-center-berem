@@ -331,6 +331,94 @@ async function parseRequestJSON(request) {
   catch { return { data: null, error: 'Request body harus berformat JSON valid.' }; }
 }
 
+// ─── USER DATA SANITIZATION (ANTI-CREDENTIAL LEAK) ───────────────────────────
+function sanitizeUserData(user) {
+  if (!user || typeof user !== 'object') return user;
+  const { password, passwordHash, ...safeUser } = user;
+  return safeUser;
+}
+
+function sanitizeUsersList(users) {
+  if (!Array.isArray(users)) return users;
+  return users.map(sanitizeUserData);
+}
+
+// ─── PURE USER MANAGEMENT VALIDATOR (RBAC & INTEGRITY) ──────────────────────
+function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
+  if (!usersPayload) return { valid: false, code: 'EMPTY_PAYLOAD', error: 'Data pengguna tidak boleh kosong.' };
+  const users = Array.isArray(usersPayload) ? usersPayload : [usersPayload];
+  if (users.length === 0) return { valid: false, code: 'EMPTY_USERS', error: 'Daftar pengguna tidak boleh kosong.' };
+
+  const ALLOWED_ROLES = ['super_admin', 'admin', 'pengawas', 'pimpinan'];
+  const ALLOWED_STATUSES = ['active', 'inactive'];
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const usernameRegex = /^[a-zA-Z0-9._-]{3,50}$/;
+
+  const seenUsernames = new Set();
+  const seenEmails = new Set();
+
+  for (const user of users) {
+    if (!user || typeof user !== 'object') {
+      return { valid: false, code: 'INVALID_FORMAT', error: 'Format data pengguna tidak valid.' };
+    }
+
+    if (!user.id || typeof user.id !== 'string') {
+      return { valid: false, code: 'MISSING_ID', error: 'ID pengguna (id) wajib disertakan.' };
+    }
+    const name = String(user.name || '').trim();
+    if (!name || name.length < 2 || name.length > 100) {
+      return { valid: false, code: 'INVALID_NAME', error: `Nama pengguna [${user.id}] tidak valid (minimal 2, maksimal 100 karakter).` };
+    }
+
+    const username = String(user.username || '').trim().toLowerCase();
+    if (!username || !usernameRegex.test(username)) {
+      return { valid: false, code: 'INVALID_USERNAME', error: `Username [${username || user.id}] tidak valid (hanya huruf, angka, titik, underscore, dash; 3-50 karakter).` };
+    }
+    if (seenUsernames.has(username)) {
+      return { valid: false, code: 'DUPLICATE_USERNAME', error: `Username [${username}] duplikat dalam data yang dikirim.` };
+    }
+    seenUsernames.add(username);
+
+    if (!user.role || !ALLOWED_ROLES.includes(user.role)) {
+      return { valid: false, code: 'INVALID_ROLE', error: `Peran (role) [${user.role}] untuk akun [${username}] tidak valid. Pilihan: ${ALLOWED_ROLES.join(', ')}.` };
+    }
+
+    if (user.status !== undefined && !ALLOWED_STATUSES.includes(user.status)) {
+      return { valid: false, code: 'INVALID_STATUS', error: `Status [${user.status}] untuk akun [${username}] tidak valid. Pilihan: active, inactive.` };
+    }
+
+    if (user.email) {
+      const email = String(user.email).trim().toLowerCase();
+      if (!emailRegex.test(email)) {
+        return { valid: false, code: 'INVALID_EMAIL', error: `Format email [${user.email}] tidak valid.` };
+      }
+      if (seenEmails.has(email)) {
+        return { valid: false, code: 'DUPLICATE_EMAIL', error: `Email [${email}] terdaftar lebih dari satu kali.` };
+      }
+      seenEmails.add(email);
+    }
+
+    // Root Super Admin Protection (USR-001 / USR-002 / superadmin / benhard)
+    const isRootUser = user.id === 'USR-001' || user.id === 'USR-002' || username === 'superadmin' || username === 'benhard' || user.email === 'bendhard16@gmail.com' || user.email === 'superadmin@berem.ambon.go.id';
+    if (isRootUser) {
+      if (user.role !== 'super_admin') {
+        return { valid: false, code: 'PROTECTED_ROOT_ROLE', error: `Akses Ditolak: Peran akun Super Admin Utama [${username}] terkunci mutlak pada 'super_admin' dan tidak dapat diubah.` };
+      }
+      if (user.status === 'inactive') {
+        return { valid: false, code: 'PROTECTED_ROOT_STATUS', error: `Akses Ditolak: Akun Super Admin Utama [${username}] tidak dapat dinonaktifkan demi keutuhan sistem.` };
+      }
+    }
+  }
+
+  // Guarantee at least 1 active Super Admin remains
+  const hasActiveSuperAdmin = users.some(u => u.role === 'super_admin' && (u.status === 'active' || u.status === undefined));
+  if (!hasActiveSuperAdmin) {
+    return { valid: false, code: 'NO_ACTIVE_SUPERADMIN', error: 'Sistem wajib memiliki minimal satu Super Administrator aktif.' };
+  }
+
+  return { valid: true };
+}
+
 // ─── MAIN WORKER ──────────────────────────────────────────────────────────────
 export default {
   async fetch(request, env, ctx) {
@@ -700,21 +788,9 @@ export default {
         }
 
         if (!matchedUser) {
-          const emailLower = profile.email.toLowerCase();
-          const role = (emailLower === 'bendhard16@gmail.com' || emailLower.includes('admin') || emailLower.includes('superadmin'))
-            ? 'super_admin'
-            : (emailLower.includes('kadis') || emailLower.includes('pimpinan') ? 'pimpinan' : 'pengawas');
-          matchedUser = {
-            id: 'USR-' + crypto.randomUUID().substring(0, 8).toUpperCase(),
-            username: emailLower.split('@')[0],
-            name: profile.name || emailLower.split('@')[0],
-            role: role,
-            email: profile.email,
-            status: 'active',
-            avatar: profile.picture || (role === 'super_admin' ? '👑' : (role === 'pimpinan' ? '🏛️' : '👷'))
-          };
-          users.push(matchedUser);
-          ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)).catch(() => {}));
+          return new Response(JSON.stringify({
+            error: `Akses Ditolak: Email [${profile.email}] belum terdaftar pada Command Center DLHP Kota Ambon. Silakan hubungi Super Administrator untuk pendaftaran akun resmi.`
+          }), { status: 403, headers: corsHeaders });
         }
         if (matchedUser.status !== 'active') {
           return new Response(JSON.stringify({ error: 'Akun dinonaktifkan oleh administrator.' }), { status: 403, headers: corsHeaders });
@@ -782,7 +858,10 @@ export default {
           stores.push('auditLogs');
         }
         const allData = {};
-        await Promise.all(stores.map(async s => { allData[s] = await env.BEREM_KV.get(s, 'json'); }));
+        await Promise.all(stores.map(async s => {
+          const val = await env.BEREM_KV.get(s, 'json');
+          allData[s] = (s === 'users') ? sanitizeUsersList(val) : val;
+        }));
         return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 
@@ -795,7 +874,8 @@ export default {
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
         const val = await env.BEREM_KV.get(key, 'json');
-        return new Response(JSON.stringify(val || null), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+        const responseData = (key === 'users') ? sanitizeUsersList(val) : (val || null);
+        return new Response(JSON.stringify(responseData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 
       // [A6] PATCH — partial update single item by ID
@@ -806,18 +886,60 @@ export default {
         if (!Array.isArray(arr)) return new Response(JSON.stringify({ error: `Store '${key}' bukan array.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         const idx = arr.findIndex(item => item.id === itemId);
         if (idx === -1) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+        if (key === 'users') {
+          const targetUser = arr[idx];
+          const isRoot = (targetUser.id === 'USR-001' || targetUser.id === 'USR-002' || targetUser.username === 'superadmin' || targetUser.username === 'benhard' || targetUser.email === 'bendhard16@gmail.com');
+          if (isRoot) {
+            if (patchBody.role && patchBody.role !== 'super_admin') {
+              return new Response(JSON.stringify({ error: 'Akses Ditolak: Peran Super Administrator Utama tidak dapat diubah.' }), { status: 403, headers: corsHeaders });
+            }
+            if (patchBody.status && patchBody.status !== 'active') {
+              return new Response(JSON.stringify({ error: 'Akses Ditolak: Status Super Administrator Utama tidak dapat dinonaktifkan.' }), { status: 403, headers: corsHeaders });
+            }
+          }
+          if (patchBody.role && !['super_admin', 'admin', 'pengawas', 'pimpinan'].includes(patchBody.role)) {
+            return new Response(JSON.stringify({ error: 'Peran pengguna tidak valid.' }), { status: 422, headers: corsHeaders });
+          }
+        }
+
         arr[idx] = { ...arr[idx], ...patchBody, id: itemId };
         await env.BEREM_KV.put(key, JSON.stringify(arr));
         const ep = { store: key, id: itemId, timestamp: new Date().toISOString() };
-        const response = new Response(JSON.stringify({ success: true, item: arr[idx] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+        const response = new Response(JSON.stringify({ success: true, item: (key === 'users' ? sanitizeUserData(arr[idx]) : arr[idx]) }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
         ctx.waitUntil(Promise.all([pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })()]));
         return response;
       }
 
       // [P6] DELETE single item by ID
       if (method === 'DELETE' && itemId) {
+        if (key === 'users') {
+          if (itemId === 'USR-001' || itemId === 'USR-002' || itemId === 'superadmin' || itemId === 'benhard') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
+          }
+          if (sessionUser.id === itemId || sessionUser.username === itemId) {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda tidak dapat menghapus akun Anda sendiri saat sedang aktif masuk!' }), { status: 400, headers: corsHeaders });
+          }
+        }
+
         const arr = await env.BEREM_KV.get(key, 'json');
         if (!Array.isArray(arr)) return new Response(JSON.stringify({ error: `Store '${key}' bukan array.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+
+        if (key === 'users') {
+          const userToDelete = arr.find(u => u.id === itemId || u.username === itemId);
+          if (userToDelete) {
+            if (userToDelete.id === 'USR-001' || userToDelete.id === 'USR-002' || userToDelete.username === 'superadmin' || userToDelete.username === 'benhard' || userToDelete.email === 'bendhard16@gmail.com') {
+              return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
+            }
+            if (userToDelete.role === 'super_admin') {
+              const remainingSuperAdmins = arr.filter(u => u.role === 'super_admin' && u.id !== userToDelete.id && u.status === 'active');
+              if (remainingSuperAdmins.length === 0) {
+                return new Response(JSON.stringify({ error: 'Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif!' }), { status: 400, headers: corsHeaders });
+              }
+            }
+          }
+        }
+
         const filtered = arr.filter(item => item.id !== itemId);
         if (filtered.length === arr.length) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
         
@@ -931,6 +1053,14 @@ export default {
 
         // Non-workLog stores — Intelligent Upsert Merge untuk mencegah race condition / lost updates
         if (Array.isArray(data) && ['tasks', 'teams', 'segments', 'users'].includes(key)) {
+          if (key === 'users') {
+            const existingUsers = (await env.BEREM_KV?.get('users', 'json')) || [];
+            const validation = validateUsersPayload(data, sessionUser, existingUsers);
+            if (!validation.valid) {
+              return new Response(JSON.stringify({ error: validation.error, code: validation.code }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+          }
+
           const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
           if (!isReplaceAll && env?.BEREM_KV) {
             try {
@@ -939,7 +1069,11 @@ export default {
                 const itemMap = new Map(existingItems.map(item => [item?.id, item]));
                 for (const item of data) {
                   if (item?.id) {
-                    itemMap.set(item.id, { ...(itemMap.get(item.id) || {}), ...item });
+                    const existing = itemMap.get(item.id) || {};
+                    if (key === 'users' && !item.passwordHash && existing.passwordHash) {
+                      item.passwordHash = existing.passwordHash;
+                    }
+                    itemMap.set(item.id, { ...existing, ...item });
                   }
                 }
                 finalData = Array.from(itemMap.values());

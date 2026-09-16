@@ -6065,6 +6065,20 @@ class BeremEnterpriseApp {
         return;
       }
 
+      const usernameRegex = /^[a-zA-Z0-9._-]{3,50}$/;
+      if (!usernameRegex.test(username)) {
+        this.ui.showToast('Username hanya boleh 3-50 karakter (huruf, angka, titik, underscore, dash)!', 'warning');
+        return;
+      }
+
+      if (email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) {
+          this.ui.showToast('Format email tidak valid!', 'warning');
+          return;
+        }
+      }
+
       const userData = {
         name,
         username,
@@ -6076,6 +6090,12 @@ class BeremEnterpriseApp {
       };
 
       if (id) {
+        // Protect primary root superadmin
+        if (id === 'USR-001' || id === 'USR-002' || username === 'superadmin' || username === 'benhard') {
+          userData.role = 'super_admin';
+          userData.status = 'active';
+        }
+
         // Only attach password if user filled it in
         if (password) {
           if (password.length < 6) {
