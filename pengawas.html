@@ -5,8 +5,12 @@
   <script>
     // 🔒 AUTH GUARD & LOCAL DEMO MODE — Pengawas Portal
     (function () {
-      const isLocalDev = window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1';
+      const isFile = window.location.protocol === 'file:';
+      const isDemoEnv = window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1' ||
+        isFile ||
+        window.location.hostname.endsWith('.pages.dev') ||
+        new URLSearchParams(window.location.search).has('demo');
 
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
@@ -28,28 +32,29 @@
         }
       } catch (_) { }
 
-      if (isLocalDev) {
-        // Jika peran admin/super_admin mencoba akses pengawas, arahkan ke admin.html
+      if (isDemoEnv) {
+        // Jika peran admin/super_admin mencoba akses pengawas, arahkan ke admin
         if (user && (user.role === 'super_admin' || user.role === 'admin')) {
-          window.location.href = './admin.html';
+          window.location.href = isFile ? 'admin.html' : '/admin';
           return;
         }
-        // Jika peran pimpinan mencoba akses pengawas, arahkan ke dashboard.html
+        // Jika peran pimpinan mencoba akses pengawas, arahkan ke dashboard
         if (user && user.role === 'pimpinan') {
-          window.location.href = './dashboard.html';
+          window.location.href = isFile ? 'dashboard.html' : '/dashboard';
           return;
         }
-        // Mode Demo Lokal: auto-seed sesi Pengawas jika belum ada sesi aktif
+        // Mode Demo / Preview: auto-seed sesi Pengawas jika belum ada sesi aktif
         if (!user || !user.token) {
           user = {
-            id: 'USR-004',
-            name: 'Pengawas Lapangan',
-            username: 'pengawas',
+            id: 'USR-003',
+            name: 'winchez',
+            username: 'winchez',
             role: 'pengawas',
             roleLabel: 'Pengawas Lapangan',
             avatar: '👷',
             email: 'pengawas@berem.ambon.go.id',
             token: 'demo-local-token-pengawas-' + Date.now(),
+            department: 'Regu Pemeliharaan DLHP Kota Ambon',
             expiresAt: Date.now() + (24 * 60 * 60 * 1000)
           };
           const userJson = JSON.stringify(user);
@@ -62,15 +67,15 @@
 
       // 🔒 STRICT PRODUCTION AUTH GUARD
       try {
-        if (!user || !user.token) { window.location.href = './index.html?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.'); return; }
+        if (!user || !user.token) { window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.'); return; }
         if (user.role === 'super_admin' || user.role === 'admin') {
-          window.location.href = './admin.html'; return;
+          window.location.href = isFile ? 'admin.html' : '/admin'; return;
         }
         if (user.role !== 'pengawas') {
-          window.location.href = './dashboard.html'; return;
+          window.location.href = isFile ? 'dashboard.html' : '/dashboard'; return;
         }
       } catch (e) {
-        window.location.href = './index.html';
+        window.location.href = isFile ? 'index.html' : '/';
       }
     })();
   </script>

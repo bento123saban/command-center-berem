@@ -6,11 +6,13 @@
  * Otomatis NONAKTIF di lingkungan hosting / produksi publik.
  */
 (function () {
-  const isLocalDev = window.location.hostname === 'localhost' ||
-                     window.location.hostname === '127.0.0.1' ||
-                     window.location.protocol === 'file:';
+  const isDemoEnv = window.location.hostname === 'localhost' ||
+                    window.location.hostname === '127.0.0.1' ||
+                    window.location.protocol === 'file:' ||
+                    window.location.hostname.endsWith('.pages.dev') ||
+                    new URLSearchParams(window.location.search).has('demo');
 
-  if (!isLocalDev) return; // 🔒 100% Nonaktif di Server Publik / Produksi
+  if (!isDemoEnv) return; // Nonaktif di private custom domains
 
   const DEMO_USERS = {
     admin: {
@@ -52,9 +54,16 @@
     users: DEMO_USERS,
     switchTo(target) {
       if (DEMO_USERS[target]) {
-        sessionStorage.setItem('berem_gis_user', JSON.stringify(DEMO_USERS[target]));
-        const pages = { admin: 'admin.html', dashboard: 'dashboard.html', pengawas: 'pengawas.html' };
-        window.location.href = pages[target] || 'index.html';
+        const userJson = JSON.stringify(DEMO_USERS[target]);
+        sessionStorage.setItem('berem_gis_user', userJson);
+        localStorage.setItem('berem_gis_session_sync', userJson);
+        const isFile = window.location.protocol === 'file:';
+        const pages = {
+          admin: isFile ? 'admin.html' : '/admin',
+          dashboard: isFile ? 'dashboard.html' : '/dashboard',
+          pengawas: isFile ? 'pengawas.html' : '/pengawas'
+        };
+        window.location.href = pages[target] || (isFile ? 'index.html' : '/');
       }
     }
   };

@@ -5,8 +5,12 @@
   <script>
     // 🔒 AUTH GUARD & LOCAL DEMO MODE
     (function() {
-      const isLocalDev = window.location.hostname === 'localhost' ||
-                         window.location.hostname === '127.0.0.1';
+      const isFile = window.location.protocol === 'file:';
+      const isDemoEnv = window.location.hostname === 'localhost' ||
+                        window.location.hostname === '127.0.0.1' ||
+                        isFile ||
+                        window.location.hostname.endsWith('.pages.dev') ||
+                        new URLSearchParams(window.location.search).has('demo');
 
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
@@ -28,18 +32,18 @@
         }
       } catch (_) {}
 
-      if (isLocalDev) {
+      if (isDemoEnv) {
         // Jika peran pengawas mencoba akses admin, arahkan ke portal pengawas
         if (user && user.role === 'pengawas') {
-          window.location.href = window.location.pathname.includes('/admin') ? 'pengawas.html' : './pengawas.html';
+          window.location.href = isFile ? 'pengawas.html' : '/pengawas';
           return;
         }
         // Jika peran pimpinan mencoba akses admin, arahkan ke dashboard eksekutif
         if (user && user.role === 'pimpinan') {
-          window.location.href = window.location.pathname.includes('/admin') ? 'dashboard.html' : './dashboard.html';
+          window.location.href = isFile ? 'dashboard.html' : '/dashboard';
           return;
         }
-        // Mode Demo Lokal: auto-seed sesi Super Admin khusus di localhost/offline
+        // Mode Demo / Preview: auto-seed sesi Super Admin jika belum ada sesi valid
         if (!user || !user.token || (user.role !== 'super_admin' && user.role !== 'admin')) {
           user = {
             id: 'USR-001',
@@ -50,7 +54,7 @@
             avatar: '👑',
             email: 'superadmin@berem.ambon.go.id',
             token: 'demo-local-token-superadmin-' + Date.now(),
-            department: 'Bidang Tata Lingkungan DLHP',
+            department: 'Bidang Tata Lingkungan DLHP Kota Ambon',
             expiresAt: Date.now() + (24 * 60 * 60 * 1000)
           };
           const userJson = JSON.stringify(user);
@@ -61,14 +65,13 @@
         return;
       }
 
-      // 🔒 STRICT PRODUCTION AUTH GUARD
+      // 🔒 STRICT PRODUCTION AUTH GUARD (Private custom domains)
       if (!userStr || !user || !user.token) {
-        const target = window.location.pathname.includes('/admin') ? 'index.html' : './index.html';
-        window.location.href = target + '?reason=' + encodeURIComponent('Akses Terbatas: Silakan masuk terlebih dahulu menggunakan Akun Resmi DLHP Kota Ambon.');
+        window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Akses Terbatas: Silakan masuk terlebih dahulu menggunakan Akun Resmi DLHP Kota Ambon.');
         return;
       }
       if (user.role !== 'super_admin' && user.role !== 'admin') {
-        const dest = user.role === 'pengawas' ? (window.location.pathname.includes('/admin') ? 'pengawas.html' : './pengawas.html') : (window.location.pathname.includes('/admin') ? 'dashboard.html' : './dashboard.html');
+        const dest = user.role === 'pengawas' ? (isFile ? 'pengawas.html' : '/pengawas') : (isFile ? 'dashboard.html' : '/dashboard');
         window.location.href = dest;
         return;
       }

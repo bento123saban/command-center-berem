@@ -5,8 +5,12 @@
   <script>
     // 🔒 AUTH GUARD & LOCAL DEMO MODE
     (function() {
-      const isLocalDev = window.location.hostname === 'localhost' ||
-                         window.location.hostname === '127.0.0.1';
+      const isFile = window.location.protocol === 'file:';
+      const isDemoEnv = window.location.hostname === 'localhost' ||
+                        window.location.hostname === '127.0.0.1' ||
+                        isFile ||
+                        window.location.hostname.endsWith('.pages.dev') ||
+                        new URLSearchParams(window.location.search).has('demo');
 
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
@@ -28,18 +32,18 @@
         }
       } catch (_) {}
 
-      if (isLocalDev) {
+      if (isDemoEnv) {
         // Jika peran pengawas mencoba akses dashboard, arahkan ke portal pengawas
         if (user && user.role === 'pengawas') {
-          window.location.href = './pengawas.html';
+          window.location.href = isFile ? 'pengawas.html' : '/pengawas';
           return;
         }
-        // Jika peran admin/super_admin mencoba akses dashboard, arahkan ke admin.html
+        // Jika peran admin/super_admin mencoba akses dashboard, arahkan ke admin
         if (user && (user.role === 'super_admin' || user.role === 'admin')) {
-          window.location.href = './admin.html';
+          window.location.href = isFile ? 'admin.html' : '/admin';
           return;
         }
-        // Mode Demo Lokal: auto-seed sesi Pimpinan jika belum ada sesi valid
+        // Mode Demo / Preview: auto-seed sesi Pimpinan jika belum ada sesi valid
         if (!user || !user.token) {
           user = {
             id: 'USR-004',
@@ -50,7 +54,7 @@
             avatar: '🏛️',
             email: 'pimpinan@berem.ambon.go.id',
             token: 'demo-local-token-pimpinan-' + Date.now(),
-            department: 'Bidang Tata Lingkungan DLHP',
+            department: 'Dinas Lingkungan Hidup dan Persampahan (DLHP) Kota Ambon',
             expiresAt: Date.now() + (24 * 60 * 60 * 1000)
           };
           const userJson = JSON.stringify(user);
@@ -63,17 +67,17 @@
 
       // 🔒 STRICT PRODUCTION AUTH GUARD
       if (!userStr || !user || !user.token) {
-        window.location.href = './index.html?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.');
+        window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir. Silakan masuk kembali.');
         return;
       }
-      // Redirect admins to admin.html if they accidentally land here
+      // Redirect admins to admin if they accidentally land here
       if (user.role === 'super_admin' || user.role === 'admin') {
-        window.location.href = './admin.html';
+        window.location.href = isFile ? 'admin.html' : '/admin';
         return;
       }
       // Redirect pengawas to their dedicated portal
       if (user.role === 'pengawas') {
-        window.location.href = './pengawas.html';
+        window.location.href = isFile ? 'pengawas.html' : '/pengawas';
         return;
       }
     })();

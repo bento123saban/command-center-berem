@@ -275,12 +275,15 @@ class BeremEnterpriseApp {
         const isLocalStatic = (
           window.location.hostname === '127.0.0.1' ||
           window.location.hostname === 'localhost' ||
-          window.location.protocol === 'file:'
+          window.location.protocol === 'file:' ||
+          window.location.hostname.endsWith('.pages.dev') ||
+          Boolean(window.__IS_LOCAL_DEMO__)
         );
 
         if (!isLocalStatic && !curr?.token) {
           console.warn('🔒 Sesi tidak valid atau telah berakhir. Mengalihkan ke login...');
-          window.location.href = window.location.pathname.includes('/admin') ? 'index.html' : './index.html';
+          const isFile = window.location.protocol === 'file:';
+          window.location.href = isFile ? 'index.html' : '/';
           return;
         }
 
@@ -295,7 +298,7 @@ class BeremEnterpriseApp {
           phone: "0811-4400-0001",
           status: "active",
           avatar: "👑",
-          department: "Bidang Tata Lingkungan DLHP",
+          department: "Bidang Tata Lingkungan DLHP Kota Ambon",
           token: "demo-local-token-superadmin-" + Date.now(),
           createdAt: "2026-08-01 08:00:00",
           lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 19)
@@ -304,12 +307,13 @@ class BeremEnterpriseApp {
       }
       this.currentUser = curr;
 
-      // 🔒 Pengawas hanya memiliki hak akses pada portal pengawas.html
+      // 🔒 Pengawas hanya memiliki hak akses pada portal pengawas
       if (this.currentUser && this.currentUser.role === 'pengawas') {
-        const currentFile = window.location.pathname.split('/').pop() || '';
-        if (currentFile !== 'pengawas.html') {
-          console.warn('🔒 Pengawas hanya memiliki izin akses pada Portal Pengawas Lapangan (pengawas.html).');
-          window.location.href = './pengawas.html';
+        const currentPath = window.location.pathname.toLowerCase();
+        if (!currentPath.includes('pengawas')) {
+          console.warn('🔒 Pengawas hanya memiliki izin akses pada Portal Pengawas Lapangan.');
+          const isFile = window.location.protocol === 'file:';
+          window.location.href = isFile ? 'pengawas.html' : '/pengawas';
           return;
         }
       }
