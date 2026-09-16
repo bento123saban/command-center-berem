@@ -17,7 +17,8 @@
       try { 
         if (userStr) {
           user = JSON.parse(userStr);
-          if (user && user.expiresAt && Date.now() > user.expiresAt) {
+          const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
+          if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
             sessionStorage.removeItem('berem_gis_user');
             localStorage.removeItem('berem_gis_session_sync');
             user = null;
@@ -1843,6 +1844,9 @@
                     </button>
                     <button type="button" class="btn-dock-zoom" id="btn-map-default-view" onclick="window.beremApp?.map?.resetToDefaultView()" title="Pusatkan Peta (Default Ambon: Lat -3.65739, Lng 128.19191, Zoom 12)">
                       🎯
+                    </button>
+                    <button type="button" class="btn-dock-zoom" id="btn-download-ambon-tiles" onclick="window.downloadAmbonTilesModal()" title="Download Cache Peta Ambon Offline (IndexedDB &amp; CacheStorage)">
+                      📥
                     </button>
                     <div class="dock-divider"></div>
                     <button type="button" class="btn-dock-basemap active" id="btn-basemap-satellite"

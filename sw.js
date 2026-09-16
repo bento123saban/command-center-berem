@@ -27,7 +27,7 @@ const MAX_TILE_COUNT = 3000;
 const TARGET_PRUNE_RATIO = 0.85;
 const PRUNE_THROTTLE_MS = 10_000;
 
-const CACHE_ZOOM_MIN = 14;
+const CACHE_ZOOM_MIN = 10;
 const CACHE_ZOOM_MAX = 19;
 
 const TILE_SOURCES = {
@@ -223,7 +223,7 @@ async function pruneIDBTilesSafe() {
 // SECTION 2: SMART ASSET CACHE (Network-First local + SWR for CDN)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'berem-smart-cache-v7';
+const CACHE_NAME = 'berem-smart-cache-v8';
 
 // Domains that should NEVER be cached
 const BYPASS_DOMAINS = [
@@ -335,11 +335,53 @@ async function staleWhileRevalidate(request) {
 }
 
 
+// Offline fallback SVG generator for map tiles
+function getOfflineSvgTile(parsed) {
+  const z = parsed?.z ?? '?', x = parsed?.x ?? '?', y = parsed?.y ?? '?';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+    <rect width="256" height="256" fill="#080e1a"/>
+    <path d="M0 0h256v256H0z" fill="none" stroke="rgba(56,189,248,0.15)" stroke-width="1"/>
+    <path d="M0 128h256M128 0v256" stroke="rgba(56,189,248,0.08)" stroke-width="1" stroke-dasharray="4,4"/>
+    <circle cx="128" cy="128" r="3" fill="rgba(56,189,248,0.4)"/>
+    <text x="128" y="240" font-family="monospace" font-size="8.5" fill="rgba(148,163,184,0.4)" text-anchor="middle">OFFLINE - z${z} (${x},${y})</text>
+  </svg>`.trim();
+}
+
+const PRECACHE_ASSETS = [
+  './',
+  './index.html',
+  './dashboard.html',
+  './pengawas.html',
+  './admin.html',
+  './css/style.css',
+  './css/enterprise.css',
+  './js/initial-data.js',
+  './js/app.js',
+  './js/api.js',
+  './js/map.js',
+  './js/ui.js',
+  './js/tile-cache.js',
+  './js/charts.js',
+  './js/command-palette.js',
+  './js/overpass-service.js',
+  './js/osrm-service.js',
+  './js/filter-engine.js',
+  './js/analytics-engine.js',
+  './js/sync-stream.js'
+];
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // SECTION 3: SERVICE WORKER LIFECYCLE
 // ═══════════════════════════════════════════════════════════════════════════════
 
-self.addEventListener('install', () => {
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => {
+      return cache.addAll(PRECACHE_ASSETS).catch(err => {
+        console.warn('[SW] Precache minor warning (non-fatal):', err);
+      });
+    })
+  );
   self.skipWaiting();
 });
 
@@ -349,8 +391,7 @@ self.addEventListener('activate', (event) => {
       Promise.all(
         keys
           .filter(k =>
-            // Clean up ALL old cache versions
-            k.startsWith('berem-gis-tiles-') ||
+            // Clean up ALL old cache versions EXCEPT map tile caches
             k.startsWith('berem-assets-') ||
             (k.startsWith('berem-smart-cache-') && k !== CACHE_NAME)
           )
@@ -389,6 +430,7 @@ self.addEventListener('fetch', (event) => {
     const { tileId, z } = parsed;
     event.respondWith(
       (async () => {
+        // 1. Cek IndexedDB utama (High Performance)
         const cached = await getTileFromIDB(tileId);
         if (cached && cached.blob) {
           return new Response(cached.blob, {
@@ -399,6 +441,13 @@ self.addEventListener('fetch', (event) => {
             }
           });
         }
+
+        // 2. Cek CacheStorage fallback
+        try {
+          const tileCache = await caches.open('berem-gis-tiles-v2');
+          const cacheMatch = await tileCache.match(event.request.url);
+          if (cacheMatch) return cacheMatch;
+        } catch (_) {}
 
         const tileRequest = new Request(event.request.url, {
           method: 'GET',
@@ -418,7 +467,15 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         } catch (fetchErr) {
-          throw fetchErr;
+          // 3. Network Offline & Cache Miss: Render cyber offline grid tile tanpa error
+          return new Response(getOfflineSvgTile(parsed), {
+            status: 200,
+            headers: {
+              'Content-Type': 'image/svg+xml',
+              'Cache-Control': 'no-store',
+              'X-Tile-Status': 'offline-fallback'
+            }
+          });
         }
       })()
     );

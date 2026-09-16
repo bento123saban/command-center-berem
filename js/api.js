@@ -9,187 +9,8 @@ const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
 const DB_VERSION = 5;
 const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
 
-const DEFAULT_INITIAL_DATA = {
-  "settings": {
-    "id": "system_settings",
-    "degradationCycles": {
-      "freshDays": 15,
-      "growthDays": 20,
-      "warningDays": 25,
-      "cycleDays": 30
-    },
-    "colors": {
-      "fresh": "#10b981",
-      "growth": "#eab308",
-      "warning": "#f97316",
-      "overdue": "#ef4444",
-      "hotspot": "#ec4899"
-    },
-    "gis": {
-      "lineWeight": 6,
-      "hotspotWeight": 6,
-      "defaultZoom": 12,
-      "defaultLat": -3.65739,
-      "defaultLng": 128.19191,
-      "defaultBasemap": "satellite"
-    },
-    "operational": {
-      "geofenceRadiusMeter": 200,
-      "dailyProductivityMeter": 100,
-      "shiftHours": "08:00 - 16:00",
-      "approvalMode": "qa_qc"
-    },
-    "sync": {
-      "pollingIntervalSec": 15
-    }
-  },
-  "segments": [],
-  "waypoints": [],
-  "teams": [],
-  "tasks": [],
-  "workLogs": [],
-  "auditLogs": [
-    {
-      "id": "AUD-001",
-      "action": "Inisialisasi Sistem & Ledger",
-      "category": "SISTEM",
-      "operator": "Super Administrator (Pusat Kendali)",
-      "userId": "USR-001",
-      "username": "superadmin",
-      "actorName": "Super Administrator (Pusat Kendali)",
-      "userRole": "super_admin",
-      "roleLabel": "Super Admin",
-      "avatar": "👑",
-      "details": "Basis data operasional geodatabase jalan Kota Ambon diinisialisasi dengan enkripsi ledger aktif.",
-      "forensicHash": "0x7F89B201",
-      "timestamp": "2026-08-25 08:00:00"
-    },
-    {
-      "id": "AUD-002",
-      "action": "Sinkronisasi Master Geodatabase",
-      "category": "RUAS_JALAN",
-      "operator": "Benhard (Super Admin)",
-      "userId": "USR-002",
-      "username": "benhard",
-      "actorName": "Benhard (Super Admin)",
-      "userRole": "super_admin",
-      "roleLabel": "Super Admin",
-      "avatar": "👑",
-      "details": "Sinkronisasi 20 segmen jalan protokol & kolektor Kota Ambon dengan koordinat OSRM.",
-      "forensicHash": "0x4C1A8E90",
-      "timestamp": "2026-08-28 09:15:22"
-    },
-    {
-      "id": "AUD-003",
-      "action": "Penerbitan SPK Penugasan",
-      "category": "PENUGASAN",
-      "operator": "Ir. Hendra Saputra, ST (Dispatcher)",
-      "userId": "USR-003",
-      "username": "hendra_ops",
-      "actorName": "Ir. Hendra Saputra, ST (Dispatcher)",
-      "userRole": "admin",
-      "roleLabel": "Admin Operasional",
-      "avatar": "🛡️",
-      "details": "Menerbitkan penugasan [TSK-001] (Pembersihan Drainase & Bahu Jalan) kepada Regu Pattimura.",
-      "forensicHash": "0x2B93D405",
-      "timestamp": "2026-09-02 08:30:10"
-    },
-    {
-      "id": "AUD-004",
-      "action": "Validasi QA/QC Lapangan",
-      "category": "QA_QC",
-      "operator": "Ir. Hendra Saputra, ST (Dispatcher)",
-      "userId": "USR-003",
-      "username": "hendra_ops",
-      "actorName": "Ir. Hendra Saputra, ST (Dispatcher)",
-      "userRole": "admin",
-      "roleLabel": "Admin Operasional",
-      "avatar": "🛡️",
-      "details": "Menyetujui log pengerjaan [LOG-001] ruas Jl. Jenderal Sudirman (1,450 meter tuntas).",
-      "forensicHash": "0x8E12F6C9",
-      "timestamp": "2026-09-02 14:10:45"
-    },
-    {
-      "id": "AUD-005",
-      "action": "Alokasi Armada & Pembaruan Regu",
-      "category": "TIM_LAPANGAN",
-      "operator": "Ir. Hendra Saputra, ST (Dispatcher)",
-      "userId": "USR-003",
-      "username": "hendra_ops",
-      "actorName": "Ir. Hendra Saputra, ST (Dispatcher)",
-      "userRole": "admin",
-      "roleLabel": "Admin Operasional",
-      "avatar": "🛡️",
-      "details": "Memperbarui regu [TM-001] Regu Pattimura: status operasional beralih ke Siaga Cepat.",
-      "forensicHash": "0x3D7A19F4",
-      "timestamp": "2026-09-03 11:20:00"
-    }
-  ],
-
-  "users": [
-    {
-      "id": "USR-001",
-      "username": "superadmin",
-      "name": "Super Administrator (Pusat Kendali)",
-      "role": "super_admin",
-      "roleLabel": "Super Admin",
-      "email": "superadmin@berem.ambon.go.id",
-      "phone": "0811-4400-0001",
-      "status": "active",
-      "avatar": "👑",
-      "department": "Bidang Tata Lingkungan DLHP",
-      "createdAt": "2026-08-01 08:00:00",
-      "lastLogin": "2026-09-02 15:45:00",
-      "passwordHash": "c005b6b19a1656eb3a778007a4a8dbdb01b1bbf86eefbd7ba36e1c4558e80718"
-    },
-    {
-      "id": "USR-002",
-      "username": "benhard",
-      "name": "Benhard (Super Admin)",
-      "role": "super_admin",
-      "roleLabel": "Super Admin",
-      "email": "bendhard16@gmail.com",
-      "phone": "-",
-      "status": "active",
-      "avatar": "👑",
-      "department": "Bidang Tata Lingkungan DLHP",
-      "createdAt": "2026-09-04 13:00:00",
-      "lastLogin": "",
-      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785"
-    },
-    {
-      "id": "USR-003",
-      "username": "winchez",
-      "name": "winchez",
-      "role": "pengawas",
-      "roleLabel": "Pengawas Lapangan",
-      "email": "wiwinailiaparwak@gmail.com",
-      "phone": "0812-4411-0003",
-      "status": "active",
-      "avatar": "👷",
-      "department": "Bidang Tata Lingkungan DLHP",
-      "createdAt": "2026-08-10 08:00:00",
-      "lastLogin": "2026-09-08 08:00:00",
-      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785"
-    },
-    {
-      "id": "USR-004",
-      "username": "pimpinan",
-      "name": "Kepala Dinas DLHP",
-      "role": "pimpinan",
-      "roleLabel": "Pimpinan Eksekutif",
-      "email": "pimpinan@berem.ambon.go.id",
-      "phone": "0811-4400-0004",
-      "status": "active",
-      "avatar": "🏛️",
-      "department": "Dinas Lingkungan Hidup dan Persampahan (DLHP)",
-      "createdAt": "2026-08-01 08:00:00",
-      "lastLogin": "",
-      "passwordHash": "c73bcc686d18999c8ab403081b93f02dd63d0a55b78b754e3f3227d50d687785"
-    }
-
-  ],
-};
+import { DEFAULT_INITIAL_DATA } from './initial-data.js';
+export { DEFAULT_INITIAL_DATA };
 
 
 const PHOTO_CACHE_DB_NAME = 'BEREM_PHOTO_CACHE_DB';
@@ -606,15 +427,18 @@ class BeremEnterpriseAPI {
 
                     // 2. Pertahankan entitas lokal yang belum masuk ke cloud snapshot (Zero Data Loss)
                     // HANYA untuk draft offline fisik (workLogs pending) atau offline draft tasks.
-                    // Master data (segments, teams, users) yang hilang dari cloud snapshot diakui sebagai telah dihapus.
+                    // Master data (segments, teams, users): jika cloudData kosong (belum diisi di server), JANGAN hapus data lokal!
                     for (const localItem of localItems) {
                       if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
                         if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
                           store.put(localItem);
                         } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
                           store.put(localItem);
+                        } else if (cloudData.length === 0 && ['segments', 'teams', 'tasks', 'users'].includes(storeName)) {
+                          // Cloud belum memiliki dataset atau KV kosong: jangan pernah hapus data lokal!
+                          store.put(localItem);
                         } else {
-                          // Entitas telah dihapus di cloud, sinkronkan penghapusan ke IndexedDB lokal
+                          // Entitas telah dihapus di cloud secara eksplisit, sinkronkan ke IndexedDB lokal
                           store.delete(localItem.id);
                         }
                       }
@@ -688,6 +512,9 @@ class BeremEnterpriseAPI {
                     if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
                       store.put(localItem);
                     } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
+                      store.put(localItem);
+                    } else if (cloudData.length === 0 && ['segments', 'teams', 'tasks', 'users'].includes(storeName)) {
+                      // Cloud belum memiliki dataset: jangan pernah hapus data lokal!
                       store.put(localItem);
                     } else {
                       store.delete(localItem.id);
@@ -1080,6 +907,7 @@ class BeremEnterpriseAPI {
    * Seed default 3-tier data if stores are empty or incomplete
    */
   async seedInitialDataIfEmpty(db) {
+    // 1. Master Users & Settings Seeding
     const users = await this.getAllFromStore(db, 'users');
     if (users.length === 0) {
       console.log('🌱 Melakukan inisialisasi Master User & Settings...');
@@ -1088,7 +916,7 @@ class BeremEnterpriseAPI {
       tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
       DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
 
-      return new Promise((resolve, reject) => {
+      await new Promise((resolve, reject) => {
         tx.oncomplete = () => {
           console.log('✅ Inisialisasi Master Data Berhasil!');
           this.pushToCloudflare('settings');
@@ -1117,6 +945,51 @@ class BeremEnterpriseAPI {
           console.log('🏛️ [Migration] Akun Pimpinan USR-004 berhasil disinkronkan ke IndexedDB');
         }
       }
+    }
+
+    // 2. Master Ruas Jalan & Koordinat Geospasial Seeding (Kota Ambon)
+    const segments = await this.getAllFromStore(db, 'segments');
+    if (segments.length === 0 && DEFAULT_INITIAL_DATA.segments && DEFAULT_INITIAL_DATA.segments.length > 0) {
+      console.log('🌱 [Seeding] Menginisialisasi 10 master koordinat ruas jalan Kota Ambon ke IndexedDB...');
+      const tx = db.transaction('segments', 'readwrite');
+      DEFAULT_INITIAL_DATA.segments.forEach(item => tx.objectStore('segments').put(item));
+      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
+      console.log('✅ [Seeding] 10 master koordinat ruas jalan Kota Ambon tersimpan di IndexedDB!');
+      if (this.isCloudSyncEligible()) {
+        this.debouncedPushToCloudflare('segments');
+      }
+    }
+
+    // 3. Tim Lapangan Seeding
+    const teams = await this.getAllFromStore(db, 'teams');
+    if (teams.length === 0 && DEFAULT_INITIAL_DATA.teams && DEFAULT_INITIAL_DATA.teams.length > 0) {
+      console.log('🌱 [Seeding] Menginisialisasi tim lapangan resmi DLHP ke IndexedDB...');
+      const tx = db.transaction('teams', 'readwrite');
+      DEFAULT_INITIAL_DATA.teams.forEach(item => tx.objectStore('teams').put(item));
+      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
+      if (this.isCloudSyncEligible()) {
+        this.debouncedPushToCloudflare('teams');
+      }
+    }
+
+    // 4. Penugasan & SPK Seeding
+    const tasks = await this.getAllFromStore(db, 'tasks');
+    if (tasks.length === 0 && DEFAULT_INITIAL_DATA.tasks && DEFAULT_INITIAL_DATA.tasks.length > 0) {
+      console.log('🌱 [Seeding] Menginisialisasi penugasan operasional ke IndexedDB...');
+      const tx = db.transaction('tasks', 'readwrite');
+      DEFAULT_INITIAL_DATA.tasks.forEach(item => tx.objectStore('tasks').put(item));
+      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
+      if (this.isCloudSyncEligible()) {
+        this.debouncedPushToCloudflare('tasks');
+      }
+    }
+
+    // 5. WorkLogs Seeding
+    const workLogs = await this.getAllFromStore(db, 'workLogs');
+    if (workLogs.length === 0 && DEFAULT_INITIAL_DATA.workLogs && DEFAULT_INITIAL_DATA.workLogs.length > 0) {
+      const tx = db.transaction('workLogs', 'readwrite');
+      DEFAULT_INITIAL_DATA.workLogs.forEach(item => tx.objectStore('workLogs').put(item));
+      await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
     }
   }
 
@@ -1580,7 +1453,19 @@ class BeremEnterpriseAPI {
 
   async getSegments() {
     const db = await this.getDB();
-    const segments = await this.getAllFromStore(db, 'segments');
+    let segments = await this.getAllFromStore(db, 'segments');
+
+    // Offline auto-recovery fallback: jika IndexedDB segments kosong, ambil dari master initial dataset
+    if ((!segments || segments.length === 0) && DEFAULT_INITIAL_DATA.segments && DEFAULT_INITIAL_DATA.segments.length > 0) {
+      console.log('📦 [Offline Cache] IndexedDB segments kosong, memulihkan master koordinat ruas jalan Ambon...');
+      segments = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.segments));
+      try {
+        const tx = db.transaction('segments', 'readwrite');
+        const store = tx.objectStore('segments');
+        segments.forEach(s => store.put(s));
+      } catch (_) {}
+    }
+
     let allLogs = null;
 
     // Self-healing migration for legacy SEG-0010 id typo & canonical lastWorkDate
@@ -1966,7 +1851,14 @@ class BeremEnterpriseAPI {
 
     async getTeams() {
     const db = await this.getDB();
-    const teams = await this.getAllFromStore(db, 'teams');
+    let teams = await this.getAllFromStore(db, 'teams');
+    if ((!teams || teams.length === 0) && DEFAULT_INITIAL_DATA.teams && DEFAULT_INITIAL_DATA.teams.length > 0) {
+      teams = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.teams));
+      try {
+        const tx = db.transaction('teams', 'readwrite');
+        teams.forEach(t => tx.objectStore('teams').put(t));
+      } catch (_) {}
+    }
     const tasks = await this.getAllFromStore(db, 'tasks');
 
     return teams.map(team => {
@@ -2207,7 +2099,14 @@ class BeremEnterpriseAPI {
 
   async getTasks() {
     const db = await this.getDB();
-    const tasks = await this.getAllFromStore(db, 'tasks');
+    let tasks = await this.getAllFromStore(db, 'tasks');
+    if ((!tasks || tasks.length === 0) && DEFAULT_INITIAL_DATA.tasks && DEFAULT_INITIAL_DATA.tasks.length > 0) {
+      tasks = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.tasks));
+      try {
+        const tx = db.transaction('tasks', 'readwrite');
+        tasks.forEach(t => tx.objectStore('tasks').put(t));
+      } catch (_) {}
+    }
     return tasks.map(t => {
       if (t.directiveIssuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
         t.directiveIssuedBy = 'Admin Pusat Berem';
@@ -2687,7 +2586,14 @@ class BeremEnterpriseAPI {
 
   async getWorkLogs() {
     const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'workLogs');
+    let logs = await this.getAllFromStore(db, 'workLogs');
+    if ((!logs || logs.length === 0) && DEFAULT_INITIAL_DATA.workLogs && DEFAULT_INITIAL_DATA.workLogs.length > 0) {
+      logs = JSON.parse(JSON.stringify(DEFAULT_INITIAL_DATA.workLogs));
+      try {
+        const tx = db.transaction('workLogs', 'readwrite');
+        logs.forEach(l => tx.objectStore('workLogs').put(l));
+      } catch (_) {}
+    }
     return logs.sort((a, b) => new Date(b.timestamp || b.startTime) - new Date(a.timestamp || a.startTime));
   }
 
@@ -3596,8 +3502,10 @@ class BeremEnterpriseAPI {
 
       if (stored) {
         const user = JSON.parse(stored);
+        const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
         // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)
-        if (user && user.expiresAt && Date.now() > user.expiresAt) {
+        // HANYA invalidasi saat online. Jika sedang offline di lapangan, izinkan grace period agar pengawas tidak terkunci tanpa sinyal.
+        if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
           console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
           this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
           return null;

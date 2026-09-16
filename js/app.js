@@ -10,7 +10,7 @@ import { FilterEngine } from './filter-engine.js';
 import { BeremUI } from './ui.js';
 import { CommandPalette } from './command-palette.js';
 import { analyticsEngine } from './analytics-engine.js';
-import { createCachedTileLayer } from './tile-cache.js';
+import { createCachedTileLayer, BeremTileCache } from './tile-cache.js';
 
 class BeremEnterpriseApp {
   constructor() {
@@ -310,12 +310,54 @@ class BeremEnterpriseApp {
       this.updateSyncStatusUI(false);
 
       this.applyFiltersAndRefresh(true);
+
+      // Auto background pre-cache for Ambon overview tiles (Zoom 11-13)
+      if (navigator.onLine && !localStorage.getItem('berem_ambon_tiles_auto_cached')) {
+        setTimeout(() => {
+          BeremTileCache.downloadAmbonTilePack({ minZoom: 11, maxZoom: 13 })
+            .then(() => {
+              localStorage.setItem('berem_ambon_tiles_auto_cached', 'true');
+              console.log('🗺️ [DashboardPWA] Overview basemap Kota Ambon tersimpan otomatis di IndexedDB!');
+            })
+            .catch(() => {});
+        }, 5000);
+      }
     } catch (err) {
       console.error("Gagal sinkronisasi data:", err);
       this.ui.showToast("Gagal memperbarui data dari storage", "error");
     } finally {
       this.isSyncing = false;
       this.updateSyncStatusUI(false);
+    }
+  }
+
+  // Helper download tile modal
+  async downloadAmbonTilesModal() {
+    if (!navigator.onLine) {
+      this.ui.showToast('⚠️ Tidak dapat mendownload peta baru saat offline. Silakan hubungkan internet terlebih dahulu.', 'warning');
+      return;
+    }
+
+    const confirmed = confirm('Unduh Cache Peta Kota Ambon Offline?\n\nSistem akan mendownload citra satelit dan jalan Kota Ambon (Zoom 11-14) ke IndexedDB & CacheStorage agar peta tetap dapat dibuka tanpa koneksi internet.');
+    if (!confirmed) return;
+
+    this.ui.showToast('📥 Memulai unduhan cache peta Kota Ambon (Zoom 11-14)...', 'info');
+
+    try {
+      const res = await BeremTileCache.downloadAmbonTilePack({
+        minZoom: 11,
+        maxZoom: 14,
+        onProgress: (p) => {
+          if (p.current % 15 === 0 || p.current === p.total) {
+            this.ui.showToast(`📥 Mengunduh peta Ambon: ${p.percent}% (${p.current}/${p.total} tiles)...`, 'info');
+          }
+        }
+      });
+
+      this.ui.showToast(`✅ ${res.totalTiles} tiles peta Kota Ambon (${res.totalBytesMb} MB) berhasil disimpan offline!`, 'success');
+    } catch (err) {
+      console.error('Download tile error:', err);
+      this.ui.showToast('⚠️ Gagal mendownload beberapa tiles peta.', 'warning');
     }
   }
 
@@ -6207,12 +6249,18 @@ class BeremEnterpriseApp {
 
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', () => {
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      const app = new BeremEnterpriseApp();
+      window.beremApp = app;
+      window.downloadAmbonTilesModal = () => app.downloadAmbonTilesModal();
+      app.init();
+    });
+  } else {
     const app = new BeremEnterpriseApp();
+    window.beremApp = app;
+    window.downloadAmbonTilesModal = () => app.downloadAmbonTilesModal();
     app.init();
-  });
-} else {
-  const app = new BeremEnterpriseApp();
-  app.init();
+  }
 }

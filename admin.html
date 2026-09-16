@@ -17,7 +17,8 @@
       try { 
         if (userStr) {
           user = JSON.parse(userStr);
-          if (user && user.expiresAt && Date.now() > user.expiresAt) {
+          const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
+          if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
             sessionStorage.removeItem('berem_gis_user');
             localStorage.removeItem('berem_gis_session_sync');
             user = null;
