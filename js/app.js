@@ -6110,7 +6110,26 @@ class BeremEnterpriseApp {
       this.ui.showToast('Akses Ditolak: Hanya Super Admin yang dapat mengelola akun', 'error');
       return;
     }
+    if (userId && this.activeUsers) {
+      const user = this.activeUsers.find(u => u.id === userId);
+      if (user && user.role === 'super_admin') {
+        this.viewUserDetail(userId);
+        return;
+      }
+    }
     this.ui.openUserModal(userId);
+  }
+
+  viewUserDetail(userId) {
+    if (this.currentUser && this.currentUser.role !== 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Hanya Super Admin yang dapat melihat detail akun', 'error');
+      return;
+    }
+    this.ui.viewUserDetail(userId);
+  }
+
+  closeUserDetailModal() {
+    this.ui.closeUserDetailModal();
   }
 
   closeUserModal() {
@@ -6135,6 +6154,21 @@ class BeremEnterpriseApp {
     try {
       const id = (document.getElementById('user-form-id')?.value || document.getElementById('user-id-input')?.value || '').trim();
       const role = document.querySelector('input[name="user-role-select"]:checked')?.value || 'pengawas';
+      
+      // Super Admin accounts cannot be added or created
+      if (role === 'super_admin') {
+        this.ui.showToast('Akses Ditolak: Akun jenis Super Admin tidak dapat ditambahkan!', 'error');
+        return;
+      }
+
+      // Super Admin accounts cannot be edited
+      if (id) {
+        const targetUser = (this.activeUsers || []).find(u => u.id === id);
+        if (targetUser && targetUser.role === 'super_admin') {
+          this.ui.showToast('Akses Ditolak: Akun Super Admin tidak dapat diedit!', 'error');
+          return;
+        }
+      }
       
       const name = (document.getElementById('user-form-name')?.value || document.getElementById('user-name-input')?.value || '').trim();
       const username = (document.getElementById('user-form-username')?.value || document.getElementById('user-username-input')?.value || '').trim();
@@ -6174,23 +6208,6 @@ class BeremEnterpriseApp {
       };
 
       if (id) {
-        // Protect primary root superadmin
-        if (id === 'USR-001' || id === 'USR-002' || username === 'superadmin' || username === 'benhard') {
-          userData.role = 'super_admin';
-          userData.status = 'active';
-        }
-
-        // Protect logged-in super admin from self-demotion or self-deactivation
-        const isSelf = this.currentUser && (
-          this.currentUser.id === id ||
-          this.currentUser.username === username ||
-          (this.currentUser.email && email && this.currentUser.email.toLowerCase() === email.toLowerCase())
-        );
-        if (isSelf && this.currentUser.role === 'super_admin') {
-          userData.role = 'super_admin';
-          userData.status = 'active';
-        }
-
         // Only attach password if user filled it in
         if (password) {
           if (password.length < 6) {
@@ -6224,31 +6241,10 @@ class BeremEnterpriseApp {
     const user = this.activeUsers.find(u => u.id === userId);
     if (!user) return;
     
-    // Check if user is attempting to delete their own account (super admin can never delete self)
-    const isSelf = this.currentUser && (
-      this.currentUser.id === user.id ||
-      this.currentUser.username === user.username ||
-      (this.currentUser.email && user.email && this.currentUser.email.toLowerCase() === user.email.toLowerCase())
-    );
-    if (isSelf) {
-      this.ui.showToast('Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!', 'error');
+    // Super Admin accounts cannot be deleted in CRUD
+    if (user.role === 'super_admin' || user.id === 'USR-001' || user.id === 'USR-002' || user.username === 'superadmin' || user.username === 'benhard' || user.email === 'bendhard16@gmail.com') {
+      this.ui.showToast('Akses Ditolak: Akun Super Admin tidak dapat dihapus!', 'error');
       return;
-    }
-
-    // Check if user is a protected root account
-    const isRoot = (user.id === 'USR-001' || user.id === 'USR-002' || user.username === 'superadmin' || user.username === 'benhard' || user.email === 'bendhard16@gmail.com');
-    if (isRoot) {
-      this.ui.showToast('Akses Ditolak: Akun Super Admin Utama sistem tidak dapat dihapus!', 'error');
-      return;
-    }
-
-    // If target user is another super admin, ensure at least one active super admin remains
-    if (user.role === 'super_admin') {
-      const activeSuperAdmins = (this.activeUsers || []).filter(u => u.role === 'super_admin' && u.id !== user.id && (u.status === 'active' || u.status === true || u.status === undefined));
-      if (activeSuperAdmins.length === 0) {
-        this.ui.showToast('Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif di sistem!', 'error');
-        return;
-      }
     }
 
     const confirmed = await this.ui.showConfirmModal({
@@ -6275,6 +6271,11 @@ class BeremEnterpriseApp {
     if (this.currentUser && this.currentUser.role !== 'super_admin') return;
     const user = this.activeUsers.find(u => u.id === userId);
     if (!user) return;
+
+    if (user.role === 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Password akun Super Admin tidak dapat di-reset!', 'error');
+      return;
+    }
 
     const confirmed = await this.ui.showConfirmModal({
       title: 'Reset Password Akun',

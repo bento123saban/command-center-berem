@@ -409,6 +409,14 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
       }
     }
 
+    // Super Admin accounts cannot be added or created
+    if (user.role === 'super_admin' && !isRootUser) {
+      const existedInKV = existingKVUsers.some(u => (u.id === user.id || u.username === username) && u.role === 'super_admin');
+      if (!existedInKV) {
+        return { valid: false, code: 'SUPERADMIN_ADD_FORBIDDEN', error: 'Akses Ditolak: Akun jenis Super Admin tidak dapat ditambahkan.' };
+      }
+    }
+
     // Protect logged-in super admin from self-demotion or self-deactivation
     if (sessionUser && (user.id === sessionUser.id || username === sessionUser.username || (user.email && sessionUser.email && user.email.toLowerCase() === sessionUser.email.toLowerCase()))) {
       if (sessionUser.role === 'super_admin') {
@@ -937,17 +945,15 @@ export default {
             delete patchBody.email;
           }
 
-          const isRoot = (targetUser.id === 'USR-001' || targetUser.id === 'USR-002' || targetUser.username === 'superadmin' || targetUser.username === 'benhard' || targetUser.email === 'bendhard16@gmail.com');
-          if (isRoot) {
-            if (patchBody.role && patchBody.role !== 'super_admin') {
-              return new Response(JSON.stringify({ error: 'Akses Ditolak: Peran Super Administrator Utama tidak dapat diubah.' }), { status: 403, headers: corsHeaders });
-            }
-            if (patchBody.status && patchBody.status !== 'active') {
-              return new Response(JSON.stringify({ error: 'Akses Ditolak: Status Super Administrator Utama tidak dapat dinonaktifkan.' }), { status: 403, headers: corsHeaders });
-            }
+          // Super Admin accounts cannot be edited in CRUD
+          if (targetUser.role === 'super_admin') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat diedit.' }), { status: 403, headers: corsHeaders });
           }
-          if (patchBody.role && !['super_admin', 'admin', 'pengawas', 'pimpinan'].includes(patchBody.role)) {
-            return new Response(JSON.stringify({ error: 'Peran pengguna tidak valid.' }), { status: 422, headers: corsHeaders });
+          if (patchBody.role === 'super_admin') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Tidak dapat mengubah peran pengguna menjadi Super Administrator.' }), { status: 403, headers: corsHeaders });
+          }
+          if (patchBody.role && !['admin', 'pengawas', 'pimpinan'].includes(patchBody.role)) {
+            return new Response(JSON.stringify({ error: 'Peran pengguna tidak valid. Pilihan: admin, pengawas, pimpinan.' }), { status: 422, headers: corsHeaders });
           }
         }
 
@@ -978,10 +984,10 @@ export default {
       if (method === 'DELETE' && itemId) {
         if (key === 'users') {
           if (itemId === 'USR-001' || itemId === 'USR-002' || itemId === 'superadmin' || itemId === 'benhard') {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
           }
           if (sessionUser.id === itemId || sessionUser.username === itemId) {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!' }), { status: 403, headers: corsHeaders });
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Admin tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
           }
         }
 
@@ -990,19 +996,8 @@ export default {
 
         if (key === 'users') {
           const userToDelete = arr.find(u => u.id === itemId || u.username === itemId);
-          if (userToDelete) {
-            if (userToDelete.id === sessionUser.id || userToDelete.username === sessionUser.username || (userToDelete.email && sessionUser.email && userToDelete.email.toLowerCase() === sessionUser.email.toLowerCase())) {
-              return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!' }), { status: 403, headers: corsHeaders });
-            }
-            if (userToDelete.id === 'USR-001' || userToDelete.id === 'USR-002' || userToDelete.username === 'superadmin' || userToDelete.username === 'benhard' || userToDelete.email === 'bendhard16@gmail.com') {
-              return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
-            }
-            if (userToDelete.role === 'super_admin') {
-              const remainingSuperAdmins = arr.filter(u => u.role === 'super_admin' && u.id !== userToDelete.id && (u.status === 'active' || u.status === undefined));
-              if (remainingSuperAdmins.length === 0) {
-                return new Response(JSON.stringify({ error: 'Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif!' }), { status: 400, headers: corsHeaders });
-              }
-            }
+          if (userToDelete && (userToDelete.role === 'super_admin' || userToDelete.id === 'USR-001' || userToDelete.id === 'USR-002' || userToDelete.username === 'superadmin' || userToDelete.username === 'benhard' || userToDelete.email === 'bendhard16@gmail.com')) {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
           }
         }
 

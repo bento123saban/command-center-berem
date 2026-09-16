@@ -493,6 +493,11 @@ export class BeremUI {
       viewId = 'worklogs';
     }
 
+    const isSuperAdmin = document.body.classList.contains('role-super_admin') || (window.beremApp?.currentUser?.role === 'super_admin');
+    if (viewId === 'users' && !isSuperAdmin) {
+      viewId = 'gis';
+    }
+
     this.currentView = viewId;
 
     // Update Tab Classes
@@ -9192,24 +9197,23 @@ export class BeremUI {
           </td>
           <td class="table-actions-cell">
             <div class="table-actions-wrapper">
+              ${u.role === 'super_admin' ? `
+              <button type="button" class="btn-table-action btn-view-action btn-detail-action"
+                onclick="window.beremApp.viewUserDetail('${safeId}')" title="Lihat Detail Akun Super Admin (${safeName})" aria-label="Lihat Detail">
+                <span>👁️</span>
+              </button>
+              ` : `
               <button type="button" class="btn-table-action btn-edit-action"
-                onclick="window.beremApp.openUserModal('${safeId}')" title="${isSelf ? 'Edit Profil Akun Anda' : 'Edit Profil Pengguna'}" aria-label="Edit Profil">
+                onclick="window.beremApp.openUserModal('${safeId}')" title="Edit Profil Pengguna (${safeName})" aria-label="Edit Profil">
                 <span>✏️</span>
               </button>
               <button type="button" class="btn-table-action btn-view-action"
                 onclick="window.beremApp.resetUserPasswordPrompt('${safeId}')" title="Reset Password ke Bawaan (berem2026)" aria-label="Reset Password">
                 <span>🔑</span>
               </button>
-              ${canDelete ? `
               <button type="button" class="btn-table-action btn-del-action"
                 onclick="window.beremApp.deleteUserPrompt('${safeId}')" title="Hapus Pengguna (${safeName})" aria-label="Hapus Pengguna">
                 <span>🗑️</span>
-              </button>
-              ` : `
-              <button type="button" class="btn-table-action btn-del-action" disabled
-                style="opacity: 0.32; cursor: not-allowed; filter: grayscale(1);"
-                title="${isSelf ? 'Akun Super Admin Anda sendiri tidak pernah bisa dihapus!' : 'Akun Super Admin Utama tidak dapat dihapus!'}" aria-label="Akun Tidak Dapat Dihapus">
-                <span>🔒</span>
               </button>
               `}
             </div>
@@ -9221,6 +9225,12 @@ export class BeremUI {
   openUserModal(userId = null) {
     const modal = document.getElementById('modal-user-form');
     if (!modal) return;
+
+    // Pastikan opsi Super Admin tidak tersedia pada form tambah atau edit
+    const superAdminRadioCard = document.getElementById('role-label-super_admin');
+    if (superAdminRadioCard) superAdminRadioCard.style.setProperty('display', 'none', 'important');
+    const superAdminRadioInput = document.querySelector('input[name="user-role-select"][value="super_admin"]');
+    if (superAdminRadioInput) superAdminRadioInput.disabled = true;
 
     const title = document.getElementById('modal-user-title');
     const formId = document.getElementById('user-form-id');
@@ -9245,28 +9255,18 @@ export class BeremUI {
     if (userId && window.beremApp?.activeUsers) {
       const user = window.beremApp.activeUsers.find(u => u.id === userId);
       if (user) {
-        const currentUser = window.beremApp?.currentUser || (window.api ? window.api.getCurrentUser() : null);
-        const isSelf = !!(currentUser && (
-          user.id === currentUser.id ||
-          user.username === currentUser.username ||
-          (user.email && currentUser.email && user.email.toLowerCase() === currentUser.email.toLowerCase())
-        ));
-        const isRoot = (user.username === 'superadmin' || user.username === 'benhard' || user.id === 'USR-001' || user.id === 'USR-002');
-
-        if (title) {
-          if (isSelf) {
-            title.innerHTML = `Edit Akun Saya: ${this.escapeHtml(user.name)} <span class="badge badge-indigo font-mono" style="font-size:0.7rem; vertical-align: middle;">👤 AKUN ANDA</span>`;
-          } else if (isRoot) {
-            title.innerHTML = `Edit Akun: ${this.escapeHtml(user.name)} <span class="badge badge-amber font-mono" style="font-size:0.7rem; vertical-align: middle;">🔒 ROOT TERKUNCI</span>`;
-          } else {
-            title.innerHTML = `Edit Akun: ${this.escapeHtml(user.name)}`;
-          }
+        // Akun Super Admin tidak bisa diedit via CRUD; langsung tampilkan detail modal
+        if (user.role === 'super_admin') {
+          this.viewUserDetail(userId);
+          return;
         }
+
+        if (title) title.innerHTML = `Edit Akun: ${this.escapeHtml(user.name)}`;
         if (formId) formId.value = user.id;
         if (formName) formName.value = user.name || '';
         if (formUsername) {
           formUsername.value = user.username || '';
-          formUsername.readOnly = isRoot;
+          formUsername.readOnly = false;
         }
         if (formEmail) formEmail.value = user.email || '';
         if (formPhone) formPhone.value = user.phone || '';
@@ -9275,18 +9275,17 @@ export class BeremUI {
         if (formDepartment) formDepartment.value = user.department || '';
         if (formStatus) {
           formStatus.checked = (user.status === 'active' || user.status === true);
-          // Only root or self cannot be deactivated; other accounts CAN be deactivated by superadmin
-          formStatus.disabled = (isRoot || isSelf);
+          formStatus.disabled = false;
         }
 
-        // Lock role radios if root or self; unlock for ANY other user
+        // Buka pilihan role untuk non-superadmin (admin, pengawas, pimpinan)
         roleRadios.forEach(r => {
-          r.disabled = (isRoot || isSelf);
+          if (r.value !== 'super_admin') r.disabled = false;
         });
 
         const statusBadge = document.getElementById('adv-status-badge');
         const headerIcon = document.getElementById('adv-modal-header-icon');
-        if (headerIcon) headerIcon.textContent = (isRoot || (isSelf && user.role === 'super_admin')) ? '👑' : '✏️';
+        if (headerIcon) headerIcon.textContent = '✏️';
         if (statusBadge && formStatus) {
           statusBadge.textContent = formStatus.checked ? 'AKTIF' : 'NONAKTIF';
           statusBadge.classList.toggle('inactive', !formStatus.checked);
@@ -9297,8 +9296,10 @@ export class BeremUI {
       }
     }
 
-    // New User mode — ensure controls are unlocked
-    roleRadios.forEach(r => { r.disabled = false; });
+    // New User mode — opsi Super Admin tetap tidak tersedia
+    roleRadios.forEach(r => {
+      if (r.value !== 'super_admin') r.disabled = false;
+    });
     if (formStatus) formStatus.disabled = false;
 
     if (title) title.textContent = 'Tambah Akun Pengguna Baru';
@@ -9325,6 +9326,67 @@ export class BeremUI {
 
   closeUserModal() {
     const modal = document.getElementById('modal-user-form');
+    if (modal) modal.style.display = 'none';
+  }
+
+  viewUserDetail(userId) {
+    const modal = document.getElementById('modal-user-detail');
+    if (!modal) return;
+    const user = window.beremApp?.activeUsers?.find(u => u.id === userId);
+    if (!user) return;
+
+    const roleBadges = {
+      super_admin: '<span class="badge badge-role-super_admin">👑 Super Admin</span>',
+      admin: '<span class="badge badge-role-admin">🛡️ Admin</span>',
+      pengawas: '<span class="badge badge-role-pengawas">👷 Pengawas</span>',
+      pimpinan: '<span class="badge badge-role-pimpinan">🏛️ Pimpinan</span>'
+    };
+
+    const isSuperAdmin = user.role === 'super_admin';
+
+    const iconEl = document.getElementById('user-detail-icon');
+    const tierEl = document.getElementById('user-detail-badge-tier');
+    const titleEl = document.getElementById('user-detail-title');
+    const avatarEl = document.getElementById('user-detail-avatar-large');
+    const nameEl = document.getElementById('user-detail-name');
+    const usernameEl = document.getElementById('user-detail-username');
+    const idEl = document.getElementById('user-detail-id');
+    const rolePillEl = document.getElementById('user-detail-role-pill');
+    const emailEl = document.getElementById('user-detail-email');
+    const phoneEl = document.getElementById('user-detail-phone');
+    const deptEl = document.getElementById('user-detail-dept');
+    const statusEl = document.getElementById('user-detail-status');
+    const createdEl = document.getElementById('user-detail-created');
+    const lastLoginEl = document.getElementById('user-detail-last-login');
+    const bannerEl = document.getElementById('user-detail-security-banner');
+
+    if (iconEl) iconEl.textContent = user.avatar || (isSuperAdmin ? '👑' : '👤');
+    if (tierEl) tierEl.textContent = isSuperAdmin ? 'SUPER ADMIN (ROOT)' : 'USER DETAIL';
+    if (titleEl) titleEl.textContent = isSuperAdmin ? 'Detail Akun Super Admin' : 'Detail Akun Pengguna';
+    if (avatarEl) avatarEl.textContent = user.avatar || (isSuperAdmin ? '👑' : '👤');
+    if (nameEl) nameEl.textContent = user.name || '-';
+    if (usernameEl) usernameEl.textContent = user.username || '-';
+    if (idEl) idEl.textContent = user.id || '-';
+    if (rolePillEl) rolePillEl.innerHTML = roleBadges[user.role] || `<span class="badge badge-role-${user.role}">${user.role}</span>`;
+    if (emailEl) emailEl.textContent = user.email || '-';
+    if (phoneEl) phoneEl.textContent = user.phone && user.phone !== '-' ? user.phone : '(Belum didaftarkan)';
+    if (deptEl) deptEl.textContent = user.department || 'Bidang Tata Lingkungan DLHP Kota Ambon';
+    if (statusEl) {
+      statusEl.innerHTML = (user.status === 'active' || user.status === true)
+        ? '<span class="badge badge-emerald" style="font-size:0.7rem;">🟢 Aktif</span>'
+        : '<span class="badge badge-red" style="font-size:0.7rem;">🔴 Nonaktif</span>';
+    }
+    if (createdEl) createdEl.textContent = user.createdAt || '-';
+    if (lastLoginEl) lastLoginEl.textContent = user.lastLogin || 'Belum pernah masuk';
+    if (bannerEl) {
+      bannerEl.style.display = isSuperAdmin ? 'flex' : 'none';
+    }
+
+    modal.style.display = 'flex';
+  }
+
+  closeUserDetailModal() {
+    const modal = document.getElementById('modal-user-detail');
     if (modal) modal.style.display = 'none';
   }
 

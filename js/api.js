@@ -3315,21 +3315,23 @@ class BeremEnterpriseAPI {
       }
     }
 
-    const ALLOWED_ROLES = ['super_admin', 'admin', 'pengawas', 'pimpinan'];
     const chosenRole = userData.role || 'pengawas';
+    if (chosenRole === 'super_admin') {
+      throw new Error("Akses Ditolak: Akun jenis Super Admin tidak dapat ditambahkan!");
+    }
+
+    const ALLOWED_ROLES = ['admin', 'pengawas', 'pimpinan'];
     if (!ALLOWED_ROLES.includes(chosenRole)) {
       throw new Error(`Peran "${chosenRole}" tidak valid. Pilihan: ${ALLOWED_ROLES.join(', ')}`);
     }
 
     const nextId = this.generateNextId('USR', users);
     const roleLabels = {
-      super_admin: 'Super Admin',
       admin: 'Admin Operasional',
       pengawas: 'Pengawas Lapangan',
       pimpinan: 'Kepala Dinas (Pimpinan)'
     };
     const roleAvatars = {
-      super_admin: '👑',
       admin: '🛡️',
       pengawas: '👷',
       pimpinan: '🏛️'
@@ -3367,51 +3369,31 @@ class BeremEnterpriseAPI {
   async updateUser(id, userData) {
     const current = this.getCurrentUser();
     if (!current) throw new Error('Akses Ditolak: Silakan login terlebih dahulu.');
-    if (userData.role && current.role !== 'super_admin') {
-      throw new Error('Akses Ditolak: Hanya Super Administrator yang dapat mengubah peran akun.');
-    }
-    if (current.role !== 'super_admin' && current.role !== 'admin' && current.id !== id) {
-      throw new Error('Akses Ditolak: Anda tidak memiliki izin memperbarui akun pengguna lain.');
+
+    // Only Super Admin can manage user accounts (Admin cannot manage accounts)
+    if (current.role !== 'super_admin' && current.id !== id) {
+      throw new Error('Akses Ditolak: Hanya Super Administrator yang dapat mengatur akun pengguna.');
     }
 
     const db = await this.getDB();
     const existing = await this.getUserById(id);
     if (!existing) throw new Error(`Pengguna dengan ID ${id} tidak ditemukan!`);
 
-    // Root superadmin protection
-    const isRoot = (existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'superadmin' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com');
-    if (isRoot) {
-      if (userData.role && userData.role !== 'super_admin') {
-        throw new Error("Akses Ditolak: Peran akun Super Admin Utama terkunci mutlak pada 'super_admin' dan tidak dapat diubah!");
-      }
-      if (userData.status && userData.status !== 'active') {
-        throw new Error("Akses Ditolak: Status akun Super Admin Utama tidak dapat dinonaktifkan!");
-      }
+    // Super Admin accounts cannot be edited in CRUD
+    if (existing.role === 'super_admin') {
+      throw new Error("Akses Ditolak: Akun Super Administrator tidak dapat diedit!");
     }
 
-    // Protect logged-in super admin from self-demotion or self-deactivation
-    if (current.role === 'super_admin' && (current.id === id || current.username === existing.username)) {
-      if (userData.role && userData.role !== 'super_admin') {
-        throw new Error("Akses Ditolak: Anda tidak dapat menurunkan peran (role) akun Super Admin Anda sendiri.");
-      }
-      if (userData.status && userData.status !== 'active') {
-        throw new Error("Akses Ditolak: Anda tidak dapat menonaktifkan akun Super Admin Anda sendiri.");
-      }
+    // Role cannot be changed to Super Admin
+    if (userData.role === 'super_admin') {
+      throw new Error("Akses Ditolak: Tidak dapat mengubah peran pengguna menjadi Super Administrator!");
     }
 
     // Role enum check
     if (userData.role) {
-      const ALLOWED_ROLES = ['super_admin', 'admin', 'pengawas', 'pimpinan'];
+      const ALLOWED_ROLES = ['admin', 'pengawas', 'pimpinan'];
       if (!ALLOWED_ROLES.includes(userData.role)) {
-        throw new Error(`Peran "${userData.role}" tidak valid.`);
-      }
-      // Check that demoting this user does not leave 0 active super admins
-      if (userData.role !== 'super_admin' && existing.role === 'super_admin') {
-        const allUsers = await this.getUsers();
-        const activeSuperAdmins = allUsers.filter(u => u.role === 'super_admin' && u.id !== id && (u.status === 'active' || u.status === undefined));
-        if (activeSuperAdmins.length === 0) {
-          throw new Error("Akses Ditolak: Tidak dapat mengubah peran satu-satunya Super Administrator aktif!");
-        }
+        throw new Error(`Peran "${userData.role}" tidak valid. Pilihan: ${ALLOWED_ROLES.join(', ')}`);
       }
     }
 
@@ -3517,23 +3499,9 @@ class BeremEnterpriseAPI {
     const existing = await this.getUserById(id);
     if (!existing) return false;
 
-    // Prevent deleting the primary superadmin account
-    if (existing.username === 'superadmin' || existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com') {
-      throw new Error("Akses Ditolak: Akun Super Administrator Utama sistem tidak dapat dihapus demi integritas sistem!");
-    }
-
-    // Prevent deleting the currently logged-in account (super admin can never delete self)
-    const current = this.getCurrentUser();
-    if (current && (current.id === id || current.username === existing.username || (current.email && existing.email && current.email.toLowerCase() === existing.email.toLowerCase()))) {
-      throw new Error("Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!");
-    }
-
-    if (existing.role === 'super_admin') {
-      const allUsers = await this.getUsers();
-      const remainingSuperAdmins = allUsers.filter(u => u.role === 'super_admin' && u.id !== id && (u.status === 'active' || u.status === undefined));
-      if (remainingSuperAdmins.length === 0) {
-        throw new Error("Akses Ditolak: Tidak dapat menghapus satu-satunya Super Administrator aktif di sistem!");
-      }
+    // Super Admin accounts cannot be deleted in CRUD
+    if (existing.role === 'super_admin' || existing.username === 'superadmin' || existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com') {
+      throw new Error("Akses Ditolak: Akun Super Administrator tidak dapat dihapus!");
     }
 
     // Direct DELETE request to server KV endpoint if online

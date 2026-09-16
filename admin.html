@@ -7104,9 +7104,9 @@
             </div>
 
             <div class="adv-rbac-matrix-grid">
-              <!-- Role 1: Super Admin -->
-              <label class="adv-role-option" id="role-label-super_admin">
-                <input type="radio" name="user-role-select" value="super_admin" class="adv-role-radio-native" onchange="window.beremApp.updateRoleCardSelection('super_admin')">
+              <!-- Role 1: Super Admin (TIDAK TERSEDIA PADA FORM TAMBAH / EDIT) -->
+              <label class="adv-role-option" id="role-label-super_admin" style="display: none !important;">
+                <input type="radio" name="user-role-select" value="super_admin" class="adv-role-radio-native" disabled onchange="window.beremApp.updateRoleCardSelection('super_admin')">
                 <div class="adv-role-card role-super_admin">
                   <div class="adv-role-card-ambient"></div>
                   <div class="adv-role-top-row">
@@ -7204,6 +7204,94 @@
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: DETAIL PENGGUNA (READ-ONLY INSPECTOR UNTUK SUPER ADMIN & DETAIL AKUN)
+       ========================================================================= -->
+  <div class="modal-backdrop-custom" id="modal-user-detail" style="display: none;" onclick="if (event.target === this) window.beremApp.closeUserDetailModal()">
+    <div class="modal-dialog-custom modal-dialog-premium adv-user-modal-dialog" style="max-width: 580px;">
+      <div class="adv-modal-ambient-glow"></div>
+      <div class="modal-header-custom modal-header-premium adv-modal-header">
+        <div class="adv-header-left">
+          <div class="adv-header-avatar-badge">
+            <span class="adv-header-icon" id="user-detail-icon">👑</span>
+            <span class="adv-header-pulse"></span>
+          </div>
+          <div class="adv-header-meta">
+            <div class="adv-header-tag-row">
+              <span class="adv-cyber-badge"><span class="badge-dot"></span> RBAC DETAIL</span>
+              <span class="adv-version-badge font-mono" id="user-detail-badge-tier">SUPER ADMIN</span>
+            </div>
+            <h3 class="modal-title-custom adv-modal-title" id="user-detail-title">Detail Akun Pengguna</h3>
+            <p class="modal-subtitle-custom adv-modal-subtitle">Informasi profil, otorisasi peran, dan jejak akses akun</p>
+          </div>
+        </div>
+        <button type="button" class="btn-close-modal adv-btn-close" onclick="window.beremApp.closeUserDetailModal()" title="Tutup Modal (Esc)" aria-label="Tutup">
+          <span>✕</span>
+        </button>
+      </div>
+
+      <div class="modal-body-custom modal-body-premium adv-modal-body" style="padding: 20px 24px;">
+        <div class="adv-form-section-card" style="margin-bottom: 16px;">
+          <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.08);">
+            <div id="user-detail-avatar-large" style="font-size: 2.6rem; width: 64px; height: 64px; background: rgba(56, 189, 248, 0.1); border: 1.5px solid rgba(56, 189, 248, 0.3); border-radius: 14px; display: flex; align-items: center; justify-content: center;">👑</div>
+            <div style="flex: 1;">
+              <div id="user-detail-name" style="font-size: 1.15rem; font-weight: 700; color: #fff;">Administrator</div>
+              <div style="font-size: 0.78rem; color: #38bdf8; font-family: monospace; margin-top: 2px;">@<span id="user-detail-username">superadmin</span> &bull; <span id="user-detail-id">USR-001</span></div>
+              <div id="user-detail-role-pill" style="margin-top: 6px;"></div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; font-size: 0.8rem;">
+            <div>
+              <div style="font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 3px;">✉️ Email Kedinasan</div>
+              <div id="user-detail-email" style="color: #e2e8f0; font-family: monospace; word-break: break-all;">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 3px;">📱 No. WhatsApp / HP</div>
+              <div id="user-detail-phone" style="color: #e2e8f0; font-family: monospace;">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 3px;">🏢 Unit Kerja / Bidang</div>
+              <div id="user-detail-dept" style="color: #e2e8f0;">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 3px;">🟢 Status Operasional</div>
+              <div id="user-detail-status">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 3px;">📅 Tanggal Registrasi</div>
+              <div id="user-detail-created" style="color: #94a3b8; font-family: monospace;">-</div>
+            </div>
+            <div>
+              <div style="font-size: 0.68rem; color: #64748b; text-transform: uppercase; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 3px;">🕒 Terakhir Masuk</div>
+              <div id="user-detail-last-login" style="color: #94a3b8; font-family: monospace;">-</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="user-detail-security-banner" style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 10px; padding: 12px 14px; font-size: 0.73rem; color: #fbbf24; line-height: 1.5; display: flex; align-items: flex-start; gap: 10px;">
+          <span style="font-size: 1.1rem; line-height: 1;">🔒</span>
+          <div>
+            <strong>Proteksi Mutlak Integritas Sistem:</strong>
+            <p style="margin: 2px 0 0 0; color: #cbd5e1;">Akun jenis Super Administrator tidak dapat diedit, dihapus, atau diduplikasi demi menjaga kesinambungan kontrol akses RBAC Command Center BEREM.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer-custom modal-footer-premium adv-modal-footer">
+        <div class="adv-footer-security-note">
+          <span class="adv-lock-icon">🛡️</span>
+          <span>Hak Akses Terverifikasi &bull; Super Admin Only</span>
+        </div>
+        <div class="adv-footer-actions">
+          <button type="button" class="btn-action-primary" onclick="window.beremApp.closeUserDetailModal()" style="padding: 6px 20px; font-size: 0.8rem; border-radius: 8px; cursor: pointer;">
+            Tutup
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
