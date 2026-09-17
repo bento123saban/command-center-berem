@@ -3999,3 +3999,6 @@ if (typeof window !== 'undefined') {
 }
 
 export const api = new BeremEnterpriseAPI();
+if (typeof window !== 'undefined') {
+  window.api = api;
+}

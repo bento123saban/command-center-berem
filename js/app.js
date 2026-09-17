@@ -14,6 +14,10 @@ import { createCachedTileLayer, BeremTileCache } from './tile-cache.js';
 
 class BeremEnterpriseApp {
   constructor() {
+    this.api = api;
+    if (typeof window !== 'undefined') {
+      window.api = api;
+    }
     this.analyticsEngine = analyticsEngine;
     this.map = null;
     this.charts = new BeremCharts();
