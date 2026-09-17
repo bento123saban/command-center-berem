@@ -2118,9 +2118,11 @@ export class BeremEnterpriseAPI {
         if (!assignedTeamsList.some(t => t.id === newTeam.id)) {
           assignedTeamsList.push(newTeam);
         }
-        seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
+        seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-', supervisorId: t.supervisorId || null }));
         seg.assignedTo = assignedTeamsList.map(t => t.name).join(', ') || 'Belum Ditugaskan';
         seg.supervisor = assignedTeamsList.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') || 'Pengawas Lapangan';
+        seg.supervisorId = assignedTeamsList.map(t => t.supervisorId).filter(Boolean)[0] || null;
+        seg.supervisorIds = assignedTeamsList.map(t => t.supervisorId).filter(Boolean);
         await this.putToStore(db, 'segments', seg);
       }
     }
@@ -2185,9 +2187,11 @@ export class BeremEnterpriseAPI {
         seg.teamIds = currentTeamIds;
         seg.teamId = currentTeamIds[0] || '';
         const assignedTeamsList = currentTeamIds.map(tId => teamMap.get(tId)).filter(Boolean);
-        seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
+        seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-', supervisorId: t.supervisorId || null }));
         seg.assignedTo = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.name).join(', ') : 'Belum Ditugaskan';
         seg.supervisor = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') : 'Pengawas Lapangan';
+        seg.supervisorId = assignedTeamsList.map(t => t.supervisorId).filter(Boolean)[0] || null;
+        seg.supervisorIds = assignedTeamsList.map(t => t.supervisorId).filter(Boolean);
         await this.putToStore(db, 'segments', seg);
       }
     }
@@ -2288,6 +2292,78 @@ export class BeremEnterpriseAPI {
     return t;
   }
 
+  async getTeamsForSupervisor(supervisorId) {
+    const teams = await this.getTeams();
+    const supId = String(supervisorId || '').trim().toLowerCase();
+    if (!supId) return [];
+    return teams.filter(t => {
+      const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+      return tSupId === supId;
+    });
+  }
+
+  async getTasksForSupervisor(supervisorId) {
+    const supId = String(supervisorId || '').trim().toLowerCase();
+    if (!supId) return [];
+    const myTeams = await this.getTeamsForSupervisor(supId);
+    const myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+
+    const tasks = await this.getTasks();
+    return tasks.filter(t => {
+      const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+      const tTeamId = String(t.teamId || '').trim().toLowerCase();
+      return (tSupId && tSupId === supId) || (tTeamId && myTeamIds.has(tTeamId));
+    });
+  }
+
+  async getSegmentsForSupervisor(supervisorId) {
+    const supId = String(supervisorId || '').trim().toLowerCase();
+    if (!supId) return [];
+    const myTeams = await this.getTeamsForSupervisor(supId);
+    const myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+    const myAssignedSegmentIds = new Set();
+    myTeams.forEach(t => {
+      if (Array.isArray(t.assignedSegments)) {
+        t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
+      } else if (t.assignedSegment && t.assignedSegment !== '-') {
+        t.assignedSegment.split(',').forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
+      }
+    });
+
+    const myTasks = await this.getTasksForSupervisor(supId);
+    const myTaskSegmentIds = new Set(myTasks.map(t => String(t.segmentId || '').trim().toLowerCase()).filter(Boolean));
+
+    const segments = await this.getSegments();
+    return segments.filter(seg => {
+      const segId = String(seg.id || '').trim().toLowerCase();
+      const segTeamIds = (Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : []))
+        .map(id => String(id).trim().toLowerCase());
+      const segSupId = String(seg.supervisorId || '').trim().toLowerCase();
+      const segSupIds = (Array.isArray(seg.supervisorIds) ? seg.supervisorIds : []).map(id => String(id).trim().toLowerCase());
+
+      return segTeamIds.some(tId => myTeamIds.has(tId)) ||
+        myAssignedSegmentIds.has(segId) ||
+        (segSupId && segSupId === supId) ||
+        segSupIds.includes(supId) ||
+        myTaskSegmentIds.has(segId);
+    });
+  }
+
+  async getWorkLogsForSupervisor(supervisorId) {
+    const supId = String(supervisorId || '').trim().toLowerCase();
+    if (!supId) return [];
+    const myTeams = await this.getTeamsForSupervisor(supId);
+    const myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+
+    const logs = await this.getWorkLogs();
+    return logs.filter(l => {
+      const lSupId = String(l.supervisorId || '').trim().toLowerCase();
+      const lUserId = String(l.userId || '').trim().toLowerCase();
+      const lTeamId = String(l.teamId || '').trim().toLowerCase();
+      return (lSupId && lSupId === supId) || (lUserId && lUserId === supId) || (lTeamId && myTeamIds.has(lTeamId));
+    });
+  }
+
   async syncTeamStatus(teamId) {
     if (!teamId) return;
     try {
@@ -2327,12 +2403,14 @@ export class BeremEnterpriseAPI {
 
     let teamName = taskData.teamName || 'Regu Terpilih';
     let supervisor = taskData.supervisor || 'Pengawas Lapangan';
+    let supervisorId = taskData.supervisorId || null;
 
     if (taskData.teamId) {
       const team = await this.getTeamById(taskData.teamId);
       if (team) {
         teamName = team.name;
         supervisor = team.supervisor || supervisor;
+        supervisorId = team.supervisorId || supervisorId;
       }
     }
 
@@ -2343,6 +2421,7 @@ export class BeremEnterpriseAPI {
       segmentName: taskData.segmentName || `Ruas ${taskData.segmentId}`,
       teamId: taskData.teamId || 'TEAM-001',
       teamName: teamName,
+      supervisorId: supervisorId,
       supervisor: supervisor,
       staRange: taskData.staRange || 'STA 00+000 - STA 00+100',
       targetLengthMeter: Number(taskData.targetLengthMeter) || 100,
@@ -2381,6 +2460,7 @@ export class BeremEnterpriseAPI {
       await this.updateSegment(taskData.segmentId, {
         teamId: newTask.teamId,
         assignedTo: newTask.teamName,
+        supervisorId: newTask.supervisorId,
         supervisor: newTask.supervisor,
         status: isAdvanced ? seg.status : (newTask.status === 'scheduled' ? 'pending' : (newTask.status === 'in_progress' ? 'in_progress' : 'pending'))
       });
@@ -2451,6 +2531,9 @@ export class BeremEnterpriseAPI {
       if (newTeam) {
         updates.teamName = newTeam.name;
         updates.supervisor = newTeam.supervisor || task.supervisor;
+        if (newTeam.supervisorId) {
+          updates.supervisorId = newTeam.supervisorId;
+        }
       }
     }
 
@@ -2470,15 +2553,25 @@ export class BeremEnterpriseAPI {
 
     // Sync segment assignment if segment changed or status changed
     if (updated.segmentId) {
+      const segPatch = {};
       if (updated.status === 'approved' || updated.status === 'completed') {
-        await this.updateSegment(updated.segmentId, { status: 'approved' });
+        segPatch.status = 'approved';
       } else if (updated.status === 'in_progress' || updated.status === 'progress') {
-        await this.updateSegment(updated.segmentId, { status: 'in_progress', assignedTo: updated.teamName });
+        segPatch.status = 'in_progress';
+        segPatch.assignedTo = updated.teamName;
+        if (updated.teamId) segPatch.teamId = updated.teamId;
+        if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
+        if (updated.supervisor) segPatch.supervisor = updated.supervisor;
       } else if (updated.status === 'waiting_approval' || updated.status === 'submitted') {
-        await this.updateSegment(updated.segmentId, { status: 'waiting_approval' });
+        segPatch.status = 'waiting_approval';
       } else if (updated.status === 'scheduled' || updated.status === 'pending') {
-        await this.updateSegment(updated.segmentId, { status: 'pending', assignedTo: updated.teamName });
+        segPatch.status = 'pending';
+        segPatch.assignedTo = updated.teamName;
+        if (updated.teamId) segPatch.teamId = updated.teamId;
+        if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
+        if (updated.supervisor) segPatch.supervisor = updated.supervisor;
       }
+      await this.updateSegment(updated.segmentId, segPatch);
     }
 
     // If segment changed, release old segment if no other active task
@@ -2521,6 +2614,25 @@ export class BeremEnterpriseAPI {
     if (!task) return null;
 
     const user = this.getCurrentUser();
+    if (user && user.role === 'pengawas') {
+      const uId = String(user.id || '').trim().toLowerCase();
+      const uName = String(user.name || '').trim().toLowerCase();
+      const uUsername = String(user.username || '').trim().toLowerCase();
+      const allTeams = await this.getAllFromStore(db, 'teams');
+      const myTeams = allTeams.filter(t => {
+        const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+        const tSupName = String(t.supervisor || '').trim().toLowerCase();
+        return (tSupId && tSupId === uId) || (tSupName && tSupName !== 'pengawas lapangan' && tSupName !== '-' && (tSupName === uName || tSupName === uUsername));
+      });
+      const myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+      const tSupId = String(task.supervisorId || '').trim().toLowerCase();
+      const tTeamId = String(task.teamId || '').trim().toLowerCase();
+      const isMine = (tSupId && uId && tSupId === uId) || (tTeamId && myTeamIds.has(tTeamId));
+      if (!isMine) {
+        throw new Error('Akses Ditolak: Penugasan ini bukan wewenang akun Anda.');
+      }
+    }
+
     const now = new Date();
     const clientTimestamp = this.getTimestamp(); // Waktu lokal perangkat pengawas "YYYY-MM-DD HH:mm:ss"
     const clientIso = now.toISOString(); // Universal UTC ISO
@@ -2790,13 +2902,24 @@ export class BeremEnterpriseAPI {
 
     let teamName = logData.teamName || 'Regu Lapangan';
     let supervisor = logData.supervisor || 'Pengawas Lapangan';
+    let supervisorId = logData.supervisorId || null;
 
     if (logData.teamId) {
       const team = await this.getTeamById(logData.teamId);
       if (team) {
         teamName = team.name;
         supervisor = team.supervisor || supervisor;
+        if (!supervisorId && team.supervisorId) {
+          supervisorId = team.supervisorId;
+        }
       }
+    }
+
+    const activeUser = (typeof this.getCurrentUser === 'function') ? this.getCurrentUser() : null;
+    const userId = (activeUser && activeUser.role === 'pengawas') ? activeUser.id : (logData.userId || activeUser?.id || null);
+    if (activeUser && activeUser.role === 'pengawas') {
+      supervisorId = activeUser.id;
+      supervisor = activeUser.name || activeUser.username || supervisor;
     }
 
     const beforePhotoUrl = await this.uploadToR2(logData.beforePhoto || logData.photoBefore || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='%231e293b'/><text x='30' y='50' fill='%23ef4444' font-size='16'>[BEFORE] Kondisi Rumput</text></svg>", 'before.jpg');
@@ -2838,6 +2961,8 @@ export class BeremEnterpriseAPI {
       segmentId: logData.segmentId,
       teamId: logData.teamId || 'TEAM-001',
       teamName: teamName,
+      userId: userId,
+      supervisorId: supervisorId,
       supervisor: supervisor,
       category: logData.category || 'Potong Rumput',
       staClaim: logData.staClaim || 'STA 00+000 - STA 00+100',

@@ -2425,7 +2425,7 @@
       <button type="button" id="btn-header-profile-quick" class="btn-header-profile" onclick="window.pengawasApp.openAccountModal()"
         title="Pengaturan Akun Pengawas">
         <span id="header-avatar-mini" style="font-size: 0.90rem;">👷</span>
-        <span id="header-user-name" style="font-size: 0.68rem; font-weight: 700; color: #f8fafc;">winchez</span>
+        <span id="header-user-name" style="font-size: 0.68rem; font-weight: 700; color: #f8fafc;">Pengawas</span>
         <span id="header-incomplete-indicator" class="header-incomplete-dot" style="display: none;" title="Data akun belum lengkap"></span>
       </button>
 
@@ -2458,11 +2458,11 @@
             <div class="pengawas-hero-tag-row">
               <span class="pengawas-role-pill">Pengawas Lapangan</span>
               <span class="badge badge-cyan font-mono" id="hero-user-id"
-                style="font-size: 0.60rem; padding: 1px 5px;">USR-003</span>
+                style="font-size: 0.60rem; padding: 1px 5px;">-</span>
               <span id="hero-profile-badge" class="badge badge-amber font-mono" style="font-size: 0.58rem; padding: 1px 6px; cursor: pointer;">⚠️ Belum Lengkap</span>
             </div>
-            <h2 class="pengawas-hero-title" id="hero-name">winchez</h2>
-            <div class="pengawas-hero-email font-mono" id="hero-email">pengawas@berem.ambon.go.id</div>
+            <h2 class="pengawas-hero-title" id="hero-name">Pengawas Lapangan</h2>
+            <div class="pengawas-hero-email font-mono" id="hero-email">-</div>
             <div class="pengawas-hero-meta-row" id="hero-meta-row" style="font-size: 0.64rem; color: #94a3b8; margin-top: 3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
               <span id="hero-phone" style="display: inline-flex; align-items: center; gap: 3px;">📱 <span id="hero-phone-val">Belum diisi</span></span>
               <span>•</span>
@@ -3008,11 +3008,11 @@
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
               <div>
                 <label style="font-size: 0.65rem; color: #64748b; display: block; font-weight: 600; margin-bottom: 2px;">ID Pengguna</label>
-                <div id="acc-display-id" class="font-mono" style="font-size: 0.78rem; font-weight: 700; color: #38bdf8; background: rgba(56, 189, 248, 0.08); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.2);">USR-003</div>
+                <div id="acc-display-id" class="font-mono" style="font-size: 0.78rem; font-weight: 700; color: #38bdf8; background: rgba(56, 189, 248, 0.08); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(56, 189, 248, 0.2);">-</div>
               </div>
               <div>
                 <label style="font-size: 0.65rem; color: #64748b; display: block; font-weight: 600; margin-bottom: 2px;">Username</label>
-                <div id="acc-display-username" class="font-mono" style="font-size: 0.78rem; font-weight: 700; color: #f8fafc; background: rgba(255, 255, 255, 0.05); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1);">winchez</div>
+                <div id="acc-display-username" class="font-mono" style="font-size: 0.78rem; font-weight: 700; color: #f8fafc; background: rgba(255, 255, 255, 0.05); padding: 5px 8px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1);">-</div>
               </div>
             </div>
             <div style="margin-top: 8px;">
@@ -3639,7 +3639,7 @@
         if (heroEmail) heroEmail.textContent = user.email || 'pengawas@berem.ambon.go.id';
 
         const heroUserId = document.getElementById('hero-user-id');
-        if (heroUserId) heroUserId.textContent = user.id || 'USR-003';
+        if (heroUserId) heroUserId.textContent = user.id || '-';
 
         const heroAvatar = document.getElementById('hero-avatar');
         if (heroAvatar) heroAvatar.textContent = user.avatar || '👷';
@@ -3720,7 +3720,7 @@
         if (!modal) return;
 
         const idEl = document.getElementById('acc-display-id');
-        if (idEl) idEl.textContent = user.id || 'USR-003';
+        if (idEl) idEl.textContent = user.id || '-';
 
         const usernameEl = document.getElementById('acc-display-username');
         if (usernameEl) usernameEl.textContent = user.username || '-';
@@ -4537,139 +4537,162 @@
         return (this.activeTeams || []).filter(t => {
           const tSupId = String(t.supervisorId || '').trim().toLowerCase();
           const tSupName = String(t.supervisor || '').trim().toLowerCase();
-          return (tSupId && tSupId === uId) ||
-            (tSupName && (
-              tSupName === uName ||
-              tSupName === uUsername ||
-              tSupName === uEmail ||
-              (uName && tSupName.includes(uName)) ||
-              (uUsername && tSupName.includes(uUsername))
-            ));
+
+          // 1. Prioritas Utama: Cocokkan ID Relasional Unik Pengawas
+          if (tSupId && uId && tSupId === uId) return true;
+
+          // 2. Fallback Kompatibilitas Nama/Username jika supervisorId belum diisi (abaikan placeholder generik)
+          if (tSupName && tSupName !== 'pengawas lapangan' && tSupName !== '-' && tSupName !== 'belum ditugaskan') {
+            if (uName && tSupName === uName) return true;
+            if (uUsername && tSupName === uUsername) return true;
+            if (uEmail && tSupName === uEmail) return true;
+          }
+
+          return false;
         });
       }
 
-      // 2. Ruas Jalur Rutin yang menjadi tanggung jawab regu pengawas ini (Zero Leakage + Resilient Matching)
+      // 2. Ruas Jalur Rutin yang menjadi tanggung jawab pengawas ini (Zero Leakage + Strict Relational FK)
       getAssignedSegments() {
         const u = this.currentUser;
-        const uId = String(u?.id || '').trim().toLowerCase();
-        const uName = String(u?.name || '').trim().toLowerCase();
-        const uUsername = String(u?.username || '').trim().toLowerCase();
-        const uRoleLabel = String(u?.roleLabel || '').trim().toLowerCase();
+        if (!u) return [];
+        const uId = String(u.id || '').trim().toLowerCase();
+        const uName = String(u.name || '').trim().toLowerCase();
+        const uUsername = String(u.username || '').trim().toLowerCase();
 
         const myTeams = this.getMyTeams();
-        const myTeamIds = new Set(myTeams.map(t => t.id));
-        const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
+        const myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+        const myTeamNames = new Set(myTeams.map(t => String(t.name || '').trim().toLowerCase()).filter(Boolean));
+
+        // Kumpulkan daftar ID ruas yang dialokasikan ke regu binaan pengawas
         const myAssignedSegmentIds = new Set();
         myTeams.forEach(t => {
           if (Array.isArray(t.assignedSegments)) {
-            t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(String(sId).trim()));
+            t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
           } else if (t.assignedSegment && t.assignedSegment !== '-') {
-            t.assignedSegment.split(',').forEach(sId => myAssignedSegmentIds.add(sId.trim()));
+            t.assignedSegment.split(',').forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
           }
         });
 
-        // Kumpulkan SPK/tugas milik pengawas/regunya
+        // Kumpulkan ID ruas yang memiliki tugas aktif untuk pengawas atau regu ini
         const myTaskSegmentIds = new Set();
         (this.activeTasks || []).forEach(t => {
-          const tTeamId = t.teamId;
-          const tTeamName = (t.teamName || '').toLowerCase();
-          const isTaskForMe = (tTeamId && myTeamIds.has(tTeamId)) ||
+          const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+          const tTeamId = String(t.teamId || '').trim().toLowerCase();
+          const tTeamName = String(t.teamName || '').trim().toLowerCase();
+          const tSupName = String(t.supervisor || '').trim().toLowerCase();
+
+          const isTaskForMe = (tSupId && uId && tSupId === uId) ||
+            (tTeamId && myTeamIds.has(tTeamId)) ||
             (tTeamName && myTeamNames.has(tTeamName)) ||
-            (t.supervisorId && String(t.supervisorId).toLowerCase() === uId) ||
-            (t.supervisor && String(t.supervisor).toLowerCase() === uName) ||
-            (t.supervisor && uRoleLabel && String(t.supervisor).toLowerCase() === uRoleLabel);
+            (tSupName && tSupName !== 'pengawas lapangan' && tSupName !== '-' && (tSupName === uName || tSupName === uUsername));
+
           if (isTaskForMe && t.segmentId) {
-            myTaskSegmentIds.add(t.segmentId);
+            myTaskSegmentIds.add(String(t.segmentId).trim().toLowerCase());
           }
         });
 
-        let segments = (this.activeSegments || []).filter(seg => {
-          const segTeamIds = Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : []);
+        // Filter ketat ruas jalan: hanya ruas yang benar-benar terkait dengan pengawas ini
+        return (this.activeSegments || []).filter(seg => {
+          const segId = String(seg.id || '').trim().toLowerCase();
+          const segTeamIds = (Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : []))
+            .map(id => String(id).trim().toLowerCase());
           const segTeamName = String(seg.assignedTo || seg.team || '').trim().toLowerCase();
           const segSupId = String(seg.supervisorId || '').trim().toLowerCase();
+          const segSupIds = (Array.isArray(seg.supervisorIds) ? seg.supervisorIds : [])
+            .map(id => String(id).trim().toLowerCase());
           const segSup = String(seg.supervisor || '').trim().toLowerCase();
 
+          // A. Regu yang ditugaskan pada ruas cocok dengan regu binaan
           const hasTeamMatch = segTeamIds.some(tId => myTeamIds.has(tId)) || (segTeamName && myTeamNames.has(segTeamName));
-          const hasSegmentMatch = myAssignedSegmentIds.has(seg.id);
-          const hasDirectSupMatch = (segSupId && segSupId === uId) ||
-            (segSup && segSup === uName) ||
-            (segSup && segSup === uUsername) ||
-            (segSup && uRoleLabel && segSup === uRoleLabel) ||
-            (segSup && uName && segSup.includes(uName));
-          const hasTaskMatch = myTaskSegmentIds.has(seg.id);
 
-          return hasTeamMatch || hasSegmentMatch || hasDirectSupMatch || hasTaskMatch;
+          // B. Ruas terdaftar dalam daftar assignedSegments regu pengawas
+          const hasSegmentMatch = myAssignedSegmentIds.has(segId);
+
+          // C. Ruas secara langsung mencatat supervisorId milik akun ini
+          const hasDirectSupIdMatch = (segSupId && uId && segSupId === uId) || (uId && segSupIds.includes(uId));
+
+          // D. Fallback nama pengawas langsung (bukan teks generik 'Pengawas Lapangan')
+          const hasDirectSupNameMatch = (segSup && segSup !== 'pengawas lapangan' && segSup !== '-' && segSup !== 'belum ditugaskan') &&
+            (segSup === uName || segSup === uUsername);
+
+          // E. Ruas terhubung dengan SPK penugasan milik pengawas
+          const hasTaskMatch = myTaskSegmentIds.has(segId);
+
+          return hasTeamMatch || hasSegmentMatch || hasDirectSupIdMatch || hasDirectSupNameMatch || hasTaskMatch;
         });
-
-        // Fallback jika belum ada asosiasi regu khusus:
-        if (segments.length === 0 && (this.activeSegments || []).length > 0) {
-          const supervisorSegs = (this.activeSegments || []).filter(seg => {
-            const supStr = String(seg.supervisor || '').toLowerCase();
-            return supStr === uName || supStr === uUsername || supStr === uRoleLabel || supStr.includes('pengawas') || seg.supervisorId === uId;
-          });
-          if (supervisorSegs.length > 0) {
-            segments = supervisorSegs;
-          } else {
-            segments = this.activeSegments;
-          }
-        }
-
-        return segments;
       }
 
-      // 3. Tugas SPK / Penugasan Lapangan khusus regu pengawas ini (Zero Leakage)
+      // 3. Tugas SPK / Penugasan Lapangan khusus pengawas ini (Zero Leakage + Relational Match)
       getAssignedTasks() {
-        const myTeams = this.getMyTeams();
-        if (myTeams.length === 0) {
-          // STRICT RBAC: Tidak ada alokasi = kembalikan kosong (tidak bocor ke tugas lain)
-          return [];
-        }
+        const u = this.currentUser;
+        if (!u) return [];
+        const uId = String(u.id || '').trim().toLowerCase();
+        const uName = String(u.name || '').trim().toLowerCase();
+        const uUsername = String(u.username || '').trim().toLowerCase();
 
-        const myTeamIds = new Set(myTeams.map(t => t.id));
-        const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
-        const mySegments = this.getAssignedSegments();
-        const mySegmentIds = new Set(mySegments.map(s => s.id));
-        const uId = String(this.currentUser?.id || '').trim().toLowerCase();
-        const uName = String(this.currentUser?.name || '').trim().toLowerCase();
+        const myTeams = this.getMyTeams();
+        const myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+        const myTeamNames = new Set(myTeams.map(t => String(t.name || '').trim().toLowerCase()).filter(Boolean));
 
         return (this.activeTasks || []).filter(t => {
-          const tTeamId = t.teamId;
-          const tTeamName = (t.teamName || '').toLowerCase();
-          const hasTeamIdMatch = tTeamId && myTeamIds.has(tTeamId);
-          const hasTeamNameMatch = tTeamName && myTeamNames.has(tTeamName);
-          const hasSegmentMatch = t.segmentId && mySegmentIds.has(t.segmentId);
-          const hasSupMatch = (t.supervisorId && String(t.supervisorId).trim().toLowerCase() === uId) ||
-            (t.supervisor && String(t.supervisor).trim().toLowerCase() === uName);
+          const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+          const tTeamId = String(t.teamId || '').trim().toLowerCase();
+          const tTeamName = String(t.teamName || '').trim().toLowerCase();
+          const tSupName = String(t.supervisor || '').trim().toLowerCase();
 
-          return hasTeamIdMatch || hasTeamNameMatch || hasSegmentMatch || hasSupMatch;
+          // 1. Cocokkan ID Relasional Pengawas Langsung (Penugasan Terikat ke Akun)
+          if (tSupId && uId && tSupId === uId) return true;
+
+          // 2. Cocokkan ID Regu Lapangan Binaan Pengawas
+          if (tTeamId && myTeamIds.has(tTeamId)) return true;
+
+          // 3. Cocokkan Nama Regu Lapangan Binaan
+          if (tTeamName && myTeamNames.has(tTeamName)) return true;
+
+          // 4. Fallback Nama Supervisor (hanya jika bukan teks generik)
+          if (tSupName && tSupName !== 'pengawas lapangan' && tSupName !== '-' && (tSupName === uName || tSupName === uUsername)) {
+            return true;
+          }
+
+          return false;
         });
       }
 
-      // 4. Log pengerjaan khusus regu binaan pengawas ini (Resilient Zero-Leakage Filter)
+      // 4. Log pengerjaan khusus pengawas ini (Zero Leakage, No Hardcoded USR-003/Winchez)
       getMyLogs() {
+        const u = this.currentUser;
+        if (!u) return [];
+        const uId = String(u.id || '').trim().toLowerCase();
+        const uName = String(u.name || '').trim().toLowerCase();
+        const uUsername = String(u.username || '').trim().toLowerCase();
+
         const myTeams = this.getMyTeams();
-        const myTeamIds = new Set(myTeams.map(t => t.id));
-        const myTeamNames = new Set(myTeams.map(t => (t.name || '').toLowerCase()));
-        const uId = String(this.currentUser?.id || '').trim().toLowerCase();
-        const uName = String(this.currentUser?.name || '').trim().toLowerCase();
-        const uUsername = String(this.currentUser?.username || '').trim().toLowerCase();
+        const myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+        const myTeamNames = new Set(myTeams.map(t => String(t.name || '').trim().toLowerCase()).filter(Boolean));
 
         return (this.activeLogs || []).filter(l => {
-          const lTeamId = l.teamId;
-          const lTeamName = (l.teamName || '').toLowerCase();
           const lSupId = String(l.supervisorId || '').trim().toLowerCase();
+          const lUserId = String(l.userId || '').trim().toLowerCase();
+          const lTeamId = String(l.teamId || '').trim().toLowerCase();
+          const lTeamName = String(l.teamName || '').trim().toLowerCase();
           const lSupName = String(l.supervisor || '').trim().toLowerCase();
-          return myTeamIds.has(lTeamId) ||
-            myTeamNames.has(lTeamName) ||
-            (lSupId && (lSupId === uId || lSupId === uUsername || lSupId === 'usr-003')) ||
-            (lSupName && (
-              lSupName === uName ||
-              lSupName === uUsername ||
-              (uName && lSupName.includes(uName)) ||
-              (uUsername && lSupName.includes(uUsername)) ||
-              lSupName.includes('wiwin') ||
-              lSupName.includes('winchez')
-            ));
+
+          // 1. Cocokkan Foreign Key supervisorId atau userId pelapor
+          if (uId && (lSupId === uId || lUserId === uId)) return true;
+
+          // 2. Cocokkan ID Regu binaan pengawas
+          if (lTeamId && myTeamIds.has(lTeamId)) return true;
+
+          // 3. Cocokkan Nama Regu binaan
+          if (lTeamName && myTeamNames.has(lTeamName)) return true;
+
+          // 4. Fallback nama supervisor jika bukan teks generik
+          if (lSupName && lSupName !== 'pengawas lapangan' && lSupName !== '-' && (lSupName === uName || lSupName === uUsername)) {
+            return true;
+          }
+
+          return false;
         });
       }
 
@@ -7843,7 +7866,7 @@
         const watermarkMeta = {
           roadName: seg?.name || target?.segName || 'Ruas Jalan Kota',
           staClaim: document.getElementById('log-sta-claim')?.value || target?.staClaim || 'STA 00+000',
-          supervisor: this.currentUser?.name || 'winchez',
+          supervisor: this.currentUser?.name || this.currentUser?.username || 'Pengawas Lapangan',
           teamName: myTeam?.name || 'Regu Swakelola',
           gps: firstWp ? { lat: firstWp.lat, lng: firstWp.lng, acc: firstWp.accuracy } : null
         };
@@ -8167,8 +8190,9 @@
           segmentName: target?.segName || 'Ruas Jalan Kota',
           teamId: activeTeam.id,
           teamName: activeTeam.name,
-          supervisorId: this.currentUser?.id || 'USR-003',
-          supervisor: this.currentUser?.name || 'winchez',
+          supervisorId: this.currentUser?.id || null,
+          userId: this.currentUser?.id || null,
+          supervisor: this.currentUser?.name || this.currentUser?.username || 'Pengawas Lapangan',
           category: target?.category || 'Potong Rumput',
           distanceMeters: distanceMeters,
           calculatedDistanceMeters: distanceMeters,
