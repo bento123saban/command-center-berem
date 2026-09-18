@@ -553,8 +553,10 @@ export class BeremEnterpriseAPI {
                       if (storeName === 'users') {
                         const localU = localItems.find(lu => lu.id === item.id);
                         if (localU && localU.updatedAt && item.updatedAt) {
-                          const localMs = new Date(localU.updatedAt.replace(' ', 'T')).getTime();
-                          const cloudMs = new Date(item.updatedAt.replace(' ', 'T')).getTime();
+                          const _localUpdStr = localU.updatedAt.includes('T') ? localU.updatedAt : localU.updatedAt.replace(' ', 'T');
+                          const _cloudUpdStr = item.updatedAt.includes('T') ? item.updatedAt : item.updatedAt.replace(' ', 'T');
+                          const localMs = new Date(_localUpdStr.endsWith('Z') ? _localUpdStr : _localUpdStr + 'Z').getTime();
+                          const cloudMs = new Date(_cloudUpdStr.endsWith('Z') ? _cloudUpdStr : _cloudUpdStr + 'Z').getTime();
                           if (!isNaN(localMs) && !isNaN(cloudMs) && localMs > cloudMs) {
                             store.put(localU);
                             continue;
@@ -577,9 +579,10 @@ export class BeremEnterpriseAPI {
                           // Cloud belum memiliki dataset atau KV kosong: jangan pernah hapus data lokal!
                           store.put(localItem);
                         } else if (storeName === 'users' && localItem.createdAt) {
-                          // Lindungi akun yang baru dibuat dalam 45 detik terakhir agar tidak terhapus akibat propagasi KV
-                          const createdMs = new Date(localItem.createdAt.replace(' ', 'T')).getTime();
-                          if (!isNaN(createdMs) && (Date.now() - createdMs < 45000)) {
+                          // Lindungi akun yang baru dibuat dalam 120 detik terakhir agar tidak terhapus akibat propagasi KV
+                          const _createdStr = localItem.createdAt.includes('T') ? localItem.createdAt : localItem.createdAt.replace(' ', 'T');
+                          const createdMs = new Date(_createdStr.endsWith('Z') ? _createdStr : _createdStr + 'Z').getTime();
+                          if (!isNaN(createdMs) && (Date.now() - createdMs < 120000)) {
                             store.put(localItem);
                           } else {
                             store.delete(localItem.id);
@@ -651,42 +654,45 @@ export class BeremEnterpriseAPI {
                       item.progressLengthMeter = localT.progressLengthMeter;
                     }
                   }
-                  if (storeName === 'users') {
-                    const localU = localItems.find(lu => lu.id === item.id);
-                    if (localU && localU.updatedAt && item.updatedAt) {
-                      const localMs = new Date(localU.updatedAt.replace(' ', 'T')).getTime();
-                      const cloudMs = new Date(item.updatedAt.replace(' ', 'T')).getTime();
-                      if (!isNaN(localMs) && !isNaN(cloudMs) && localMs > cloudMs) {
-                        store.put(localU);
-                        continue;
+                    if (storeName === 'users') {
+                      const localU = localItems.find(lu => lu.id === item.id);
+                      if (localU && localU.updatedAt && item.updatedAt) {
+                        const _localUpdStr2 = localU.updatedAt.includes('T') ? localU.updatedAt : localU.updatedAt.replace(' ', 'T');
+                        const _cloudUpdStr2 = item.updatedAt.includes('T') ? item.updatedAt : item.updatedAt.replace(' ', 'T');
+                        const localMs = new Date(_localUpdStr2.endsWith('Z') ? _localUpdStr2 : _localUpdStr2 + 'Z').getTime();
+                        const cloudMs = new Date(_cloudUpdStr2.endsWith('Z') ? _cloudUpdStr2 : _cloudUpdStr2 + 'Z').getTime();
+                        if (!isNaN(localMs) && !isNaN(cloudMs) && localMs > cloudMs) {
+                          store.put(localU);
+                          continue;
+                        }
                       }
                     }
+                    store.put(item);
                   }
-                  store.put(item);
-                }
 
-                for (const localItem of localItems) {
-                  if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
-                    if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
-                      store.put(localItem);
-                    } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
-                      store.put(localItem);
-                    } else if (cloudData.length === 0 && storeName === 'users') {
-                      // Cloud belum memiliki dataset users: pertahankan akun lokal!
-                      store.put(localItem);
-                    } else if (storeName === 'users' && localItem.createdAt) {
-                      // Lindungi akun yang baru dibuat dalam 45 detik terakhir agar tidak terhapus akibat propagasi KV
-                      const createdMs = new Date(localItem.createdAt.replace(' ', 'T')).getTime();
-                      if (!isNaN(createdMs) && (Date.now() - createdMs < 45000)) {
+                  for (const localItem of localItems) {
+                    if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
+                      if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
                         store.put(localItem);
+                      } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
+                        store.put(localItem);
+                      } else if (cloudData.length === 0 && storeName === 'users') {
+                        // Cloud belum memiliki dataset users: pertahankan akun lokal!
+                        store.put(localItem);
+                      } else if (storeName === 'users' && localItem.createdAt) {
+                        // Lindungi akun yang baru dibuat dalam 120 detik terakhir agar tidak terhapus akibat propagasi KV
+                        const _createdStr2 = localItem.createdAt.includes('T') ? localItem.createdAt : localItem.createdAt.replace(' ', 'T');
+                        const createdMs = new Date(_createdStr2.endsWith('Z') ? _createdStr2 : _createdStr2 + 'Z').getTime();
+                        if (!isNaN(createdMs) && (Date.now() - createdMs < 120000)) {
+                          store.put(localItem);
+                        } else {
+                          store.delete(localItem.id);
+                        }
                       } else {
                         store.delete(localItem.id);
                       }
-                    } else {
-                      store.delete(localItem.id);
                     }
                   }
-                }
               };
 
               tx.oncomplete = () => {

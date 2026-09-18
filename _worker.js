@@ -389,13 +389,16 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
 
     if (user.email) {
       const email = String(user.email).trim().toLowerCase();
-      if (!emailRegex.test(email)) {
-        return { valid: false, code: 'INVALID_EMAIL', error: `Format email [${user.email}] tidak valid.` };
+      // Lewati validasi format untuk placeholder '-' atau string kosong
+      if (email && email !== '-' && email !== '') {
+        if (!emailRegex.test(email)) {
+          return { valid: false, code: 'INVALID_EMAIL', error: `Format email [${user.email}] tidak valid.` };
+        }
+        if (seenEmails.has(email)) {
+          return { valid: false, code: 'DUPLICATE_EMAIL', error: `Email [${email}] terdaftar lebih dari satu kali.` };
+        }
+        seenEmails.add(email);
       }
-      if (seenEmails.has(email)) {
-        return { valid: false, code: 'DUPLICATE_EMAIL', error: `Email [${email}] terdaftar lebih dari satu kali.` };
-      }
-      seenEmails.add(email);
     }
 
     // Root Super Admin Protection (USR-001 / USR-002 / superadmin / benhard)
@@ -1145,9 +1148,15 @@ export default {
 
         const et = key.toUpperCase().includes('SETTINGS') ? 'SETTINGS_UPDATED' : 'DATA_UPDATED';
         const ep = { key, store: key, timestamp: new Date().toISOString() };
-        const response = new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-        ctx.waitUntil(Promise.all([env.BEREM_KV.put(key, JSON.stringify(finalData)), pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
-        return response;
+        // Untuk users & settings: await KV write dahulu sebelum response dikembalikan,
+        // mencegah race condition dimana client pull data sebelum KV selesai tersimpan.
+        if (key === 'users' || key === 'settings') {
+          await env.BEREM_KV.put(key, JSON.stringify(finalData));
+          ctx.waitUntil(Promise.all([pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
+        } else {
+          ctx.waitUntil(Promise.all([env.BEREM_KV.put(key, JSON.stringify(finalData)), pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
+        }
+        return new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
     }
 
