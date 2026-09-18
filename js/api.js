@@ -539,7 +539,19 @@ export class BeremEnterpriseAPI {
                     const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
 
                     // 1. Tulis seluruh entitas dari cloud snapshot ke IndexedDB
-                    for (const item of cloudData) {
+                    // Sanitasi otomatis: jika cloudData untuk tasks masih mengandung dummy tasks (TSK-10x), bersihkan
+                    let cloudEntities = cloudData;
+                    if (storeName === 'tasks') {
+                      const hadLegacyDummy = cloudData.some(t => t && (t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true));
+                      if (hadLegacyDummy) {
+                        cloudEntities = cloudData.filter(t => t && !(t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true || (t.segmentId && t.segmentId.startsWith('SEG-00')) || (t.teamId && t.teamId.startsWith('TEAM-00'))));
+                        setTimeout(() => {
+                          this.pushToCloudflare('tasks', { actionMode: 'replace_all' }).catch(() => {});
+                        }, 500);
+                      }
+                    }
+
+                    for (const item of cloudEntities) {
                       if (!item || typeof item !== 'object' || !item.id) continue;
                       if (storeName === 'tasks') {
                         const localT = localItems.find(lt => lt.id === item.id);
@@ -575,8 +587,8 @@ export class BeremEnterpriseAPI {
                           store.put(localItem);
                         } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
                           store.put(localItem);
-                        } else if (cloudData.length === 0 && ['segments', 'teams', 'tasks', 'users'].includes(storeName)) {
-                          // Cloud belum memiliki dataset atau KV kosong: jangan pernah hapus data lokal!
+                        } else if (cloudData.length === 0 && ['segments', 'teams', 'users'].includes(storeName)) {
+                          // Cloud belum memiliki dataset atau KV kosong: jangan pernah hapus master data lokal!
                           store.put(localItem);
                         } else if (storeName === 'users' && localItem.createdAt) {
                           // Lindungi akun yang baru dibuat dalam 120 detik terakhir agar tidak terhapus akibat propagasi KV
@@ -646,7 +658,18 @@ export class BeremEnterpriseAPI {
                 const localItems = getReq.result || [];
                 const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
 
-                for (const item of cloudData) {
+                let cloudEntities2 = cloudData;
+                if (storeName === 'tasks') {
+                  const hadLegacyDummy2 = cloudData.some(t => t && (t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true));
+                  if (hadLegacyDummy2) {
+                    cloudEntities2 = cloudData.filter(t => t && !(t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true || (t.segmentId && t.segmentId.startsWith('SEG-00')) || (t.teamId && t.teamId.startsWith('TEAM-00'))));
+                    setTimeout(() => {
+                      this.pushToCloudflare('tasks', { actionMode: 'replace_all' }).catch(() => {});
+                    }, 500);
+                  }
+                }
+
+                for (const item of cloudEntities2) {
                   if (!item || typeof item !== 'object' || !item.id) continue;
                   if (storeName === 'tasks') {
                     const localT = localItems.find(lt => lt.id === item.id);
@@ -1151,6 +1174,9 @@ export class BeremEnterpriseAPI {
         const tx = db.transaction('tasks', 'readwrite');
         dummyTasks.forEach(t => tx.objectStore('tasks').delete(t.id));
         await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
+        try {
+          await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
+        } catch (_) {}
       }
 
       const workLogs = await this.getAllFromStore(db, 'workLogs');
@@ -2751,9 +2777,22 @@ export class BeremEnterpriseAPI {
     await this.addAuditLog("Hapus Penugasan", `Menghapus SPK [${taskId}] (${task.segmentName || task.segmentId})${logInfo}`, operatorName, "PENUGASAN");
 
     // 4. Push seketika ke Cloudflare KV tanpa delay debounce agar langsung tersimpan di Cloud
-    await this.pushToCloudflare('tasks');
+    if (this.isCloudSyncEligible()) {
+      try {
+        await fetch(`/api/data/tasks/${encodeURIComponent(taskId)}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            ...this.getAuthHeader()
+          }
+        });
+      } catch (cloudErr) {
+        console.warn('⚠️ Gagal memanggil endpoint DELETE server, fallback ke pushToCloudflare:', cloudErr);
+      }
+    }
+    await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
     if (deletedLogIds.length > 0) {
-      await this.pushToCloudflare('workLogs');
+      await this.pushToCloudflare('workLogs', { actionMode: 'replace_all' });
     }
     if (teamsModified) {
       await this.pushToCloudflare('teams');
@@ -2846,7 +2885,7 @@ export class BeremEnterpriseAPI {
         } catch (_) {}
       }
     }
-    await this.pushToCloudflare('tasks');
+    await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
     const activeUser = this.getCurrentUser();
     const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Admin Operasional";
     await this.addAuditLog("Pembersihan Kanban", `Menghapus seluruh (${tasks.length}) data penugasan SPK kanban dari sistem.`, operatorName, "PENUGASAN");

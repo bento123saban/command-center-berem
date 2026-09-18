@@ -47,8 +47,8 @@
     content="Sistem Informasi Manajemen Pengerjaan Berbasis Web GIS untuk Optimalisasi Pemantauan Perawatan Bahu Jalan (Berem)">
 
   <script>
-    // --- FINAL CACHE MIGRATION + DATA REFRESH (v12) ---
-    if (!localStorage.getItem('cache_migrated_smart_v12')) {
+    // --- FINAL CACHE MIGRATION + DATA REFRESH (v13) ---
+    if (!localStorage.getItem('cache_migrated_smart_v13')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -61,7 +61,7 @@
       }
       // Reset app database to load enterprise settings & clean production data
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v12', 'true');
+      localStorage.setItem('cache_migrated_smart_v13', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>
