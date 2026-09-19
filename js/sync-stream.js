@@ -556,7 +556,23 @@ export class BeremSyncStream {
 
     try {
       const since = this._lastPollTimestamp;
-      const res = await fetch(`${this.pollEndpoint}?since=${since}`, { cache: 'no-store' });
+      const authHeaders = {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache'
+      };
+      try {
+        const userStr = (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('berem_gis_user') : null) ||
+                        (typeof localStorage !== 'undefined' ? localStorage.getItem('berem_gis_user') : null);
+        if (userStr) {
+          const user = JSON.parse(userStr);
+          if (user?.token) authHeaders['Authorization'] = `Bearer ${user.token}`;
+        }
+      } catch (_) {}
+
+      const res = await fetch(`${this.pollEndpoint}?since=${since}&_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: authHeaders
+      });
       if (res.ok) {
         this._consecutivePollErrors = 0;
         this._pollIntervalMs = this._isUserIdle ? 300000 : this._basePollIntervalMs;

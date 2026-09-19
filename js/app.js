@@ -226,14 +226,9 @@ class BeremEnterpriseApp {
     this.isSyncing = true;
     this.updateSyncStatusUI(true);
 
-    // [CLOUD-FIRST] Selalu tarik data terbaru dari Cloudflare KV saat online
+    // [SERVER-FIRST] Selalu tarik data terbaru dari Cloudflare KV saat online
     // agar Admin/Pimpinan tidak melihat data stale dari IndexedDB lokal.
-    const isRemote = (
-      window.location.hostname !== 'localhost' &&
-      window.location.hostname !== '127.0.0.1' &&
-      window.location.protocol !== 'file:'
-    );
-    if (!options?.localOnly && navigator.onLine && isRemote) {
+    if (!options?.localOnly && navigator.onLine && window.location.protocol !== 'file:') {
       try {
         await api.syncFromCloudflare();
         this._lastCloudSyncAt = new Date();

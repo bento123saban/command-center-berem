@@ -509,14 +509,20 @@ export class BeremEnterpriseAPI {
   // CLOUDFLARE KV & R2 INTEGRATION
 
   getAuthHeader() {
+    const headers = {
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    };
     try {
-      const userStr = sessionStorage.getItem('berem_gis_user');
+      let userStr = (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('berem_gis_user') : null) ||
+                    (typeof localStorage !== 'undefined' ? localStorage.getItem('berem_gis_user') : null);
       if (userStr) {
         const user = JSON.parse(userStr);
-        if (user.token) return { 'Authorization': `Bearer ${user.token}` };
+        if (user && user.token) headers['Authorization'] = `Bearer ${user.token}`;
       }
     } catch(e) {}
-    return {};
+    return headers;
   }
 
   // ==========================================
@@ -537,7 +543,7 @@ export class BeremEnterpriseAPI {
       return;
     }
     
-    console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV...');
+    console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV (Server-First)...');
     if (!db) db = await this.getDB();
     const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
     const authHeader = this.getAuthHeader();
@@ -545,9 +551,12 @@ export class BeremEnterpriseAPI {
     try {
       let dataFound = false;
 
-      // [FAST-PATH] Tarik seluruh database sekaligus dalam 1 roundtrip HTTP tunggal
+      // [FAST-PATH] Tarik seluruh database sekaligus dalam 1 roundtrip HTTP tunggal dengan Cache-Buster
       try {
-        const batchRes = await fetch('/api/data/all', { headers: authHeader });
+        const batchRes = await fetch(`/api/data/all?_t=${Date.now()}`, {
+          headers: authHeader,
+          cache: 'no-store'
+        });
         if (batchRes.status === 401) {
           console.warn('🔒 Sesi otentikasi ditolak oleh server Cloudflare (401).');
           this.handleUnauthorizedSession();
@@ -569,69 +578,22 @@ export class BeremEnterpriseAPI {
                     const localItems = getReq.result || [];
                     const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
 
-                    // 1. Tulis seluruh entitas dari cloud snapshot ke IndexedDB
-                    // Sanitasi otomatis: jika cloudData untuk tasks masih mengandung dummy tasks (TSK-10x), bersihkan
-                    let cloudEntities = cloudData;
-                    if (storeName === 'tasks') {
-                      const hadLegacyDummy = cloudData.some(t => t && (t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true));
-                      if (hadLegacyDummy) {
-                        cloudEntities = cloudData.filter(t => t && !(t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true || (t.segmentId && t.segmentId.startsWith('SEG-00')) || (t.teamId && t.teamId.startsWith('TEAM-00'))));
-                        setTimeout(() => {
-                          this.pushToCloudflare('tasks', { actionMode: 'replace_all' }).catch(() => {});
-                        }, 500);
-                      }
-                    }
-
-                    for (const item of cloudEntities) {
+                    // 1. Tulis seluruh entitas dari cloud snapshot ke IndexedDB (Server adalah single source of truth)
+                    for (const item of cloudData) {
                       if (!item || typeof item !== 'object' || !item.id) continue;
-                      if (storeName === 'tasks') {
-                        const localT = localItems.find(lt => lt.id === item.id);
-                        if (localT && (Number(localT.progressLengthMeter) || 0) > (Number(item.progressLengthMeter) || 0)) {
-                          item.progressLengthMeter = localT.progressLengthMeter;
-                          if (localT.status === 'waiting_approval' && item.status !== 'approved') {
-                            item.status = 'waiting_approval';
-                          }
-                        }
-                      }
-                      if (storeName === 'users') {
-                        const localU = localItems.find(lu => lu.id === item.id);
-                        if (localU && localU.updatedAt && item.updatedAt) {
-                          const _localUpdStr = localU.updatedAt.includes('T') ? localU.updatedAt : localU.updatedAt.replace(' ', 'T');
-                          const _cloudUpdStr = item.updatedAt.includes('T') ? item.updatedAt : item.updatedAt.replace(' ', 'T');
-                          const localMs = new Date(_localUpdStr.endsWith('Z') ? _localUpdStr : _localUpdStr + 'Z').getTime();
-                          const cloudMs = new Date(_cloudUpdStr.endsWith('Z') ? _cloudUpdStr : _cloudUpdStr + 'Z').getTime();
-                          if (!isNaN(localMs) && !isNaN(cloudMs) && localMs > cloudMs) {
-                            store.put(localU);
-                            continue;
-                          }
-                        }
-                      }
                       store.put(item);
                     }
 
-                    // 2. Pertahankan entitas lokal yang belum masuk ke cloud snapshot (Zero Data Loss)
-                    // HANYA untuk draft offline fisik (workLogs pending) atau offline draft tasks.
-                    // Master data (segments, teams, users): jika cloudData kosong (belum diisi di server), JANGAN hapus data lokal!
+                    // 2. Bersihkan entitas lokal yang TIDAK ADA di server
+                    // Server-First: jika server tidak memiliki entitas tersebut (atau KV kosong []), hapus dari IndexedDB!
+                    // HANYA pertahankan draft pengerjaan offline fisik yang belum disubmit
                     for (const localItem of localItems) {
                       if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
-                        if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
+                        if (storeName === 'workLogs' && localItem.isOfflineDraft) {
                           store.put(localItem);
                         } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
                           store.put(localItem);
-                        } else if (cloudData.length === 0 && ['segments', 'teams', 'users'].includes(storeName)) {
-                          // Cloud belum memiliki dataset atau KV kosong: jangan pernah hapus master data lokal!
-                          store.put(localItem);
-                        } else if (storeName === 'users' && localItem.createdAt) {
-                          // Lindungi akun yang baru dibuat dalam 120 detik terakhir agar tidak terhapus akibat propagasi KV
-                          const _createdStr = localItem.createdAt.includes('T') ? localItem.createdAt : localItem.createdAt.replace(' ', 'T');
-                          const createdMs = new Date(_createdStr.endsWith('Z') ? _createdStr : _createdStr + 'Z').getTime();
-                          if (!isNaN(createdMs) && (Date.now() - createdMs < 120000)) {
-                            store.put(localItem);
-                          } else {
-                            store.delete(localItem.id);
-                          }
                         } else {
-                          // Entitas telah dihapus di cloud secara eksplisit, sinkronkan ke IndexedDB lokal
                           store.delete(localItem.id);
                         }
                       }
@@ -657,7 +619,7 @@ export class BeremEnterpriseAPI {
             }
 
             if (dataFound) {
-              console.log('⚡ [CloudSync] Batch sinkronisasi 7 stores berhasil (1 HTTP Roundtrip)!');
+              console.log('⚡ [CloudSync] Batch sinkronisasi 7 stores berhasil (Server-First)!');
               this.notifyChange();
               return; // Sukses batch, lewati fallback individual
             }
@@ -669,7 +631,10 @@ export class BeremEnterpriseAPI {
 
       // [FALLBACK] Tarik individual per-store jika endpoint batch tidak tersedia
       for (const storeName of stores) {
-        const res = await fetch(`/api/data/${storeName}`, { headers: authHeader });
+        const res = await fetch(`/api/data/${storeName}?_t=${Date.now()}`, {
+          headers: authHeader,
+          cache: 'no-store'
+        });
         if (res.status === 401) {
           console.warn('🔒 Sesi otentikasi ditolak oleh server Cloudflare (401).');
           this.handleUnauthorizedSession();
@@ -679,7 +644,6 @@ export class BeremEnterpriseAPI {
           const cloudData = await res.json();
           if (cloudData && Array.isArray(cloudData)) {
             dataFound = true;
-            // Non-destructive merge per-store secara atomik
             await new Promise((resolve, reject) => {
               const tx = db.transaction(storeName, 'readwrite');
               const store = tx.objectStore(storeName);
@@ -689,64 +653,22 @@ export class BeremEnterpriseAPI {
                 const localItems = getReq.result || [];
                 const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
 
-                let cloudEntities2 = cloudData;
-                if (storeName === 'tasks') {
-                  const hadLegacyDummy2 = cloudData.some(t => t && (t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true));
-                  if (hadLegacyDummy2) {
-                    cloudEntities2 = cloudData.filter(t => t && !(t.id?.startsWith('TSK-10') || t.id?.startsWith('TSK-0') || t.isDummy === true || (t.segmentId && t.segmentId.startsWith('SEG-00')) || (t.teamId && t.teamId.startsWith('TEAM-00'))));
-                    setTimeout(() => {
-                      this.pushToCloudflare('tasks', { actionMode: 'replace_all' }).catch(() => {});
-                    }, 500);
-                  }
+                for (const item of cloudData) {
+                  if (!item || typeof item !== 'object' || !item.id) continue;
+                  store.put(item);
                 }
 
-                for (const item of cloudEntities2) {
-                  if (!item || typeof item !== 'object' || !item.id) continue;
-                  if (storeName === 'tasks') {
-                    const localT = localItems.find(lt => lt.id === item.id);
-                    if (localT && (Number(localT.progressLengthMeter) || 0) > (Number(item.progressLengthMeter) || 0)) {
-                      item.progressLengthMeter = localT.progressLengthMeter;
+                for (const localItem of localItems) {
+                  if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
+                    if (storeName === 'workLogs' && localItem.isOfflineDraft) {
+                      store.put(localItem);
+                    } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
+                      store.put(localItem);
+                    } else {
+                      store.delete(localItem.id);
                     }
                   }
-                    if (storeName === 'users') {
-                      const localU = localItems.find(lu => lu.id === item.id);
-                      if (localU && localU.updatedAt && item.updatedAt) {
-                        const _localUpdStr2 = localU.updatedAt.includes('T') ? localU.updatedAt : localU.updatedAt.replace(' ', 'T');
-                        const _cloudUpdStr2 = item.updatedAt.includes('T') ? item.updatedAt : item.updatedAt.replace(' ', 'T');
-                        const localMs = new Date(_localUpdStr2.endsWith('Z') ? _localUpdStr2 : _localUpdStr2 + 'Z').getTime();
-                        const cloudMs = new Date(_cloudUpdStr2.endsWith('Z') ? _cloudUpdStr2 : _cloudUpdStr2 + 'Z').getTime();
-                        if (!isNaN(localMs) && !isNaN(cloudMs) && localMs > cloudMs) {
-                          store.put(localU);
-                          continue;
-                        }
-                      }
-                    }
-                    store.put(item);
-                  }
-
-                  for (const localItem of localItems) {
-                    if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
-                      if (storeName === 'workLogs' && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
-                        store.put(localItem);
-                      } else if (storeName === 'tasks' && localItem.isOfflineDraft) {
-                        store.put(localItem);
-                      } else if (cloudData.length === 0 && storeName === 'users') {
-                        // Cloud belum memiliki dataset users: pertahankan akun lokal!
-                        store.put(localItem);
-                      } else if (storeName === 'users' && localItem.createdAt) {
-                        // Lindungi akun yang baru dibuat dalam 120 detik terakhir agar tidak terhapus akibat propagasi KV
-                        const _createdStr2 = localItem.createdAt.includes('T') ? localItem.createdAt : localItem.createdAt.replace(' ', 'T');
-                        const createdMs = new Date(_createdStr2.endsWith('Z') ? _createdStr2 : _createdStr2 + 'Z').getTime();
-                        if (!isNaN(createdMs) && (Date.now() - createdMs < 120000)) {
-                          store.put(localItem);
-                        } else {
-                          store.delete(localItem.id);
-                        }
-                      } else {
-                        store.delete(localItem.id);
-                      }
-                    }
-                  }
+                }
               };
 
               tx.oncomplete = () => {
@@ -785,7 +707,7 @@ export class BeremEnterpriseAPI {
    * Tarik snapshot satu store spesifik dari Cloudflare KV ke IndexedDB lokal
    */
   async pullStoreFromCloudflare(storeName) {
-    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return false;
+    if (window.location.protocol === 'file:') return false;
     const storeMap = {
       'worklogs': 'workLogs',
       'work_logs': 'workLogs',
@@ -795,7 +717,10 @@ export class BeremEnterpriseAPI {
     const targetStore = storeMap[storeName?.toLowerCase()] || storeName;
     try {
       const authHeader = this.getAuthHeader();
-      const res = await fetch(`/api/data/${targetStore}`, { headers: authHeader });
+      const res = await fetch(`/api/data/${targetStore}?_t=${Date.now()}`, {
+        headers: authHeader,
+        cache: 'no-store'
+      });
       if (res.status === 401) {
         console.warn(`🔒 Sesi otentikasi ditolak saat pull store ${targetStore} (401).`);
         return false;
@@ -807,16 +732,14 @@ export class BeremEnterpriseAPI {
           await new Promise((resolve, reject) => {
             const tx = db.transaction(targetStore, 'readwrite');
             const storeObj = tx.objectStore(targetStore);
-            // [NON-DESTRUCTIVE] Baca data lokal lebih dulu, gabungkan dengan cloud data.
-            // Log lokal yang pending (belum ada di cloud) dipertahankan agar tidak hilang.
             const getAllReq = storeObj.getAll();
             getAllReq.onsuccess = () => {
               const localItems = getAllReq.result || [];
               const cloudMap = new Map(cloudData.map(item => [item.id, item]));
-              // Pertahankan item lokal yang belum ada di cloud HANYA untuk laporan offline draft (pending_approval)
+              // Pertahankan item lokal yang belum ada di cloud HANYA untuk draft offline
               if (targetStore === 'workLogs') {
                 for (const localItem of localItems) {
-                  if (localItem && localItem.id && !cloudMap.has(localItem.id) && (localItem.status === 'pending_approval' || localItem.isOfflineDraft)) {
+                  if (localItem && localItem.id && !cloudMap.has(localItem.id) && localItem.isOfflineDraft) {
                     cloudMap.set(localItem.id, localItem);
                   }
                 }
@@ -827,14 +750,13 @@ export class BeremEnterpriseAPI {
                   }
                 }
               }
-              // Tulis semua (cloud + lokal pending) ke store
+              // Tulis semua data server (ditambah draft offline lokal) ke store
               storeObj.clear();
               for (const item of cloudMap.values()) {
                 storeObj.put(item);
               }
             };
             getAllReq.onerror = () => {
-              // Fallback: jika gagal baca lokal, langsung timpa dengan cloud
               storeObj.clear();
               for (const item of cloudData) { storeObj.put(item); }
             };
@@ -871,7 +793,7 @@ export class BeremEnterpriseAPI {
    * Broadcast notifikasi ke seluruh perangkat klien melalui Cloudflare Worker /api/notify
    */
   async notifyCloudflare(type, data = {}) {
-    if (window.location.hostname === 'localhost' || window.location.protocol === 'file:') return;
+    if (window.location.protocol === 'file:') return;
     try {
       const authHeader = this.getAuthHeader();
       await fetch('/api/notify', {
@@ -1184,9 +1106,6 @@ export class BeremEnterpriseAPI {
         const tx = db.transaction('tasks', 'readwrite');
         dummyTasks.forEach(t => tx.objectStore('tasks').delete(t.id));
         await new Promise(r => { tx.oncomplete = r; tx.onerror = r; });
-        try {
-          await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
-        } catch (_) {}
       }
 
       const workLogs = await this.getAllFromStore(db, 'workLogs');
@@ -1960,12 +1879,7 @@ export class BeremEnterpriseAPI {
     await this.addAuditLog("Hapus Ruas", `Menghapus ruas [${id}] ${seg.name} (${seg.lengthMeter || 0}m)`, operatorName, "RUAS_JALAN");
 
     // 5. Sinkronisasi Instan & Wajib Menunggu (AWAIT) Server Cloudflare
-    const isRemote = (
-      window.location.hostname !== 'localhost' &&
-      window.location.hostname !== '127.0.0.1' &&
-      window.location.protocol !== 'file:'
-    );
-    if (isRemote && navigator.onLine) {
+    if (window.location.protocol !== 'file:' && navigator.onLine) {
       try {
         const authHeader = this.getAuthHeader();
         // Coba endpoint DELETE langsung ke Cloudflare Worker
