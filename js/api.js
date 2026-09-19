@@ -9,8 +9,39 @@ const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
 const DB_VERSION = 5;
 const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
 
-import { DEFAULT_INITIAL_DATA } from './initial-data.js';
-export { DEFAULT_INITIAL_DATA };
+export const DEFAULT_SYSTEM_SETTINGS = {
+  id: "system_settings",
+  degradationCycles: {
+    freshDays: 15,
+    growthDays: 20,
+    warningDays: 25,
+    cycleDays: 30
+  },
+  colors: {
+    fresh: "#10b981",
+    growth: "#eab308",
+    warning: "#f97316",
+    overdue: "#ef4444",
+    hotspot: "#ec4899"
+  },
+  gis: {
+    lineWeight: 6,
+    hotspotWeight: 6,
+    defaultZoom: 12,
+    defaultLat: -3.65739,
+    defaultLng: 128.19191,
+    defaultBasemap: "satellite"
+  },
+  operational: {
+    geofenceRadiusMeter: 200,
+    dailyProductivityMeter: 100,
+    shiftHours: "08:00 - 16:00",
+    approvalMode: "qa_qc"
+  },
+  sync: {
+    pollingIntervalSec: 15
+  }
+};
 
 /**
  * ROLE_BLUEPRINTS - Standar Struktur & Otorisasi Baku Akun Pengguna (RBAC)
@@ -1110,10 +1141,10 @@ export class BeremEnterpriseAPI {
     // 1. Master Settings Seeding (Hanya seed settings operasional jika belum ada)
     try {
       const existingSettings = await this.getFromStore(db, 'settings', 'system_settings');
-      if (!existingSettings && DEFAULT_INITIAL_DATA.settings) {
+      if (!existingSettings && DEFAULT_SYSTEM_SETTINGS) {
         console.log('🌱 Melakukan inisialisasi Pengaturan Sistem (Settings)...');
         const tx = db.transaction('settings', 'readwrite');
-        tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
+        tx.objectStore('settings').put(DEFAULT_SYSTEM_SETTINGS);
         await new Promise((resolve, reject) => {
           tx.oncomplete = () => {
             this.pushToCloudflare('settings');
@@ -1226,7 +1257,7 @@ export class BeremEnterpriseAPI {
     } catch (e) { /* ignore parse error */ }
 
     // 3. Fallback to Default Built-in Seed Data
-    const defaultSettings = DEFAULT_INITIAL_DATA.settings;
+    const defaultSettings = DEFAULT_SYSTEM_SETTINGS;
     try {
       const db = await this.getDB();
       await this.putToStore(db, 'settings', defaultSettings);
@@ -1564,12 +1595,6 @@ export class BeremEnterpriseAPI {
       return item;
     };
 
-    if (logs.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.auditLogs) && DEFAULT_INITIAL_DATA.auditLogs.length > 0) {
-      for (const item of DEFAULT_INITIAL_DATA.auditLogs) {
-        await this.putToStore(db, 'auditLogs', sanitizeLogItem(item));
-      }
-      return DEFAULT_INITIAL_DATA.auditLogs.map(sanitizeLogItem);
-    }
     return logs.map(sanitizeLogItem).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }
 
@@ -1587,16 +1612,7 @@ export class BeremEnterpriseAPI {
     const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings', 'users'];
     const tx = db.transaction(stores, 'readwrite');
     stores.forEach(s => tx.objectStore(s).clear());
-
-    DEFAULT_INITIAL_DATA.segments.forEach(item => tx.objectStore('segments').put(item));
-    DEFAULT_INITIAL_DATA.teams.forEach(item => tx.objectStore('teams').put(item));
-    DEFAULT_INITIAL_DATA.tasks.forEach(item => tx.objectStore('tasks').put(item));
-    DEFAULT_INITIAL_DATA.workLogs.forEach(item => tx.objectStore('workLogs').put(item));
-    DEFAULT_INITIAL_DATA.auditLogs.forEach(item => tx.objectStore('auditLogs').put(item));
-    tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
-    if (DEFAULT_INITIAL_DATA.users && DEFAULT_INITIAL_DATA.users.length > 0) {
-      DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
-    }
+    tx.objectStore('settings').put(DEFAULT_SYSTEM_SETTINGS);
 
     await new Promise((resolve, reject) => {
       tx.oncomplete = resolve;
@@ -1605,21 +1621,23 @@ export class BeremEnterpriseAPI {
     });
 
     try {
-      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_INITIAL_DATA.settings));
+      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_SYSTEM_SETTINGS));
     } catch (e) { /* ignore */ }
 
-    // Sinkronisasi pemulihan ke Cloudflare
+    // Sinkronisasi pembersihan ke Cloudflare
     this.debouncedPushToCloudflare('settings');
-    this.debouncedPushToCloudflare('users');
-    this.debouncedPushToCloudflare('segments');
-    this.debouncedPushToCloudflare('teams');
-    this.debouncedPushToCloudflare('tasks');
+    this.debouncedPushToCloudflare('users', { actionMode: 'replace_all' });
+    this.debouncedPushToCloudflare('segments', { actionMode: 'replace_all' });
+    this.debouncedPushToCloudflare('teams', { actionMode: 'replace_all' });
+    this.debouncedPushToCloudflare('tasks', { actionMode: 'replace_all' });
+    this.debouncedPushToCloudflare('workLogs', { actionMode: 'replace_all' });
+    this.debouncedPushToCloudflare('auditLogs', { actionMode: 'replace_all' });
 
-    await this.addAuditLog("Reset Database IndexedDB", "Seluruh dataset dikembalikan ke kondisi default rute OSRM Kota Ambon", null, "SISTEM");
+    await this.addAuditLog("Reset Database", "Seluruh dataset telah dibersihkan secara total ke kondisi kosong", null, "SISTEM");
     this.notifyChange();
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('berem:settings-updated', { detail: DEFAULT_INITIAL_DATA.settings }));
-      window.dispatchEvent(new CustomEvent('berem:settings-changed', { detail: DEFAULT_INITIAL_DATA.settings }));
+      window.dispatchEvent(new CustomEvent('berem:settings-updated', { detail: DEFAULT_SYSTEM_SETTINGS }));
+      window.dispatchEvent(new CustomEvent('berem:settings-changed', { detail: DEFAULT_SYSTEM_SETTINGS }));
     }
   }
 
@@ -3551,13 +3569,6 @@ export class BeremEnterpriseAPI {
   async getUsers() {
     const db = await this.getDB();
     const users = await this.getAllFromStore(db, 'users');
-    if (users.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.users) && DEFAULT_INITIAL_DATA.users.length > 0) {
-      for (const u of DEFAULT_INITIAL_DATA.users) {
-        const structured = this.applyRoleStructure(u, u.role || 'pengawas');
-        await this.putToStore(db, 'users', structured);
-      }
-      return DEFAULT_INITIAL_DATA.users.map(u => this.applyRoleStructure(u, u.role || 'pengawas'));
-    }
     return users.map(u => {
       if (!u.tier || !u.permissions || !u.portalAccess) {
         return this.applyRoleStructure(u, u.role || 'pengawas');
