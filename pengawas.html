@@ -48,6 +48,7 @@
   <title>Portal Pengawas Lapangan — Command Center Berem</title>
   <meta name="description"
     content="Dashboard Mobile Pengawas Lapangan untuk Manajemen Jalur, Penugasan SPK, dan Pelaporan Berbasis Web GIS">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2310b981'/%3E%3Cpath d='M8 20L16 8l8 12H8z' fill='%23ffffff'/%3E%3C/svg%3E">
 
   <script>
     // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v14) ---
@@ -5029,10 +5030,10 @@
       switchTab(tabId) {
         // Normalisasi alias nama tab
         if (tabId === 'tasks') tabId = 'tugas';
-        if (tabId === 'home') tabId = 'kinerja';
-        if (tabId === 'reports') tabId = 'laporan';
-        if (tabId === 'map') tabId = 'peta';
-        if (tabId === 'corridor' || tabId === 'roads') tabId = 'jalur';
+        if (tabId === 'home' || tabId === 'dashboard') tabId = 'kinerja';
+        if (tabId === 'reports' || tabId === 'worklog' || tabId === 'log') tabId = 'laporan';
+        if (tabId === 'map' || tabId === 'gis') tabId = 'peta';
+        if (tabId === 'corridor' || tabId === 'roads' || tabId === 'ruas' || tabId === 'segments') tabId = 'jalur';
 
         let targetPane = document.getElementById(`pane-${tabId}`);
         if (!targetPane) {
@@ -6809,6 +6810,15 @@
       openWorkLogModal(defaultSegmentId = null, defaultTaskId = null, forcedSourceType = null) {
         const mySegments = this.getAssignedSegments() || [];
         const myTasks = this.getAssignedTasks() || [];
+
+        // Auto-detect jika parameter pertama yang dikirim sebenarnya adalah Task ID (misal TSK-xxx)
+        if (defaultSegmentId && !defaultTaskId) {
+          const segStr = String(defaultSegmentId).trim();
+          if (segStr.toUpperCase().startsWith('TSK-') || myTasks.some(t => String(t.id).trim().toLowerCase() === segStr.toLowerCase())) {
+            defaultTaskId = segStr;
+            defaultSegmentId = null;
+          }
+        }
 
         // KONTROL AKSES KETAT: Pengawas hanya bisa melapor jika sudah ada jalur dibagikan atau ada SPK aktif
         if (mySegments.length === 0 && myTasks.length === 0) {
