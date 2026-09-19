@@ -113,7 +113,7 @@ export const ROLE_BLUEPRINTS = {
     department: 'Dinas Lingkungan Hidup dan Persampahan (DLHP)',
     scope: 'executive_read_only',
     portalAccess: 'executive',
-    portalUrl: '/admin',
+    portalUrl: '/dashboard',
     description: 'Pimpinan dinas: pemantauan eksekutif SLD, GIS koridor, dan analitik BI (Read-Only).',
     permissions: {
       canManageUsers: false,
@@ -1107,45 +1107,24 @@ export class BeremEnterpriseAPI {
    * Seed default 3-tier data if stores are empty or incomplete
    */
   async seedInitialDataIfEmpty(db) {
-    // 1. Master Users & Settings Seeding
-    const users = await this.getAllFromStore(db, 'users');
-    if (users.length === 0) {
-      console.log('🌱 Melakukan inisialisasi Master User & Settings...');
-      const tx = db.transaction(['settings', 'users'], 'readwrite');
-      
-      tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
-      DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
+    // 1. Master Settings Seeding (Hanya seed settings operasional jika belum ada)
+    try {
+      const existingSettings = await this.getFromStore(db, 'settings', 'system_settings');
+      if (!existingSettings && DEFAULT_INITIAL_DATA.settings) {
+        console.log('🌱 Melakukan inisialisasi Pengaturan Sistem (Settings)...');
+        const tx = db.transaction('settings', 'readwrite');
+        tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
+        await new Promise((resolve, reject) => {
+          tx.oncomplete = () => {
+            this.pushToCloudflare('settings');
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        });
+      }
+    } catch (_) {}
 
-      await new Promise((resolve, reject) => {
-        tx.oncomplete = () => {
-          console.log('✅ Inisialisasi Master Data Berhasil!');
-          this.pushToCloudflare('settings');
-          this.pushToCloudflare('users');
-          resolve();
-        };
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-      });
-    } else {
-      // Self-healing: pastikan akun pengawas USR-003 terdaftar di database users
-      const hasPengawas = users.some(u => u.role === 'pengawas' || u.id === 'USR-003' || u.username === 'winchez');
-      if (!hasPengawas) {
-        const pengawasUser = DEFAULT_INITIAL_DATA.users.find(u => u.id === 'USR-003');
-        if (pengawasUser) {
-          await this.putToStore(db, 'users', pengawasUser);
-          console.log('👷 [Migration] Akun Pengawas Lapangan USR-003 berhasil disinkronkan ke IndexedDB');
-        }
-      }
-      // Self-healing: pastikan akun pimpinan USR-004 terdaftar di database users
-      const hasPimpinan = users.some(u => u.role === 'pimpinan' || u.id === 'USR-004' || u.username === 'pimpinan');
-      if (!hasPimpinan) {
-        const pimpinanUser = DEFAULT_INITIAL_DATA.users.find(u => u.id === 'USR-004');
-        if (pimpinanUser) {
-          await this.putToStore(db, 'users', pimpinanUser);
-          console.log('🏛️ [Migration] Akun Pimpinan USR-004 berhasil disinkronkan ke IndexedDB');
-        }
-      }
-    }
 
     // 2. Auto-purge any legacy dummy records from IndexedDB
     try {
@@ -1585,7 +1564,7 @@ export class BeremEnterpriseAPI {
       return item;
     };
 
-    if (logs.length === 0 && DEFAULT_INITIAL_DATA.auditLogs) {
+    if (logs.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.auditLogs) && DEFAULT_INITIAL_DATA.auditLogs.length > 0) {
       for (const item of DEFAULT_INITIAL_DATA.auditLogs) {
         await this.putToStore(db, 'auditLogs', sanitizeLogItem(item));
       }
@@ -3572,7 +3551,7 @@ export class BeremEnterpriseAPI {
   async getUsers() {
     const db = await this.getDB();
     const users = await this.getAllFromStore(db, 'users');
-    if (users.length === 0 && DEFAULT_INITIAL_DATA.users) {
+    if (users.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.users) && DEFAULT_INITIAL_DATA.users.length > 0) {
       for (const u of DEFAULT_INITIAL_DATA.users) {
         const structured = this.applyRoleStructure(u, u.role || 'pengawas');
         await this.putToStore(db, 'users', structured);

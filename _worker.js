@@ -805,16 +805,187 @@ export default {
         // Whitelist staf internal resmi DLHP Kota Ambon jika KV users belum terisi
         if (!matchedUser) {
           const WHITELIST = [
-            { id: "USR-001", username: "superadmin", name: "Super Administrator", role: "super_admin", email: "superadmin@berem.ambon.go.id", phone: "0811-4400-0001", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "👑" },
-            { id: "USR-002", username: "benhard", name: "Benhard (Super Admin)", role: "super_admin", email: "bendhard16@gmail.com", phone: "-", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "👑" },
-            { id: "USR-003", username: "winchez", name: "winchez", role: "pengawas", email: "wiwinailiaparwak@gmail.com", phone: "", department: "", status: "active", avatar: "👷" },
-            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas DLHP", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", phone: "0811-4400-0004", department: "Dinas Lingkungan Hidup dan Persampahan (DLHP)", status: "active", avatar: "🏛️" },
-            { id: "USR-005", username: "hendra", name: "Hendra (Admin Dispatcher)", role: "admin", email: "hendra@berem.ambon.go.id", phone: "0812-4411-0001", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "🛡️" }
+            {
+              id: "USR-001",
+              username: "superadmin",
+              name: "Super Administrator (Pusat Kendali)",
+              role: "super_admin",
+              roleLabel: "Super Admin",
+              tier: "ROOT",
+              avatar: "👑",
+              department: "Bidang Tata Lingkungan DLHP Kota Ambon",
+              scope: "all",
+              portalAccess: "admin",
+              portalUrl: "/admin",
+              permissions: {
+                canManageUsers: true,
+                canManageSettings: true,
+                canViewAuditTrail: true,
+                canManageGeodatabase: true,
+                canDeletePermanently: true,
+                canVerifyQAQC: true,
+                canDispatchTasks: true,
+                canInputFieldLogs: true,
+                canAccessExecutiveBI: true,
+                canAccessPortalPengawas: false
+              },
+              roleMetadata: {
+                securityTier: 1,
+                isRoot: true,
+                immutable: true,
+                auditLoggingLevel: "DETAILED"
+              },
+              email: "superadmin@berem.ambon.go.id",
+              phone: "0811-4400-0001",
+              status: "active",
+              createdAt: "2026-08-01 08:00:00"
+            },
+            {
+              id: "USR-002",
+              username: "benhard",
+              name: "Benhard (Super Admin)",
+              role: "super_admin",
+              roleLabel: "Super Admin",
+              tier: "ROOT",
+              avatar: "👑",
+              department: "Bidang Tata Lingkungan DLHP Kota Ambon",
+              scope: "all",
+              portalAccess: "admin",
+              portalUrl: "/admin",
+              permissions: {
+                canManageUsers: true,
+                canManageSettings: true,
+                canViewAuditTrail: true,
+                canManageGeodatabase: true,
+                canDeletePermanently: true,
+                canVerifyQAQC: true,
+                canDispatchTasks: true,
+                canInputFieldLogs: true,
+                canAccessExecutiveBI: true,
+                canAccessPortalPengawas: false
+              },
+              roleMetadata: {
+                securityTier: 1,
+                isRoot: true,
+                immutable: true,
+                auditLoggingLevel: "DETAILED"
+              },
+              email: "bendhard16@gmail.com",
+              phone: "0811-4400-0002",
+              status: "active",
+              createdAt: "2026-09-04 13:00:00"
+            },
+            {
+              id: "USR-003",
+              username: "winchez",
+              name: "Wiwin Mailiaparwak",
+              role: "pengawas",
+              roleLabel: "Pengawas Lapangan",
+              tier: "FIELD",
+              avatar: "👷",
+              department: "Seksi Pengawasan Preservasi Jalan DLHP",
+              scope: "field",
+              portalAccess: "pengawas",
+              portalUrl: "/pengawas",
+              permissions: {
+                canManageUsers: false,
+                canManageSettings: false,
+                canViewAuditTrail: false,
+                canManageGeodatabase: false,
+                canDeletePermanently: false,
+                canVerifyQAQC: false,
+                canDispatchTasks: false,
+                canInputFieldLogs: true,
+                canAccessExecutiveBI: false,
+                canAccessPortalPengawas: true
+              },
+              roleMetadata: {
+                securityTier: 4,
+                assignedTeams: [],
+                fieldUnit: "Wilayah Kerja Kota Ambon",
+                mobileOptimized: true,
+                auditLoggingLevel: "ACTIVITY"
+              },
+              email: "wiwinailiaparwak@gmail.com",
+              phone: "0812-4411-0003",
+              status: "active",
+              createdAt: "2026-08-10 08:00:00"
+            },
+            {
+              id: "USR-004",
+              username: "pimpinan",
+              name: "Kepala Dinas DLHP",
+              role: "pimpinan",
+              roleLabel: "Kepala Dinas (Pimpinan)",
+              tier: "EXEC",
+              avatar: "🏛️",
+              department: "Dinas Lingkungan Hidup dan Persampahan (DLHP)",
+              scope: "executive_read_only",
+              portalAccess: "executive",
+              portalUrl: "/dashboard",
+              permissions: {
+                canManageUsers: false,
+                canManageSettings: false,
+                canViewAuditTrail: false,
+                canManageGeodatabase: false,
+                canDeletePermanently: false,
+                canVerifyQAQC: false,
+                canDispatchTasks: false,
+                canInputFieldLogs: false,
+                canAccessExecutiveBI: true,
+                canAccessPortalPengawas: false
+              },
+              roleMetadata: {
+                securityTier: 3,
+                readOnlyMode: true,
+                executiveDashboardAccess: true,
+                auditLoggingLevel: "STANDARD"
+              },
+              email: "pimpinan@berem.ambon.go.id",
+              phone: "0811-4400-0004",
+              status: "active",
+              createdAt: "2026-08-01 08:00:00"
+            },
+            {
+              id: "USR-005",
+              username: "hendra",
+              name: "Hendra (Admin Dispatcher)",
+              role: "admin",
+              roleLabel: "Admin Operasional",
+              tier: "OPS",
+              avatar: "🛡️",
+              department: "Bidang Bina Marga & Preservasi Jalan",
+              scope: "operations",
+              portalAccess: "admin",
+              portalUrl: "/admin",
+              permissions: {
+                canManageUsers: false,
+                canManageSettings: true,
+                canViewAuditTrail: false,
+                canManageGeodatabase: true,
+                canDeletePermanently: false,
+                canVerifyQAQC: true,
+                canDispatchTasks: true,
+                canInputFieldLogs: true,
+                canAccessExecutiveBI: true,
+                canAccessPortalPengawas: false
+              },
+              roleMetadata: {
+                securityTier: 2,
+                dispatchAuthority: true,
+                qaqcApprovalAuthority: true,
+                auditLoggingLevel: "STANDARD"
+              },
+              email: "hendra@berem.ambon.go.id",
+              phone: "0812-4411-0001",
+              status: "active",
+              createdAt: "2026-08-01 08:00:00"
+            }
           ];
           matchedUser = WHITELIST.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
           if (matchedUser) {
             users.push(matchedUser);
-            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)).catch(() => {}));
+            await env.BEREM_KV.put('users', JSON.stringify(users));
           }
         }
 
@@ -848,7 +1019,13 @@ export default {
             phone: matchedUser.phone || '',
             department: matchedUser.department || '',
             role: matchedUser.role,
-            roleLabel: matchedUser.role === 'super_admin' ? 'Super Admin' : (matchedUser.role === 'admin' ? 'Administrator' : (matchedUser.role === 'pimpinan' ? 'Pimpinan Eksekutif' : 'Pengawas Lapangan')),
+            roleLabel: matchedUser.roleLabel || (matchedUser.role === 'super_admin' ? 'Super Admin' : (matchedUser.role === 'admin' ? 'Admin Operasional' : (matchedUser.role === 'pimpinan' ? 'Kepala Dinas (Pimpinan)' : 'Pengawas Lapangan'))),
+            tier: matchedUser.tier || 'FIELD',
+            scope: matchedUser.scope || 'field',
+            portalAccess: matchedUser.portalAccess || 'pengawas',
+            portalUrl: matchedUser.portalUrl || '/pengawas',
+            permissions: matchedUser.permissions,
+            roleMetadata: matchedUser.roleMetadata,
             avatar: profile.picture || matchedUser.avatar
           }
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -890,7 +1067,7 @@ export default {
         if (['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
           stores.push('users');
         }
-        if (['super_admin', 'admin'].includes(sessionUser.role)) {
+        if (sessionUser.role === 'super_admin') {
           stores.push('auditLogs');
         }
         const allData = {};
@@ -903,8 +1080,8 @@ export default {
 
       // GET single store
       if (method === 'GET') {
-        if (key === 'auditLogs' && !['super_admin', 'admin'].includes(sessionUser.role)) {
-          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang berhak melihat log audit.' }), { status: 403, headers: corsHeaders });
+        if (key === 'auditLogs' && sessionUser.role !== 'super_admin') {
+          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Administrator yang berhak melihat log audit.' }), { status: 403, headers: corsHeaders });
         }
         if (key === 'users' && !['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
           if (itemId && (sessionUser.id === itemId || sessionUser.username === itemId)) {
@@ -999,7 +1176,7 @@ export default {
 
         if (key === 'users') {
           const userToDelete = arr.find(u => u.id === itemId || u.username === itemId);
-          if (userToDelete && (userToDelete.role === 'super_admin' || userToDelete.id === 'USR-001' || userToDelete.id === 'USR-002' || userToDelete.username === 'superadmin' || userToDelete.username === 'benhard' || userToDelete.email === 'bendhard16@gmail.com')) {
+          if (userToDelete && (userToDelete.role === 'super_admin' || userToDelete.id === 'USR-001' || userToDelete.id === 'USR-002' || userToDelete.username === 'superadmin' || userToDelete.username === 'benhard' || userToDelete.email === 'bendhard16@gmail.com' || userToDelete.email === 'superadmin@berem.ambon.go.id')) {
             return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
           }
         }
@@ -1126,21 +1303,36 @@ export default {
           }
 
           const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
-          if (!isReplaceAll && env?.BEREM_KV) {
+          if (env?.BEREM_KV) {
             try {
               const existingItems = await env.BEREM_KV.get(key, 'json');
               if (Array.isArray(existingItems) && existingItems.length > 0) {
                 const itemMap = new Map(existingItems.map(item => [item?.id, item]));
-                for (const item of data) {
-                  if (item?.id) {
-                    const existing = itemMap.get(item.id) || {};
-                    if (key === 'users' && !item.passwordHash && existing.passwordHash) {
-                      item.passwordHash = existing.passwordHash;
-                    }
-                    itemMap.set(item.id, { ...existing, ...item });
+                if (isReplaceAll) {
+                  // In replace_all mode, preserve passwordHash for remaining users if client omitted it
+                  if (key === 'users') {
+                    finalData = data.map(item => {
+                      if (item?.id && !item.passwordHash) {
+                        const existing = itemMap.get(item.id);
+                        if (existing?.passwordHash) {
+                          return { ...item, passwordHash: existing.passwordHash };
+                        }
+                      }
+                      return item;
+                    });
                   }
+                } else {
+                  for (const item of data) {
+                    if (item?.id) {
+                      const existing = itemMap.get(item.id) || {};
+                      if (key === 'users' && !item.passwordHash && existing.passwordHash) {
+                        item.passwordHash = existing.passwordHash;
+                      }
+                      itemMap.set(item.id, { ...existing, ...item });
+                    }
+                  }
+                  finalData = Array.from(itemMap.values());
                 }
-                finalData = Array.from(itemMap.values());
               }
             } catch (_) {}
           }
