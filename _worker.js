@@ -401,8 +401,8 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
       }
     }
 
-    // Root Super Admin Protection (USR-001 / USR-002 / superadmin / benhard)
-    const isRootUser = user.id === 'USR-001' || user.id === 'USR-002' || username === 'superadmin' || username === 'benhard' || user.email === 'bendhard16@gmail.com' || user.email === 'superadmin@berem.ambon.go.id';
+    // Root Super Admin Protection (Hanya akun Super Admin Utama USR-001 / superadmin yang terkunci mutlak)
+    const isRootUser = user.role === 'super_admin' && (user.id === 'USR-001' || username === 'superadmin');
     if (isRootUser) {
       if (user.role !== 'super_admin') {
         return { valid: false, code: 'PROTECTED_ROOT_ROLE', error: `Akses Ditolak: Peran akun Super Admin Utama [${username}] terkunci mutlak pada 'super_admin' dan tidak dapat diubah.` };
@@ -981,11 +981,11 @@ export default {
       // [P6] DELETE single item by ID
       if (method === 'DELETE' && itemId) {
         if (key === 'users') {
-          if (itemId === 'USR-001' || itemId === 'USR-002' || itemId === 'superadmin' || itemId === 'benhard') {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
+          if (itemId === 'USR-001' || itemId === 'superadmin') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
           }
           if (sessionUser.id === itemId || sessionUser.username === itemId) {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Admin tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif!' }), { status: 403, headers: corsHeaders });
           }
         }
 
@@ -994,8 +994,8 @@ export default {
 
         if (key === 'users') {
           const userToDelete = arr.find(u => u.id === itemId || u.username === itemId);
-          if (userToDelete && (userToDelete.role === 'super_admin' || userToDelete.id === 'USR-001' || userToDelete.id === 'USR-002' || userToDelete.username === 'superadmin' || userToDelete.username === 'benhard' || userToDelete.email === 'bendhard16@gmail.com' || userToDelete.email === 'superadmin@berem.ambon.go.id')) {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
+          if (userToDelete && userToDelete.role === 'super_admin' && (userToDelete.id === 'USR-001' || userToDelete.username === 'superadmin')) {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
           }
         }
 

@@ -6260,9 +6260,13 @@ class BeremEnterpriseApp {
     const user = this.activeUsers.find(u => u.id === userId);
     if (!user) return;
     
-    // Super Admin accounts cannot be deleted in CRUD
-    if (user.role === 'super_admin' || user.id === 'USR-001' || user.id === 'USR-002' || user.username === 'superadmin' || user.username === 'benhard' || user.email === 'bendhard16@gmail.com' || user.email === 'superadmin@berem.ambon.go.id') {
-      this.ui.showToast('Akses Ditolak: Akun Super Admin tidak dapat dihapus!', 'error');
+    // Protect Super Admin root and current active session from deletion
+    if (user.role === 'super_admin' && (user.id === 'USR-001' || user.username === 'superadmin')) {
+      this.ui.showToast('Akses Ditolak: Akun Super Admin Utama tidak dapat dihapus!', 'error');
+      return;
+    }
+    if (this.currentUser && (user.id === this.currentUser.id || user.username === this.currentUser.username)) {
+      this.ui.showToast('Akses Ditolak: Anda tidak dapat menghapus akun Anda sendiri!', 'error');
       return;
     }
 

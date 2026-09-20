@@ -9137,7 +9137,7 @@ export class BeremUI {
         u.username === currentUser.username ||
         (u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase())
       ));
-      const isRoot = (u.id === 'USR-001' || u.id === 'USR-002' || u.username === 'superadmin' || u.username === 'benhard');
+      const isRoot = (u.role === 'super_admin' && (u.id === 'USR-001' || u.username === 'superadmin'));
       const canDelete = !isSelf && !isRoot;
 
       const statusBadge = u.status === 'active' || u.status === true
