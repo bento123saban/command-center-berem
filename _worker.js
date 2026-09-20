@@ -913,7 +913,7 @@ export default {
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
         const val = await env.BEREM_KV.get(key, 'json');
-        const responseData = (key === 'users') ? sanitizeUsersList(val) : (val || null);
+        const responseData = (key === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || null);
         return new Response(JSON.stringify(responseData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 

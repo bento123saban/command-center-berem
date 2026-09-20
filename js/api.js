@@ -6,7 +6,7 @@
  */
 
 const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
 
 export const DEFAULT_SYSTEM_SETTINGS = {
@@ -475,17 +475,22 @@ export class BeremEnterpriseAPI {
           db.createObjectStore('settings', { keyPath: 'id' });
         }
 
-        // 7. Users Store (Manajemen Akun & Hak Akses RBAC)
-        if (!db.objectStoreNames.contains('users')) {
-          const userStore = db.createObjectStore('users', { keyPath: 'id' });
-          userStore.createIndex('username', 'username', { unique: true });
-          userStore.createIndex('role', 'role', { unique: false });
+        // v5→v6 migration: remove users store from IndexedDB (User accounts are 100% server-only from Cloudflare KV)
+        if (db.objectStoreNames.contains('users')) {
+          db.deleteObjectStore('users');
         }
       };
 
       request.onsuccess = async (event) => {
         const db = event.target.result;
         try {
+          // Bersihkan seluruh data akun pengguna dari IndexedDB lokal (Akun HANYA dari server)
+          if (db.objectStoreNames.contains('users')) {
+            try {
+              const txU = db.transaction('users', 'readwrite');
+              txU.objectStore('users').clear();
+            } catch (_) {}
+          }
           await this.syncFromCloudflare(db);
           await this.seedInitialDataIfEmpty(db);
         } catch (err) {
@@ -545,7 +550,7 @@ export class BeremEnterpriseAPI {
     
     console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV (Server-First)...');
     if (!db) db = await this.getDB();
-    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'users', 'auditLogs'];
+    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs'];
     const authHeader = this.getAuthHeader();
     
     try {
@@ -715,6 +720,11 @@ export class BeremEnterpriseAPI {
       'audit_logs': 'auditLogs'
     };
     const targetStore = storeMap[storeName?.toLowerCase()] || storeName;
+    if (targetStore === 'users') {
+      // Data akun pengguna murni server-driven, tidak pernah disimpan ke IndexedDB lokal
+      this.notifyChange();
+      return true;
+    }
     try {
       const authHeader = this.getAuthHeader();
       const res = await fetch(`/api/data/${targetStore}?_t=${Date.now()}`, {
@@ -820,6 +830,10 @@ export class BeremEnterpriseAPI {
 
   async pushToCloudflare(storeName, options = {}) {
     if (!this.isCloudSyncEligible()) return true;
+    if (storeName === 'users') {
+      // Data akun pengguna 100% Server-First murni via dedicated REST API endpoint, jangan pernah push dari IndexedDB lokal
+      return true;
+    }
     
     // RBAC Safety: Pengawas hanya diizinkan push tabel langsung ke 'workLogs'
     const user = this.getCurrentUser();
@@ -1528,7 +1542,7 @@ export class BeremEnterpriseAPI {
   async resetData() {
     this.assertSuperAdmin('mereset basis data sistem');
     const db = await this.getDB();
-    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings', 'users'];
+    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'];
     const tx = db.transaction(stores, 'readwrite');
     stores.forEach(s => tx.objectStore(s).clear());
     tx.objectStore('settings').put(DEFAULT_SYSTEM_SETTINGS);
@@ -1543,9 +1557,8 @@ export class BeremEnterpriseAPI {
       localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_SYSTEM_SETTINGS));
     } catch (e) { /* ignore */ }
 
-    // Sinkronisasi pembersihan ke Cloudflare
+    // Sinkronisasi pembersihan ke Cloudflare (Hanya data operasional, data akun pengguna di server tidak terpengaruh)
     this.debouncedPushToCloudflare('settings');
-    this.debouncedPushToCloudflare('users', { actionMode: 'replace_all' });
     this.debouncedPushToCloudflare('segments', { actionMode: 'replace_all' });
     this.debouncedPushToCloudflare('teams', { actionMode: 'replace_all' });
     this.debouncedPushToCloudflare('tasks', { actionMode: 'replace_all' });
@@ -3481,14 +3494,34 @@ export class BeremEnterpriseAPI {
   // =========================================================================
 
   async getUsers() {
-    const db = await this.getDB();
-    const users = await this.getAllFromStore(db, 'users');
-    return users.map(u => {
-      if (!u.tier || !u.permissions || !u.portalAccess) {
-        return this.applyRoleStructure(u, u.role || 'pengawas');
+    if (!this.isCloudSyncEligible()) {
+      return [];
+    }
+    const authHeader = this.getAuthHeader();
+    try {
+      const res = await fetch(`/api/data/users?_t=${Date.now()}`, {
+        headers: authHeader,
+        cache: 'no-store'
+      });
+      if (res.status === 401) {
+        this.handleUnauthorizedSession();
+        return [];
       }
-      return u;
-    }).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      if (res.ok) {
+        const serverUsers = await res.json();
+        if (Array.isArray(serverUsers)) {
+          return serverUsers.map(u => {
+            if (!u.tier || !u.permissions || !u.portalAccess) {
+              return this.applyRoleStructure(u, u.role || 'pengawas');
+            }
+            return u;
+          }).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        }
+      }
+    } catch (err) {
+      console.warn('⚠️ Gagal mengambil data pengguna langsung dari server:', err);
+    }
+    return [];
   }
 
   /**
@@ -3603,8 +3636,8 @@ export class BeremEnterpriseAPI {
   }
 
   async getUserById(id) {
-    const db = await this.getDB();
-    const u = await this.getFromStore(db, 'users', id);
+    const users = await this.getUsers();
+    const u = users.find(item => item.id === id || item.username === id) || null;
     if (u && (!u.tier || !u.permissions || !u.portalAccess)) {
       return this.applyRoleStructure(u, u.role || 'pengawas');
     }
@@ -3641,16 +3674,15 @@ export class BeremEnterpriseAPI {
 
   async createUser(userData) {
     this.assertSuperAdmin('menambah akun pengguna baru');
-    const db = await this.getDB();
-    const users = await this.getUsers();
+    const users = await this.getUsers(); // Data mutakhir langsung dari server
 
-    // Check existing username
+    // Cek duplikasi username
     const existing = users.find(u => u.username.toLowerCase() === (userData.username || '').toLowerCase().trim());
     if (existing) {
       throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
     }
 
-    // Check duplicate email
+    // Cek duplikasi email
     if (userData.email && userData.email.trim()) {
       const emailLower = userData.email.trim().toLowerCase();
       const emailDup = users.find(u => u.email && u.email.trim().toLowerCase() === emailLower);
@@ -3690,9 +3722,24 @@ export class BeremEnterpriseAPI {
     // Terapkan struktur baku role secara menyeluruh
     newUser = this.applyRoleStructure(newUser, chosenRole);
 
-    await this.putToStore(db, 'users', newUser);
-    await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat dengan struktur [${newUser.tier}]`, null, "MANAJEMEN_AKUN");
-    await this.pushToCloudflare('users');
+    // Kirim langsung ke SERVER Cloudflare KV (Murni server-driven, tidak pernah simpan di IndexedDB lokal)
+    const updatedUsersList = [...users, newUser];
+    const res = await fetch('/api/data/users', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Action-Mode': 'replace_all',
+        ...this.getAuthHeader()
+      },
+      body: JSON.stringify(updatedUsersList)
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || `Gagal menyimpan akun ke server (HTTP ${res.status})`);
+    }
+
+    await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat di server`, null, "MANAJEMEN_AKUN");
     if (this.syncStream) {
       this.syncStream.broadcast('USERS_UPDATED', { type: 'ADD', user: newUser });
     }
@@ -3709,7 +3756,6 @@ export class BeremEnterpriseAPI {
       throw new Error('Akses Ditolak: Hanya Super Administrator yang dapat mengatur akun pengguna.');
     }
 
-    const db = await this.getDB();
     const existing = await this.getUserById(id);
     if (!existing) throw new Error(`Pengguna dengan ID ${id} tidak ditemukan!`);
 
@@ -3752,62 +3798,54 @@ export class BeremEnterpriseAPI {
       forceDepartment: isRoleChanged && (!payload.department || this.isDefaultRoleDepartment(payload.department))
     });
 
-    await this.putToStore(db, 'users', updated);
+    // Kirim langsung PATCH ke server Cloudflare KV (Murni server-driven, tidak pernah simpan di IndexedDB lokal)
+    const patchBody = {
+      name: updated.name,
+      username: updated.username,
+      phone: updated.phone,
+      department: updated.department,
+      avatar: updated.avatar,
+      role: updated.role,
+      roleLabel: updated.roleLabel,
+      tier: updated.tier,
+      scope: updated.scope,
+      portalAccess: updated.portalAccess,
+      portalUrl: updated.portalUrl,
+      permissions: updated.permissions,
+      roleMetadata: updated.roleMetadata,
+      status: updated.status,
+      email: updated.email,
+      updatedAt: updated.updatedAt,
+      ...(payload.passwordHash ? { passwordHash: payload.passwordHash } : {})
+    };
+    if (current.role === 'super_admin') {
+      patchBody.role = updated.role;
+      patchBody.roleLabel = updated.roleLabel;
+      patchBody.status = updated.status;
+      patchBody.email = updated.email;
+    }
+
+    const patchRes = await fetch(`/api/data/users/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
+      body: JSON.stringify(patchBody)
+    });
+
+    if (!patchRes.ok) {
+      const errData = await patchRes.json().catch(() => ({}));
+      throw new Error(errData.error || `Gagal memperbarui akun di server (HTTP ${patchRes.status})`);
+    }
 
     const auditDesc = isRoleChanged
       ? `Perubahan peran & struktur akun ${updated.username}: dari [${existing.roleLabel || existing.role}] menjadi [${updated.roleLabel}] (Tier: ${updated.tier}). Struktur hak akses diperbarui.`
       : `Data profil akun ${updated.username} (${updated.roleLabel}) telah diperbarui.`;
     await this.addAuditLog("Pembaruan Data Akun", auditDesc, null, "MANAJEMEN_AKUN");
 
-    // Sinkronisasi PATCH ke Cloudflare KV untuk akun individual
-    if (this.isCloudSyncEligible()) {
-      try {
-        const patchBody = {
-          name: updated.name,
-          username: updated.username,
-          phone: updated.phone,
-          department: updated.department,
-          avatar: updated.avatar,
-          role: updated.role,
-          roleLabel: updated.roleLabel,
-          tier: updated.tier,
-          scope: updated.scope,
-          portalAccess: updated.portalAccess,
-          portalUrl: updated.portalUrl,
-          permissions: updated.permissions,
-          roleMetadata: updated.roleMetadata,
-          status: updated.status,
-          email: updated.email,
-          updatedAt: updated.updatedAt,
-          ...(payload.passwordHash ? { passwordHash: payload.passwordHash } : {})
-        };
-        if (current.role === 'super_admin') {
-          patchBody.role = updated.role;
-          patchBody.roleLabel = updated.roleLabel;
-          patchBody.status = updated.status;
-          patchBody.email = updated.email;
-        }
-
-        const patchRes = await fetch(`/api/data/users/${encodeURIComponent(id)}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
-          body: JSON.stringify(patchBody)
-        });
-        if (patchRes.ok) {
-          console.log('☁️ [CloudSync] Profil & struktur pengguna berhasil tersinkron ke Cloudflare KV');
-        }
-      } catch (cloudErr) {
-        console.warn('⚠️ [CloudSync] Gagal push PATCH pengguna:', cloudErr);
-      }
-    }
-    if (current && current.role === 'super_admin') {
-      await this.pushToCloudflare('users');
-    }
-
     // Transisi relasi tim:
     // 1. Jika peran berubah DARI pengawas ke peran non-pengawas: lepaskan penugasan pengawas pada regu
     if (existing.role === 'pengawas' && updated.role !== 'pengawas') {
       try {
+        const db = await this.getDB();
         const teams = await this.getAllFromStore(db, 'teams');
         let teamsUpdated = false;
         for (const t of teams) {
@@ -3833,6 +3871,7 @@ export class BeremEnterpriseAPI {
     // 2. Jika akun adalah pengawas (atau baru diubah jadi pengawas): perbarui info kontak pada regu terkait
     if (updated.role === 'pengawas') {
       try {
+        const db = await this.getDB();
         const teams = await this.getAllFromStore(db, 'teams');
         let teamsUpdated = false;
         for (const t of teams) {
@@ -3872,7 +3911,6 @@ export class BeremEnterpriseAPI {
 
   async deleteUser(id) {
     this.assertSuperAdmin('menghapus akun pengguna');
-    const db = await this.getDB();
     const existing = await this.getUserById(id);
     if (!existing) return false;
 
@@ -3881,29 +3919,26 @@ export class BeremEnterpriseAPI {
       throw new Error("Akses Ditolak: Akun Super Administrator tidak dapat dihapus!");
     }
 
-    // Direct DELETE request to server KV endpoint if online
-    if (this.isCloudSyncEligible()) {
-      try {
-        const authHeader = this.getAuthHeader();
-        await fetch(`/api/data/users/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          headers: {
-            'Content-Type': 'application/json',
-            ...authHeader
-          }
-        });
-      } catch (cloudErr) {
-        console.warn('⚠️ Gagal memanggil endpoint DELETE server, fallback ke pushToCloudflare:', cloudErr);
+    // Direct DELETE request to server KV endpoint (100% Server-Driven)
+    const res = await fetch(`/api/data/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: {
+        'Content-Type': 'application/json',
+        ...this.getAuthHeader()
       }
+    });
+
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || `Gagal menghapus akun di server (HTTP ${res.status})`);
     }
 
-    await this.deleteFromStore(db, 'users', id);
     await this.addAuditLog("Penghapusan Akun Pengguna", `Akun ${existing.name} (${existing.username} - ${existing.roleLabel || existing.role}) telah dihapus dari sistem`, null, "MANAJEMEN_AKUN");
-    await this.pushToCloudflare('users', { actionMode: 'replace_all' });
     if (this.syncStream) {
       this.syncStream.broadcast('USERS_UPDATED', { type: 'DELETE', userId: id });
     }
     this.notifyChange();
+    return true;
   }
 
   async resetUserPassword(id, newPassword = 'berem2026') {

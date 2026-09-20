@@ -1007,11 +1007,25 @@ class BeremEnterpriseApp {
           }).catch(() => {});
         } else if (type === 'DATA_UPDATED' || type === 'DATA_MUTATED') {
           const store = payload?.store || payload?.key;
-          if (store) {
+          if (store === 'users') {
+            api.getUsers().then(users => {
+              this.activeUsers = users;
+              if (this.currentView === 'users') {
+                this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+              }
+            }).catch(() => {});
+          } else if (store) {
             api.pullStoreFromCloudflare(store).then(() => {
               this.debouncedRefreshData(50);
             }).catch(() => {});
           }
+        } else if (type === 'USERS_UPDATED') {
+          api.getUsers().then(users => {
+            this.activeUsers = users;
+            if (this.currentView === 'users') {
+              this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+            }
+          }).catch(() => {});
         }
       }
       this.debouncedRefreshData(300);
