@@ -3877,7 +3877,7 @@ export class BeremEnterpriseAPI {
     if (!existing) return false;
 
     // Super Admin accounts cannot be deleted in CRUD
-    if (existing.role === 'super_admin' || existing.username === 'superadmin' || existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com') {
+    if (existing.role === 'super_admin' || existing.username === 'superadmin' || existing.id === 'USR-001' || existing.id === 'USR-002' || existing.username === 'benhard' || existing.email === 'bendhard16@gmail.com' || existing.email === 'superadmin@berem.ambon.go.id') {
       throw new Error("Akses Ditolak: Akun Super Administrator tidak dapat dihapus!");
     }
 

@@ -9081,9 +9081,11 @@ export class BeremUI {
     if (filter.keyword) {
       const kw = filter.keyword.toLowerCase().trim();
       filtered = filtered.filter(u =>
+        (u.id || '').toLowerCase().includes(kw) ||
         (u.name || '').toLowerCase().includes(kw) ||
         (u.username || '').toLowerCase().includes(kw) ||
         (u.email || '').toLowerCase().includes(kw) ||
+        (u.phone || '').toLowerCase().includes(kw) ||
         (u.department || '').toLowerCase().includes(kw) ||
         (u.roleLabel || '').toLowerCase().includes(kw)
       );
