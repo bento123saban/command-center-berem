@@ -3553,7 +3553,13 @@ export class BeremUI {
       }
     }
     if (filters.category && filters.category !== 'all') {
-      segmentList = segmentList.filter(s => s.category === filters.category);
+      const q = filters.category.toLowerCase();
+      segmentList = segmentList.filter(s => {
+        const catStr = String(s.category || '').toLowerCase();
+        const acts = Array.isArray(s.activities) ? s.activities.map(a => String(a).toLowerCase()) : [];
+        const cats = Array.isArray(s.categories) ? s.categories.map(a => String(a).toLowerCase()) : [];
+        return catStr.includes(q) || acts.some(a => a.includes(q)) || cats.some(a => a.includes(q));
+      });
     }
     if (filters.cycle && filters.cycle !== 'all') {
       if (filters.cycle === 'custom') {
@@ -3590,6 +3596,11 @@ export class BeremUI {
         } else if (col === 'roadType') {
           valA = a.roadType || 'routine';
           valB = b.roadType || 'routine';
+        } else if (col === 'category') {
+          const actsA = (Array.isArray(a.activities) && a.activities.length > 0) ? a.activities.join(', ') : (a.category || '');
+          const actsB = (Array.isArray(b.activities) && b.activities.length > 0) ? b.activities.join(', ') : (b.category || '');
+          valA = actsA;
+          valB = actsB;
         } else {
           valA = a[col] || '';
           valB = b[col] || '';
@@ -3647,7 +3658,12 @@ export class BeremUI {
 
     tbody.innerHTML = paginatedSegments.map(seg => {
       const statusBadge = this.getLogStatusBadge(seg.status);
-      const catBadge = this.getCategoryBadge(seg.category);
+      const segActivities = (Array.isArray(seg.activities) && seg.activities.length > 0)
+        ? seg.activities
+        : ((Array.isArray(seg.categories) && seg.categories.length > 0)
+          ? seg.categories
+          : (seg.category || 'Potong Rumput'));
+      const catBadge = this.getCategoryBadge(segActivities);
       const isCustomCycle = seg.cycleConfig && seg.cycleConfig.isCustom;
       const globalCycleDays = this.systemSettings?.degradationCycles?.cycleDays || 30;
       const cycleBadge = isCustomCycle
@@ -4418,18 +4434,33 @@ export class BeremUI {
   }
 
   getCategoryBadge(category) {
-    const cat = category || 'Potong Rumput';
+    if (!category) return '<span class="badge badge-emerald" style="font-size: 0.68rem; padding: 2px 6px;">🌿 Potong Rumput</span>';
+
+    if (Array.isArray(category)) {
+      if (category.length === 0) return '<span class="badge badge-emerald" style="font-size: 0.68rem; padding: 2px 6px;">🌿 Potong Rumput</span>';
+      return `<div style="display: inline-flex; flex-wrap: wrap; gap: 4px;">${category.map(c => this.getCategoryBadge(c)).join('')}</div>`;
+    }
+
+    if (typeof category === 'string' && category.includes(',')) {
+      const parts = category.split(',').map(c => c.trim()).filter(Boolean);
+      return `<div style="display: inline-flex; flex-wrap: wrap; gap: 4px;">${parts.map(c => this.getCategoryBadge(c)).join('')}</div>`;
+    }
+
+    const cat = String(category).trim();
     switch (cat) {
       case 'Potong Rumput':
-        return '<span class="badge badge-emerald">🌿 Potong Rumput</span>';
+      case 'Potong':
+        return '<span class="badge badge-emerald" style="font-size: 0.68rem; padding: 2px 6px;">🌿 Potong Rumput</span>';
       case 'Cabut Rumput':
-        return '<span class="badge badge-emerald">🌱 Cabut Rumput</span>';
+      case 'Cabut':
+        return '<span class="badge badge-emerald" style="font-size: 0.68rem; padding: 2px 6px;">🌱 Cabut Rumput</span>';
       case 'Bersihkan Lumut':
       case 'Pembersihan Lumut':
       case 'Bersih Lumut':
-        return '<span class="badge badge-cyan">⛏️ Bersihkan Lumut</span>';
+      case 'Lumut':
+        return '<span class="badge badge-cyan" style="font-size: 0.68rem; padding: 2px 6px;">🧼 Bersihkan Lumut</span>';
       default:
-        return `<span class="badge badge-neutral">🛠️ ${cat}</span>`;
+        return `<span class="badge badge-neutral" style="font-size: 0.68rem; padding: 2px 6px;">🛠️ ${cat}</span>`;
     }
   }
 
@@ -7334,7 +7365,7 @@ export class BeremUI {
     // Activities
     const segActs = Array.isArray(seg.activities) && seg.activities.length > 0 
       ? seg.activities 
-      : [seg.category || 'Potong Rumput'];
+      : (typeof seg.category === 'string' ? seg.category.split(',').map(s => s.trim()).filter(Boolean) : [seg.category || 'Potong Rumput']);
     document.querySelectorAll('input[name="adv-activity"]').forEach(cb => {
       cb.checked = segActs.includes(cb.value);
     });

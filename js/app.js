@@ -2115,7 +2115,7 @@ class BeremEnterpriseApp {
           return;
         }
 
-        const primaryCat = checkedActs[0];
+        const primaryCat = checkedActs.length > 0 ? checkedActs.join(', ') : 'Potong Rumput';
 
         // Build standard GeoJSON LineString Feature (100% Offline & Stored Locally)
         const geojson = {

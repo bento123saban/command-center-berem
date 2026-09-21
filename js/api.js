@@ -1620,6 +1620,26 @@ export class BeremEnterpriseAPI {
         modified = true;
       }
 
+      // Standarisasi field category & activities untuk setiap ruas jalan
+      if (!seg.category && !seg.activities) {
+        seg.category = 'Potong Rumput';
+        seg.activities = ['Potong Rumput'];
+        modified = true;
+      } else if (!seg.activities || !Array.isArray(seg.activities) || seg.activities.length === 0) {
+        if (typeof seg.category === 'string') {
+          seg.activities = seg.category.split(',').map(c => c.trim()).filter(Boolean);
+        } else if (Array.isArray(seg.category)) {
+          seg.activities = seg.category;
+          seg.category = seg.category[0] || 'Potong Rumput';
+        } else {
+          seg.activities = ['Potong Rumput'];
+        }
+        modified = true;
+      } else if (!seg.category && Array.isArray(seg.activities) && seg.activities.length > 0) {
+        seg.category = seg.activities[0];
+        modified = true;
+      }
+
       if (modified) {
         await this.putToStore(db, 'segments', seg);
         segments[i] = seg;
@@ -1702,6 +1722,7 @@ export class BeremEnterpriseAPI {
     if (this.syncStream) {
       this.syncStream.broadcast('SEGMENT_CREATED', newSegment);
     }
+    await this.pushToCloudflare('segments');
     return newSegment;
   }
 
@@ -1833,10 +1854,11 @@ export class BeremEnterpriseAPI {
 
     await this.addAuditLog("Pembaruan Master Ruas", `Memperbarui ruas [${id}] ${updated.name}. ${detailsStr}`, null, "RUAS_JALAN");
 
-    // 7. Realtime Broadcast
+    // 7. Realtime Broadcast & Cloudflare Push
     if (this.syncStream) {
       this.syncStream.broadcast('SEGMENT_UPDATED', updated);
     }
+    await this.pushToCloudflare('segments');
     return updated;
   }
 
