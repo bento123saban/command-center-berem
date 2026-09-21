@@ -1760,12 +1760,16 @@
                     </button>
                   </div>
 
-                  <!-- Single Unified Target & Analytics Dock Button -->
+                  <!-- Target & Analisis Status Dock Button Group -->
                   <div class="dock-panel-tab-group">
-                    <button type="button" class="btn-dock-tab" id="btn-tab-unified"
-                      title="Buka / Tutup Panel Target & Analisis Status">
-                      <span>📊 <span class="dock-tab-label">Target & Analisis</span></span>
+                    <button type="button" class="btn-dock-tab" id="btn-tab-unified" data-panel-tab="kpi"
+                      title="Buka / Tutup Panel Target & Capaian Fisik">
+                      <span>🎯 <span class="dock-tab-label">Target</span></span>
                       <span class="badge badge-green" id="kpi-completion-rate-pill">0%</span>
+                    </button>
+                    <button type="button" class="btn-dock-tab" id="btn-tab-analytics" data-panel-tab="analytics"
+                      title="Buka / Tutup Panel Analisis Status & Kinerja">
+                      <span>📈 <span class="dock-tab-label">Analisis Status</span></span>
                     </button>
                   </div>
                 </div>
@@ -1867,13 +1871,13 @@
           <aside class="side-panel-drawer drawer-right unified-telemetry-drawer" id="side-panel-unified">
             <div class="side-panel-header"
               style="background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(30, 41, 59, 0.95)); border-bottom: 1px solid rgba(56, 189, 248, 0.35);">
-              <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="font-size: 1.1rem;">📊</span>
-                <div>
-                  <h3 style="font-size: 0.92rem; color: #fff; margin: 0; font-weight: 800;">Target & Analisis Status
-                  </h3>
-                  <div class="text-xxs text-muted">Pemantauan Metrik Capaian & Kinerja Operasional</div>
-                </div>
+              <div class="panel-header-tab-bar">
+                <button type="button" class="btn-panel-header-tab active" id="header-tab-kpi" data-target-tab="kpi">
+                  🎯 Target & Capaian
+                </button>
+                <button type="button" class="btn-panel-header-tab" id="header-tab-analytics" data-target-tab="analytics">
+                  📈 Analisis Status
+                </button>
               </div>
               <button type="button" class="btn-close-side-panel" id="btn-close-unified-panel" title="Tutup Panel">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
@@ -1885,106 +1889,162 @@
 
             <div class="side-panel-body unified-telemetry-body"
               style="padding: 14px; gap: 14px; overflow-y: auto; overflow-x: hidden; height: 100%;">
-              <!-- 1. TOP SECTION: TARGET & CAPAIAN FISIK (Height Fit-Content) -->
-              <section class="panel-card"
-                style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
-                <div class="panel-card-header" style="margin-bottom: 10px;">
-                  <span class="text-xs font-bold text-white uppercase tracking-wider">🎯 Target & Capaian Fisik</span>
-                  <span class="badge badge-green font-mono" id="kpi-completion-rate"
-                    style="font-size: 0.75rem; font-weight: 800;">0%</span>
-                </div>
-
-                <div class="kpi-grid">
-                  <div class="kpi-metric-box kpi-cyan">
-                    <div class="kpi-label">Total Ruas Target</div>
-                    <div class="kpi-value" id="kpi-total-km">0.0 Km</div>
-                    <div class="kpi-subtext">Wilayah Operasional</div>
+              <!-- SUB-TAB 1: TARGET & CAPAIAN FISIK -->
+              <div class="side-panel-tab-content active" id="tab-content-kpi">
+                <!-- 1. TOP SECTION: TARGET & CAPAIAN FISIK (Height Fit-Content) -->
+                <section class="panel-card"
+                  style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
+                  <div class="panel-card-header" style="margin-bottom: 10px;">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider">🎯 Target & Capaian Fisik</span>
+                    <span class="badge badge-green font-mono" id="kpi-completion-rate"
+                      style="font-size: 0.75rem; font-weight: 800;">0%</span>
                   </div>
 
-                  <div class="kpi-metric-box kpi-green">
-                    <div class="kpi-label">Telah Valid (Hijau)</div>
-                    <div class="kpi-value text-green" id="kpi-approved-km">0.0 Km</div>
-                    <div class="kpi-subtext">Tuntas & Terverifikasi</div>
-                  </div>
-
-                  <div class="kpi-metric-box kpi-yellow">
-                    <div class="kpi-label">Sedang Dikerjakan</div>
-                    <div class="kpi-value text-yellow" id="kpi-progress-km">0.0 Km</div>
-                    <div class="kpi-subtext">Dalam Penanganan</div>
-                  </div>
-
-                  <div class="kpi-metric-box kpi-red">
-                    <div class="kpi-label">Belum Ditangani</div>
-                    <div class="kpi-value text-red" id="kpi-pending-km">0.0 Km</div>
-                    <div class="kpi-subtext">Perlu Penugasan</div>
-                  </div>
-                </div>
-
-                <!-- Telemetry Progress Barometer -->
-                <div class="kpi-progress-wrapper" style="margin-top: 12px;" title="Progress Capaian Fisik Bahu Jalan">
-                  <div class="kpi-progress-bar" id="kpi-progress-bar" style="width: 0%;"></div>
-                </div>
-              </section>
-
-              <!-- 2. BOTTOM SECTION: SPATIAL STATUS SPECTRUM & FLEET TELEMETRY (Zero-Lag HUD) -->
-              <section class="panel-card"
-                style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
-                <div class="panel-card-header" style="margin-bottom: 10px;">
-                  <span class="text-xs font-bold text-white uppercase tracking-wider">🌈 Spektrum Status Spasial</span>
-                  <span class="badge badge-cyan font-mono" style="font-size: 0.65rem;">Real-time</span>
-                </div>
-
-                <!-- Linear Multi-Segment Spectrum Bar -->
-                <div class="spatial-spectrum-wrap"
-                  style="background: rgba(3, 7, 18, 0.6); padding: 12px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.2); margin-bottom: 12px;">
-                  <div class="spectrum-bar-track" id="spectrum-bar-track"
-                    style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #1e293b; margin-bottom: 10px;">
-                    <div id="spectrum-seg-green" style="width: 30%; background: #10b981; transition: width 0.4s ease;"
-                      title="Valid / Tuntas"></div>
-                    <div id="spectrum-seg-yellow" style="width: 40%; background: #eab308; transition: width 0.4s ease;"
-                      title="Sedang Dikerjakan"></div>
-                    <div id="spectrum-seg-red" style="width: 30%; background: #ef4444; transition: width 0.4s ease;"
-                      title="Belum Ditangani"></div>
-                  </div>
-
-                  <div
-                    style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; font-size: 0.7rem; font-weight: 600;">
-                    <div style="color: #34d399; display: flex; align-items: center; gap: 4px;">
-                      <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span>
-                      <span>Valid</span>
+                  <div class="kpi-grid">
+                    <div class="kpi-metric-box kpi-cyan">
+                      <div class="kpi-label">Total Ruas Target</div>
+                      <div class="kpi-value" id="kpi-total-km">0.0 Km</div>
+                      <div class="kpi-subtext">Wilayah Operasional</div>
                     </div>
-                    <div style="color: #fde047; display: flex; align-items: center; gap: 4px; justify-content: center;">
-                      <span style="width: 8px; height: 8px; border-radius: 50%; background: #eab308;"></span>
-                      <span>Proses</span>
+
+                    <div class="kpi-metric-box kpi-green">
+                      <div class="kpi-label">Telah Valid (Hijau)</div>
+                      <div class="kpi-value text-green" id="kpi-approved-km">0.0 Km</div>
+                      <div class="kpi-subtext">Tuntas & Terverifikasi</div>
                     </div>
+
+                    <div class="kpi-metric-box kpi-yellow">
+                      <div class="kpi-label">Sedang Dikerjakan</div>
+                      <div class="kpi-value text-yellow" id="kpi-progress-km">0.0 Km</div>
+                      <div class="kpi-subtext">Dalam Penanganan</div>
+                    </div>
+
+                    <div class="kpi-metric-box kpi-red">
+                      <div class="kpi-label">Belum Ditangani</div>
+                      <div class="kpi-value text-red" id="kpi-pending-km">0.0 Km</div>
+                      <div class="kpi-subtext">Perlu Penugasan</div>
+                    </div>
+                  </div>
+
+                  <!-- Telemetry Progress Barometer -->
+                  <div class="kpi-progress-wrapper" style="margin-top: 12px;" title="Progress Capaian Fisik Bahu Jalan">
+                    <div class="kpi-progress-bar" id="kpi-progress-bar" style="width: 0%;"></div>
+                  </div>
+                </section>
+
+                <!-- 2. BOTTOM SECTION: SPATIAL STATUS SPECTRUM & FLEET TELEMETRY -->
+                <section class="panel-card"
+                  style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
+                  <div class="panel-card-header" style="margin-bottom: 10px;">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider">🌈 Spektrum Status Spasial</span>
+                    <span class="badge badge-cyan font-mono" style="font-size: 0.65rem;">Real-time</span>
+                  </div>
+
+                  <!-- Linear Multi-Segment Spectrum Bar -->
+                  <div class="spatial-spectrum-wrap"
+                    style="background: rgba(3, 7, 18, 0.6); padding: 12px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.2); margin-bottom: 12px;">
+                    <div class="spectrum-bar-track" id="spectrum-bar-track"
+                      style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #1e293b; margin-bottom: 10px;">
+                      <div id="spectrum-seg-green" style="width: 0%; background: #10b981; transition: width 0.4s ease;"
+                        title="Valid / Tuntas"></div>
+                      <div id="spectrum-seg-yellow" style="width: 0%; background: #eab308; transition: width 0.4s ease;"
+                        title="Sedang Dikerjakan"></div>
+                      <div id="spectrum-seg-red" style="width: 0%; background: #ef4444; transition: width 0.4s ease;"
+                        title="Belum Ditangani"></div>
+                    </div>
+
                     <div
-                      style="color: #f87171; display: flex; align-items: center; gap: 4px; justify-content: flex-end;">
-                      <span style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>
-                      <span>Belum</span>
+                      style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; font-size: 0.7rem; font-weight: 600;">
+                      <div style="color: #34d399; display: flex; align-items: center; gap: 4px;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span>
+                        <span>Valid: <strong id="spectrum-val-green">0%</strong></span>
+                      </div>
+                      <div style="color: #fde047; display: flex; align-items: center; gap: 4px; justify-content: center;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #eab308;"></span>
+                        <span>Proses: <strong id="spectrum-val-yellow">0%</strong></span>
+                      </div>
+                      <div
+                        style="color: #f87171; display: flex; align-items: center; gap: 4px; justify-content: flex-end;">
+                        <span style="width: 8px; height: 8px; border-radius: 50%; background: #ef4444;"></span>
+                        <span>Belum: <strong id="spectrum-val-red">0%</strong></span>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <!-- Active Crew Deployments Telemetry -->
-                <div class="panel-card-header" style="margin-bottom: 8px; margin-top: 4px;">
-                  <span class="text-xs font-bold text-white uppercase tracking-wider">👥 Penempatan Regu Aktif</span>
-                  <span class="badge badge-emerald font-mono" style="font-size: 0.65rem;">4 Regu</span>
-                </div>
-                <div id="drawer-active-teams-list"
-                  style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;">
-                  <!-- Populated by JS -->
-                </div>
+                  <!-- Active Crew Deployments Telemetry -->
+                  <div class="panel-card-header" style="margin-bottom: 8px; margin-top: 4px;">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider">👥 Penempatan Regu Aktif</span>
+                    <span class="badge badge-emerald font-mono" id="drawer-active-teams-badge" style="font-size: 0.65rem;">0 Regu</span>
+                  </div>
+                  <div id="drawer-active-teams-list"
+                    style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;">
+                    <!-- Populated by JS -->
+                  </div>
 
-                <!-- Quick Operations Buttons -->
-                <div class="action-buttons-grid">
-                  <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
-                    📋 Buat Penugasan
-                  </button>
-                  <button type="button" class="btn-action-emerald" onclick="window.beremApp.switchView('worklogs')">
-                    📝 Jurnal Log
-                  </button>
-                </div>
-              </section>
+                  <!-- Quick Operations Buttons -->
+                  <div class="action-buttons-grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal()">
+                      ➕ Buat SPK
+                    </button>
+                    <button type="button" class="btn-action-emerald" onclick="window.beremApp.switchView('worklogs')">
+                      📝 Jurnal Log
+                    </button>
+                  </div>
+                </section>
+              </div>
+
+              <!-- SUB-TAB 2: ANALISIS STATUS & KINERJA OPERASIONAL -->
+              <div class="side-panel-tab-content" id="tab-content-analytics">
+                <!-- Status & Category Distribution Mini-Charts -->
+                <section class="panel-card" style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
+                  <div class="panel-card-header" style="margin-bottom: 10px;">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider">📊 Proporsi Status & Aktivitas</span>
+                    <span class="badge badge-cyan font-mono" style="font-size: 0.65rem;">Real-time</span>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 6px;">
+                    <div style="background: rgba(3, 7, 18, 0.6); padding: 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.15);">
+                      <div class="text-xs font-semibold text-center text-muted mb-1" style="font-size: 0.72rem;">Status Fisik (Km)</div>
+                      <div class="chart-box" style="height: 140px; position: relative;">
+                        <canvas id="chart-status"></canvas>
+                      </div>
+                    </div>
+                    <div style="background: rgba(3, 7, 18, 0.6); padding: 10px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.15);">
+                      <div class="text-xs font-semibold text-center text-muted mb-1" style="font-size: 0.72rem;">Kategori Kerja (Km)</div>
+                      <div class="chart-box" style="height: 140px; position: relative;">
+                        <canvas id="chart-category"></canvas>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Field Teams Performance Chart -->
+                <section class="panel-card" style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
+                  <div class="panel-card-header" style="margin-bottom: 8px;">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider">👥 Kinerja Regu Lapangan (Km)</span>
+                    <span class="badge badge-purple font-mono" style="font-size: 0.65rem;">Capaian</span>
+                  </div>
+                  <div style="background: rgba(3, 7, 18, 0.6); padding: 10px; border-radius: 8px; border: 1px solid rgba(168, 85, 247, 0.2); margin-bottom: 8px;">
+                    <div class="chart-box" style="height: 155px; position: relative;">
+                      <canvas id="chart-team"></canvas>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- Quick Navigation Buttons -->
+                <section class="panel-card" style="margin-bottom: 0; height: fit-content; min-height: fit-content; overflow: visible;">
+                  <div class="panel-card-header" style="margin-bottom: 8px;">
+                    <span class="text-xs font-bold text-white uppercase tracking-wider">⚡ Navigasi Analisis Lanjutan</span>
+                  </div>
+                  <div class="action-buttons-grid" style="grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <button type="button" class="btn-action-primary" onclick="window.beremApp.switchView('analytics')">
+                      📊 Executive BI
+                    </button>
+                    <button type="button" class="btn-action-cyan" onclick="window.beremApp.switchView('sld')">
+                      🔄 Diagram SLD
+                    </button>
+                  </div>
+                </section>
+              </div>
             </div>
           </aside>
 

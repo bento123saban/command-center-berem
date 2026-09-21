@@ -222,14 +222,126 @@ export class BeremUI {
     const panelUnified = document.getElementById('side-panel-unified');
     const btnClose = document.getElementById('btn-close-unified-panel');
     const btnTabUnified = document.getElementById('btn-tab-unified');
+    const btnTabKpi = document.getElementById('btn-tab-kpi') || btnTabUnified;
+    const btnTabAnalytics = document.getElementById('btn-tab-analytics');
+    const headerTabKpi = document.getElementById('header-tab-kpi');
+    const headerTabAnalytics = document.getElementById('header-tab-analytics');
+
+    const tabContentKpi = document.getElementById('tab-content-kpi');
+    const tabContentAnalytics = document.getElementById('tab-content-analytics');
+
+    let currentActiveTab = 'kpi';
+
+    const setTab = (tabName) => {
+      currentActiveTab = tabName;
+      if (tabName === 'kpi') {
+        tabContentKpi?.classList.add('active');
+        tabContentAnalytics?.classList.remove('active');
+        btnTabKpi?.classList.add('active');
+        btnTabAnalytics?.classList.remove('active');
+        headerTabKpi?.classList.add('active');
+        headerTabAnalytics?.classList.remove('active');
+      } else {
+        tabContentAnalytics?.classList.add('active');
+        tabContentKpi?.classList.remove('active');
+        btnTabAnalytics?.classList.add('active');
+        btnTabKpi?.classList.remove('active');
+        headerTabAnalytics?.classList.add('active');
+        headerTabKpi?.classList.remove('active');
+
+        // Render & resize charts immediately when switching to analytics tab
+        if (window.beremApp?.charts) {
+          setTimeout(() => {
+            const segs = window.beremApp.activeSegments || [];
+            const teams = window.beremApp.activeTeams || [];
+            window.beremApp.charts.renderStatusChart(segs);
+            window.beremApp.charts.renderCategoryChart(segs);
+            window.beremApp.charts.renderTeamChart(segs, teams);
+            window.beremApp.charts.resizeAll();
+          }, 60);
+        }
+      }
+      if (window.beremApp?.map) {
+        window.beremApp.map.triggerInvalidateSequence();
+      }
+    };
+
+    const closePanel = () => {
+      panelUnified?.classList.remove('open');
+      btnTabKpi?.classList.remove('active');
+      btnTabAnalytics?.classList.remove('active');
+      if (btnTabUnified && btnTabUnified !== btnTabKpi) btnTabUnified.classList.remove('active');
+      if (window.beremApp?.map) {
+        window.beremApp.map.triggerInvalidateSequence();
+      }
+    };
+
+    const togglePanelTab = (tabName = 'kpi') => {
+      if (!panelUnified) return;
+      const isOpen = panelUnified.classList.contains('open');
+
+      if (isOpen && currentActiveTab === tabName) {
+        closePanel();
+      } else {
+        // Close conflicting road detail and team detail panels
+        this.closeRoadDetailSidePanel();
+        const teamPanel = document.getElementById('side-panel-team-detail');
+        if (teamPanel) teamPanel.classList.remove('open');
+
+        panelUnified.classList.add('open');
+        setTab(tabName);
+      }
+    };
+
+    // Dock tab buttons
+    if (btnTabKpi) {
+      btnTabKpi.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePanelTab('kpi');
+      });
+    }
+    if (btnTabAnalytics) {
+      btnTabAnalytics.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePanelTab('analytics');
+      });
+    }
+    if (btnTabUnified && btnTabUnified !== btnTabKpi) {
+      btnTabUnified.addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePanelTab('kpi');
+      });
+    }
+
+    // Side panel header sub-tabs
+    if (headerTabKpi) {
+      headerTabKpi.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setTab('kpi');
+      });
+    }
+    if (headerTabAnalytics) {
+      headerTabAnalytics.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setTab('analytics');
+      });
+    }
+
+    // Close button
+    if (btnClose) {
+      btnClose.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closePanel();
+      });
+    }
 
     // --- GLOBAL CLICK OUTSIDE HANDLER ---
     document.addEventListener('click', (e) => {
       // 1. Jika klik di dalam side panel manapun, biarkan
       if (e.target.closest('.side-panel-drawer')) return;
       
-      // 2. Jika klik tombol toggle dashboard, biarkan
-      if (e.target.closest('#btn-tab-unified')) return;
+      // 2. Jika klik tombol toggle dock, biarkan
+      if (e.target.closest('#btn-tab-unified') || e.target.closest('#btn-tab-kpi') || e.target.closest('#btn-tab-analytics')) return;
       
       // 3. Jika klik di peta, biarkan (karena logic marker akan handle open)
       if (e.target.closest('.leaflet-container')) return;
@@ -242,8 +354,9 @@ export class BeremUI {
       const openPanels = document.querySelectorAll('.side-panel-drawer.open');
       if (openPanels.length > 0) {
         openPanels.forEach(p => p.classList.remove('open'));
-        // Sinkronisasi status tombol dashboard jika panelnya ikut tertutup
         if (btnTabUnified) btnTabUnified.classList.remove('active');
+        if (btnTabKpi) btnTabKpi.classList.remove('active');
+        if (btnTabAnalytics) btnTabAnalytics.classList.remove('active');
         
         // Trigger resize map supaya tidak ada blank space
         if (window.beremApp?.map) {
@@ -253,38 +366,15 @@ export class BeremUI {
     });
     // ------------------------------------
 
-    const togglePanel = () => {
-      if (!panelUnified) return;
-      const isOpen = panelUnified.classList.contains('open');
-
-      if (isOpen) {
-        panelUnified.classList.remove('open');
-        btnTabUnified?.classList.remove('active');
-      } else {
-        // Close road detail panel if open
-        this.closeRoadDetailSidePanel();
-        panelUnified.classList.add('open');
-        btnTabUnified?.classList.add('active');
-      }
-
-      if (window.beremApp?.map) {
-        window.beremApp.map.triggerInvalidateSequence();
-      }
-    };
-
-    const closePanel = () => {
-      panelUnified?.classList.remove('open');
-      btnTabUnified?.classList.remove('active');
-      if (window.beremApp?.map) {
-        window.beremApp.map.triggerInvalidateSequence();
-      }
-    };
-
-    if (btnTabUnified) btnTabUnified.addEventListener('click', togglePanel);
-    if (btnClose) btnClose.addEventListener('click', closePanel);
-
-    this.toggleSidePanel = togglePanel;
+    this.toggleSidePanel = (tab = 'kpi') => togglePanelTab(tab);
+    this.toggleSidePanelTab = togglePanelTab;
     this.closeSidePanel = closePanel;
+    this.setSidePanelTab = setTab;
+
+    if (window.beremApp) {
+      window.beremApp.toggleUnifiedPanel = (tab = 'kpi') => togglePanelTab(tab);
+      window.beremApp.closeSidePanel = closePanel;
+    }
   }
 
   setupClock() {
@@ -4225,7 +4315,7 @@ export class BeremUI {
     let pendingKm = 0;
 
     segments.forEach(seg => {
-      const len = seg.lengthKm || (seg.lengthMeter / 1000) || 0;
+      const len = Number(seg.lengthKm) || ((Number(seg.lengthMeter) || Number(seg.length) || 0) / 1000) || 0;
       totalKm += len;
       if (seg.status === 'approved') approvedKm += len;
       else if (seg.status === 'in_progress' || seg.status === 'waiting_approval') inProgressKm += len;
@@ -4292,6 +4382,15 @@ export class BeremUI {
     if (elY) elY.style.width = `${segYellowPct}%`;
     if (elR) elR.style.width = `${segRedPct}%`;
 
+    this.setText('spectrum-val-green', `${segGreenPct}%`);
+    this.setText('spectrum-val-yellow', `${segYellowPct}%`);
+    this.setText('spectrum-val-red', `${segRedPct}%`);
+
+    const activeTeamsBadge = document.getElementById('drawer-active-teams-badge');
+    if (activeTeamsBadge) {
+      activeTeamsBadge.textContent = `${activeTeamsCount} / ${teamList.length || 0} Regu`;
+    }
+
     // Active Crew Deployments Telemetry in Map Side Drawer (Synchronized with Active Tasks)
     const teamsContainer = document.getElementById('drawer-active-teams-list');
     if (teamsContainer) {
@@ -4320,7 +4419,7 @@ export class BeremUI {
           }
 
           return `
-            <div class="drawer-team-pill">
+            <div class="drawer-team-pill" style="cursor: pointer;" onclick="window.beremUI.openTeamDetailSidePanel('${t.id}')" title="Klik untuk lihat rincian log kerja ${t.name}">
               <div style="display: flex; align-items: center; gap: 6px;">
                 ${statusDot}
                 <span style="font-weight: 600; color: #f1f5f9;">${t.name}</span>
