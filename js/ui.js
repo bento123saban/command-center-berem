@@ -3662,14 +3662,8 @@ export class BeremUI {
       return `
         <tr data-segment-id="${seg.id}">
           <td class="font-mono text-cyan font-bold">${seg.id}</td>
-          <td>
-            <div class="road-name-cell">
-              <strong class="text-white">${seg.name}</strong>
-              <span class="text-slate-400 text-xs">${seg.roadName || ''}</span>
-            </div>
-          </td>
+          <td><strong class="text-white">${seg.name || seg.roadName || '-'}</strong></td>
           <td>${roadTypeBadge}</td>
-          <td><span class="badge badge-slate">${seg.district || '-'}</span></td>
           <td class="font-mono">${(Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0).toLocaleString('id-ID')} m (${((Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0) / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</td>
           <td>${catBadge}</td>
           <td>${cycleBadge}</td>
