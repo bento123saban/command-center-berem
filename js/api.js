@@ -542,6 +542,191 @@ export class BeremEnterpriseAPI {
     return true;
   }
 
+  // =========================================================================
+  // SERVER-DIRECT DATA ENGINE (WITH RESILIENT OFFLINE FALLBACK)
+  // =========================================================================
+
+  /**
+   * Menyimpan data dari server ke IndexedDB sebagai cache offline snapshot,
+   * dengan mempertahankan draft offline lokal yang belum tersinkronisasi.
+   *
+   * @param {string} storeName Nama tabel/store
+   * @param {any} cloudData Data dari server
+   * @param {IDBDatabase|null} db Instance IDBDatabase
+   * @returns {Promise<boolean>}
+   */
+  async cacheToIndexedDB(storeName, cloudData, db = null) {
+    if (!cloudData) return false;
+    if (!db) db = await this.getDB();
+
+    if (storeName === 'settings') {
+      const settingObj = (typeof cloudData === 'object' && !Array.isArray(cloudData)) ? { ...cloudData } : {};
+      if (!settingObj.id) settingObj.id = 'system_settings';
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(settingObj);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      try {
+        localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(settingObj));
+      } catch (_) {}
+      return true;
+    }
+
+    if (!Array.isArray(cloudData)) return false;
+
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readwrite');
+      const store = tx.objectStore(storeName);
+      const getReq = store.getAll();
+
+      getReq.onsuccess = () => {
+        const localItems = getReq.result || [];
+        const cloudIds = new Set(cloudData.map(item => item?.id).filter(Boolean));
+
+        // 1. Tulis seluruh entitas dari cloud snapshot ke IndexedDB
+        for (const item of cloudData) {
+          if (!item || typeof item !== 'object' || !item.id) continue;
+          store.put(item);
+        }
+
+        // 2. Hapus entitas lokal yang tidak ada di server, kecuali yang bertanda isOfflineDraft
+        for (const localItem of localItems) {
+          if (localItem && localItem.id && !cloudIds.has(localItem.id)) {
+            if ((storeName === 'workLogs' || storeName === 'tasks') && localItem.isOfflineDraft) {
+              store.put(localItem);
+            } else {
+              store.delete(localItem.id);
+            }
+          }
+        }
+      };
+
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+
+    return true;
+  }
+
+  /**
+   * Mengambil data secara langsung dari server Cloudflare KV (Server-Direct Engine).
+   * Menjadikan Cloudflare KV sebagai Single Source of Truth saat online,
+   * dan secara transparan memperbarui cache IndexedDB di background untuk menjaga fitur offline.
+   * Jika sedang offline atau server tidak dapat dihubungi, otomatis fallback ke IndexedDB lokal.
+   *
+   * @param {string} storeName Nama store ('segments', 'tasks', 'workLogs', 'teams', 'settings', 'auditLogs', 'users')
+   * @param {Object} options Opsi pengambilan { forceLocal?: boolean, timeoutMs?: number }
+   * @returns {Promise<any>}
+   */
+  async fetchServerDirect(storeName, options = {}) {
+    const isOnline = this.isCloudSyncEligible();
+
+    if (isOnline && !options.forceLocal) {
+      try {
+        const authHeader = this.getAuthHeader();
+        const timeout = options.timeoutMs || 8000;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+        const res = await fetch(`/api/data/${storeName}?_t=${Date.now()}`, {
+          headers: authHeader,
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        if (res.status === 401) {
+          console.warn(`🔒 [ServerDirect] Sesi otentikasi ditolak saat mengambil '${storeName}'.`);
+          this.handleUnauthorizedSession();
+        } else if (res.ok) {
+          const serverData = await res.json();
+          if (serverData !== null && serverData !== undefined) {
+            // Update cache IndexedDB di background tanpa memblokir return
+            this.cacheToIndexedDB(storeName, serverData).catch(err => {
+              console.warn(`⚠️ [ServerDirect] Gagal update cache offline IndexedDB '${storeName}':`, err);
+            });
+            return serverData;
+          }
+        } else {
+          console.warn(`⚠️ [ServerDirect] Server merespon ${res.status} untuk store '${storeName}', beralih ke cache IndexedDB.`);
+        }
+      } catch (netErr) {
+        console.warn(`⚠️ [ServerDirect] Gagal terhubung ke server untuk store '${storeName}', fallback ke IndexedDB:`, netErr);
+      }
+    }
+
+    // Fallback Offline: Ambil dari IndexedDB lokal
+    const db = await this.getDB();
+    if (storeName === 'settings') {
+      const s = await this.getFromStore(db, 'settings', 'system_settings');
+      if (s) return s;
+      try {
+        const cached = localStorage.getItem('BEREM_ENTERPRISE_SETTINGS_CACHE');
+        if (cached) return JSON.parse(cached);
+      } catch (_) {}
+      return null;
+    }
+
+    return await this.getAllFromStore(db, storeName);
+  }
+
+  /**
+   * Mengambil seluruh data sistem sekaligus dalam 1 request batch langsung dari server,
+   * dan menyinkronkan ke IndexedDB sebagai cache snapshot offline.
+   *
+   * @param {Object} options Opsi pengambilan
+   * @returns {Promise<Object>}
+   */
+  async fetchAllServerDirect(options = {}) {
+    const isOnline = this.isCloudSyncEligible();
+    if (isOnline && !options.forceLocal) {
+      try {
+        const authHeader = this.getAuthHeader();
+        const timeout = options.timeoutMs || 10000;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+        const res = await fetch(`/api/data/all?_t=${Date.now()}`, {
+          headers: authHeader,
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        if (res.status === 401) {
+          this.handleUnauthorizedSession();
+        } else if (res.ok) {
+          const allData = await res.json();
+          if (allData && typeof allData === 'object') {
+            const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs', 'users'];
+            for (const s of stores) {
+              if (allData[s] !== undefined) {
+                this.cacheToIndexedDB(s, allData[s]).catch(() => {});
+              }
+            }
+            return allData;
+          }
+        }
+      } catch (err) {
+        console.warn('⚠️ [ServerDirect] fetchAllServerDirect gagal, fallback ke IndexedDB:', err);
+      }
+    }
+
+    const db = await this.getDB();
+    const [segments, teams, tasks, workLogs, settings, auditLogs, users] = await Promise.all([
+      this.getAllFromStore(db, 'segments'),
+      this.getAllFromStore(db, 'teams'),
+      this.getAllFromStore(db, 'tasks'),
+      this.getAllFromStore(db, 'workLogs'),
+      this.getFromStore(db, 'settings', 'system_settings'),
+      this.getAllFromStore(db, 'auditLogs'),
+      this.getAllFromStore(db, 'users')
+    ]);
+    return { segments, teams, tasks, workLogs, settings, auditLogs, users };
+  }
+
   async syncFromCloudflare(db = null) {
     if (!this.isCloudSyncEligible()) {
       console.log('🔄 [CloudSync] Mode lokal/offline aktif: lewati sinkronisasi Cloudflare.');
@@ -1140,7 +1325,29 @@ export class BeremEnterpriseAPI {
   // ENTERPRISE SYSTEM SETTINGS CONFIGURATION CRUD (DUAL-LAYER STORAGE RESILIENCE)
   // =========================================================================
 
-  async getSettings() {
+  async getSettings(options = {}) {
+    try {
+      let settings = await this.fetchServerDirect('settings', options);
+      if (settings && typeof settings === 'object' && !Array.isArray(settings) && Object.keys(settings).length > 0) {
+        if (!settings.id) settings.id = 'system_settings';
+        if (settings.degradationCycles) {
+          const dc = settings.degradationCycles;
+          if (Number(dc.cycleDays) === 15 || Number(dc.freshDays) === 5 || Number(dc.freshDays) === 7) {
+            dc.freshDays = 15;
+            dc.growthDays = 20;
+            dc.warningDays = 25;
+            dc.cycleDays = 30;
+          }
+        }
+        try {
+          localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(settings));
+        } catch (e) {}
+        return settings;
+      }
+    } catch (err) {
+      console.warn('⚠️ Server-direct settings fetch fallback to local cache:', err);
+    }
+
     try {
       const db = await this.getDB();
       let settings = await this.getFromStore(db, 'settings', 'system_settings');
@@ -1503,9 +1710,9 @@ export class BeremEnterpriseAPI {
     return logItem;
   }
 
-  async getAuditLogs() {
-    const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'auditLogs');
+  async getAuditLogs(options = {}) {
+    let logs = await this.fetchServerDirect('auditLogs', options);
+    if (!Array.isArray(logs)) logs = [];
 
     const sanitizeLogItem = (item) => {
       if (!item) return item;
@@ -1579,9 +1786,10 @@ export class BeremEnterpriseAPI {
   // ENTITY 1: RUAS JALAN (SEGMENTS) CRUD
   // =========================================================================
 
-  async getSegments() {
+  async getSegments(options = {}) {
+    let segments = await this.fetchServerDirect('segments', options);
+    if (!Array.isArray(segments)) segments = [];
     const db = await this.getDB();
-    let segments = await this.getAllFromStore(db, 'segments');
     let allLogs = null;
 
     // Self-healing migration for legacy SEG-0010 id typo & canonical lastWorkDate
@@ -1599,7 +1807,7 @@ export class BeremEnterpriseAPI {
       // Standarisasi field acuan pengerjaan terakhir (lastWorkDate & lastWork)
       if (!seg.lastWorkDate && !seg.lastWork) {
         if (!allLogs) {
-          allLogs = await this.getAllFromStore(db, 'workLogs');
+          allLogs = await this.getWorkLogs(options);
         }
         const segLogs = (allLogs || []).filter(l => l.segmentId === seg.id && (l.status === 'approved' || l.status === 'completed'));
         if (segLogs.length > 0) {
@@ -1641,16 +1849,19 @@ export class BeremEnterpriseAPI {
       }
 
       if (modified) {
-        await this.putToStore(db, 'segments', seg);
+        try { await this.putToStore(db, 'segments', seg); } catch (_) {}
         segments[i] = seg;
       }
     }
     return segments;
   }
 
-  async getSegmentById(id) {
-    const db = await this.getDB();
+  async getSegmentById(id, options = {}) {
     const targetId = id === 'SEG-0010' ? 'SEG-010' : id;
+    const segments = await this.getSegments(options);
+    const found = segments.find(s => s && s.id === targetId);
+    if (found) return found;
+    const db = await this.getDB();
     return await this.getFromStore(db, 'segments', targetId);
   }
 
@@ -1982,12 +2193,14 @@ export class BeremEnterpriseAPI {
   // ENTITY 2: PENGAWAS & TIM LAPANGAN (TEAMS) CRUD
   // =========================================================================
 
-    async getTeams() {
-    const db = await this.getDB();
-    const teams = await this.getAllFromStore(db, 'teams');
-    const tasks = await this.getAllFromStore(db, 'tasks');
+  async getTeams(options = {}) {
+    let teams = await this.fetchServerDirect('teams', options);
+    if (!Array.isArray(teams)) teams = [];
+    let tasks = await this.fetchServerDirect('tasks', options);
+    if (!Array.isArray(tasks)) tasks = [];
 
     return teams.map(team => {
+      if (!team) return team;
       const teamIdNorm = String(team.id || '').trim().toLowerCase();
       const teamNameNorm = String(team.name || '').trim().toLowerCase();
       const activeTasks = tasks.filter(t => 
@@ -2010,18 +2223,21 @@ export class BeremEnterpriseAPI {
     });
   }
 
-  async getTeamById(id) {
+  async getTeamById(id, options = {}) {
+    const teams = await this.getTeams(options);
+    const found = teams.find(t => t && t.id === id);
+    if (found) return found;
     const db = await this.getDB();
     return await this.getFromStore(db, 'teams', id);
   }
 
-  async getTeamsBySegmentId(segmentId) {
-    const db = await this.getDB();
-    const teams = await this.getAllFromStore(db, 'teams');
-    const seg = await this.getFromStore(db, 'segments', segmentId);
+  async getTeamsBySegmentId(segmentId, options = {}) {
+    const teams = await this.getTeams(options);
+    const seg = await this.getSegmentById(segmentId, options);
     const segTeamIds = Array.isArray(seg?.teamIds) ? seg.teamIds : (seg?.teamId ? [seg.teamId] : []);
     
     return teams.filter(t => {
+      if (!t) return false;
       const inTeamAssigned = Array.isArray(t.assignedSegments) && t.assignedSegments.includes(segmentId);
       const inSegTeamIds = segTeamIds.includes(t.id);
       const inLegacyStr = (t.assignedSegment || '').split(',').map(s => s.trim()).includes(segmentId);
@@ -2029,8 +2245,8 @@ export class BeremEnterpriseAPI {
     });
   }
 
-  async getTeamBySegmentId(segmentId) {
-    const matchedTeams = await this.getTeamsBySegmentId(segmentId);
+  async getTeamBySegmentId(segmentId, options = {}) {
+    const matchedTeams = await this.getTeamsBySegmentId(segmentId, options);
     return matchedTeams.length > 0 ? matchedTeams[0] : null;
   }
 
@@ -2227,10 +2443,11 @@ export class BeremEnterpriseAPI {
   // ENTITY 3: PENUGASAN & RIWAYAT PENGERJAAN (TASKS & WORKLOGS)
   // =========================================================================
 
-  async getTasks() {
-    const db = await this.getDB();
-    const tasks = await this.getAllFromStore(db, 'tasks');
+  async getTasks(options = {}) {
+    let tasks = await this.fetchServerDirect('tasks', options);
+    if (!Array.isArray(tasks)) tasks = [];
     return tasks.map(t => {
+      if (!t) return t;
       if (t.directiveIssuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
         t.directiveIssuedBy = 'Admin Pusat Berem';
       }
@@ -2246,13 +2463,15 @@ export class BeremEnterpriseAPI {
     });
   }
 
-  async getTasksBySegmentId(segmentId) {
-    const db = await this.getDB();
-    const tasks = await this.getTasks();
-    return tasks.filter(t => t.segmentId === segmentId);
+  async getTasksBySegmentId(segmentId, options = {}) {
+    const tasks = await this.getTasks(options);
+    return tasks.filter(t => t && t.segmentId === segmentId);
   }
 
-  async getTaskById(taskId) {
+  async getTaskById(taskId, options = {}) {
+    const tasks = await this.getTasks(options);
+    const found = tasks.find(t => t && t.id === taskId);
+    if (found) return found;
     const db = await this.getDB();
     const t = await this.getFromStore(db, 'tasks', taskId);
     if (!t) return null;
@@ -2854,25 +3073,23 @@ export class BeremEnterpriseAPI {
     }
   }
 
-  async getWorkLogs() {
-    const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'workLogs');
-    return logs.sort((a, b) => new Date(b.timestamp || b.startTime) - new Date(a.timestamp || a.startTime));
+  async getWorkLogs(options = {}) {
+    let logs = await this.fetchServerDirect('workLogs', options);
+    if (!Array.isArray(logs)) logs = [];
+    return logs.sort((a, b) => new Date(b.timestamp || b.startTime || 0) - new Date(a.timestamp || a.startTime || 0));
   }
 
-  async getWorkLogsBySegmentId(segmentId) {
-    const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'workLogs');
+  async getWorkLogsBySegmentId(segmentId, options = {}) {
+    const logs = await this.getWorkLogs(options);
     return logs
-      .filter(l => l.segmentId === segmentId)
-      .sort((a, b) => new Date(b.timestamp || b.startTime) - new Date(a.timestamp || a.startTime));
+      .filter(l => l && l.segmentId === segmentId)
+      .sort((a, b) => new Date(b.timestamp || b.startTime || 0) - new Date(a.timestamp || a.startTime || 0));
   }
 
-  async getWorkLogsByTeamId(teamId) {
-    const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'workLogs');
-    const teams = await this.getAllFromStore(db, 'teams');
-    const targetTeam = teams.find(t => t.id === teamId || t.name === teamId);
+  async getWorkLogsByTeamId(teamId, options = {}) {
+    const logs = await this.getWorkLogs(options);
+    const teams = await this.getTeams(options);
+    const targetTeam = teams.find(t => t && (t.id === teamId || t.name === teamId));
     const targetName = targetTeam ? targetTeam.name.toLowerCase() : (teamId || '').toLowerCase();
 
     return logs
@@ -3385,23 +3602,60 @@ export class BeremEnterpriseAPI {
   }
 
   /**
-   * Enterprise Deletion: Hapus berkas log pengerjaan secara permanen
-   * Khusus hak akses Super Admin. Otomatis mengoreksi progres meter penugasan (SPK) terkait,
-   * status penugasan, riwayat audit, dan sinkronisasi ke Cloudflare KV.
+   * Enterprise Deletion: Hapus berkas log pengerjaan secara permanen langsung di Server Cloudflare KV
+   * Khusus hak akses Super Admin. Otomatis mengoreksi progres meter penugasan (SPK) terkait di server & lokal,
+   * status penugasan, riwayat audit, dan memastikan snapshot Cloudflare KV 100% konsisten.
    * @param {string} id ID log pengerjaan
    * @returns {Promise<boolean>}
    */
   async deleteWorkLog(id) {
     this.assertSuperAdmin('menghapus berkas log pengerjaan');
+    if (!id) throw new Error('ID log kerja tidak valid');
+
     const db = await this.getDB();
     const log = await this.getFromStore(db, 'workLogs', id);
-    if (!log) return false;
 
-    // 1. Hapus entitas log dari IndexedDB
+    // 1. Eksekusi penghapusan langsung di Server Cloudflare KV jika online
+    if (this.isCloudSyncEligible()) {
+      try {
+        const authHeader = this.getAuthHeader();
+        let res = await fetch(`/api/workLogs/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: authHeader
+        });
+        if (res.status === 404) {
+          res = await fetch(`/api/data/workLogs/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: authHeader
+          });
+        }
+
+        if (res.status === 401) {
+          this.handleUnauthorizedSession();
+          throw new Error('Sesi otentikasi telah kadaluarsa. Silakan login kembali.');
+        } else if (res.status === 403) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.');
+        } else if (!res.ok && res.status !== 404) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData.error || `Server merespon kode status error ${res.status}`);
+        }
+        console.log(`🗑️ [ServerDirect] Log [${id}] berhasil dihapus langsung di Cloudflare KV.`);
+      } catch (netErr) {
+        if (!navigator.onLine) {
+          console.warn('⚠️ Mode offline aktif: log kerja dihapus dari IndexedDB lokal.');
+        } else {
+          console.error('❌ Gagal menghapus berkas log dari server:', netErr);
+          throw netErr;
+        }
+      }
+    }
+
+    // 2. Hapus entitas log dari IndexedDB
     await this.deleteFromStore(db, 'workLogs', id);
 
-    // 2. Koreksi penugasan (task) terkait jika terikat dengan SPK
-    if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
+    // 3. Koreksi penugasan (task) terkait jika terikat dengan SPK
+    if (log && log.taskId && !log.taskId.startsWith('RUTIN-')) {
       const task = await this.getFromStore(db, 'tasks', log.taskId);
       if (task) {
         // Bersihkan ID log dari daftar task.logs
@@ -3438,45 +3692,46 @@ export class BeremEnterpriseAPI {
         }
 
         await this.putToStore(db, 'tasks', task);
-        await this.pushToCloudflare('tasks');
+        await this.pushToCloudflare('tasks', { replaceAll: true });
       }
     }
 
-    // 3. Koreksi team completedKm jika log yang dihapus sebelumnya berstatus approved
-    if (log.teamId && log.status === 'approved') {
+    // 4. Koreksi team completedKm jika log yang dihapus sebelumnya berstatus approved
+    if (log && log.teamId && log.status === 'approved') {
       const team = await this.getFromStore(db, 'teams', log.teamId);
       if (team) {
         const removedKm = (Number(log.distanceMeters) || 0) / 1000;
         team.completedKm = Math.max(0, Number(((team.completedKm || 0) - removedKm).toFixed(3)));
         await this.putToStore(db, 'teams', team);
-        await this.pushToCloudflare('teams');
+        await this.pushToCloudflare('teams', { replaceAll: true });
       }
     }
 
-    if (log.segmentId) {
+    if (log && log.segmentId) {
       await this.pushToCloudflare('segments');
     }
 
-    // 4. Jejak Audit QA/QC
+    // 5. Pastikan snapshot workLogs di Cloudflare KV sinkron penuh dengan replaceAll
+    await this.pushToCloudflare('workLogs', { replaceAll: true });
+
+    // 6. Jejak Audit QA/QC
     const activeUser = this.getCurrentUser();
     const operatorName = activeUser?.name ? `${activeUser.name} (Super Admin)` : "Super Admin";
     await this.addAuditLog(
       "Hapus Log Kerja", 
-      `Menghapus berkas log [${id}] (${log.segmentName || log.segmentId || 'Ruas Jalan'}, ${(Number(log.distanceMeters) || 0)}m) oleh Super Admin`, 
+      `Menghapus berkas log [${id}] (${log?.segmentName || log?.segmentId || 'Ruas Jalan'}, ${(Number(log?.distanceMeters) || 0)}m) langsung dari server oleh Super Admin`, 
       operatorName, 
       "QA_QC"
     );
 
-    // 5. Push perubahan ke Cloudflare KV
-    await this.pushToCloudflare('workLogs');
-
-    // 6. Broadcast lokal (lintas tab pada browser/perangkat yang sama)
+    // 7. Broadcast lokal (lintas tab pada browser/perangkat yang sama)
     if (this.syncStream) {
-      this.syncStream.broadcast('LOG_DELETED', { id, logId: id, taskId: log.taskId, segmentId: log.segmentId });
+      this.syncStream.broadcast('LOG_DELETED', { id, logId: id, taskId: log?.taskId, segmentId: log?.segmentId });
+      this.syncStream.broadcast('DATA_UPDATED', { store: 'workLogs', id });
     }
 
-    // 7. Broadcast lintas perangkat (ke HP Pengawas Lapangan & Admin lain)
-    await this.notifyCloudflare('LOG_DELETED', { id, logId: id, taskId: log.taskId, segmentId: log.segmentId });
+    // 8. Broadcast lintas perangkat (ke HP Pengawas Lapangan & Admin lain)
+    await this.notifyCloudflare('LOG_DELETED', { id, logId: id, taskId: log?.taskId, segmentId: log?.segmentId });
 
     return true;
   }

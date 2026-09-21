@@ -450,6 +450,68 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
   return { valid: true };
 }
 
+/**
+ * Menghapus log kerja dari KV dan merekonsiliasi task serta team terkait secara sinkron.
+ */
+async function deleteWorkLogAndReconcileKV(env, logId) {
+  const existingLogs = await env.BEREM_KV.get('workLogs', 'json') || [];
+  const logToDelete = existingLogs.find(l => l.id === logId);
+  if (!logToDelete) return { success: false, error: `Log [${logId}] tidak ditemukan.` };
+
+  const filtered = existingLogs.filter(l => l.id !== logId);
+  let tasksToWrite = null;
+  let teamsToWrite = null;
+
+  // Reconcile associated task
+  if (logToDelete.taskId && !logToDelete.taskId.startsWith('RUTIN-')) {
+    const existingTasks = await env.BEREM_KV.get('tasks', 'json');
+    if (Array.isArray(existingTasks)) {
+      const task = existingTasks.find(t => t.id === logToDelete.taskId);
+      if (task) {
+        if (Array.isArray(task.logs)) {
+          task.logs = task.logs.filter(l => (typeof l === 'string' ? l !== logId : l.id !== logId));
+        }
+        const remainingLogs = filtered.filter(l => l.taskId === task.id && l.status !== 'rejected');
+        const distSum = remainingLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+        const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || distSum || 100);
+        task.progressLengthMeter = Math.min(targetLen, distSum);
+        const hasRemainingFinal = remainingLogs.some(l => l.submissionType === 'final_completion');
+        if (hasRemainingFinal) {
+          task.status = 'waiting_approval';
+        } else if (distSum > 0) {
+          task.status = 'in_progress';
+        } else {
+          task.status = 'scheduled';
+        }
+        if (task.lastFinishedPoint && task.lastFinishedPoint.logId === logId) {
+          delete task.lastFinishedPoint;
+        }
+        tasksToWrite = existingTasks;
+      }
+    }
+  }
+
+  // Reconcile associated team if log was approved
+  if (logToDelete.teamId && logToDelete.status === 'approved') {
+    const existingTeams = await env.BEREM_KV.get('teams', 'json');
+    if (Array.isArray(existingTeams)) {
+      const team = existingTeams.find(t => t.id === logToDelete.teamId);
+      if (team) {
+        const removedKm = (Number(logToDelete.distanceMeters) || 0) / 1000;
+        team.completedKm = Math.max(0, Number(((team.completedKm || 0) - removedKm).toFixed(3)));
+        teamsToWrite = existingTeams;
+      }
+    }
+  }
+
+  // Synchronously persist all changes to Cloudflare KV
+  await env.BEREM_KV.put('workLogs', JSON.stringify(filtered));
+  if (tasksToWrite) await env.BEREM_KV.put('tasks', JSON.stringify(tasksToWrite));
+  if (teamsToWrite) await env.BEREM_KV.put('teams', JSON.stringify(teamsToWrite));
+
+  return { success: true, logToDelete, filtered };
+}
+
 // ─── MAIN WORKER ──────────────────────────────────────────────────────────────
 export default {
   async fetch(request, env, ctx) {
@@ -636,19 +698,19 @@ export default {
       if (auth.user.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: apiJsonHeaders });
       if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: apiJsonHeaders });
 
-      const existingLogs = await env.BEREM_KV.get('workLogs', 'json') || [];
-      const logToDelete = existingLogs.find(l => l.id === logId);
-      if (!logToDelete) return new Response(JSON.stringify({ error: `Log [${logId}] tidak ditemukan.` }), { status: 404, headers: apiJsonHeaders });
+      const delRes = await deleteWorkLogAndReconcileKV(env, logId);
+      if (!delRes.success) {
+        return new Response(JSON.stringify({ error: delRes.error }), { status: 404, headers: apiJsonHeaders });
+      }
 
-      const filtered = existingLogs.filter(l => l.id !== logId);
+      const logToDelete = delRes.logToDelete;
       const eventPayload = { logId, taskId: logToDelete.taskId, segmentId: logToDelete.segmentId };
 
-      const response = new Response(JSON.stringify({ success: true, deleted: logId }), { headers: apiJsonHeaders });
+      const response = new Response(JSON.stringify({ success: true, deleted: logId, message: `Log [${logId}] berhasil dihapus langsung dari server.` }), { headers: apiJsonHeaders });
       ctx.waitUntil(Promise.all([
-        env.BEREM_KV.put('workLogs', JSON.stringify(filtered)),
         pushEventToKV(env, 'LOG_DELETED', eventPayload),
         (async () => { broadcastSSE('LOG_DELETED', eventPayload); })(),
-        serverAuditLog(env, ctx, 'Hapus Laporan', `Log [${logId}] dihapus oleh ${auth.user.name || auth.user.username}`, auth.user.name, 'ADMINISTRASI')
+        serverAuditLog(env, ctx, 'Hapus Laporan Lapangan', `Log [${logId}] dihapus langsung dari server oleh ${auth.user.name || auth.user.username}`, auth.user.name, 'ADMINISTRASI')
       ]));
       return response;
     }
@@ -988,6 +1050,26 @@ export default {
             return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif!' }), { status: 403, headers: corsHeaders });
           }
         }
+        if (key === 'workLogs' && sessionUser.role !== 'super_admin') {
+          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: corsHeaders });
+        }
+
+        if (key === 'workLogs') {
+          const delRes = await deleteWorkLogAndReconcileKV(env, itemId);
+          if (!delRes.success) {
+            return new Response(JSON.stringify({ error: delRes.error }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+          }
+          const logToDelete = delRes.logToDelete;
+          const ep = { store: key, id: itemId, taskId: logToDelete.taskId, segmentId: logToDelete.segmentId, timestamp: new Date().toISOString() };
+          const response = new Response(JSON.stringify({ success: true, deleted: itemId, message: `Log [${itemId}] berhasil dihapus langsung dari server.` }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+          ctx.waitUntil(Promise.all([
+            pushEventToKV(env, 'LOG_DELETED', ep),
+            pushEventToKV(env, 'DATA_UPDATED', ep),
+            (async () => { broadcastSSE('LOG_DELETED', ep); broadcastSSE('DATA_UPDATED', ep); })(),
+            serverAuditLog(env, ctx, 'Hapus Log Kerja', `Log [${itemId}] dihapus langsung dari server`, sessionUser.name || sessionUser.username, 'ADMINISTRASI')
+          ]));
+          return response;
+        }
 
         const arr = await env.BEREM_KV.get(key, 'json');
         if (!Array.isArray(arr)) return new Response(JSON.stringify({ error: `Store '${key}' bukan array.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -1042,11 +1124,16 @@ export default {
             return new Response(JSON.stringify({ error: validation.error, code: validation.code, securityNotice: '🛡️ Cloudflare Zero-Trust Anti-Fraud Defense.' }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
           }
 
-          // Intelligent Upsert Merge
+          // Intelligent Upsert Merge / Replace-All Support
+          const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
           if (Array.isArray(data)) {
-            const logMap = new Map(existingKVLogs.map(l => [l.id, l]));
-            for (const item of data) { if (item?.id) logMap.set(item.id, item); }
-            finalData = Array.from(logMap.values());
+            if (isReplaceAll) {
+              finalData = data;
+            } else {
+              const logMap = new Map(existingKVLogs.map(l => [l.id, l]));
+              for (const item of data) { if (item?.id) logMap.set(item.id, item); }
+              finalData = Array.from(logMap.values());
+            }
           }
 
           // Auto-sync tasks (menggunakan kvTasks yang sudah di-fetch — tidak ada double read)
@@ -1097,12 +1184,13 @@ export default {
             timestamp: new Date().toISOString()
           };
 
-          // [A7] Write-behind: kembalikan response dulu, tulis KV di background
+          // Persist ke KV secara sinkron sebelum response dikembalikan untuk mencegah race condition
+          await env.BEREM_KV.put(key, JSON.stringify(finalData));
+          if (tasksToWrite) await env.BEREM_KV.put('tasks', JSON.stringify(tasksToWrite));
+          if (segmentsToWrite) await env.BEREM_KV.put('segments', JSON.stringify(segmentsToWrite));
+
           const response = new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
           ctx.waitUntil(Promise.all([
-            env.BEREM_KV.put(key, JSON.stringify(finalData)),
-            tasksToWrite ? env.BEREM_KV.put('tasks', JSON.stringify(tasksToWrite)) : Promise.resolve(),
-            segmentsToWrite ? env.BEREM_KV.put('segments', JSON.stringify(segmentsToWrite)) : Promise.resolve(),
             pushEventToKV(env, 'LOG_SUBMITTED', eventPayload),
             (async () => { broadcastSSE('LOG_SUBMITTED', eventPayload); })(),
             serverAuditLog(env, ctx, 'Submit Laporan Lapangan', `Log [${newestLog?.id || '?'}] dari ${newestLog?.teamName || 'Regu'} (+${newestLog?.distanceMeters || 0}m)`, sessionUser.name || sessionUser.username, 'QA_QC')
@@ -1158,14 +1246,10 @@ export default {
 
         const et = key.toUpperCase().includes('SETTINGS') ? 'SETTINGS_UPDATED' : 'DATA_UPDATED';
         const ep = { key, store: key, timestamp: new Date().toISOString() };
-        // Untuk users & settings: await KV write dahulu sebelum response dikembalikan,
+        // Await KV write dahulu sebelum response dikembalikan untuk semua store,
         // mencegah race condition dimana client pull data sebelum KV selesai tersimpan.
-        if (key === 'users' || key === 'settings') {
-          await env.BEREM_KV.put(key, JSON.stringify(finalData));
-          ctx.waitUntil(Promise.all([pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
-        } else {
-          ctx.waitUntil(Promise.all([env.BEREM_KV.put(key, JSON.stringify(finalData)), pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
-        }
+        await env.BEREM_KV.put(key, JSON.stringify(finalData));
+        ctx.waitUntil(Promise.all([pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
         return new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
     }
