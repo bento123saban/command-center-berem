@@ -577,25 +577,64 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       width: 100%;
       position: relative;
       z-index: 2;
+    }
+
+    .pengawas-hero-tag-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .pengawas-role-pill {
+      font-size: 0.60rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 2.5px 7px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      line-height: 1.3;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .role-beacon {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #10b981;
+      box-shadow: 0 0 6px #10b981;
+      display: inline-block;
     }
 
     .pengawas-hero-identity {
       display: flex;
       align-items: center;
       gap: 12px;
-      flex: 1;
+      width: 100%;
       min-width: 0;
       cursor: pointer;
-      transition: opacity 0.15s ease;
+      transition: opacity 0.15s ease, transform 0.15s ease;
       outline: none;
+      position: relative;
+      z-index: 2;
+      padding: 2px 0;
     }
 
     .pengawas-hero-identity:hover {
-      opacity: 0.92;
+      opacity: 0.94;
     }
 
     .pengawas-hero-avatar-wrap {
@@ -615,6 +654,7 @@
       font-size: 1.55rem;
       box-shadow: 0 4px 16px rgba(16, 185, 129, 0.22);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
+      flex-shrink: 0;
     }
 
     .pengawas-hero-identity:hover .pengawas-hero-avatar {
@@ -637,57 +677,27 @@
     .pengawas-hero-info {
       flex: 1;
       min-width: 0;
-      overflow: hidden;
-    }
-
-    .pengawas-hero-tag-row {
       display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 3px;
-      flex-wrap: wrap;
-    }
-
-    .pengawas-role-pill {
-      font-size: 0.58rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: rgba(16, 185, 129, 0.16);
-      color: #34d399;
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      line-height: 1.3;
-      white-space: nowrap;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .role-beacon {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: #10b981;
-      box-shadow: 0 0 6px #10b981;
-      display: inline-block;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      overflow: hidden;
     }
 
     .pengawas-hero-title {
-      font-size: 1.08rem;
+      font-size: 1.05rem;
       font-weight: 800;
       color: #f8fafc;
       margin: 0;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      letter-spacing: -0.015em;
-      line-height: 1.25;
     }
 
     .pengawas-hero-email {
-      font-size: 0.68rem;
+      font-size: 0.70rem;
       color: #94a3b8;
       white-space: nowrap;
       overflow: hidden;
@@ -701,7 +711,7 @@
     .pengawas-hero-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
       position: relative;
       z-index: 2;
@@ -803,31 +813,32 @@
 
     /* ── Meta Chips Row (Subtle Divider & Sleek Chips) ── */
     .pengawas-hero-meta-row {
-      display: flex;
-      align-items: center;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
-      flex-wrap: wrap;
       width: 100%;
       padding-top: 10px;
       border-top: 1px solid rgba(255, 255, 255, 0.07);
       position: relative;
       z-index: 2;
+      box-sizing: border-box;
     }
 
     .hero-meta-chip {
-      display: inline-flex;
+      display: flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 10px;
-      border-radius: 8px;
+      padding: 6px 10px;
+      border-radius: 9px;
       background: rgba(15, 23, 42, 0.65);
       border: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 0.68rem;
       color: #cbd5e1;
       line-height: 1.25;
       transition: all 0.15s ease;
-      max-width: 100%;
+      min-width: 0;
       box-sizing: border-box;
+      overflow: hidden;
     }
 
     .hero-meta-chip:hover {
@@ -836,7 +847,7 @@
     }
 
     .hero-chip-icon {
-      font-size: 0.78rem;
+      font-size: 0.80rem;
       line-height: 1;
       flex-shrink: 0;
     }
@@ -845,6 +856,7 @@
       color: #64748b;
       font-weight: 500;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .hero-chip-val {
@@ -853,6 +865,8 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-width: 0;
+      flex: 1;
     }
 
     .hero-meta-chip.hero-chip-live {
@@ -866,6 +880,13 @@
     }
 
     /* ── Media Queries: Fluid Mobile Responsiveness ── */
+    @media (max-width: 860px) {
+      .pengawas-hero-meta-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+    }
+
     @media (max-width: 640px) {
       .pengawas-profile-hero {
         padding: 12px 14px;
@@ -884,45 +905,68 @@
         font-size: 0.98rem;
       }
 
+      .pengawas-hero-email {
+        font-size: 0.68rem;
+      }
+
       .pengawas-hero-meta-row {
         gap: 6px;
         padding-top: 8px;
       }
 
       .hero-meta-chip {
-        padding: 4px 8px;
+        padding: 5px 8px;
         font-size: 0.65rem;
       }
     }
 
     @media (max-width: 480px) {
       .pengawas-sticky-header {
-        padding-left: 12px;
-        padding-right: 12px;
+        padding-left: 10px;
+        padding-right: 10px;
+        gap: 8px;
+      }
+
+      .header-brand {
+        gap: 8px;
+      }
+
+      .header-brand-icon {
+        width: 32px;
+        height: 32px;
+        font-size: 1rem;
+        border-radius: 9px;
+      }
+
+      .header-brand-title {
+        font-size: 0.82rem;
+        letter-spacing: 0.02em;
       }
 
       .header-brand-subtitle {
+        font-size: 0.52rem;
+        letter-spacing: 0.03em;
+      }
+
+      #pengawas-offline-text {
         display: none;
       }
 
-      .header-user-text {
-        max-width: 70px;
+      #pengawas-offline-badge {
+        padding: 5px 6px !important;
+        border-radius: 50% !important;
+        min-width: 22px;
+        justify-content: center;
       }
 
-      .pengawas-hero-top-row {
-        align-items: flex-start;
-      }
-
-      .pengawas-hero-avatar {
-        width: 40px;
-        height: 40px;
-        font-size: 1.3rem;
+      .header-user-name {
+        max-width: 55px;
       }
 
       .btn-hero-action {
-        width: 32px;
-        height: 32px;
-        border-radius: 9px;
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
       }
 
       .btn-hero-action svg {
@@ -933,14 +977,10 @@
       .pengawas-hero-actions {
         gap: 5px;
       }
-
-      .hero-meta-chip {
-        flex: 1 1 calc(50% - 4px);
-      }
     }
 
-    @media (max-width: 360px) {
-      .header-user-text {
+    @media (max-width: 380px) {
+      .header-user-name {
         display: none;
       }
 
@@ -948,8 +988,32 @@
         padding: 4px 6px;
       }
 
+      .header-brand-title {
+        font-size: 0.78rem;
+      }
+
+      .pengawas-hero-avatar {
+        width: 40px;
+        height: 40px;
+        font-size: 1.25rem;
+      }
+
+      .pengawas-hero-title {
+        font-size: 0.92rem;
+      }
+
+      .pengawas-hero-email {
+        font-size: 0.65rem;
+      }
+
+      .pengawas-role-pill {
+        font-size: 0.54rem;
+        padding: 2px 5px;
+      }
+
       .hero-meta-chip {
-        flex: 1 1 100%;
+        padding: 4px 6px;
+        font-size: 0.62rem;
       }
     }
 
@@ -970,10 +1034,27 @@
       }
     }
 
-    @media (max-width: 370px) {
+    @media (max-width: 380px) {
       .pengawas-kpi-grid {
-        grid-template-columns: 1fr;
-        gap: 8px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+
+      .pengawas-kpi-card {
+        padding: 8px 9px;
+        min-height: 74px;
+      }
+
+      .pengawas-kpi-header {
+        font-size: 0.60rem;
+      }
+
+      .pengawas-kpi-value {
+        font-size: 1.12rem;
+      }
+
+      .pengawas-kpi-meta {
+        font-size: 0.58rem;
       }
     }
 
@@ -2715,12 +2796,9 @@
         <span id="header-incomplete-indicator" class="header-incomplete-dot" style="display: none;" title="Data akun belum lengkap"></span>
       </button>
 
-      <div id="pengawas-offline-badge" class="header-live-badge" title="Status Jaringan &amp; Penyimpanan Offline"
-        style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 20px; padding: 3px 9px; display: flex; align-items: center; gap: 5px;">
-        <span id="pengawas-offline-dot" class="header-live-dot"
-          style="background: #10b981; box-shadow: 0 0 8px #10b981;"></span>
-        <span id="pengawas-offline-text" class="font-mono"
-          style="font-size: 0.65rem; font-weight: 700; color: #34d399;">ONLINE</span>
+      <div id="pengawas-offline-badge" class="header-live-badge" title="Status Jaringan &amp; Penyimpanan Offline">
+        <span id="pengawas-offline-dot" class="header-live-dot"></span>
+        <span id="pengawas-offline-text" class="font-mono">ONLINE</span>
       </div>
     </div>
   </header>
@@ -2738,30 +2816,20 @@
         <div class="pengawas-hero-decor-glow"></div>
         <div class="pengawas-hero-decor-grid"></div>
 
-        <!-- Top Row: Identity (Left) & Actions (Right) -->
+        <!-- Top Row: Badges (Left) & Quick Actions Toolbar (Right) -->
         <div class="pengawas-hero-top-row">
-          <div class="pengawas-hero-identity" role="button" tabindex="0" onclick="window.pengawasApp.openAccountModal()" title="Klik untuk Pengaturan Akun &amp; Profil">
-            <div class="pengawas-hero-avatar-wrap">
-              <div class="pengawas-hero-avatar" id="hero-avatar">👷</div>
-              <div class="pengawas-hero-online-dot" title="Sistem Aktif &amp; Terhubung"></div>
-            </div>
-            <div class="pengawas-hero-info">
-              <div class="pengawas-hero-tag-row">
-                <span class="pengawas-role-pill">
-                  <span class="role-beacon"></span> Pengawas Lapangan
-                </span>
-                <span class="badge badge-cyan font-mono" id="hero-user-id" title="Nomor ID Pengawas">-</span>
-                <span id="hero-profile-badge" class="badge badge-amber font-mono" title="Status Kelengkapan Data Akun">⚠️ Belum Lengkap</span>
-              </div>
-              <h2 class="pengawas-hero-title" id="hero-name">Pengawas Lapangan</h2>
-              <div class="pengawas-hero-email font-mono" id="hero-email">-</div>
-            </div>
+          <div class="pengawas-hero-tag-row">
+            <span class="pengawas-role-pill">
+              <span class="role-beacon"></span> Pengawas Lapangan
+            </span>
+            <span class="badge badge-cyan font-mono" id="hero-user-id" title="Nomor ID Pengawas">-</span>
+            <span id="hero-profile-badge" class="badge badge-amber font-mono" title="Status Kelengkapan Data Akun" role="button" tabindex="0" onclick="window.pengawasApp.openAccountModal()">⚠️ Belum Lengkap</span>
           </div>
 
           <div class="pengawas-hero-actions">
             <button type="button" class="btn-hero-action btn-hero-settings" onclick="window.pengawasApp.openAccountModal()"
               title="Pengaturan Akun &amp; Profil Pengawas" aria-label="Pengaturan Akun">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
@@ -2780,6 +2848,18 @@
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
               </svg>
             </button>
+          </div>
+        </div>
+
+        <!-- Middle Row: Identity (Avatar + Name & Email Full Width) -->
+        <div class="pengawas-hero-identity" role="button" tabindex="0" onclick="window.pengawasApp.openAccountModal()" title="Klik untuk Pengaturan Akun &amp; Profil">
+          <div class="pengawas-hero-avatar-wrap">
+            <div class="pengawas-hero-avatar" id="hero-avatar">👷</div>
+            <div class="pengawas-hero-online-dot" title="Sistem Aktif &amp; Terhubung"></div>
+          </div>
+          <div class="pengawas-hero-info">
+            <h2 class="pengawas-hero-title" id="hero-name">Pengawas Lapangan</h2>
+            <div class="pengawas-hero-email font-mono" id="hero-email">-</div>
           </div>
         </div>
 
