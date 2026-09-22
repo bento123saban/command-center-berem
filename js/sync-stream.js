@@ -273,18 +273,9 @@ export class BeremSyncStream {
       return;
     }
 
-    // Detect if running on local static dev server (Live Server, VSCode port 5500, Vite, localhost, file://)
-    // without an active local backend proxy
-    const isLocalStatic = (
-      window.location.hostname === '127.0.0.1' ||
-      window.location.hostname === 'localhost' ||
-      window.location.protocol === 'file:'
-    ) && (this.sseEndpoint.startsWith('/') || this.sseEndpoint.includes('localhost:5500') || this.sseEndpoint.includes('127.0.0.1:5500'));
-
-    if (isLocalStatic && !this.forceRemoteEndpoint) {
-      // Graceful fallback to Local Mesh (BroadcastChannel) without firing repeated 404s
+    if (window.location.protocol === 'file:') {
       this.updateStatus('broadcast_only');
-      console.log('[SyncStream] 🌐 Mode Local Mesh Aktif (Multi-tab sync via BroadcastChannel). Cloudflare SSE Stream akan otomatis aktif saat dideploy ke Worker endpoint.');
+      console.log('[SyncStream] 🌐 Mode Local Mesh Aktif (file:// protocol via BroadcastChannel).');
       return;
     }
 
@@ -487,6 +478,59 @@ export class BeremSyncStream {
           tag: 'log-approved'
         });
         break;
+      case 'LOG_REJECTED':
+        this.showDesktopNotification('⚠️ Laporan Dikembalikan untuk Revisi', {
+          body: `Laporan ${payload.logId || ''} perlu diperbaiki: ${payload.reason || 'Periksa foto atau data volume.'}`,
+          tag: 'log-rejected'
+        });
+        break;
+      case 'TASK_ASSIGNED':
+        this.showDesktopNotification('📋 Surat Perintah Kerja (SPK) Baru', {
+          body: `SPK ${payload.taskId || payload.id || ''} ditugaskan kepada ${payload.teamName || 'Regu'}.`,
+          tag: 'task-assigned'
+        });
+        break;
+      case 'OFFLINE_SYNC_COMPLETE':
+        this.showDesktopNotification('🌐 Sinkronisasi Offline Berhasil', {
+          body: `${payload.count || 'Semua'} perubahan offline berhasil disinkronkan ke server.`,
+          tag: 'offline-sync-complete'
+        });
+        break;
+      default:
+        if (payload.title || payload.message) {
+          this.showDesktopNotification(payload.title || 'Pemberitahuan BEREM GIS', {
+            body: payload.message || payload.body || 'Pembaruan operasional baru.',
+            tag: 'general-alert'
+          });
+        }
+        break;
+    }
+  }
+
+  getTelemetry() {
+    return {
+      status: this.status,
+      isLeader: this.isLeader,
+      leaderId: this.leaderId,
+      tabId: this.tabId,
+      reconnectAttempts: this.reconnectAttempts,
+      lastPollTimestamp: this._lastPollTimestamp,
+      notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
+      hasController: typeof navigator !== 'undefined' && Boolean(navigator.serviceWorker?.controller)
+    };
+  }
+
+  async publishEvent(type, payload = {}) {
+    this.broadcast(type, payload);
+    this.handleIncomingEvent(type, payload, 'self');
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      try {
+        await fetch('/api/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type, payload })
+        });
+      } catch (_) {}
     }
   }
 

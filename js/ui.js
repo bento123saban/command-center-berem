@@ -324,6 +324,43 @@ export class BeremUI {
     const modal = document.getElementById('modal-telemetry-hud');
 
     const openHUD = () => {
+      // Dynamic hydration of PWA & sync telemetry
+      const swEl = document.getElementById('telemetry-sw-status');
+      if (swEl) {
+        if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+          swEl.textContent = 'v10 Aktif';
+          swEl.className = 'metric-val text-green';
+        } else if ('serviceWorker' in navigator) {
+          swEl.textContent = 'Terdaftar';
+          swEl.className = 'metric-val text-cyan';
+        } else {
+          swEl.textContent = 'Tidak Ada';
+          swEl.className = 'metric-val text-amber';
+        }
+      }
+
+      const leaderEl = document.getElementById('telemetry-leader-status');
+      if (leaderEl) {
+        const stream = window.api?.syncStream;
+        if (stream) {
+          leaderEl.textContent = stream.isLeader ? 'Leader 👑' : 'Follower 👥';
+          leaderEl.className = stream.isLeader ? 'metric-val text-green' : 'metric-val text-cyan';
+        }
+      }
+
+      const outboxEl = document.getElementById('telemetry-outbox-count');
+      if (outboxEl && window.api?.getOfflineQueueCount) {
+        window.api.getOfflineQueueCount().then(c => {
+          outboxEl.textContent = `${c} Item`;
+          outboxEl.className = c > 0 ? 'metric-val text-amber' : 'metric-val text-slate';
+        }).catch(() => {});
+      }
+
+      const installBtn = document.getElementById('btn-telemetry-install-pwa');
+      if (installBtn && window.beremInstallPrompt) {
+        installBtn.style.display = 'inline-flex';
+      }
+
       if (modal) {
         modal.style.display = 'flex';
         requestAnimationFrame(() => modal.classList.add('active'));
@@ -599,6 +636,7 @@ export class BeremUI {
     } else if (viewId === 'analytics') {
       if (window.beremApp) {
         const { filteredSegments, filteredLogs } = window.beremApp.filterEngine?.apply(window.beremApp.activeSegments, window.beremApp.activeLogs) || { filteredSegments: window.beremApp.activeSegments, filteredLogs: window.beremApp.activeLogs };
+        this.updateKPIs(filteredSegments, filteredLogs, window.beremApp.activeTeams);
         [50, 150, 300].forEach(delay => {
           setTimeout(() => {
             if (window.beremApp.charts) {
@@ -3665,11 +3703,13 @@ export class BeremUI {
           <td>
             <div class="road-name-cell">
               <strong class="text-white">${seg.name}</strong>
-              <span class="text-slate-400 text-xs">${seg.roadName || ''}</span>
+              <div style="display: flex; align-items: center; gap: 4px; margin-top: 2px;">
+                <span class="text-slate-400 text-xs">${seg.roadName || ''}</span>
+                ${seg.district ? `<span class="badge badge-slate" style="font-size: 0.58rem; padding: 1px 5px;">${seg.district}</span>` : ''}
+              </div>
             </div>
           </td>
           <td>${roadTypeBadge}</td>
-          <td><span class="badge badge-slate">${seg.district || '-'}</span></td>
           <td class="font-mono">${(Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0).toLocaleString('id-ID')} m (${((Number(seg.lengthMeter ?? (seg.lengthKm ? seg.lengthKm * 1000 : (seg.length || 0))) || 0) / 1000).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} km)</td>
           <td>${catBadge}</td>
           <td>${cycleBadge}</td>
@@ -4905,6 +4945,8 @@ export class BeremUI {
     const teamPanel = document.getElementById('side-panel-team-detail');
     if (teamPanel) teamPanel.classList.remove('open');
 
+    panel.classList.add('open');
+
     // Query relational data: All Teams (Multiple-to-Multiple) & Work Logs
     const assignedTeams = (await api.getTeamsBySegmentId(seg.id)) || [];
     const team = assignedTeams.length > 0 ? assignedTeams[0] : (seg.teamId ? await api.getTeamById(seg.teamId) : null);
@@ -5002,12 +5044,12 @@ export class BeremUI {
                 <span class="font-mono text-slate-300">📏 ${(Number(log.distanceMeters || seg.lengthMeter || (seg.lengthKm ? seg.lengthKm * 1000 : 0)) || 0).toLocaleString('id-ID')} m</span>
               </div>
               <div class="road-log-meta">
-                <span class="text-slate-400">👷 ${log.teamName || teamName}</span>
+                <span class="text-slate-400">👷 ${log.teamName || teamNameDisplay}</span>
                 <span class="font-mono text-slate-400">🕒 ${log.timestamp || log.startTime || '-'}</span>
               </div>
               ${log.remarks ? `<div class="road-log-remarks">${log.remarks}</div>` : ''}
               <div class="road-log-verifier">
-                <span>🛡️ ${log.verifiedBy && log.verifiedBy !== '-' ? log.verifiedBy : (supervisorName ? `Pengawas: ${supervisorName}` : 'Inspeksi Lapangan')}</span>
+                <span>🛡️ ${log.verifiedBy && log.verifiedBy !== '-' ? log.verifiedBy : (supervisorDisplay ? `Pengawas: ${supervisorDisplay}` : 'Inspeksi Lapangan')}</span>
               </div>
             </div>
           `;
@@ -6555,20 +6597,24 @@ export class BeremUI {
     this.openModal('modal-petugas-mobile');
   }
 
-  openExportWizardModal(filteredSegments, filteredLogs, activeFilters) {
+  openExportWizardModal(filteredSegments = [], filteredLogs = [], activeFilters = {}) {
     const modal = document.getElementById('modal-export-wizard');
     if (!modal) return;
 
-    this.setText('export-meta-segments', `${filteredSegments.length} Segmen`);
-    this.setText('export-meta-logs', `${filteredLogs.length} Riwayat Laporan`);
+    const segs = filteredSegments || [];
+    const logs = filteredLogs || [];
+    const filters = activeFilters || {};
+
+    this.setText('export-meta-segments', `${segs.length} Segmen`);
+    this.setText('export-meta-logs', `${logs.length} Riwayat Laporan`);
     this.setText('export-meta-timestamp', `${new Date().toLocaleString('id-ID')} WIB`);
 
     const filterStampEl = document.getElementById('export-meta-filters');
     if (filterStampEl) {
       const f = [];
-      if (activeFilters.team !== 'all') f.push(`Regu: ${activeFilters.team}`);
-      if (activeFilters.category !== 'all') f.push(`Kategori: ${activeFilters.category}`);
-      if (activeFilters.status !== 'all') f.push(`Status: ${activeFilters.status}`);
+      if (filters.team && filters.team !== 'all') f.push(`Regu: ${filters.team}`);
+      if (filters.category && filters.category !== 'all') f.push(`Kategori: ${filters.category}`);
+      if (filters.status && filters.status !== 'all') f.push(`Status: ${filters.status}`);
       filterStampEl.textContent = f.length > 0 ? f.join(' | ') : 'Semua Data Aktif';
     }
 
@@ -7935,6 +7981,7 @@ export class BeremUI {
 
     // Tab 3: Operational
     setVal('setting-productivity-target', op.dailyProductivityMeter || 100);
+    setVal('setting-geofence-radius', op.geofenceRadiusMeter || 200);
     setVal('setting-approval-mode', op.approvalMode || 'manual');
 
     // Tab 4: Storage Health Telemetry
@@ -7981,7 +8028,8 @@ export class BeremUI {
     // Attach real-time input listeners to update preview bar & road simulator live
     ['setting-fresh-days', 'setting-growth-days', 'setting-warning-days', 'setting-cycle-days',
      'setting-color-fresh', 'setting-color-growth', 'setting-color-warning', 'setting-color-overdue',
-     'setting-color-hotspot', 'setting-color-custom-spatial', 'setting-line-weight', 'setting-productivity-target'].forEach(id => {
+     'setting-color-hotspot', 'setting-color-custom-spatial', 'setting-line-weight', 'setting-productivity-target',
+     'setting-geofence-radius'].forEach(id => {
       const el = document.getElementById(id);
       if (el) {
         el.oninput = () => this.updateSettingsPreview();
@@ -8106,6 +8154,13 @@ export class BeremUI {
     this.setText('lbl-sim-daily-total', `${dailyTotalM.toLocaleString('id-ID')} meter per hari`);
     this.setText('lbl-sim-weekly-total', `${weeklyTotalKm.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 2 })} km per minggu`);
 
+    // Geofence active chip synchronization
+    const curGeo = parseInt(document.getElementById('setting-geofence-radius')?.value) || 200;
+    ['100', '200', '300', '500'].forEach(g => {
+      const chip = document.getElementById(`chip-geo-${g}`);
+      if (chip) chip.classList.toggle('active', curGeo === parseInt(g));
+    });
+
     this.updateRadioCardStates();
   }
 
@@ -8113,7 +8168,8 @@ export class BeremUI {
     const el = document.getElementById(id);
     if (!el) return;
     let val = parseFloat(el.value) || 0;
-    val += delta * step;
+    const change = (Math.abs(delta) === 1 && step > 1) ? (delta * step) : delta;
+    val += change;
     if (min !== undefined && val < min) val = min;
     if (max !== undefined && val > max) val = max;
     el.value = val;
@@ -8147,10 +8203,138 @@ export class BeremUI {
       el.dispatchEvent(new Event('input', { bubbles: true }));
       el.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    document.querySelectorAll('.deluxe-quick-chip-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.textContent.includes(String(val)));
+    ['80', '100', '120', '150'].forEach(p => {
+      const chip = document.getElementById(`chip-prod-${p}`);
+      if (chip) chip.classList.toggle('active', parseInt(val) === parseInt(p));
     });
     this.updateSettingsPreview();
+  }
+
+  setGeofenceQuick(val) {
+    const el = document.getElementById('setting-geofence-radius');
+    if (el) {
+      el.value = val;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    ['100', '200', '300', '500'].forEach(g => {
+      const chip = document.getElementById(`chip-geo-${g}`);
+      if (chip) chip.classList.toggle('active', parseInt(val) === parseInt(g));
+    });
+    this.updateSettingsPreview();
+    this.showToast(`Batas toleransi geofence GPS diatur ke: ${val} meter`, 'info');
+  }
+
+  showLedgerVerificationModal(result) {
+    let modal = document.getElementById('modal-audit-verification');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'modal-audit-verification';
+      modal.className = 'modal-backdrop';
+      modal.style.cssText = 'position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(2, 6, 23, 0.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); z-index: 1000100; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: opacity 0.25s ease, visibility 0.25s ease; padding: 20px;';
+      document.body.appendChild(modal);
+    }
+
+    const isValid = result?.valid !== false;
+    const total = result?.total || 0;
+    const tampered = result?.tamperedCount || 0;
+    const verified = result?.verifiedCount || (total - tampered);
+    const algorithm = result?.algorithm || 'SHA-256 (NIST FIPS 180-4)';
+    const verifiedAt = result?.verifiedAt || new Date().toLocaleString('id-ID');
+
+    const statusBadge = isValid
+      ? `<span class="badge badge-emerald" style="font-size: 0.8rem; padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px;">
+          <span>✅</span>
+          <span>100% TERVERIFIKASI &amp; SAH</span>
+        </span>`
+      : `<span class="badge badge-red" style="font-size: 0.8rem; padding: 4px 10px; display: inline-flex; align-items: center; gap: 6px;">
+          <span>⛔</span>
+          <span>PERINGATAN: TERDETEKSI ANOMALI HASH</span>
+        </span>`;
+
+    modal.innerHTML = `
+      <div class="modal-card" style="max-width: 620px; width: 100%; background: linear-gradient(145deg, rgba(15, 23, 42, 0.98), rgba(2, 6, 23, 1)); border: 1.5px solid ${isValid ? 'rgba(16, 185, 129, 0.45)' : 'rgba(239, 68, 68, 0.5)'}; border-radius: 16px; padding: 24px; box-shadow: 0 25px 60px -10px rgba(0, 0, 0, 0.95), 0 0 35px ${isValid ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.3)'}; overflow: hidden; animation: fadeIn 0.2s ease-out; position: relative;">
+        <!-- Header -->
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); padding-bottom: 14px;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 44px; height: 44px; border-radius: 12px; background: ${isValid ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)'}; border: 1px solid ${isValid ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)'}; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; flex-shrink: 0;">
+              <span>🛡️</span>
+            </div>
+            <div>
+              <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span>Verifikasi Integritas SHA-256 Ledger</span>
+              </h3>
+              <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 3px;">Audit Forensik Kriptografis Rantai Blok Jejak Aktivitas</div>
+            </div>
+          </div>
+          <button type="button" id="btn-close-audit-verification" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; color: #94a3b8; font-size: 1rem; cursor: pointer; padding: 6px 10px; line-height: 1; transition: all 0.2s;">✕</button>
+        </div>
+
+        <!-- Status Banner -->
+        <div style="background: ${isValid ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)'}; border: 1px solid ${isValid ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.25)'}; border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+          <div>
+            <div style="font-size: 0.68rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; margin-bottom: 2px;">Status Integritas Buku Besar:</div>
+            <div>${statusBadge}</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 0.68rem; color: #94a3b8; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px;">Waktu Verifikasi:</div>
+            <div class="font-mono text-cyan" style="font-size: 0.76rem; font-weight: 700;">${verifiedAt}</div>
+          </div>
+        </div>
+
+        <!-- Telemetry Grid -->
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 18px;">
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 10px 12px;">
+            <div style="font-size: 0.65rem; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Total Blok Diperiksa</div>
+            <div class="font-mono text-cyan" id="ledger-stat-total" style="font-size: 1.1rem; font-weight: 800; margin-top: 2px;">${total} Entri</div>
+          </div>
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 8px; padding: 10px 12px;">
+            <div style="font-size: 0.65rem; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Blok Kriptografis Sah</div>
+            <div class="font-mono text-green" id="ledger-stat-valid" style="font-size: 1.1rem; font-weight: 800; margin-top: 2px;">${verified} Valid</div>
+          </div>
+          <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid ${tampered > 0 ? 'rgba(239, 68, 68, 0.3)' : 'rgba(148, 163, 184, 0.2)'}; border-radius: 8px; padding: 10px 12px;">
+            <div style="font-size: 0.65rem; color: #94a3b8; font-weight: 600; text-transform: uppercase;">Anomali / Mutasi Ilegal</div>
+            <div class="font-mono ${tampered > 0 ? 'text-red' : 'text-slate'}" id="ledger-stat-tampered" style="font-size: 1.1rem; font-weight: 800; margin-top: 2px;">${tampered} Pelanggaran</div>
+          </div>
+        </div>
+
+        <!-- Cryptographic Specification Box -->
+        <div style="background: rgba(6, 11, 24, 0.85); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px 14px; font-size: 0.74rem; color: #cbd5e1; line-height: 1.6; margin-bottom: 20px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span style="color: #94a3b8;">Algoritma Ringkasan:</span>
+            <strong class="font-mono text-white">${algorithm}</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+            <span style="color: #94a3b8;">Model Rantai Keamanan:</span>
+            <strong class="font-mono text-cyan">Chained Hash Previous-Block Pointer</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: #94a3b8;">Sifat Penyimpanan:</span>
+            <strong class="font-mono text-emerald">Append-Only Immutable Ledger (WORM)</strong>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" id="btn-confirm-audit-verification" style="padding: 10px 22px; border-radius: 8px; background: linear-gradient(135deg, #10b981, #059669); border: none; color: #fff; font-size: 0.82rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 0 4px 16px rgba(16, 185, 129, 0.35); transition: all 0.2s;">
+            <span>🛡️</span>
+            <span>Tutup &amp; Konfirmasi Integritas</span>
+          </button>
+        </div>
+      </div>
+    `;
+
+    const closeHandler = () => {
+      modal.style.opacity = '0';
+      modal.style.visibility = 'hidden';
+    };
+
+    modal.querySelector('#btn-close-audit-verification')?.addEventListener('click', closeHandler);
+    modal.querySelector('#btn-confirm-audit-verification')?.addEventListener('click', closeHandler);
+    modal.onclick = (e) => { if (e.target === modal) closeHandler(); };
+
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '1';
   }
 
   updateRadioCardStates() {

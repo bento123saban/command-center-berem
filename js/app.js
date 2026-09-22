@@ -639,7 +639,9 @@ class BeremEnterpriseApp {
     if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Mengalihkan...'; }
     try {
       sessionStorage.removeItem('berem_gis_user');
+      sessionStorage.removeItem('berem_just_logged_in');
       localStorage.removeItem('berem_gis_user');
+      localStorage.removeItem('berem_gis_session_sync');
     } catch (_) {}
     api.logout('Anda telah berhasil keluar dari sistem.');
     setTimeout(() => {
@@ -778,7 +780,10 @@ class BeremEnterpriseApp {
   }
 
   openExportWizardModal() {
-    this.ui.openModal('modal-export-wizard');
+    const { filteredSegments, filteredLogs } = this.filterEngine 
+      ? this.filterEngine.apply(this.activeSegments, this.activeLogs) 
+      : { filteredSegments: this.activeSegments || [], filteredLogs: this.activeLogs || [] };
+    this.ui.openExportWizardModal(filteredSegments, filteredLogs, this.filterEngine?.filters || {});
   }
 
   setApprovalMode(mode) {
@@ -791,11 +796,37 @@ class BeremEnterpriseApp {
     if (cardFast) cardFast.classList.toggle('active', mode === 'fast_track');
 
     if (!this.activeSettings) this.activeSettings = {};
+    if (!this.activeSettings.operational) this.activeSettings.operational = {};
     if (!this.activeSettings.operations) this.activeSettings.operations = {};
+    this.activeSettings.operational.approvalMode = mode;
     this.activeSettings.operations.approvalMode = mode;
     this.activeSettings.approvalMode = mode;
 
     this.ui.showToast(`Mode Persetujuan QA/QC diatur ke: ${mode === 'fast_track' ? '⚡ Fast-Track Auto Approval' : '⚖️ Strict Manual Approval'}`, 'info');
+  }
+
+  setGeofenceQuick(val) {
+    this.ui.setGeofenceQuick(val);
+  }
+
+  async verifyAuditLedgerIntegrity() {
+    this.ui.showToast('🔍 Memeriksa integritas SHA-256 rantai buku besar audit...', 'info');
+    try {
+      const result = await api.verifyLedgerIntegrity();
+      this.ui.showLedgerVerificationModal(result);
+      if (result.valid) {
+        this.ui.showToast(`✅ Seluruh ${result.total} entri ledger terverifikasi sah tanpa modifikasi ilegal!`, 'success');
+      } else {
+        this.ui.showToast(`⚠️ Terdeteksi ${result.tamperedCount} anomali pada rekaman ledger!`, 'error');
+      }
+      // Add audit log record for verification action
+      await api.addAuditLog("Verifikasi Integritas Ledger", `Pemeriksaan SHA-256 selesai: ${result.total} blok diaudit, ${result.verifiedCount} valid, ${result.tamperedCount} anomali`, null, "SISTEM");
+      this.auditLogs = await api.getAuditLogs();
+      this.ui.renderAuditTrail(this.auditLogs, this.pagination.audit, this.auditFilter);
+    } catch (err) {
+      console.error('Error verifying audit ledger:', err);
+      this.ui.showToast('Gagal memverifikasi integritas audit ledger: ' + err.message, 'error');
+    }
   }
 
   async approveAllPendingLogs() {
@@ -869,6 +900,10 @@ class BeremEnterpriseApp {
   switchView(viewId) {
     this._currentView = viewId;
     this.ui.switchView(viewId);
+  }
+
+  switchWorkspaceView(viewId) {
+    return this.switchView(viewId);
   }
 
   setupZeroRefreshEngine() {
@@ -1028,6 +1063,53 @@ class BeremEnterpriseApp {
       this.updateSyncStatusBadge(status);
     });
 
+    // 3b. Offline Mutation Auto-Resync on Reconnection & SW Background Sync
+    window.addEventListener('online', async () => {
+      console.log('[App] 🌐 Network online: triggering auto-flush of offline mutations...');
+      try {
+        const res = await api.flushOfflineQueue();
+        if (res && res.count > 0) {
+          if (this.ui) this.ui.showToast(`🌐 Koneksi pulih: ${res.count} perubahan offline berhasil disinkronkan!`, 'success');
+        }
+        await api.syncAllPendingStores();
+        this.debouncedRefreshData(100);
+      } catch (err) {
+        console.warn('[App] Online resync error:', err);
+      }
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', async (event) => {
+        if (event.data && event.data.type === 'TRIGGER_OFFLINE_SYNC') {
+          console.log('[App] 🔄 SW triggered offline sync:', event.data.tag);
+          const res = await api.flushOfflineQueue();
+          if (res && res.count > 0 && this.ui) {
+            this.ui.showToast(`🌐 Background Sync: ${res.count} data disinkronkan!`, 'info');
+          }
+          this.debouncedRefreshData(100);
+        }
+      });
+    }
+
+    // 3c. PWA BeforeInstallPrompt Handler
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this.deferredInstallPrompt = e;
+      window.beremInstallPrompt = e;
+      document.querySelectorAll('.btn-install-pwa, #btn-telemetry-install-pwa').forEach(el => {
+        el.style.display = 'inline-flex';
+      });
+    });
+
+    window.addEventListener('appinstalled', () => {
+      this.deferredInstallPrompt = null;
+      window.beremInstallPrompt = null;
+      if (this.ui) this.ui.showToast('🎉 Aplikasi BEREM GIS Berhasil Terpasang!', 'success');
+      document.querySelectorAll('.btn-install-pwa, #btn-telemetry-install-pwa').forEach(el => {
+        el.style.display = 'none';
+      });
+    });
+
     // 4. Low-Frequency Fallback Polling (60s instead of aggressive polling since SSE handles real-time)
     setInterval(() => {
       if (!this.isSyncing) {
@@ -1136,6 +1218,62 @@ class BeremEnterpriseApp {
     }
   }
 
+  async getSyncTelemetry() {
+    const streamTelem = (api && api.syncStream) ? api.syncStream.getTelemetry() : {};
+    let offlineCount = 0;
+    try {
+      offlineCount = await api.getOfflineQueueCount();
+    } catch (_) {}
+
+    return {
+      ...streamTelem,
+      offlineQueueCount: offlineCount,
+      lastCloudSyncAt: this._lastCloudSyncAt ? this._lastCloudSyncAt.toISOString() : null,
+      isSyncing: this.isSyncing,
+      cacheName: 'berem-smart-cache-v10'
+    };
+  }
+
+  async testPushNotification() {
+    if (!api || !api.syncStream) return { success: false, reason: 'No sync stream' };
+    const perm = await api.syncStream.requestNotificationPermission();
+    if (perm !== 'granted') {
+      if (this.ui) this.ui.showToast('⚠️ Izin notifikasi browser belum diberikan.', 'warning');
+      return { success: false, permission: perm };
+    }
+    api.syncStream.showDesktopNotification('🚨 Uji Coba Push Alert BEREM GIS', {
+      body: 'Sistem Telemetri & Notifikasi PWA Berjalan Optimal.',
+      tag: 'test-push-notification',
+      data: { url: window.location.href }
+    });
+    if (this.ui) this.ui.showToast('🔔 Notifikasi push simulasi berhasil dikirim!', 'success');
+    return { success: true, permission: perm };
+  }
+
+  async flushOfflineQueue() {
+    if (!api) return { success: false };
+    const res = await api.flushOfflineQueue();
+    if (res && res.count > 0 && this.ui) {
+      this.ui.showToast(`✅ Berhasil menyinkronkan ${res.count} mutasi offline!`, 'success');
+    }
+    return res;
+  }
+
+  async installPWA() {
+    if (!this.deferredInstallPrompt && !window.beremInstallPrompt) {
+      if (this.ui) this.ui.showToast('ℹ️ Aplikasi sudah terpasang atau browser tidak mendukung prompt langsung.', 'info');
+      return { success: false, reason: 'no-prompt' };
+    }
+    const promptEvent = this.deferredInstallPrompt || window.beremInstallPrompt;
+    promptEvent.prompt();
+    const choiceResult = await promptEvent.userChoice;
+    if (choiceResult.outcome === 'accepted') {
+      this.deferredInstallPrompt = null;
+      window.beremInstallPrompt = null;
+      return { success: true, outcome: 'accepted' };
+    }
+    return { success: false, outcome: 'dismissed' };
+  }
 
   setupEventListeners() {
         // Audit Ledger Search & Filter Listeners
@@ -1328,7 +1466,16 @@ class BeremEnterpriseApp {
         }
         // Simultaneously update Straight-Line Ribbon Deck
         const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
-        this.ui.renderCorridorCyclesDeck(filteredSegments, this.activeTasks, this.map, this.cyclesFilterKeyword, this.cyclesSortMode);
+        this.ui.renderCorridorCyclesDeck(
+          filteredSegments,
+          this.activeTasks,
+          this.map,
+          this.cyclesFilterKeyword,
+          this.cyclesSortMode,
+          this.cyclesStatusFilter || 'all',
+          this.pagination.cycles,
+          this.cyclesRoadTypeFilter || 'all'
+        );
       };
 
       // Click listener for number preset buttons (0, 5, 10, 15, 20, 30)
@@ -2307,6 +2454,7 @@ class BeremEnterpriseApp {
           operational: {
             ...(this.activeSettings?.operational || {}),
             dailyProductivityMeter: parseInt(document.getElementById('setting-productivity-target')?.value) || 100,
+            geofenceRadiusMeter: parseInt(document.getElementById('setting-geofence-radius')?.value) || 200,
             approvalMode: document.getElementById('setting-approval-mode')?.value || 'manual'
           }
         };
@@ -4338,7 +4486,7 @@ class BeremEnterpriseApp {
     const seg = await api.getSegmentById(segmentId);
     if (!seg) return;
 
-    this.ui.openRoadDetailSidePanel(seg, isLocked);
+    await this.ui.openRoadDetailSidePanel(seg, isLocked);
   }
 
   // Hover Preview (> 2 seconds hover)
@@ -4346,7 +4494,7 @@ class BeremEnterpriseApp {
     const seg = await api.getSegmentById(segmentId);
     if (!seg) return;
 
-    this.ui.openRoadDetailSidePanel(seg, false);
+    await this.ui.openRoadDetailSidePanel(seg, false);
   }
 
   toggleWorklogsFilterFlyout(forceState = null) {
@@ -4427,6 +4575,14 @@ class BeremEnterpriseApp {
     const { filteredSegments } = this.filterEngine.apply(this.activeSegments, this.activeLogs);
     this.ui.renderMasterWorkLogsView(this.activeLogs, filteredSegments, this.activeTeams, this.worklogsFilter, this.pagination.worklogs, this.tableState.worklogs);
     this.ui.showToast('Semua filter log kerja direset', 'info');
+  }
+
+  handleWorklogsSearch(keyword) {
+    this.setWorklogsFilter('keyword', keyword);
+  }
+
+  clearWorklogsSearch() {
+    this.removeWorklogsFilter('keyword');
   }
 
   // =========================================================================

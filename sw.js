@@ -223,7 +223,7 @@ async function pruneIDBTilesSafe() {
 // SECTION 2: SMART ASSET CACHE (Network-First local + SWR for CDN)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'berem-smart-cache-v9';
+const CACHE_NAME = 'berem-smart-cache-v10';
 
 // Domains that should NEVER be cached
 const BYPASS_DOMAINS = [
@@ -349,6 +349,11 @@ function getOfflineSvgTile(parsed) {
 
 const PRECACHE_ASSETS = [
   './',
+  './manifest.json',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable.png',
   './index.html',
   './dashboard.html',
   './pengawas.html',
@@ -371,7 +376,7 @@ const PRECACHE_ASSETS = [
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// SECTION 3: SERVICE WORKER LIFECYCLE
+// SECTION 3: SERVICE WORKER LIFECYCLE & BACKGROUND ENGINE
 // ═══════════════════════════════════════════════════════════════════════════════
 
 self.addEventListener('install', (event) => {
@@ -401,13 +406,89 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// External prune trigger from map.js
+// Background Sync API for offline queued mutations
+self.addEventListener('sync', (event) => {
+  console.log('[SW] 🔄 Background sync event fired:', event.tag);
+  if (event.tag === 'berem-sync-outbox' || event.tag === 'sync-offline-logs') {
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        clients.forEach((client) => {
+          client.postMessage({ type: 'TRIGGER_OFFLINE_SYNC', tag: event.tag });
+        });
+      })
+    );
+  }
+});
+
+// Native Push Notification Event
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (_) {
+    data = { title: 'BEREM GIS Alert', body: event.data ? event.data.text() : 'Notifikasi Operasional Masuk' };
+  }
+
+  const title = data.title || 'BEREM GIS Command Center';
+  const options = {
+    body: data.body || 'Pembaruan status pemeliharaan jalan diterima.',
+    icon: data.icon || './icons/icon-192.png',
+    badge: data.badge || './icons/icon-192.png',
+    tag: data.tag || 'berem-push-alert',
+    data: data.data || { url: './' },
+    vibrate: [200, 100, 200],
+    actions: [
+      { action: 'open', title: 'Buka Aplikasi' },
+      { action: 'dismiss', title: 'Tutup' }
+    ]
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Notification Click Handler (Deep Link / Focus Open Tab)
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  if (event.action === 'dismiss') return;
+
+  const urlToOpen = (event.notification.data && event.notification.data.url) ? event.notification.data.url : './';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url && 'focus' in client) {
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(urlToOpen);
+      }
+    })
+  );
+});
+
+// Inter-process messaging
 self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'PRUNE_TILE_CACHE') {
+  if (!event.data) return;
+
+  if (event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+
+  if (event.data.type === 'PRUNE_TILE_CACHE') {
     if (!isPruning) {
       lastPruneTime = Date.now();
       pruneIDBTilesSafe();
     }
+    return;
+  }
+
+  if (event.data.type === 'GET_CACHE_INFO') {
+    event.ports?.[0]?.postMessage({
+      cacheName: CACHE_NAME,
+      precacheCount: PRECACHE_ASSETS.length,
+      version: '10.0'
+    });
   }
 });
 

@@ -618,7 +618,14 @@ export class BeremAnalyticsEngine {
     if (score < 60) { label = 'Kondisi Kritis (Perlu Tindakan)'; color = '#ef4444'; }
     else if (score < 80) { label = 'Kondisi Waspada'; color = '#f59e0b'; }
     else if (score < 90) { label = 'Kondisi Baik'; color = '#38bdf8'; }
-    return { score, label, color, totalTrackedKm: Number((totalWeightMeters / 1000).toFixed(2)), totalCleanKm: Number((totalHealthyMeters / 1000).toFixed(2)) };
+    return { 
+      score, 
+      healthIndex: score, 
+      label, 
+      color, 
+      totalTrackedKm: Number((totalWeightMeters / 1000).toFixed(2)), 
+      totalCleanKm: Number((totalHealthyMeters / 1000).toFixed(2)) 
+    };
   }
 
   computeGlobalKPIs({ segments = [], tasks = [], workLogs = [], teams = [] }) {
@@ -646,6 +653,7 @@ export class BeremAnalyticsEngine {
       healthLabel: health.label,
       healthColor: health.color,
       totalNetworkKm: health.totalTrackedKm,
+      totalDistanceKm: health.totalTrackedKm,
       totalCleanKm: health.totalCleanKm,
       totalPhysicalKm: Number((totalPhysicalMeters / 1000).toFixed(2)),
       totalPhysicalMeters,

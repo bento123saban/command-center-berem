@@ -332,6 +332,7 @@ export class BeremCharts {
 
   // BI Chart 1: Daily Completion Velocity Trend Line Chart vs Target SLA (Real-Time Timestamps)
   renderBITrendChart(workLogs, tasks) {
+    if (!this.trendCanvas) this.trendCanvas = document.getElementById('bi-chart-trend');
     if (!this.trendCanvas) return;
 
     const logs = workLogs || [];
@@ -486,6 +487,7 @@ export class BeremCharts {
 
   // BI Chart 2: Crew Productivity & Workload Multi-Bar Chart (100% Real Tasks & Logs Data)
   renderBITeamProdChart(segments, teams, workLogs, tasks) {
+    if (!this.biTeamCanvas) this.biTeamCanvas = document.getElementById('bi-chart-team-prod');
     if (!this.biTeamCanvas) return;
 
     const teamList = Array.isArray(teams) ? teams : [];
@@ -604,6 +606,7 @@ export class BeremCharts {
 
   // BI Chart 3: Spatial Status Distribution Donut (Real Segments Data)
   renderBIStatusDistChart(segments) {
+    if (!this.biStatusCanvas) this.biStatusCanvas = document.getElementById('bi-chart-status-dist');
     if (!this.biStatusCanvas) return;
 
     const lengthsKm = { approved: 0, in_progress: 0, pending: 0 };
@@ -679,6 +682,7 @@ export class BeremCharts {
 
   // BI Chart 4: Category Distribution Donut (Real Categories Data)
   renderBICategoryDistChart(segments, tasks) {
+    if (!this.biCategoryCanvas) this.biCategoryCanvas = document.getElementById('bi-chart-category-dist');
     if (!this.biCategoryCanvas) return;
 
     const catMap = {};
@@ -950,7 +954,7 @@ export class BeremCharts {
           <td style="text-align: center;"><span class="font-mono font-bold ${t.performanceIndex >= 90 ? 'text-green' : (t.performanceIndex > 0 ? 'text-yellow' : 'text-slate-400')}" style="font-size: 0.92rem;">${t.performanceIndex}%</span></td>
           <td style="text-align: center;">${statusBadge}</td>
           <td style="text-align: center;">
-            <button class="btn-table-action" onclick="window.beremApp.ui.openTeamModal('${safeId}')" title="Detail Regu">🔍</button>
+            <button class="btn-table-action" onclick="window.beremApp.ui.openTeamDetailSidePanel('${safeId}')" title="Detail Regu">🔍</button>
           </td>
         </tr>
       `;

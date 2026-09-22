@@ -5569,6 +5569,35 @@
   transform: translateY(0);
 }
 
+.btn-audit-verify {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.15));
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  color: #34d399;
+  padding: 6px 13px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.12);
+  white-space: nowrap;
+}
+
+.btn-audit-verify:hover {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(5, 150, 105, 0.25));
+  border-color: #34d399;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.3);
+}
+
+.btn-audit-verify:active {
+  transform: translateY(0);
+}
+
 .audit-export-segmented {
   background: rgba(15, 23, 42, 0.85);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -10299,6 +10328,14 @@ body.modal-open {
 .deluxe-stepper-card.theme-overdue:hover {
   border-color: #ef4444;
   box-shadow: 0 0 16px rgba(239, 68, 68, 0.25);
+}
+
+.deluxe-stepper-card.theme-geofence {
+  border-left: 3px solid #10b981;
+}
+.deluxe-stepper-card.theme-geofence:hover {
+  border-color: #10b981;
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
 }
 
 .deluxe-stepper-header {
@@ -15106,6 +15143,20 @@ body.sidebar-mobile-locked {
   white-space: nowrap;
 }
 
+.btn-telemetry-action {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.btn-telemetry-action:hover {
+  filter: brightness(1.2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.btn-telemetry-action:active {
+  transform: translateY(0);
+}
+
 /* ──────────────────────────────────────────────────────────────────────────
    DESKTOP VIEWPORT (min-width: 1024px)
    Persistent visible sidebar, persistent top header, 3-way map dock bar
@@ -17941,7 +17992,8 @@ body.sidebar-mobile-locked {
     gap: 8px !important;
     flex-wrap: wrap !important;
   }
-  .btn-audit-sync {
+  .btn-audit-sync,
+  .btn-audit-verify {
     flex: 1 1 auto !important;
     justify-content: center !important;
     padding: 7px 12px !important;

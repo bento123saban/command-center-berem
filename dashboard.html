@@ -50,6 +50,14 @@
   <title>Command Center Perawatan Berem - Enterprise Web GIS Suite</title>
   <meta name="description"
     content="Sistem Informasi Manajemen Pengerjaan Berbasis Web GIS untuk Optimalisasi Pemantauan Perawatan Bahu Jalan (Berem)">
+  <meta name="theme-color" content="#0284c7">
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BEREM GIS">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
     // --- FINAL CACHE MIGRATION + DATA REFRESH (v12) ---
@@ -75,9 +83,10 @@
     (function () {
       // Auto-reload on SW update to prevent "stuck cache" bugs
       if ('serviceWorker' in navigator) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
         let refreshing = false;
         navigator.serviceWorker.addEventListener('controllerchange', () => {
-          if (!refreshing) {
+          if (hadController && !refreshing) {
             refreshing = true;
             console.log("Service Worker updated! Reloading to apply changes...");
             window.location.reload();
@@ -1760,6 +1769,42 @@
                 <span class="metric-val text-cyan">Aktif</span>
                 <span class="metric-lbl">Live Polling</span>
               </div>
+            </div>
+          </div>
+
+          <!-- Card 5: Progressive Web App & Offline Outbox Engine -->
+          <div class="telemetry-hud-card" id="card-telemetry-pwa">
+            <div class="telemetry-card-label">📲 PROGRESSIVE WEB APP &amp; OFFLINE ENGINE</div>
+            <div class="telemetry-metrics-grid" style="margin-bottom: 10px;">
+              <div class="telemetry-metric-pill">
+                <span class="metric-val text-cyan" id="telemetry-sw-status">v10 Aktif</span>
+                <span class="metric-lbl">Service Worker</span>
+              </div>
+              <div class="telemetry-metric-pill">
+                <span class="metric-val text-green" id="telemetry-leader-status">Leader</span>
+                <span class="metric-lbl">Tab Role</span>
+              </div>
+              <div class="telemetry-metric-pill">
+                <span class="metric-val" id="telemetry-outbox-count">0 Item</span>
+                <span class="metric-lbl">Antrean Offline</span>
+              </div>
+            </div>
+            <div class="telemetry-actions-row" style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-telemetry-action" id="btn-telemetry-test-push"
+                onclick="window.beremApp?.testPushNotification?.()"
+                style="flex:1; min-width:130px; padding:6px 10px; font-size:0.75rem; border-radius:6px; background:rgba(14,165,233,0.15); border:1px solid rgba(14,165,233,0.3); color:#38bdf8; cursor:pointer;">
+                🔔 Tes Push Alert
+              </button>
+              <button type="button" class="btn-telemetry-action" id="btn-telemetry-flush-outbox"
+                onclick="window.beremApp?.flushOfflineQueue?.()"
+                style="flex:1; min-width:130px; padding:6px 10px; font-size:0.75rem; border-radius:6px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.3); color:#10b981; cursor:pointer;">
+                📤 Flush Antrean
+              </button>
+              <button type="button" class="btn-telemetry-action btn-install-pwa" id="btn-telemetry-install-pwa"
+                onclick="window.beremApp?.installPWA?.()"
+                style="flex:1; min-width:130px; padding:6px 10px; font-size:0.75rem; border-radius:6px; background:rgba(245,158,11,0.15); border:1px solid rgba(245,158,11,0.3); color:#fbbf24; cursor:pointer; display:none;">
+                📲 Pasang Aplikasi
+              </button>
             </div>
           </div>
         </div>
@@ -4096,6 +4141,38 @@
                           onclick="window.beremApp.stepSetting('setting-default-zoom', 1, 10, 19)" aria-label="Tambah zoom level">+</button>
                       </div>
                     </div>
+
+                    <!-- Geofence Tolerance Radius Card -->
+                    <div class="deluxe-stepper-card theme-geofence">
+                      <div class="deluxe-stepper-header">
+                        <span class="deluxe-stepper-title">🛰️ Batas Toleransi Geofence GPS</span>
+                        <span class="badge badge-emerald font-mono" style="font-size: 0.65rem;">Anti-Fraud QA</span>
+                      </div>
+                      <div class="deluxe-stepper-sub">Radius toleransi deviasi koordinat GPS petugas dari sumbu trase jalan</div>
+                      <div class="deluxe-stepper-widget" style="margin-top: 4px;">
+                        <button type="button" class="btn-stepper-action"
+                          onclick="window.beremApp.stepSetting('setting-geofence-radius', -25, 25, 1000, 25)" aria-label="Kurangi toleransi geofence">−</button>
+                        <div class="deluxe-stepper-input-wrap">
+                          <input type="number" id="setting-geofence-radius" name="geofenceRadiusMeter" min="25" max="1000" step="25"
+                            value="200" class="deluxe-stepper-input" aria-label="Batas Toleransi Geofence Lapangan">
+                          <span class="deluxe-stepper-unit">Meter</span>
+                        </div>
+                        <button type="button" class="btn-stepper-action"
+                          onclick="window.beremApp.stepSetting('setting-geofence-radius', 25, 25, 1000, 25)" aria-label="Tambah toleransi geofence">+</button>
+                      </div>
+                      <!-- Quick Geofence Chips -->
+                      <div class="deluxe-quick-chips">
+                        <span style="font-size: 0.65rem; color: #94a3b8; font-weight: 600;">Preset Cepat:</span>
+                        <button type="button" class="deluxe-quick-chip-btn" id="chip-geo-100"
+                          onclick="window.beremApp.setGeofenceQuick(100)">100 m</button>
+                        <button type="button" class="deluxe-quick-chip-btn active" id="chip-geo-200"
+                          onclick="window.beremApp.setGeofenceQuick(200)">200 m (Standar)</button>
+                        <button type="button" class="deluxe-quick-chip-btn" id="chip-geo-300"
+                          onclick="window.beremApp.setGeofenceQuick(300)">300 m</button>
+                        <button type="button" class="deluxe-quick-chip-btn" id="chip-geo-500"
+                          onclick="window.beremApp.setGeofenceQuick(500)">500 m</button>
+                      </div>
+                    </div>
                   </div>
 
                   <!-- Kanan: Basemap & QA/QC Policy Cards -->
@@ -4305,6 +4382,11 @@
                   title="Sinkronkan log audit terbaru" aria-label="Sinkronkan log audit">
                   <span class="btn-sync-icon">🔄</span>
                   <span class="btn-sync-text">Sinkronkan Log</span>
+                </button>
+                <button type="button" class="btn-audit-verify" id="btn-verify-audit-ledger" onclick="window.beremApp.verifyAuditLedgerIntegrity()"
+                  title="Verifikasi integritas rantai hash SHA-256 buku besar audit" aria-label="Verifikasi Integritas SHA-256">
+                  <span class="btn-sync-icon">🛡️</span>
+                  <span class="btn-sync-text">Verifikasi SHA-256</span>
                 </button>
                 <div class="audit-export-segmented" role="group" aria-label="Opsi ekspor rekam jejak audit">
                   <span class="export-label">📥 Ekspor:</span>
@@ -6387,7 +6469,9 @@
       if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Mengalihkan...'; }
       try {
         sessionStorage.removeItem('berem_gis_user');
+        sessionStorage.removeItem('berem_just_logged_in');
         localStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_session_sync');
       } catch (_) {}
       window.location.href = './index.html?reason=' + encodeURIComponent('Anda telah berhasil keluar dari sistem.');
     };

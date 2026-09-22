@@ -48,6 +48,14 @@
   <title>Portal Pengawas Lapangan — Command Center Berem</title>
   <meta name="description"
     content="Dashboard Mobile Pengawas Lapangan untuk Manajemen Jalur, Penugasan SPK, dan Pelaporan Berbasis Web GIS">
+  <meta name="theme-color" content="#0284c7">
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BEREM GIS">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
     // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v12) ---
@@ -1412,7 +1420,8 @@
       letter-spacing: 0.4px;
     }
 
-    .pengawas-sld-section .sld-ribbon-track {
+    .pengawas-sld-section .sld-ribbon-track,
+    .pengawas-sld-section .sld-micro-track {
       height: 20px;
       border-radius: 5px;
       background: rgba(2, 6, 23, 0.9);
@@ -5765,7 +5774,7 @@
             </div>
 
             <div class="sld-ribbon-container" style="gap: 3px;">
-              <div class="sld-ribbon-track">
+              <div class="sld-ribbon-track sld-micro-track">
                 ${slicesHtml}
               </div>
               <div class="sld-ribbon-scale" style="font-size: 0.62rem;">
@@ -6588,11 +6597,11 @@
       }
 
       zoomIn() {
-        if (this.map) this.map.zoomIn();
+        if (this.map) this.map.zoomIn(1, { animate: false });
       }
 
       zoomOut() {
-        if (this.map) this.map.zoomOut();
+        if (this.map) this.map.zoomOut(1, { animate: false });
       }
 
       toggleLegendModal(show) {
@@ -8120,7 +8129,14 @@
         const localTime = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
         const tzAbbr = (typeof this.getLocalTimezoneAbbr === 'function') ? this.getLocalTimezoneAbbr() : 'WIB';
         const nowStr = `${localDate} ${localTime} ${tzAbbr}`;
-        const gpsStr = meta.gps ? `GPS: ${meta.gps.lat.toFixed(6)}, ${meta.gps.lng.toFixed(6)} (±${meta.gps.acc || 5}m)` : 'GPS: Sinyal Lapangan';
+        let gpsStr = 'GPS: Sinyal Lapangan';
+        if (meta.gps) {
+          if (typeof meta.gps === 'object' && typeof meta.gps.lat === 'number' && typeof meta.gps.lng === 'number') {
+            gpsStr = `GPS: ${meta.gps.lat.toFixed(6)}, ${meta.gps.lng.toFixed(6)} (±${meta.gps.acc || 5}m)`;
+          } else if (typeof meta.gps === 'string') {
+            gpsStr = `GPS: ${meta.gps}`;
+          }
+        }
         const line2 = `⏱️ ${nowStr} | ${gpsStr}`;
         ctx.fillStyle = '#94a3b8';
         ctx.fillText(line2, padX, bannerY + fontSizeTitle + (lineSpacing * 2));
@@ -8956,7 +8972,9 @@
             if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Keluar...'; }
             try {
               sessionStorage.removeItem('berem_gis_user');
+              sessionStorage.removeItem('berem_just_logged_in');
               localStorage.removeItem('berem_gis_user');
+              localStorage.removeItem('berem_gis_session_sync');
             } catch (_) { }
             api.logout('Anda telah berhasil keluar dari Portal Pengawas.');
             setTimeout(() => {
