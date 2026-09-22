@@ -151,12 +151,16 @@ export class BeremCharts {
   // =========================================================================
 
   renderStatusChart(segments) {
+    if (!this.statusCanvas) {
+      this.statusCanvas = document.getElementById('chart-status');
+    }
     if (!this.statusCanvas) return;
 
     const lengthsKm = { approved: 0, in_progress: 0, waiting_approval: 0, pending: 0 };
-    segments.forEach(s => {
+    (segments || []).forEach(s => {
       const st = s.status || 'pending';
-      lengthsKm[st] = (lengthsKm[st] || 0) + (s.lengthKm || (s.lengthMeter / 1000) || 0);
+      const len = Number(s.lengthKm) || ((Number(s.lengthMeter) || Number(s.length) || 0) / 1000) || 0;
+      lengthsKm[st] = (lengthsKm[st] || 0) + len;
     });
 
     const dataValues = [
@@ -202,19 +206,27 @@ export class BeremCharts {
   }
 
   renderCategoryChart(segments) {
+    if (!this.categoryCanvas) {
+      this.categoryCanvas = document.getElementById('chart-category');
+    }
     if (!this.categoryCanvas) return;
 
     const catMap = {};
     (segments || []).forEach(s => {
-      const c = s.category || 'Potong Rumput';
-      catMap[c] = (catMap[c] || 0) + (s.lengthKm || (s.lengthMeter / 1000) || 0);
+      const activities = Array.isArray(s.activities) && s.activities.length > 0 
+        ? s.activities 
+        : [s.category || 'Potong Rumput'];
+      const len = Number(s.lengthKm) || ((Number(s.lengthMeter) || Number(s.length) || 0) / 1000) || 0;
+      activities.forEach(c => {
+        catMap[c] = (catMap[c] || 0) + len;
+      });
     });
 
     const labels = Object.keys(catMap).length > 0 ? Object.keys(catMap) : ['Potong Rumput', 'Cabut Rumput', 'Bersihkan Lumut'];
     const dataValues = labels.map(l => Number((catMap[l] || 0).toFixed(2)));
     const palette = ['#10b981', '#22c55e', '#06b6d4', '#f59e0b', '#a855f7'];
 
-    if (this.categoryChart) {
+    if (this.categoryChart && this.categoryChart.canvas?.isConnected) {
       this.categoryChart.data.labels = labels;
       this.categoryChart.data.datasets[0].data = dataValues;
       this.categoryChart.data.datasets[0].backgroundColor = palette.slice(0, labels.length);
@@ -253,6 +265,9 @@ export class BeremCharts {
   }
 
   renderTeamChart(segments, teams) {
+    if (!this.teamCanvas) {
+      this.teamCanvas = document.getElementById('chart-team');
+    }
     if (!this.teamCanvas) return;
 
     const teamList = Array.isArray(teams) ? teams : [];
@@ -270,8 +285,8 @@ export class BeremCharts {
     const teamApproved = teamList.map(() => 0);
     const teamProgress = teamList.map(() => 0);
 
-    segments.forEach(s => {
-      const len = s.lengthKm || (s.lengthMeter / 1000) || 0;
+    (segments || []).forEach(s => {
+      const len = Number(s.lengthKm) || ((Number(s.lengthMeter) || Number(s.length) || 0) / 1000) || 0;
       const assigned = (s.assignedTo || '').toLowerCase();
 
       teamList.forEach((team, idx) => {

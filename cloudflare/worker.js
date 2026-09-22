@@ -389,17 +389,20 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
 
     if (user.email) {
       const email = String(user.email).trim().toLowerCase();
-      if (!emailRegex.test(email)) {
-        return { valid: false, code: 'INVALID_EMAIL', error: `Format email [${user.email}] tidak valid.` };
+      // Lewati validasi format untuk placeholder '-' atau string kosong
+      if (email && email !== '-' && email !== '') {
+        if (!emailRegex.test(email)) {
+          return { valid: false, code: 'INVALID_EMAIL', error: `Format email [${user.email}] tidak valid.` };
+        }
+        if (seenEmails.has(email)) {
+          return { valid: false, code: 'DUPLICATE_EMAIL', error: `Email [${email}] terdaftar lebih dari satu kali.` };
+        }
+        seenEmails.add(email);
       }
-      if (seenEmails.has(email)) {
-        return { valid: false, code: 'DUPLICATE_EMAIL', error: `Email [${email}] terdaftar lebih dari satu kali.` };
-      }
-      seenEmails.add(email);
     }
 
-    // Root Super Admin Protection (USR-001 / USR-002 / superadmin / benhard)
-    const isRootUser = user.id === 'USR-001' || user.id === 'USR-002' || username === 'superadmin' || username === 'benhard' || user.email === 'bendhard16@gmail.com' || user.email === 'superadmin@berem.ambon.go.id';
+    // Root Super Admin Protection (Hanya akun Super Admin Utama USR-001 / superadmin yang terkunci mutlak)
+    const isRootUser = user.role === 'super_admin' && (user.id === 'USR-001' || username === 'superadmin');
     if (isRootUser) {
       if (user.role !== 'super_admin') {
         return { valid: false, code: 'PROTECTED_ROOT_ROLE', error: `Akses Ditolak: Peran akun Super Admin Utama [${username}] terkunci mutlak pada 'super_admin' dan tidak dapat diubah.` };
@@ -447,6 +450,68 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
   return { valid: true };
 }
 
+/**
+ * Menghapus log kerja dari KV dan merekonsiliasi task serta team terkait secara sinkron.
+ */
+async function deleteWorkLogAndReconcileKV(env, logId) {
+  const existingLogs = await env.BEREM_KV.get('workLogs', 'json') || [];
+  const logToDelete = existingLogs.find(l => l.id === logId);
+  if (!logToDelete) return { success: false, error: `Log [${logId}] tidak ditemukan.` };
+
+  const filtered = existingLogs.filter(l => l.id !== logId);
+  let tasksToWrite = null;
+  let teamsToWrite = null;
+
+  // Reconcile associated task
+  if (logToDelete.taskId && !logToDelete.taskId.startsWith('RUTIN-')) {
+    const existingTasks = await env.BEREM_KV.get('tasks', 'json');
+    if (Array.isArray(existingTasks)) {
+      const task = existingTasks.find(t => t.id === logToDelete.taskId);
+      if (task) {
+        if (Array.isArray(task.logs)) {
+          task.logs = task.logs.filter(l => (typeof l === 'string' ? l !== logId : l.id !== logId));
+        }
+        const remainingLogs = filtered.filter(l => l.taskId === task.id && l.status !== 'rejected');
+        const distSum = remainingLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
+        const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || distSum || 100);
+        task.progressLengthMeter = Math.min(targetLen, distSum);
+        const hasRemainingFinal = remainingLogs.some(l => l.submissionType === 'final_completion');
+        if (hasRemainingFinal) {
+          task.status = 'waiting_approval';
+        } else if (distSum > 0) {
+          task.status = 'in_progress';
+        } else {
+          task.status = 'scheduled';
+        }
+        if (task.lastFinishedPoint && task.lastFinishedPoint.logId === logId) {
+          delete task.lastFinishedPoint;
+        }
+        tasksToWrite = existingTasks;
+      }
+    }
+  }
+
+  // Reconcile associated team if log was approved
+  if (logToDelete.teamId && logToDelete.status === 'approved') {
+    const existingTeams = await env.BEREM_KV.get('teams', 'json');
+    if (Array.isArray(existingTeams)) {
+      const team = existingTeams.find(t => t.id === logToDelete.teamId);
+      if (team) {
+        const removedKm = (Number(logToDelete.distanceMeters) || 0) / 1000;
+        team.completedKm = Math.max(0, Number(((team.completedKm || 0) - removedKm).toFixed(3)));
+        teamsToWrite = existingTeams;
+      }
+    }
+  }
+
+  // Synchronously persist all changes to Cloudflare KV
+  await env.BEREM_KV.put('workLogs', JSON.stringify(filtered));
+  if (tasksToWrite) await env.BEREM_KV.put('tasks', JSON.stringify(tasksToWrite));
+  if (teamsToWrite) await env.BEREM_KV.put('teams', JSON.stringify(teamsToWrite));
+
+  return { success: true, logToDelete, filtered };
+}
+
 // ─── MAIN WORKER ──────────────────────────────────────────────────────────────
 export default {
   async fetch(request, env, ctx) {
@@ -473,10 +538,21 @@ export default {
     };
     if (method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
+    const noCacheHeaders = {
+      'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      'Pragma': 'no-cache',
+      'Expires': '0'
+    };
+    const apiJsonHeaders = {
+      ...corsHeaders,
+      'Content-Type': 'application/json',
+      ...noCacheHeaders
+    };
+
     // General API rate limit (in-memory)
     if (url.pathname.startsWith('/api/data/') || ['/api/notify', '/api/upload-url', '/api/r2-upload', '/api/photos'].includes(url.pathname)) {
       const rc = checkRateLimitMemory(clientIp, 'api', 120, 60000);
-      if (!rc.allowed) return new Response(JSON.stringify({ error: 'Rate limit tercapai.', retryAfterSeconds: rc.resetInSeconds }), { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Retry-After': String(rc.resetInSeconds), 'X-RateLimit-Limit': '120', 'X-RateLimit-Remaining': '0' } });
+      if (!rc.allowed) return new Response(JSON.stringify({ error: 'Rate limit tercapai.', retryAfterSeconds: rc.resetInSeconds }), { status: 429, headers: { ...apiJsonHeaders, 'Retry-After': String(rc.resetInSeconds), 'X-RateLimit-Limit': '120', 'X-RateLimit-Remaining': '0' } });
     }
 
     const path = url.pathname;
@@ -524,15 +600,15 @@ export default {
       }
 
       if (!isDuplicate) { broadcastSSE(type, payload); ctx.waitUntil(pushEventToKV(env, type, payload)); }
-      return new Response(JSON.stringify({ success: true, clientsNotified: isDuplicate ? 0 : sseClients.size, deduplicated: isDuplicate }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ success: true, clientsNotified: isDuplicate ? 0 : sseClients.size, deduplicated: isDuplicate }), { headers: apiJsonHeaders });
     }
 
     // ── KV EVENT POLL ─────────────────────────────────────────────────────────
     if (path === '/api/events-poll' && method === 'GET') {
       const auth = await getAuthenticatedUser(request, env);
-      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: apiJsonHeaders });
       try {
-        if (!env.BEREM_KV) return new Response(JSON.stringify([]), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+        if (!env.BEREM_KV) return new Response(JSON.stringify([]), { headers: apiJsonHeaders });
         const rawSince = parseInt(url.searchParams.get('since') || '0', 10);
         const sinceMs = Math.max(isNaN(rawSince) ? 0 : rawSince, Date.now() - 86400000);
         let events = [];
@@ -548,8 +624,8 @@ export default {
           } catch (_) {}
         }
         events.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-        return new Response(JSON.stringify(events), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-      } catch { return new Response(JSON.stringify([]), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
+        return new Response(JSON.stringify(events), { status: 200, headers: apiJsonHeaders });
+      } catch { return new Response(JSON.stringify([]), { status: 200, headers: apiJsonHeaders }); }
     }
 
     // ── [A2] ATOMIC APPROVE / REJECT ──────────────────────────────────────────
@@ -601,7 +677,7 @@ export default {
       const eventPayload = { logId, taskId: log.taskId, segmentId: log.segmentId, verifiedBy, status: log.status, timestamp: serverTs };
 
       // [A7] Write-behind: return response dulu
-      const response = new Response(JSON.stringify({ success: true, log, status: log.status }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const response = new Response(JSON.stringify({ success: true, log, status: log.status }), { headers: apiJsonHeaders });
       ctx.waitUntil(Promise.all([
         env.BEREM_KV.put('workLogs', JSON.stringify(logs)),
         env.BEREM_KV.put('tasks', JSON.stringify(tasks)),
@@ -618,23 +694,23 @@ export default {
     if (deleteLogMatch && method === 'DELETE') {
       const [, logId] = deleteLogMatch;
       const auth = await getAuthenticatedUser(request, env);
-      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      if (auth.user.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: apiJsonHeaders });
+      if (auth.user.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: apiJsonHeaders });
+      if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: apiJsonHeaders });
 
-      const existingLogs = await env.BEREM_KV.get('workLogs', 'json') || [];
-      const logToDelete = existingLogs.find(l => l.id === logId);
-      if (!logToDelete) return new Response(JSON.stringify({ error: `Log [${logId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const delRes = await deleteWorkLogAndReconcileKV(env, logId);
+      if (!delRes.success) {
+        return new Response(JSON.stringify({ error: delRes.error }), { status: 404, headers: apiJsonHeaders });
+      }
 
-      const filtered = existingLogs.filter(l => l.id !== logId);
+      const logToDelete = delRes.logToDelete;
       const eventPayload = { logId, taskId: logToDelete.taskId, segmentId: logToDelete.segmentId };
 
-      const response = new Response(JSON.stringify({ success: true, deleted: logId }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const response = new Response(JSON.stringify({ success: true, deleted: logId, message: `Log [${logId}] berhasil dihapus langsung dari server.` }), { headers: apiJsonHeaders });
       ctx.waitUntil(Promise.all([
-        env.BEREM_KV.put('workLogs', JSON.stringify(filtered)),
         pushEventToKV(env, 'LOG_DELETED', eventPayload),
         (async () => { broadcastSSE('LOG_DELETED', eventPayload); })(),
-        serverAuditLog(env, ctx, 'Hapus Laporan', `Log [${logId}] dihapus oleh ${auth.user.name || auth.user.username}`, auth.user.name, 'ADMINISTRASI')
+        serverAuditLog(env, ctx, 'Hapus Laporan Lapangan', `Log [${logId}] dihapus langsung dari server oleh ${auth.user.name || auth.user.username}`, auth.user.name, 'ADMINISTRASI')
       ]));
       return response;
     }
@@ -642,13 +718,8 @@ export default {
     // ── [A3] WORKLOG STATS ─────────────────────────────────────────────────────
     if (path === '/api/workLogs/stats' && method === 'GET') {
       const auth = await getAuthenticatedUser(request, env);
-      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: corsHeaders });
-      if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: corsHeaders });
-
-      try {
-        const cached = await env.BEREM_KV.get('cache_worklog_stats', 'json');
-        if (cached?._cachedAt && (Date.now() - cached._cachedAt) < 60000) return new Response(JSON.stringify(cached), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' } });
-      } catch (_) {}
+      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: apiJsonHeaders });
+      if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: apiJsonHeaders });
 
       const logs = await env.BEREM_KV.get('workLogs', 'json') || [];
       const stats = { totalLogs: logs.length, pendingCount: 0, approvedCount: 0, rejectedCount: 0, totalMeters: 0, approvedMeters: 0, byTeam: {}, bySegment: {}, _cachedAt: Date.now() };
@@ -662,8 +733,7 @@ export default {
         if (log.teamId) { if (!stats.byTeam[log.teamId]) stats.byTeam[log.teamId] = { name: log.teamName || log.teamId, count: 0, meters: 0 }; stats.byTeam[log.teamId].count++; stats.byTeam[log.teamId].meters += dist; }
         if (log.segmentId) { if (!stats.bySegment[log.segmentId]) stats.bySegment[log.segmentId] = { name: log.segmentName || log.segmentId, count: 0, meters: 0 }; stats.bySegment[log.segmentId].count++; stats.bySegment[log.segmentId].meters += dist; }
       }
-      ctx.waitUntil(env.BEREM_KV.put('cache_worklog_stats', JSON.stringify(stats), { expirationTtl: 120 }).catch(() => {}));
-      return new Response(JSON.stringify(stats), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'max-age=60' } });
+      return new Response(JSON.stringify(stats), { headers: apiJsonHeaders });
     }
 
     // ── ATOMIC TASK START ──────────────────────────────────────────────────────
@@ -671,13 +741,13 @@ export default {
     if (taskStartMatch && method === 'POST') {
       const taskId = decodeURIComponent(taskStartMatch[1]);
       const auth = await getAuthenticatedUser(request, env);
-      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      if (!['pengawas', 'admin', 'super_admin'].includes(auth.user.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak.' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-      if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: apiJsonHeaders });
+      if (!['pengawas', 'admin', 'super_admin'].includes(auth.user.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak.' }), { status: 403, headers: apiJsonHeaders });
+      if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: apiJsonHeaders });
 
       const tasks = await env.BEREM_KV.get('tasks', 'json') || [];
       const taskIndex = tasks.findIndex(t => t.id === taskId);
-      if (taskIndex === -1) return new Response(JSON.stringify({ error: `Tugas [${taskId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (taskIndex === -1) return new Response(JSON.stringify({ error: `Tugas [${taskId}] tidak ditemukan.` }), { status: 404, headers: apiJsonHeaders });
 
       const task = tasks[taskIndex];
       const { data: reqBody } = await parseRequestJSON(request);
@@ -689,7 +759,7 @@ export default {
       task.lastUpdated = serverTs;
       tasks[taskIndex] = task;
 
-      const response = new Response(JSON.stringify({ success: true, message: `Tugas [${taskId}] berhasil dimulai.`, task }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      const response = new Response(JSON.stringify({ success: true, message: `Tugas [${taskId}] berhasil dimulai.`, task }), { headers: apiJsonHeaders });
       ctx.waitUntil(Promise.all([
         env.BEREM_KV.put('tasks', JSON.stringify(tasks)),
         pushEventToKV(env, 'TASK_UPDATED', task),
@@ -797,23 +867,7 @@ export default {
 
         const rawUsers = await env.BEREM_KV.get('users', 'json');
         const users = Array.isArray(rawUsers) ? rawUsers : [];
-        let matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
-
-        // Whitelist staf internal resmi DLHP Kota Ambon jika KV users belum terisi
-        if (!matchedUser) {
-          const WHITELIST = [
-            { id: "USR-001", username: "superadmin", name: "Super Administrator", role: "super_admin", email: "superadmin@berem.ambon.go.id", phone: "0811-4400-0001", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "👑" },
-            { id: "USR-002", username: "benhard", name: "Benhard (Super Admin)", role: "super_admin", email: "bendhard16@gmail.com", phone: "-", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "👑" },
-            { id: "USR-003", username: "winchez", name: "winchez", role: "pengawas", email: "wiwinailiaparwak@gmail.com", phone: "", department: "", status: "active", avatar: "👷" },
-            { id: "USR-004", username: "pimpinan", name: "Kepala Dinas DLHP", role: "pimpinan", email: "pimpinan@berem.ambon.go.id", phone: "0811-4400-0004", department: "Dinas Lingkungan Hidup dan Persampahan (DLHP)", status: "active", avatar: "🏛️" },
-            { id: "USR-005", username: "hendra", name: "Hendra (Admin Dispatcher)", role: "admin", email: "hendra@berem.ambon.go.id", phone: "0812-4411-0001", department: "Bidang Tata Lingkungan DLHP", status: "active", avatar: "🛡️" }
-          ];
-          matchedUser = WHITELIST.find(u => u.email.toLowerCase() === profile.email.toLowerCase());
-          if (matchedUser) {
-            users.push(matchedUser);
-            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)).catch(() => {}));
-          }
-        }
+        const matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
 
         if (!matchedUser) {
           return new Response(JSON.stringify({
@@ -845,7 +899,13 @@ export default {
             phone: matchedUser.phone || '',
             department: matchedUser.department || '',
             role: matchedUser.role,
-            roleLabel: matchedUser.role === 'super_admin' ? 'Super Admin' : (matchedUser.role === 'admin' ? 'Administrator' : (matchedUser.role === 'pimpinan' ? 'Pimpinan Eksekutif' : 'Pengawas Lapangan')),
+            roleLabel: matchedUser.roleLabel || (matchedUser.role === 'super_admin' ? 'Super Admin' : (matchedUser.role === 'admin' ? 'Admin Operasional' : (matchedUser.role === 'pimpinan' ? 'Kepala Dinas (Pimpinan)' : 'Pengawas Lapangan'))),
+            tier: matchedUser.tier || 'FIELD',
+            scope: matchedUser.scope || 'field',
+            portalAccess: matchedUser.portalAccess || 'pengawas',
+            portalUrl: matchedUser.portalUrl || '/pengawas',
+            permissions: matchedUser.permissions,
+            roleMetadata: matchedUser.roleMetadata,
             avatar: profile.picture || matchedUser.avatar
           }
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -887,7 +947,7 @@ export default {
         if (['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
           stores.push('users');
         }
-        if (['super_admin', 'admin'].includes(sessionUser.role)) {
+        if (sessionUser.role === 'super_admin') {
           stores.push('auditLogs');
         }
         const allData = {};
@@ -900,8 +960,8 @@ export default {
 
       // GET single store
       if (method === 'GET') {
-        if (key === 'auditLogs' && !['super_admin', 'admin'].includes(sessionUser.role)) {
-          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang berhak melihat log audit.' }), { status: 403, headers: corsHeaders });
+        if (key === 'auditLogs' && sessionUser.role !== 'super_admin') {
+          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Administrator yang berhak melihat log audit.' }), { status: 403, headers: corsHeaders });
         }
         if (key === 'users' && !['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
           if (itemId && (sessionUser.id === itemId || sessionUser.username === itemId)) {
@@ -909,13 +969,13 @@ export default {
             const userArr = Array.isArray(rawUsers) ? rawUsers : [];
             const me = userArr.find(u => u.id === itemId || u.username === itemId);
             if (me) {
-              return new Response(JSON.stringify(sanitizeUserData(me)), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+              return new Response(JSON.stringify(sanitizeUserData(me)), { headers: apiJsonHeaders });
             }
           }
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
         const val = await env.BEREM_KV.get(key, 'json');
-        const responseData = (key === 'users') ? sanitizeUsersList(val) : (val || null);
+        const responseData = (key === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || null);
         return new Response(JSON.stringify(responseData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 
@@ -983,12 +1043,32 @@ export default {
       // [P6] DELETE single item by ID
       if (method === 'DELETE' && itemId) {
         if (key === 'users') {
-          if (itemId === 'USR-001' || itemId === 'USR-002' || itemId === 'superadmin' || itemId === 'benhard') {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
+          if (itemId === 'USR-001' || itemId === 'superadmin') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
           }
           if (sessionUser.id === itemId || sessionUser.username === itemId) {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Admin tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif!' }), { status: 403, headers: corsHeaders });
           }
+        }
+        if (key === 'workLogs' && sessionUser.role !== 'super_admin') {
+          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: corsHeaders });
+        }
+
+        if (key === 'workLogs') {
+          const delRes = await deleteWorkLogAndReconcileKV(env, itemId);
+          if (!delRes.success) {
+            return new Response(JSON.stringify({ error: delRes.error }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+          }
+          const logToDelete = delRes.logToDelete;
+          const ep = { store: key, id: itemId, taskId: logToDelete.taskId, segmentId: logToDelete.segmentId, timestamp: new Date().toISOString() };
+          const response = new Response(JSON.stringify({ success: true, deleted: itemId, message: `Log [${itemId}] berhasil dihapus langsung dari server.` }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+          ctx.waitUntil(Promise.all([
+            pushEventToKV(env, 'LOG_DELETED', ep),
+            pushEventToKV(env, 'DATA_UPDATED', ep),
+            (async () => { broadcastSSE('LOG_DELETED', ep); broadcastSSE('DATA_UPDATED', ep); })(),
+            serverAuditLog(env, ctx, 'Hapus Log Kerja', `Log [${itemId}] dihapus langsung dari server`, sessionUser.name || sessionUser.username, 'ADMINISTRASI')
+          ]));
+          return response;
         }
 
         const arr = await env.BEREM_KV.get(key, 'json');
@@ -996,8 +1076,8 @@ export default {
 
         if (key === 'users') {
           const userToDelete = arr.find(u => u.id === itemId || u.username === itemId);
-          if (userToDelete && (userToDelete.role === 'super_admin' || userToDelete.id === 'USR-001' || userToDelete.id === 'USR-002' || userToDelete.username === 'superadmin' || userToDelete.username === 'benhard' || userToDelete.email === 'bendhard16@gmail.com')) {
-            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
+          if (userToDelete && userToDelete.role === 'super_admin' && (userToDelete.id === 'USR-001' || userToDelete.username === 'superadmin')) {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
           }
         }
 
@@ -1044,11 +1124,16 @@ export default {
             return new Response(JSON.stringify({ error: validation.error, code: validation.code, securityNotice: '🛡️ Cloudflare Zero-Trust Anti-Fraud Defense.' }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
           }
 
-          // Intelligent Upsert Merge
+          // Intelligent Upsert Merge / Replace-All Support
+          const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
           if (Array.isArray(data)) {
-            const logMap = new Map(existingKVLogs.map(l => [l.id, l]));
-            for (const item of data) { if (item?.id) logMap.set(item.id, item); }
-            finalData = Array.from(logMap.values());
+            if (isReplaceAll) {
+              finalData = data;
+            } else {
+              const logMap = new Map(existingKVLogs.map(l => [l.id, l]));
+              for (const item of data) { if (item?.id) logMap.set(item.id, item); }
+              finalData = Array.from(logMap.values());
+            }
           }
 
           // Auto-sync tasks (menggunakan kvTasks yang sudah di-fetch — tidak ada double read)
@@ -1099,12 +1184,13 @@ export default {
             timestamp: new Date().toISOString()
           };
 
-          // [A7] Write-behind: kembalikan response dulu, tulis KV di background
+          // Persist ke KV secara sinkron sebelum response dikembalikan untuk mencegah race condition
+          await env.BEREM_KV.put(key, JSON.stringify(finalData));
+          if (tasksToWrite) await env.BEREM_KV.put('tasks', JSON.stringify(tasksToWrite));
+          if (segmentsToWrite) await env.BEREM_KV.put('segments', JSON.stringify(segmentsToWrite));
+
           const response = new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
           ctx.waitUntil(Promise.all([
-            env.BEREM_KV.put(key, JSON.stringify(finalData)),
-            tasksToWrite ? env.BEREM_KV.put('tasks', JSON.stringify(tasksToWrite)) : Promise.resolve(),
-            segmentsToWrite ? env.BEREM_KV.put('segments', JSON.stringify(segmentsToWrite)) : Promise.resolve(),
             pushEventToKV(env, 'LOG_SUBMITTED', eventPayload),
             (async () => { broadcastSSE('LOG_SUBMITTED', eventPayload); })(),
             serverAuditLog(env, ctx, 'Submit Laporan Lapangan', `Log [${newestLog?.id || '?'}] dari ${newestLog?.teamName || 'Regu'} (+${newestLog?.distanceMeters || 0}m)`, sessionUser.name || sessionUser.username, 'QA_QC')
@@ -1123,21 +1209,36 @@ export default {
           }
 
           const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
-          if (!isReplaceAll && env?.BEREM_KV) {
+          if (env?.BEREM_KV) {
             try {
               const existingItems = await env.BEREM_KV.get(key, 'json');
               if (Array.isArray(existingItems) && existingItems.length > 0) {
                 const itemMap = new Map(existingItems.map(item => [item?.id, item]));
-                for (const item of data) {
-                  if (item?.id) {
-                    const existing = itemMap.get(item.id) || {};
-                    if (key === 'users' && !item.passwordHash && existing.passwordHash) {
-                      item.passwordHash = existing.passwordHash;
-                    }
-                    itemMap.set(item.id, { ...existing, ...item });
+                if (isReplaceAll) {
+                  // In replace_all mode, preserve passwordHash for remaining users if client omitted it
+                  if (key === 'users') {
+                    finalData = data.map(item => {
+                      if (item?.id && !item.passwordHash) {
+                        const existing = itemMap.get(item.id);
+                        if (existing?.passwordHash) {
+                          return { ...item, passwordHash: existing.passwordHash };
+                        }
+                      }
+                      return item;
+                    });
                   }
+                } else {
+                  for (const item of data) {
+                    if (item?.id) {
+                      const existing = itemMap.get(item.id) || {};
+                      if (key === 'users' && !item.passwordHash && existing.passwordHash) {
+                        item.passwordHash = existing.passwordHash;
+                      }
+                      itemMap.set(item.id, { ...existing, ...item });
+                    }
+                  }
+                  finalData = Array.from(itemMap.values());
                 }
-                finalData = Array.from(itemMap.values());
               }
             } catch (_) {}
           }
@@ -1145,9 +1246,11 @@ export default {
 
         const et = key.toUpperCase().includes('SETTINGS') ? 'SETTINGS_UPDATED' : 'DATA_UPDATED';
         const ep = { key, store: key, timestamp: new Date().toISOString() };
-        const response = new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-        ctx.waitUntil(Promise.all([env.BEREM_KV.put(key, JSON.stringify(finalData)), pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
-        return response;
+        // Await KV write dahulu sebelum response dikembalikan untuk semua store,
+        // mencegah race condition dimana client pull data sebelum KV selesai tersimpan.
+        await env.BEREM_KV.put(key, JSON.stringify(finalData));
+        ctx.waitUntil(Promise.all([pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
+        return new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
     }
 

@@ -1369,6 +1369,26 @@
   background: rgba(56, 189, 248, 0.65);
 }
 
+.drawer-team-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  font-size: 0.76rem;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.drawer-team-pill:hover {
+  background: rgba(30, 41, 59, 0.95);
+  border-color: rgba(56, 189, 248, 0.4);
+  transform: translateX(3px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
 /* OSRM Waypoint Pin Markers on Mini-GIS Map (Exact Pixel-Perfect Centering) */
 .osrm-waypoint-pin-wrapper {
   background: transparent !important;

@@ -223,7 +223,7 @@ async function pruneIDBTilesSafe() {
 // SECTION 2: SMART ASSET CACHE (Network-First local + SWR for CDN)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'berem-smart-cache-v10';
+const CACHE_NAME = 'berem-smart-cache-v11';
 
 // Domains that should NEVER be cached
 const BYPASS_DOMAINS = [
@@ -261,7 +261,7 @@ function classifyRequest(request) {
     if (BYPASS_DOMAINS.some(d => url.hostname.includes(d))) return 'bypass';
 
     // ── BYPASS ALL REST API ENDPOINTS (/api/*) — MUST ALWAYS BE LIVE NETWORK ONLY ──
-    if (url.pathname.startsWith('/api/')) return 'bypass';
+    if (url.pathname.startsWith('/api/') || url.searchParams.has('_t')) return 'bypass';
 
     // Map tiles handled separately
     if (parseTileUrl(request.url)) return 'tile';
@@ -287,7 +287,7 @@ async function networkFirst(request) {
   const cache = await caches.open(CACHE_NAME);
 
   try {
-    const networkResponse = await fetch(request);
+    const networkResponse = await fetch(request, { cache: 'no-cache' });
     if (networkResponse && networkResponse.status === 200) {
       cache.put(request, networkResponse.clone());
     }
@@ -360,7 +360,6 @@ const PRECACHE_ASSETS = [
   './admin.html',
   './css/style.css',
   './css/enterprise.css',
-  './js/initial-data.js',
   './js/app.js',
   './js/api.js',
   './js/map.js',

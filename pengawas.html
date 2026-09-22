@@ -58,8 +58,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v12) ---
-    if (!localStorage.getItem('cache_migrated_smart_v12')) {
+    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v14) ---
+    if (!localStorage.getItem('cache_migrated_smart_v14')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -71,7 +71,7 @@
         });
       }
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v12', 'true');
+      localStorage.setItem('cache_migrated_smart_v14', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>
@@ -4527,8 +4527,8 @@
       async refreshData(options = {}) {
         const { silent = false, pullCloud = false } = options;
         try {
-          if (pullCloud || !silent) {
-            // Tarik pembaruan KV saat refresh manual atau pullCloud diminta
+          if (navigator.onLine && window.location.protocol !== 'file:') {
+            // [SERVER-FIRST] Tarik pembaruan KV server lebih dulu saat online
             await api.syncFromCloudflare().catch(() => { });
           }
           this.activeSegments = await api.getSegments() || [];
@@ -5038,10 +5038,10 @@
       switchTab(tabId) {
         // Normalisasi alias nama tab
         if (tabId === 'tasks') tabId = 'tugas';
-        if (tabId === 'home') tabId = 'kinerja';
-        if (tabId === 'reports') tabId = 'laporan';
-        if (tabId === 'map') tabId = 'peta';
-        if (tabId === 'corridor' || tabId === 'roads') tabId = 'jalur';
+        if (tabId === 'home' || tabId === 'dashboard') tabId = 'kinerja';
+        if (tabId === 'reports' || tabId === 'worklog' || tabId === 'log') tabId = 'laporan';
+        if (tabId === 'map' || tabId === 'gis') tabId = 'peta';
+        if (tabId === 'corridor' || tabId === 'roads' || tabId === 'ruas' || tabId === 'segments') tabId = 'jalur';
 
         let targetPane = document.getElementById(`pane-${tabId}`);
         if (!targetPane) {
@@ -6818,6 +6818,15 @@
       openWorkLogModal(defaultSegmentId = null, defaultTaskId = null, forcedSourceType = null) {
         const mySegments = this.getAssignedSegments() || [];
         const myTasks = this.getAssignedTasks() || [];
+
+        // Auto-detect jika parameter pertama yang dikirim sebenarnya adalah Task ID (misal TSK-xxx)
+        if (defaultSegmentId && !defaultTaskId) {
+          const segStr = String(defaultSegmentId).trim();
+          if (segStr.toUpperCase().startsWith('TSK-') || myTasks.some(t => String(t.id).trim().toLowerCase() === segStr.toLowerCase())) {
+            defaultTaskId = segStr;
+            defaultSegmentId = null;
+          }
+        }
 
         // KONTROL AKSES KETAT: Pengawas hanya bisa melapor jika sudah ada jalur dibagikan atau ada SPK aktif
         if (mySegments.length === 0 && myTasks.length === 0) {

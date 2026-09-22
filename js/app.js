@@ -226,14 +226,9 @@ class BeremEnterpriseApp {
     this.isSyncing = true;
     this.updateSyncStatusUI(true);
 
-    // [CLOUD-FIRST] Selalu tarik data terbaru dari Cloudflare KV saat online
+    // [SERVER-FIRST] Selalu tarik data terbaru dari Cloudflare KV saat online
     // agar Admin/Pimpinan tidak melihat data stale dari IndexedDB lokal.
-    const isRemote = (
-      window.location.hostname !== 'localhost' &&
-      window.location.hostname !== '127.0.0.1' &&
-      window.location.protocol !== 'file:'
-    );
-    if (!options?.localOnly && navigator.onLine && isRemote) {
+    if (!options?.localOnly && navigator.onLine && window.location.protocol !== 'file:') {
       try {
         await api.syncFromCloudflare();
         this._lastCloudSyncAt = new Date();
@@ -1047,11 +1042,25 @@ class BeremEnterpriseApp {
           }).catch(() => {});
         } else if (type === 'DATA_UPDATED' || type === 'DATA_MUTATED') {
           const store = payload?.store || payload?.key;
-          if (store) {
+          if (store === 'users') {
+            api.getUsers().then(users => {
+              this.activeUsers = users;
+              if (this.currentView === 'users') {
+                this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+              }
+            }).catch(() => {});
+          } else if (store) {
             api.pullStoreFromCloudflare(store).then(() => {
               this.debouncedRefreshData(50);
             }).catch(() => {});
           }
+        } else if (type === 'USERS_UPDATED') {
+          api.getUsers().then(users => {
+            this.activeUsers = users;
+            if (this.currentView === 'users') {
+              this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+            }
+          }).catch(() => {});
         }
       }
       this.debouncedRefreshData(300);
@@ -2253,7 +2262,7 @@ class BeremEnterpriseApp {
           return;
         }
 
-        const primaryCat = checkedActs[0];
+        const primaryCat = checkedActs.length > 0 ? checkedActs.join(', ') : 'Potong Rumput';
 
         // Build standard GeoJSON LineString Feature (100% Offline & Stored Locally)
         const geojson = {
@@ -6407,9 +6416,13 @@ class BeremEnterpriseApp {
     const user = this.activeUsers.find(u => u.id === userId);
     if (!user) return;
     
-    // Super Admin accounts cannot be deleted in CRUD
-    if (user.role === 'super_admin' || user.id === 'USR-001' || user.id === 'USR-002' || user.username === 'superadmin' || user.username === 'benhard' || user.email === 'bendhard16@gmail.com') {
-      this.ui.showToast('Akses Ditolak: Akun Super Admin tidak dapat dihapus!', 'error');
+    // Protect Super Admin root and current active session from deletion
+    if (user.role === 'super_admin' && (user.id === 'USR-001' || user.username === 'superadmin')) {
+      this.ui.showToast('Akses Ditolak: Akun Super Admin Utama tidak dapat dihapus!', 'error');
+      return;
+    }
+    if (this.currentUser && (user.id === this.currentUser.id || user.username === this.currentUser.username)) {
+      this.ui.showToast('Akses Ditolak: Anda tidak dapat menghapus akun Anda sendiri!', 'error');
       return;
     }
 

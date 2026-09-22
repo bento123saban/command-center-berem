@@ -79,7 +79,7 @@ export class CommandPalette {
       { icon: '⚙️', title: 'Pengaturan: Konfigurasi Sistem & Siklus Degradasi GIS', cat: 'Pengaturan', action: () => this.app.openSettingsModal() },
 
       // Quick Actions
-      { icon: '📊', title: 'Panel: Buka Target & Live Log (Side Panel Kanan)', cat: 'Panel GIS', action: () => { this.app.switchView('gis'); document.getElementById('btn-tab-kpi')?.click(); } },
+      { icon: '📊', title: 'Panel: Buka Target & Capaian (Side Panel Kanan)', cat: 'Panel GIS', action: () => { this.app.switchView('gis'); (document.getElementById('btn-tab-unified') || document.getElementById('btn-tab-kpi'))?.click(); } },
       { icon: '📈', title: 'Panel: Buka Analisis & Status (Side Panel Kanan)', cat: 'Panel GIS', action: () => { this.app.switchView('gis'); document.getElementById('btn-tab-analytics')?.click(); } },
       { icon: '➕', title: 'Tindakan: Tambah Ruas Jalan Baru (Web GIS & OSRM/Overpass)', cat: 'Aksi Cepat', action: () => this.app.openNewSegmentModal() },
       { icon: '🚀', title: 'Tindakan: Terbitkan Penugasan Ruas Baru', cat: 'Aksi Cepat', action: () => this.app.openAssignModal() },
