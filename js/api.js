@@ -4243,7 +4243,7 @@ export class BeremEnterpriseAPI {
       role: blueprint.role,
       roleLabel: blueprint.roleLabel,
       tier: blueprint.tier,
-      avatar: blueprint.avatar,
+      avatar: isRoleChanging ? blueprint.avatar : (user.avatar || blueprint.avatar),
       scope: blueprint.scope,
       portalAccess: blueprint.portalAccess,
       portalUrl: blueprint.portalUrl,
