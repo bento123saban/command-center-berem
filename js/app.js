@@ -1888,7 +1888,8 @@ class BeremEnterpriseApp {
         e.preventDefault();
 
         // 1. Gather Selected Segments & Custom Spatial Corridors
-        const selectedSegIds = Array.from(this.ui.assignSelectedSegmentIds || []);
+        const selectedSegIds = Array.from(this.ui.assignSelectedSegmentIds || [])
+          .filter(id => id && !String(id).toUpperCase().startsWith('TEAM-'));
         const customCorridors = this.ui.assignCustomCorridors || [];
 
         if (selectedSegIds.length === 0 && customCorridors.length === 0) {
@@ -5583,12 +5584,12 @@ class BeremEnterpriseApp {
     }
   }
 
-  openAssignModal(segmentId = null) {
+  async openAssignModal(targetId = null, preselectedTeamId = null) {
     if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
       this.ui.showToast('Akses Ditolak: Penugasan SPK hanya dapat diakses oleh Admin dan Super Admin!', 'error');
       return;
     }
-    this.ui.openAssignModal(segmentId);
+    return await this.ui.openAssignModal(targetId, null, preselectedTeamId);
   }
 
   async openEditSegmentModal(segmentId) {

@@ -3012,16 +3012,18 @@ export class BeremEnterpriseAPI {
     await this.putToStore(db, 'tasks', newTask);
 
     // Update segment assignment
-    if (taskData.segmentId) {
+    if (taskData.segmentId && !taskData.isCustomSpatial) {
       const seg = await this.getSegmentById(taskData.segmentId);
-      const isAdvanced = seg && ['waiting_approval', 'approved'].includes(seg.status);
-      await this.updateSegment(taskData.segmentId, {
-        teamId: newTask.teamId,
-        assignedTo: newTask.teamName,
-        supervisorId: newTask.supervisorId,
-        supervisor: newTask.supervisor,
-        status: isAdvanced ? seg.status : (newTask.status === 'scheduled' ? 'pending' : (newTask.status === 'in_progress' ? 'in_progress' : 'pending'))
-      });
+      if (seg) {
+        const isAdvanced = ['waiting_approval', 'approved'].includes(seg.status);
+        await this.updateSegment(taskData.segmentId, {
+          teamId: newTask.teamId,
+          assignedTo: newTask.teamName,
+          supervisorId: newTask.supervisorId,
+          supervisor: newTask.supervisor,
+          status: isAdvanced ? seg.status : (newTask.status === 'scheduled' ? 'pending' : (newTask.status === 'in_progress' ? 'in_progress' : 'pending'))
+        });
+      }
     }
 
     if (newTask.teamId) { await this.syncTeamStatus(newTask.teamId); }
@@ -3110,26 +3112,29 @@ export class BeremEnterpriseAPI {
     await this.putToStore(db, 'tasks', updated);
 
     // Sync segment assignment if segment changed or status changed
-    if (updated.segmentId) {
-      const segPatch = {};
-      if (updated.status === 'approved' || updated.status === 'completed') {
-        segPatch.status = 'approved';
-      } else if (updated.status === 'in_progress' || updated.status === 'progress') {
-        segPatch.status = 'in_progress';
-        segPatch.assignedTo = updated.teamName;
-        if (updated.teamId) segPatch.teamId = updated.teamId;
-        if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
-        if (updated.supervisor) segPatch.supervisor = updated.supervisor;
-      } else if (updated.status === 'waiting_approval' || updated.status === 'submitted') {
-        segPatch.status = 'waiting_approval';
-      } else if (updated.status === 'scheduled' || updated.status === 'pending') {
-        segPatch.status = 'pending';
-        segPatch.assignedTo = updated.teamName;
-        if (updated.teamId) segPatch.teamId = updated.teamId;
-        if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
-        if (updated.supervisor) segPatch.supervisor = updated.supervisor;
+    if (updated.segmentId && !updated.isCustomSpatial) {
+      const seg = await this.getSegmentById(updated.segmentId);
+      if (seg) {
+        const segPatch = {};
+        if (updated.status === 'approved' || updated.status === 'completed') {
+          segPatch.status = 'approved';
+        } else if (updated.status === 'in_progress' || updated.status === 'progress') {
+          segPatch.status = 'in_progress';
+          segPatch.assignedTo = updated.teamName;
+          if (updated.teamId) segPatch.teamId = updated.teamId;
+          if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
+          if (updated.supervisor) segPatch.supervisor = updated.supervisor;
+        } else if (updated.status === 'waiting_approval' || updated.status === 'submitted') {
+          segPatch.status = 'waiting_approval';
+        } else if (updated.status === 'scheduled' || updated.status === 'pending') {
+          segPatch.status = 'pending';
+          segPatch.assignedTo = updated.teamName;
+          if (updated.teamId) segPatch.teamId = updated.teamId;
+          if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
+          if (updated.supervisor) segPatch.supervisor = updated.supervisor;
+        }
+        await this.updateSegment(updated.segmentId, segPatch);
       }
-      await this.updateSegment(updated.segmentId, segPatch);
     }
 
     // If segment changed, release old segment if no other active task

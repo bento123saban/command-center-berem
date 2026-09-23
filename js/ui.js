@@ -3603,7 +3603,7 @@ export class BeremUI {
 
           <!-- Action Buttons -->
           <div class="fleet-card-actions" style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 8px;">
-            <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal('${team.id}')" style="font-size: 0.76rem; padding: 7px 10px;">
+            <button type="button" class="btn-action-primary" onclick="window.beremApp.openAssignModal(null, '${team.id}')" style="font-size: 0.76rem; padding: 7px 10px;">
               📋 Alokasi Tugas
             </button>
             <button type="button" class="btn-action-emerald" onclick="window.beremUI.openTeamDetailSidePanel('${team.id}')" style="font-size: 0.76rem; padding: 7px 10px;">
@@ -5413,7 +5413,7 @@ export class BeremUI {
   // ENTERPRISE MULTI-DISPATCH TASK ASSIGNMENT ENGINE
   // =========================================================================
 
-  async openAssignModal(preselectedSegmentId = null, taskToEdit = null) {
+  async openAssignModal(preselectedSegmentId = null, taskToEdit = null, preselectedTeamId = null) {
     const segments = await api.getSegments();
     const teams = await api.getTeams();
     const modal = document.getElementById('modal-task-assign');
@@ -5421,6 +5421,18 @@ export class BeremUI {
 
     this.assignAvailableSegments = segments || [];
     this.assignAvailableTeams = teams || [];
+
+    // SMART DISPATCH RESOLUTION:
+    // If the first argument is actually a Team ID (e.g. from Team card "Alokasi Tugas"),
+    // route it correctly to preselectedTeamId and do NOT add it to preselectedSegmentId!
+    if (preselectedSegmentId && !preselectedTeamId) {
+      const isTeam = (this.assignAvailableTeams || []).some(t => t.id === preselectedSegmentId) ||
+                     String(preselectedSegmentId).toUpperCase().startsWith('TEAM-');
+      if (isTeam) {
+        preselectedTeamId = preselectedSegmentId;
+        preselectedSegmentId = null;
+      }
+    }
 
     const isEditMode = !!taskToEdit;
     this.currentEditingTaskId = isEditMode ? taskToEdit.id : null;
@@ -5534,10 +5546,10 @@ export class BeremUI {
       this.assignSelectedCategories = new Set(['Potong Rumput', 'Cabut Rumput', 'Bersihkan Lumut']);
     }
 
-    // 5. Segment Selection
+    // 5. Segment Selection (ensuring no Team ID is erroneously selected as a segment)
     if (isEditMode) {
-      this.assignSelectedSegmentIds = new Set(taskToEdit.segmentId ? [taskToEdit.segmentId] : []);
-    } else if (preselectedSegmentId) {
+      this.assignSelectedSegmentIds = new Set(taskToEdit.segmentId && !String(taskToEdit.segmentId).toUpperCase().startsWith('TEAM-') ? [taskToEdit.segmentId] : []);
+    } else if (preselectedSegmentId && !String(preselectedSegmentId).toUpperCase().startsWith('TEAM-')) {
       this.assignSelectedSegmentIds = new Set([preselectedSegmentId]);
     } else {
       this.assignSelectedSegmentIds = new Set();
@@ -5546,6 +5558,8 @@ export class BeremUI {
     // 6. Team Selection
     if (isEditMode) {
       this.assignSelectedTeamIds = new Set(taskToEdit.teamId ? [taskToEdit.teamId] : []);
+    } else if (preselectedTeamId) {
+      this.assignSelectedTeamIds = new Set([preselectedTeamId]);
     } else {
       this.assignSelectedTeamIds = new Set();
     }
