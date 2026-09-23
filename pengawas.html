@@ -2,6 +2,20 @@
 <html lang="id">
 
 <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Portal Pengawas Lapangan — Command Center Berem</title>
+  <meta name="description"
+    content="Dashboard Mobile Pengawas Lapangan untuk Manajemen Jalur, Penugasan SPK, dan Pelaporan Berbasis Web GIS">
+  <meta name="theme-color" content="#020817">
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="BEREM GIS">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+
   <script>
     // 🔒 STRICT PRODUCTION AUTH GUARD — Pengawas Portal
     (function () {
@@ -43,19 +57,6 @@
       }
     })();
   </script>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Portal Pengawas Lapangan — Command Center Berem</title>
-  <meta name="description"
-    content="Dashboard Mobile Pengawas Lapangan untuk Manajemen Jalur, Penugasan SPK, dan Pelaporan Berbasis Web GIS">
-  <meta name="theme-color" content="#0284c7">
-  <link rel="manifest" href="manifest.json">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="BEREM GIS">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
     // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v14) ---
@@ -76,22 +77,45 @@
     }
   </script>
 
-  <!-- Google Fonts -->
+  <!-- SW Auto-reload on update to prevent stuck cache -->
+  <script>
+    (function () {
+      if ('serviceWorker' in navigator) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let refreshing = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (hadController && !refreshing) {
+            refreshing = true;
+            console.log("Service Worker updated! Reloading to apply changes...");
+            window.location.reload();
+          }
+        });
+      }
+    })();
+  </script>
+
+  <!-- Preconnect and DNS Prefetch for External Assets -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="https://unpkg.com">
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+
+  <!-- Google Fonts -->
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap"
     rel="stylesheet">
 
   <!-- Leaflet GIS CSS -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
   <!-- Core Stylesheets -->
   <link rel="stylesheet" href="css/style.css?v=3.4">
   <link rel="stylesheet" href="css/enterprise.css?v=4.0">
 
-  <!-- Chart.js Engine for Field Analytics -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Chart.js Engine for Field Analytics (Deferred to prevent render-blocking) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 
   <style>
     /* ─── PUSH / MOBILE-FIRST OVERRIDES FOR PENGAWAS DASHBOARD ─── */
