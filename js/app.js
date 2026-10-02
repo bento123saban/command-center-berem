@@ -6399,10 +6399,9 @@ class BeremEnterpriseApp {
         this.ui.showToast(`Akun ${userData.username} berhasil didaftarkan!`, 'success');
       }
 
-      this.closeUserModal();
       this.activeUsers = await api.getUsers();
       this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
-      await this.refreshData(); // Refresh UI tables & KPIs
+      this.closeUserModal();
     } catch (err) {
       console.error("Gagal menyimpan data pengguna:", err);
       this.ui.showToast(`Gagal menyimpan pengguna: ${err.message}`, 'error');
