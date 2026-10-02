@@ -708,12 +708,13 @@ export class BeremEnterpriseAPI {
         } else if (res.ok) {
           const allData = await res.json();
           if (allData && typeof allData === 'object') {
-            const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs', 'users'];
+            const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs'];
             for (const s of stores) {
               if (allData[s] !== undefined) {
                 this.cacheToIndexedDB(s, allData[s]).catch(() => {});
               }
             }
+            // users: tidak pernah di-cache ke IndexedDB lokal, selalu ambil langsung dari server
             return allData;
           }
         }
@@ -723,16 +724,16 @@ export class BeremEnterpriseAPI {
     }
 
     const db = await this.getDB();
-    const [segments, teams, tasks, workLogs, settings, auditLogs, users] = await Promise.all([
+    const [segments, teams, tasks, workLogs, settings, auditLogs] = await Promise.all([
       this.getAllFromStore(db, 'segments'),
       this.getAllFromStore(db, 'teams'),
       this.getAllFromStore(db, 'tasks'),
       this.getAllFromStore(db, 'workLogs'),
       this.getFromStore(db, 'settings', 'system_settings'),
       this.getAllFromStore(db, 'auditLogs'),
-      this.getAllFromStore(db, 'users')
+      // users: tidak pernah dari lokal, selalu server-direct via getUsers()
     ]);
-    return { segments, teams, tasks, workLogs, settings, auditLogs, users };
+    return { segments, teams, tasks, workLogs, settings, auditLogs, users: [] };
   }
 
   async syncFromCloudflare(db = null) {
@@ -844,8 +845,8 @@ export class BeremEnterpriseAPI {
             }
 
             if (dataFound) {
-              console.log('⚡ [CloudSync] Batch sinkronisasi 7 stores berhasil (Server-First)!');
-              this.notifyChange();
+              console.log('⚡ [CloudSync] Batch sinkronisasi berhasil (Server-First)!');
+              // Tidak memanggil notifyChange() di sini agar tidak memicu loop refresh ulang
               return; // Sukses batch, lewati fallback individual
             }
           }
@@ -921,7 +922,7 @@ export class BeremEnterpriseAPI {
         }
       }
       if (dataFound) {
-        this.notifyChange();
+        // Tidak memanggil notifyChange() agar tidak memicu loop refresh ulang setelah sync
       }
     } catch (err) {
       console.warn('⚠️ [CloudSync] Gagal menarik data dari Cloudflare (Mode Offline Aktif):', err);
