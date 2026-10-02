@@ -6437,10 +6437,9 @@ class BeremEnterpriseApp {
     if (confirmed) {
       try {
         await api.deleteUser(userId);
-        this.ui.showToast(`Akun ${user.username} (${user.name}) berhasil dihapus`, 'success');
         this.activeUsers = await api.getUsers();
         this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
-        await this.refreshData();
+        this.ui.showToast(`Akun ${user.username} (${user.name}) berhasil dihapus`, 'success');
       } catch (err) {
         console.error("Gagal menghapus pengguna:", err);
         this.ui.showToast(`Gagal menghapus pengguna: ${err.message}`, 'error');
@@ -6469,8 +6468,9 @@ class BeremEnterpriseApp {
     if (confirmed) {
       try {
         await api.resetUserPassword(userId, 'berem2026');
+        this.activeUsers = await api.getUsers();
+        this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
         this.ui.showToast(`Password ${user.username} berhasil di-reset menjadi berem2026`, 'success');
-        await this.refreshData();
       } catch (err) {
         console.error("Gagal reset password:", err);
         this.ui.showToast(`Gagal reset password: ${err.message}`, 'error');
