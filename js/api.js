@@ -4279,9 +4279,47 @@ export class BeremEnterpriseAPI {
     return structuredUser;
   }
 
+  /**
+   * Ambil satu akun langsung dari server (endpoint "akun sendiri").
+   * Server hanya mengizinkan role non super_admin/admin/pimpinan membaca akunnya sendiri
+   * lewat GET /api/data/users/:id; daftar seluruh user akan dijawab 403.
+   * @param {string} id ID atau username akun
+   * @returns {Promise<Object|null>}
+   */
+  async getOwnUserFromServer(id) {
+    if (!this.isCloudSyncEligible()) return null;
+    try {
+      const res = await fetch(`/api/data/users/${encodeURIComponent(id)}?_t=${Date.now()}`, {
+        headers: this.getAuthHeader(),
+        cache: 'no-store'
+      });
+      if (res.status === 401) {
+        this.handleUnauthorizedSession();
+        return null;
+      }
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data === 'object' && !Array.isArray(data) && data.id) return data;
+      }
+    } catch (err) {
+      console.warn('⚠️ Gagal mengambil data akun sendiri dari server:', err);
+    }
+    return null;
+  }
+
   async getUserById(id) {
-    const users = await this.getUsers();
-    const u = users.find(item => item.id === id || item.username === id) || null;
+    const current = this.getCurrentUser();
+    const canListAll = !!current && ['super_admin', 'admin', 'pimpinan'].includes(current.role);
+
+    let u = null;
+    if (canListAll) {
+      const users = await this.getUsers();
+      u = users.find(item => item.id === id || item.username === id) || null;
+    } else {
+      // Pengawas tidak boleh memuat daftar user (403) -> ambil akun sendiri secara langsung
+      u = await this.getOwnUserFromServer(id);
+    }
+
     if (u && (!u.tier || !u.permissions || !u.portalAccess)) {
       return this.applyRoleStructure(u, u.role || 'pengawas');
     }
