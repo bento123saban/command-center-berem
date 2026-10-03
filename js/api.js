@@ -2612,10 +2612,26 @@ export class BeremEnterpriseAPI {
     return matchedTeams.length > 0 ? matchedTeams[0] : null;
   }
 
+  _assertTeamUnique(teams, selfId, name, supervisorId) {
+    const nm = String(name || '').trim().toLowerCase();
+    if (nm && teams.some(t => t.id !== selfId && String(t.name || '').trim().toLowerCase() === nm)) {
+      throw new Error(`Nama regu "${String(name).trim()}" sudah digunakan regu lain. Gunakan nama yang berbeda.`);
+    }
+    const sid = String(supervisorId || '').trim().toLowerCase();
+    if (sid) {
+      const other = teams.find(t => t.id !== selfId && String(t.supervisorId || '').trim().toLowerCase() === sid);
+      if (other) {
+        throw new Error(`Pengawas tersebut sudah memimpin regu [${other.id}] ${other.name}. Satu pengawas hanya boleh memimpin satu regu.`);
+      }
+    }
+  }
+
   async createTeam(teamData) {
     this.assertAdminOrSuperAdmin('membuat regu operasional baru');
     const db = await this.getDB();
     const teams = await this.getAllFromStore(db, 'teams');
+
+    this._assertTeamUnique(teams, null, teamData.name, teamData.supervisorId);
     
     // Generate next available ID or use provided custom ID
     let newId = teamData.id ? teamData.id.trim().toUpperCase() : '';
@@ -2698,6 +2714,17 @@ export class BeremEnterpriseAPI {
       throw new Error(`Regu dengan ID [${id}] tidak ditemukan di database!`);
     }
 
+    // Validasi keunikan hanya untuk field yang benar-benar diubah (data lama yang sudah ganda tidak memblokir edit lain)
+    const nameChanged = updateData.name !== undefined && String(updateData.name).trim().toLowerCase() !== String(existing.name || '').trim().toLowerCase();
+    const supChanged = updateData.supervisorId !== undefined && String(updateData.supervisorId || '').trim() !== String(existing.supervisorId || '').trim();
+    if (nameChanged || supChanged) {
+      this._assertTeamUnique(
+        await this.getAllFromStore(db, 'teams'), id,
+        nameChanged ? updateData.name : null,
+        supChanged ? updateData.supervisorId : null
+      );
+    }
+
     const assignedSegments = updateData.assignedSegments !== undefined
       ? (Array.isArray(updateData.assignedSegments) ? updateData.assignedSegments : [])
       : (existing.assignedSegments || (existing.assignedSegment && existing.assignedSegment !== '-' ? [existing.assignedSegment] : []));
@@ -2714,6 +2741,22 @@ export class BeremEnterpriseAPI {
     };
 
     await this.putToStore(db, 'teams', updatedTeam);
+
+    // Jika pengawas regu diganti, SPK regu yang belum selesai ikut berpindah ke pengawas baru
+    if (supChanged) {
+      const openStatuses = ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'];
+      const allTasks = await this.getAllFromStore(db, 'tasks');
+      for (const t of allTasks) {
+        if (t.teamId === id && openStatuses.includes(t.status)) {
+          await this.putToStore(db, 'tasks', {
+            ...t,
+            supervisorId: updatedTeam.supervisorId || '',
+            supervisor: updatedTeam.supervisor || t.supervisor,
+            updatedAt: new Date().toISOString()
+          });
+        }
+      }
+    }
 
     // Multiple-to-Multiple Bidirectional Sync with Segments
     const segments = await this.getAllFromStore(db, 'segments');
@@ -2769,9 +2812,9 @@ export class BeremEnterpriseAPI {
 
     // Check if team currently has active tasks
     const tasks = await this.getAllFromStore(db, 'tasks');
-    const activeTasks = tasks.filter(t => t.teamId === id && (t.status === 'in_progress' || t.status === 'ready' || t.status === 'scheduled'));
+    const activeTasks = tasks.filter(t => t.teamId === id && ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'].includes(t.status));
     if (activeTasks.length > 0) {
-      console.warn(`[API] Menghapus regu [${id}] yang memiliki ${activeTasks.length} tugas aktif.`);
+      throw new Error(`Regu [${id}] tidak dapat dihapus karena masih memiliki ${activeTasks.length} SPK aktif. Selesaikan atau batalkan SPK tersebut terlebih dahulu.`);
     }
 
     // Reset references in segments (Multiple-to-Multiple Safe)
@@ -2789,11 +2832,29 @@ export class BeremEnterpriseAPI {
         seg.assignedTeams = assignedTeamsList.map(t => ({ id: t.id, name: t.name, supervisor: t.supervisor || '-' }));
         seg.assignedTo = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.name).join(', ') : 'Belum Ditugaskan';
         seg.supervisor = assignedTeamsList.length > 0 ? assignedTeamsList.map(t => t.supervisor || 'Pengawas Lapangan').filter(Boolean).join(', ') : 'Pengawas Lapangan';
+        seg.supervisorIds = assignedTeamsList.map(t => t.supervisorId).filter(Boolean);
+        seg.supervisorId = seg.supervisorIds[0] || null;
         await this.putToStore(db, 'segments', seg);
       }
     }
 
     await this.deleteFromStore(db, 'teams', id);
+
+    // Hapus langsung di server (merge PUT tidak pernah menghapus item) agar regu tidak muncul kembali
+    if (typeof window !== 'undefined' && window.location.protocol !== 'file:' && navigator.onLine && this.isCloudSyncEligible()) {
+      try {
+        const delRes = await fetch(`/api/data/teams/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { ...this.getAuthHeader(), 'Content-Type': 'application/json' }
+        });
+        if (!delRes.ok && delRes.status !== 404) {
+          console.warn('[API] DELETE regu di server ditolak:', delRes.status);
+        }
+      } catch (cloudErr) {
+        console.warn('[API] Gagal DELETE regu di server:', cloudErr);
+      }
+      await this.pushToCloudflare('segments').catch(() => {});
+    }
     await this.addAuditLog("Hapus Tim Lapangan", `Menghapus regu [${id}] ${existing.name}`, null, "TIM_LAPANGAN");
     if (this.syncStream) {
       this.syncStream.broadcast('TEAM_DELETED', { id });
@@ -2944,8 +3005,6 @@ export class BeremEnterpriseAPI {
         status: newStatus,
         activeTasks: activeTasks.length,
         hasActiveTask: hasActive,
-        assignedSegments: activeTasks.map(t => t.segmentId).filter(Boolean),
-        assignedSegment: activeTasks.map(t => t.segmentName || t.segmentId).filter(Boolean).join(', ') || '-',
         updatedAt: new Date().toISOString()
       };
       await this.putToStore(db, 'teams', updatedTeam);
@@ -3322,9 +3381,9 @@ export class BeremEnterpriseAPI {
         console.warn('⚠️ Gagal memanggil endpoint DELETE server, fallback ke pushToCloudflare:', cloudErr);
       }
     }
-    await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
+    await this.debouncedPushToCloudflare('tasks', { actionMode: 'replace_all' });
     if (deletedLogIds.length > 0) {
-      await this.pushToCloudflare('workLogs', { actionMode: 'replace_all' });
+      await this.debouncedPushToCloudflare('workLogs', { actionMode: 'replace_all' });
     }
     if (teamsModified) {
       await this.pushToCloudflare('teams');
@@ -3417,7 +3476,7 @@ export class BeremEnterpriseAPI {
         } catch (_) {}
       }
     }
-    await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
+    await this.debouncedPushToCloudflare('tasks', { actionMode: 'replace_all' });
     const activeUser = this.getCurrentUser();
     const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Admin Operasional";
     await this.addAuditLog("Pembersihan Kanban", `Menghapus seluruh (${tasks.length}) data penugasan SPK kanban dari sistem.`, operatorName, "PENUGASAN");

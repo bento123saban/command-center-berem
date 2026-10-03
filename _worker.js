@@ -750,6 +750,16 @@ export default {
       if (taskIndex === -1) return new Response(JSON.stringify({ error: `Tugas [${taskId}] tidak ditemukan.` }), { status: 404, headers: apiJsonHeaders });
 
       const task = tasks[taskIndex];
+      if (auth.user.role === 'pengawas') {
+        const me = String(auth.user.id || '').trim().toLowerCase();
+        let owns = !!me && String(task.supervisorId || '').trim().toLowerCase() === me;
+        if (!owns && task.teamId) {
+          const teamsKv = await env.BEREM_KV.get('teams', 'json') || [];
+          const tm = Array.isArray(teamsKv) ? teamsKv.find(t => t && t.id === task.teamId) : null;
+          owns = !!(tm && me && String(tm.supervisorId || '').trim().toLowerCase() === me);
+        }
+        if (!owns) return new Response(JSON.stringify({ error: 'Akses Ditolak: SPK ini bukan milik regu Anda.' }), { status: 403, headers: apiJsonHeaders });
+      }
       const { data: reqBody } = await parseRequestJSON(request);
       const serverTs = new Date().toISOString().replace('T', ' ').substring(0, 19);
       task.status = 'in_progress';
