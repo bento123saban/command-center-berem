@@ -1037,14 +1037,24 @@ export class BeremEnterpriseAPI {
     }
   }
 
-  debouncedPushToCloudflare(storeName, delayMs = 1500) {
+  debouncedPushToCloudflare(storeName, delayOrOptions = 1500, options = {}) {
+    let delayMs = 1500;
+    let pushOpts = {};
+    if (typeof delayOrOptions === 'number') {
+      delayMs = delayOrOptions;
+      pushOpts = options || {};
+    } else if (typeof delayOrOptions === 'object' && delayOrOptions !== null) {
+      pushOpts = delayOrOptions;
+      delayMs = typeof options === 'number' ? options : (delayOrOptions.delayMs || 1500);
+    }
+
     if (!this._pushTimers) this._pushTimers = new Map();
     if (this._pushTimers.has(storeName)) {
       clearTimeout(this._pushTimers.get(storeName));
     }
     const timer = setTimeout(() => {
       this._pushTimers.delete(storeName);
-      this.pushToCloudflare(storeName);
+      this.pushToCloudflare(storeName, pushOpts);
     }, delayMs);
     this._pushTimers.set(storeName, timer);
   }
@@ -2127,12 +2137,18 @@ export class BeremEnterpriseAPI {
     } catch (e) { /* ignore */ }
 
     // Sinkronisasi pembersihan ke Cloudflare (Hanya data operasional, data akun pengguna di server tidak terpengaruh)
-    this.debouncedPushToCloudflare('settings');
-    this.debouncedPushToCloudflare('segments', { actionMode: 'replace_all' });
-    this.debouncedPushToCloudflare('teams', { actionMode: 'replace_all' });
-    this.debouncedPushToCloudflare('tasks', { actionMode: 'replace_all' });
-    this.debouncedPushToCloudflare('workLogs', { actionMode: 'replace_all' });
-    this.debouncedPushToCloudflare('auditLogs', { actionMode: 'replace_all' });
+    // Batalkan push tertunda agar tidak menimpa hasil reset, lalu kirim replace_all langsung (debounce tidak mendukung opsi)
+    for (const st of ['settings', 'segments', 'teams', 'tasks', 'workLogs', 'auditLogs']) {
+      if (this._pushTimers && this._pushTimers.has(st)) {
+        clearTimeout(this._pushTimers.get(st));
+        this._pushTimers.delete(st);
+      }
+    }
+    await this.pushToCloudflare('settings');
+    for (const st of ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs']) {
+      const ok = await this.pushToCloudflare(st, { actionMode: 'replace_all' });
+      if (ok === false) console.warn(`[API] Reset ${st} di server gagal / ditolak.`);
+    }
 
     await this.addAuditLog("Reset Database", "Seluruh dataset telah dibersihkan secara total ke kondisi kosong", null, "SISTEM");
     this.notifyChange();
@@ -2558,18 +2574,19 @@ export class BeremEnterpriseAPI {
   async getTeams(options = {}) {
     let teams = await this.fetchServerDirect('teams', options);
     if (!Array.isArray(teams)) teams = [];
-    let tasks = await this.fetchServerDirect('tasks', options);
+    let tasks = Array.isArray(options?.tasks) ? options.tasks : await this.fetchServerDirect('tasks', options);
     if (!Array.isArray(tasks)) tasks = [];
 
     return teams.map(team => {
       if (!team) return team;
       const teamIdNorm = String(team.id || '').trim().toLowerCase();
       const teamNameNorm = String(team.name || '').trim().toLowerCase();
-      const activeTasks = tasks.filter(t => 
-        ((t.teamId && String(t.teamId).trim().toLowerCase() === teamIdNorm) ||
-         (t.teamName && String(t.teamName).trim().toLowerCase() === teamNameNorm)) &&
-        ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status)
-      );
+      const activeTasks = tasks.filter(t => {
+        const matchesTeam = t.teamId
+          ? String(t.teamId).trim().toLowerCase() === teamIdNorm
+          : (t.teamName && String(t.teamName).trim().toLowerCase() === teamNameNorm);
+        return matchesTeam && ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status);
+      });
 
       const hasActiveTask = activeTasks.length > 0;
       const operationalStatus = team.status === 'maintenance' ? 'maintenance' : (hasActiveTask ? 'active_duty' : 'standby');
@@ -2840,6 +2857,12 @@ export class BeremEnterpriseAPI {
 
     await this.deleteFromStore(db, 'teams', id);
 
+    // Batalkan push berkala lokal agar tidak menimpa status penghapusan
+    if (this._pushTimers && this._pushTimers.has('teams')) {
+      clearTimeout(this._pushTimers.get('teams'));
+      this._pushTimers.delete('teams');
+    }
+
     // Hapus langsung di server (merge PUT tidak pernah menghapus item) agar regu tidak muncul kembali
     if (typeof window !== 'undefined' && window.location.protocol !== 'file:' && navigator.onLine && this.isCloudSyncEligible()) {
       try {
@@ -2993,11 +3016,12 @@ export class BeremEnterpriseAPI {
       const tasks = await this.getAllFromStore(db, 'tasks');
       const teamIdNorm = String(team.id || '').trim().toLowerCase();
       const teamNameNorm = String(team.name || '').trim().toLowerCase();
-      const activeTasks = tasks.filter(t => 
-        ((t.teamId && String(t.teamId).trim().toLowerCase() === teamIdNorm) ||
-         (t.teamName && String(t.teamName).trim().toLowerCase() === teamNameNorm)) &&
-        ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status)
-      );
+      const activeTasks = tasks.filter(t => {
+        const matchesTeam = t.teamId
+          ? String(t.teamId).trim().toLowerCase() === teamIdNorm
+          : (t.teamName && String(t.teamName).trim().toLowerCase() === teamNameNorm);
+        return matchesTeam && ['in_progress', 'scheduled', 'ready', 'waiting_approval', 'pending'].includes(t.status);
+      });
       const hasActive = activeTasks.length > 0;
       const newStatus = team.status === 'maintenance' ? 'maintenance' : (hasActive ? 'active_duty' : 'standby');
       const updatedTeam = {
@@ -3476,7 +3500,7 @@ export class BeremEnterpriseAPI {
         } catch (_) {}
       }
     }
-    await this.debouncedPushToCloudflare('tasks', { actionMode: 'replace_all' });
+    await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
     const activeUser = this.getCurrentUser();
     const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Admin Operasional";
     await this.addAuditLog("Pembersihan Kanban", `Menghapus seluruh (${tasks.length}) data penugasan SPK kanban dari sistem.`, operatorName, "PENUGASAN");
