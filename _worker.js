@@ -1003,7 +1003,25 @@ export default {
             delete patchBody.id;
             delete patchBody.status;
             delete patchBody.email;
+            // Identitas login & hak akses hanya boleh diubah Super Admin
+            delete patchBody.username;
+            delete patchBody.tier;
+            delete patchBody.scope;
+            delete patchBody.permissions;
+            delete patchBody.portalAccess;
+            delete patchBody.portalUrl;
+            delete patchBody.roleMetadata;
           }
+
+          // Username harus unik (tanpa membedakan huruf besar/kecil)
+          if (typeof patchBody.username === 'string' && patchBody.username.trim()) {
+            const wanted = patchBody.username.trim().toLowerCase();
+            const taken = arr.some((u, i) => i !== idx && String(u?.username || '').trim().toLowerCase() === wanted);
+            if (taken) {
+              return new Response(JSON.stringify({ error: `Username "${patchBody.username}" sudah dipakai akun lain.` }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+          }
+
 
           // Super Admin accounts cannot be edited in CRUD
           if (targetUser.role === 'super_admin') {
@@ -1125,16 +1143,39 @@ export default {
           }
 
           // Intelligent Upsert Merge / Replace-All Support
-          const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
-          if (Array.isArray(data)) {
+          let isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
+          let mergeSource = data;
+
+          if (sessionUser.role === 'pengawas') {
+            if (!Array.isArray(data)) {
+              return new Response(JSON.stringify({ error: 'Format data tidak valid: workLogs harus berupa array.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+            // Pengawas tidak boleh mengganti seluruh isi store
+            isReplaceAll = false;
+            // Log yang sudah ada di server hanya boleh diperbarui oleh pemiliknya dan selama belum final.
+            // Item yang melanggar dibuang (versi server dipertahankan) alih-alih menolak seluruh batch,
+            // karena salinan lokal yang basi itu wajar terjadi saat resync setelah offline.
+            const kvLogById = new Map(existingKVLogs.map(l => [l.id, l]));
+            mergeSource = data.filter(item => {
+              if (!item || !item.id) return true;
+              const existing = kvLogById.get(item.id);
+              if (!existing) return true;
+              const isOwner = existing.supervisorId === sessionUser.id || existing.userId === sessionUser.id;
+              const isFinalized = existing.status === 'approved' || existing.status === 'rejected';
+              return isOwner && !isFinalized;
+            });
+          }
+
+          if (Array.isArray(mergeSource)) {
             if (isReplaceAll) {
-              finalData = data;
+              finalData = mergeSource;
             } else {
               const logMap = new Map(existingKVLogs.map(l => [l.id, l]));
-              for (const item of data) { if (item?.id) logMap.set(item.id, item); }
+              for (const item of mergeSource) { if (item?.id) logMap.set(item.id, item); }
               finalData = Array.from(logMap.values());
             }
           }
+
 
           // Auto-sync tasks (menggunakan kvTasks yang sudah di-fetch — tidak ada double read)
           const currentTasks = Array.isArray(kvTasks) ? kvTasks : [];
