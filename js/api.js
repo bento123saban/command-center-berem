@@ -5,6 +5,8 @@
  * all backed by native browser IndexedDB.
  */
 
+import { DEFAULT_INITIAL_DATA } from './initial-data.js';
+
 const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
 const DB_VERSION = 6;
 const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
@@ -1463,6 +1465,26 @@ export class BeremEnterpriseAPI {
         txSeg.onerror = () => reject(txSeg.error);
         txSeg.onabort = () => reject(txSeg.error);
       });
+    } else if (Array.isArray(DEFAULT_INITIAL_DATA.segments)) {
+      let segsChanged = false;
+      for (const mSeg of DEFAULT_INITIAL_DATA.segments) {
+        const found = segs.find(s => s.id === mSeg.id);
+        if (!found) {
+          await this.putToStore(db, 'segments', mSeg);
+          segsChanged = true;
+        } else if (!found.teamId && mSeg.teamId) {
+          found.teamId = mSeg.teamId;
+          found.teamIds = mSeg.teamIds;
+          found.assignedTeams = mSeg.assignedTeams;
+          found.assignedTo = mSeg.assignedTo;
+          found.supervisor = mSeg.supervisor;
+          found.supervisorId = mSeg.supervisorId;
+          found.supervisorIds = mSeg.supervisorIds;
+          await this.putToStore(db, 'segments', found);
+          segsChanged = true;
+        }
+      }
+      if (segsChanged) this.pushToCloudflare('segments').catch(() => {});
     }
 
     // 3. Master Regu (Teams) Seeding
@@ -1481,11 +1503,20 @@ export class BeremEnterpriseAPI {
         txTeam.onabort = () => reject(txTeam.error);
       });
     } else if (Array.isArray(DEFAULT_INITIAL_DATA.teams)) {
+      let teamsChanged = false;
       for (const mTeam of DEFAULT_INITIAL_DATA.teams) {
-        if (!teamsList.some(t => t.id === mTeam.id)) {
+        const foundTeam = teamsList.find(t => t.id === mTeam.id);
+        if (!foundTeam) {
           await this.putToStore(db, 'teams', mTeam);
+          teamsChanged = true;
+        } else if (!foundTeam.assignedSegments || foundTeam.assignedSegments.length === 0) {
+          foundTeam.assignedSegments = mTeam.assignedSegments;
+          foundTeam.assignedSegment = mTeam.assignedSegment;
+          await this.putToStore(db, 'teams', foundTeam);
+          teamsChanged = true;
         }
       }
+      if (teamsChanged) this.pushToCloudflare('teams').catch(() => {});
     }
 
     // 4. Master Penugasan (Tasks) Seeding
@@ -1503,6 +1534,15 @@ export class BeremEnterpriseAPI {
         txTask.onerror = () => reject(txTask.error);
         txTask.onabort = () => reject(txTask.error);
       });
+    } else if (Array.isArray(DEFAULT_INITIAL_DATA.tasks)) {
+      let tasksChanged = false;
+      for (const mTask of DEFAULT_INITIAL_DATA.tasks) {
+        if (!tasksList.some(t => t.id === mTask.id)) {
+          await this.putToStore(db, 'tasks', mTask);
+          tasksChanged = true;
+        }
+      }
+      if (tasksChanged) this.pushToCloudflare('tasks').catch(() => {});
     }
 
     // 5. Master Jurnal Log Kerja (WorkLogs) Seeding
@@ -1520,6 +1560,29 @@ export class BeremEnterpriseAPI {
         txLog.onerror = () => reject(txLog.error);
         txLog.onabort = () => reject(txLog.error);
       });
+    } else if (Array.isArray(DEFAULT_INITIAL_DATA.workLogs)) {
+      let logsChanged = false;
+      for (const mLog of DEFAULT_INITIAL_DATA.workLogs) {
+        if (!workLogsList.some(l => l.id === mLog.id)) {
+          await this.putToStore(db, 'workLogs', mLog);
+          logsChanged = true;
+        }
+      }
+      if (logsChanged) this.pushToCloudflare('workLogs').catch(() => {});
+    }
+
+    // 6. Master Audit Logs Seeding
+    const auditLogsList = await this.getAllFromStore(db, 'auditLogs');
+    if (auditLogsList.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.auditLogs) && DEFAULT_INITIAL_DATA.auditLogs.length > 0) {
+      const txAud = db.transaction('auditLogs', 'readwrite');
+      DEFAULT_INITIAL_DATA.auditLogs.forEach(a => txAud.objectStore('auditLogs').put(a));
+      await new Promise(r => { txAud.oncomplete = r; txAud.onerror = r; });
+    } else if (Array.isArray(DEFAULT_INITIAL_DATA.auditLogs)) {
+      for (const mAud of DEFAULT_INITIAL_DATA.auditLogs) {
+        if (!auditLogsList.some(a => a.id === mAud.id)) {
+          await this.putToStore(db, 'auditLogs', mAud);
+        }
+      }
     }
 
     // 6. Auto-purge any legacy dummy records from IndexedDB
