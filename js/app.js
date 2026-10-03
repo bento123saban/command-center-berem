@@ -5961,35 +5961,63 @@ class BeremEnterpriseApp {
   // CRUD: MANAJEMEN REGU & ARMADA OPERASIONAL (ENTERPRISE TEAM CONTROLLER)
   // =========================================================================
 
-  openCreateTeamModal() {
+  async openCreateTeamModal() {
     if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
       this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menambah data regu!', 'error');
       return;
     }
-    api.getUsers().then(users => {
+    try {
+      const [users, serverTeams] = await Promise.all([
+        api.getUsers(),
+        api.getTeams({ forceServer: true })
+      ]);
+      if (Array.isArray(serverTeams) && serverTeams.length > 0) this.activeTeams = serverTeams;
       const pengawasList = (users || []).filter(u => u.role === 'pengawas' && u.status !== 'inactive');
       this.ui.openTeamModal(null, this.activeSegments, pengawasList);
-    }).catch(() => {
+    } catch (_) {
       this.ui.openTeamModal(null, this.activeSegments, []);
-    });
+    }
   }
 
-  openEditTeamModal(teamId) {
+  async openEditTeamModal(teamId) {
     if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
       this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak mengubah data regu!', 'error');
       return;
     }
-    const team = (this.activeTeams || []).find(t => t.id === teamId);
-    if (!team) {
-      this.ui.showToast(`Regu dengan ID [${teamId}] tidak ditemukan!`, 'error');
-      return;
-    }
-    api.getUsers().then(users => {
+    try {
+      const [users, serverTeams] = await Promise.all([
+        api.getUsers(),
+        api.getTeams({ forceServer: true })
+      ]);
+      if (Array.isArray(serverTeams) && serverTeams.length > 0) this.activeTeams = serverTeams;
+      const team = (serverTeams || []).find(t => t.id === teamId) || (this.activeTeams || []).find(t => t.id === teamId);
+      if (!team) {
+        this.ui.showToast(`Regu dengan ID [${teamId}] tidak ditemukan di server!`, 'error');
+        return;
+      }
       const pengawasList = (users || []).filter(u => u.role === 'pengawas' && u.status !== 'inactive');
       this.ui.openTeamModal(team, this.activeSegments, pengawasList);
-    }).catch(() => {
+    } catch (err) {
+      console.warn('Gagal memuat data server regu:', err);
+      const team = (this.activeTeams || []).find(t => t.id === teamId);
       this.ui.openTeamModal(team, this.activeSegments, []);
-    });
+    }
+  }
+
+  async pushMasterDataToServer() {
+    if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak mendorong data master ke server!', 'error');
+      return;
+    }
+    try {
+      this.ui.showToast('☁️ Sedang mendorong seluruh data master (4 Regu, 20 Ruas, 20 SPK, 20 Log) ke Cloudflare KV...', 'info');
+      const res = await api.pushMasterDataToServer();
+      this.ui.showToast('✅ Berhasil: 4 Regu, 20 Ruas, 20 SPK, dan 20 Log Kerja tersimpan permanen di Cloudflare Server!', 'success');
+      await this.refreshData();
+    } catch (err) {
+      console.error('Gagal mendorong data master ke server:', err);
+      this.ui.showToast(`Gagal mendorong ke server: ${err.message}`, 'error');
+    }
   }
 
   closeTeamModal() {

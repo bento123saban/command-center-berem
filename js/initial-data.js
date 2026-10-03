@@ -12679,7 +12679,7 @@ export const DEFAULT_INITIAL_DATA = {
         "executiveDashboardAccess": false,
         "auditLoggingLevel": "ACTIVITY"
       },
-      "email": "dominggus@berem.ambon.go.id",
+      "email": "bentoSaban16@gmail.com",
       "phone": "0812-4411-0005",
       "status": "active",
       "createdAt": "2026-08-10 08:00:00",

@@ -25,6 +25,8 @@
  * CATATAN SSE: sseClients Set hanya hidup dalam satu Worker isolate.
  */
 
+import { DEFAULT_INITIAL_DATA } from './js/initial-data.js';
+
 const sseClients = new Set();
 
 // ─── GEOSPATIAL HELPERS ───────────────────────────────────────────────────────
@@ -531,7 +533,7 @@ export default {
     const corsHeaders = {
       'Access-Control-Allow-Origin': allowedOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Action-Mode',
       'Access-Control-Expose-Headers': 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
@@ -736,6 +738,60 @@ export default {
       return new Response(JSON.stringify(stats), { headers: apiJsonHeaders });
     }
 
+    // ── MASTER DATA SEEDING ENDPOINT ──────────────────────────────────────────
+    if (path === '/api/admin/seed-master' && method === 'POST') {
+      const auth = await getAuthenticatedUser(request, env);
+      if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: apiJsonHeaders });
+      if (!['super_admin', 'admin'].includes(auth.user.role)) {
+        return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin / Super Admin yang dapat melakukan seed master data.' }), { status: 403, headers: apiJsonHeaders });
+      }
+      if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum dikonfigurasi.' }), { status: 500, headers: apiJsonHeaders });
+
+      const { data: customData } = await parseRequestJSON(request);
+      const seedSource = (customData && typeof customData === 'object' && Object.keys(customData).length > 0)
+        ? customData
+        : DEFAULT_INITIAL_DATA;
+
+      const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs'];
+      const seededCounts = {};
+
+      for (const st of stores) {
+        if (seedSource[st] !== undefined) {
+          await env.BEREM_KV.put(st, JSON.stringify(seedSource[st]));
+          seededCounts[st] = Array.isArray(seedSource[st]) ? seedSource[st].length : 1;
+        }
+      }
+
+      if (seedSource.users && Array.isArray(seedSource.users)) {
+        const existingUsers = (await env.BEREM_KV.get('users', 'json')) || [];
+        const userMap = new Map((Array.isArray(existingUsers) ? existingUsers : []).map(u => [u.id, u]));
+        for (const u of seedSource.users) {
+          if (!userMap.has(u.id)) {
+            userMap.set(u.id, u);
+          } else {
+            const cur = userMap.get(u.id);
+            userMap.set(u.id, { ...u, ...cur, permissions: cur.permissions || u.permissions });
+          }
+        }
+        const mergedUsers = Array.from(userMap.values());
+        await env.BEREM_KV.put('users', JSON.stringify(mergedUsers));
+        seededCounts.users = mergedUsers.length;
+      }
+
+      const ep = { store: 'all', timestamp: new Date().toISOString() };
+      ctx.waitUntil(Promise.all([
+        pushEventToKV(env, 'DATA_UPDATED', ep),
+        (async () => { broadcastSSE('DATA_UPDATED', ep); })(),
+        serverAuditLog(env, ctx, 'Inisialisasi Master Server', `Seed master data (4 Regu, 20 Ruas, 20 SPK, 20 Log) berhasil didorong ke Cloudflare KV oleh ${auth.user.name}`, auth.user.name, 'SISTEM')
+      ]));
+
+      return new Response(JSON.stringify({
+        success: true,
+        message: 'Master data (4 Regu, 20 Ruas, 20 SPK, 20 Log Kerja) berhasil disimpan permanen di Cloudflare KV.',
+        seeded: seededCounts
+      }), { headers: apiJsonHeaders });
+    }
+
     // ── ATOMIC TASK START ──────────────────────────────────────────────────────
     const taskStartMatch = path.match(/^\/api\/tasks\/([^/]+)\/start$/);
     if (taskStartMatch && method === 'POST') {
@@ -876,8 +932,20 @@ export default {
         if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum dikonfigurasi.' }), { status: 500, headers: corsHeaders });
 
         const rawUsers = await env.BEREM_KV.get('users', 'json');
-        const users = Array.isArray(rawUsers) ? rawUsers : [];
-        const matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
+        let users = Array.isArray(rawUsers) ? rawUsers : [];
+        if (users.length === 0 && DEFAULT_INITIAL_DATA.users) {
+          users = DEFAULT_INITIAL_DATA.users;
+          ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)));
+        }
+        let matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
+        if (!matchedUser && DEFAULT_INITIAL_DATA.users) {
+          const masterMatch = DEFAULT_INITIAL_DATA.users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
+          if (masterMatch) {
+            matchedUser = masterMatch;
+            users.push(masterMatch);
+            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)));
+          }
+        }
 
         if (!matchedUser) {
           return new Response(JSON.stringify({
@@ -962,7 +1030,11 @@ export default {
         }
         const allData = {};
         await Promise.all(stores.map(async s => {
-          const val = await env.BEREM_KV.get(s, 'json');
+          let val = await env.BEREM_KV.get(s, 'json');
+          if ((val === null || val === undefined || (Array.isArray(val) && val.length === 0)) && DEFAULT_INITIAL_DATA[s]) {
+            val = DEFAULT_INITIAL_DATA[s];
+            ctx.waitUntil(env.BEREM_KV.put(s, JSON.stringify(val)));
+          }
           allData[s] = (s === 'users') ? sanitizeUsersList(val) : val;
         }));
         return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
@@ -984,7 +1056,11 @@ export default {
           }
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
-        const val = await env.BEREM_KV.get(key, 'json');
+        let val = await env.BEREM_KV.get(key, 'json');
+        if ((val === null || val === undefined || (Array.isArray(val) && val.length === 0)) && DEFAULT_INITIAL_DATA[key]) {
+          val = DEFAULT_INITIAL_DATA[key];
+          ctx.waitUntil(env.BEREM_KV.put(key, JSON.stringify(val)));
+        }
         const responseData = (key === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || null);
         return new Response(JSON.stringify(responseData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }

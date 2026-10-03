@@ -2177,6 +2177,40 @@ export class BeremEnterpriseAPI {
     return [];
   }
 
+  /**
+   * Mendorong seluruh dataset master resmi (4 Regu, 20 Ruas, 20 SPK, 20 Log, 7 Akun)
+   * secara permanen ke Cloudflare KV Server.
+   */
+  async pushMasterDataToServer() {
+    this.assertAdminOrSuperAdmin('mendorong dataset master ke Cloudflare');
+    if (!this.isCloudSyncEligible()) {
+      throw new Error('Tidak dapat mendorong dataset ke server dalam mode offline.');
+    }
+
+    try {
+      const res = await fetch('/api/admin/seed-master', {
+        method: 'POST',
+        headers: { ...this.getAuthHeader(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(DEFAULT_INITIAL_DATA)
+      });
+      if (res.ok) {
+        const result = await res.json();
+        console.log('☁️ [MasterSeed] Seed master server berhasil:', result);
+        return result;
+      }
+    } catch (seedErr) {
+      console.warn('⚠️ Gagal /api/admin/seed-master, beralih ke push individual:', seedErr);
+    }
+
+    // Fallback: push masing-masing store dengan replace_all
+    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings'];
+    const results = {};
+    for (const st of stores) {
+      results[st] = await this.pushToCloudflare(st, { actionMode: 'replace_all' });
+    }
+    return { success: true, results };
+  }
+
   // =========================================================================
   // RESET DATASET
   // =========================================================================
@@ -2635,8 +2669,48 @@ export class BeremEnterpriseAPI {
   // =========================================================================
 
   async getTeams(options = {}) {
-    let teams = await this.fetchServerDirect('teams', options);
+    let teams = [];
+    const isOnline = this.isCloudSyncEligible();
+
+    // 100% Server-First: Selalu ambil data regu langsung dari Cloudflare KV Server saat online
+    if (isOnline && !options.forceLocal) {
+      try {
+        const authHeader = this.getAuthHeader();
+        const timeout = options.timeoutMs || 8000;
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+        const res = await fetch(`/api/data/teams?_t=${Date.now()}`, {
+          headers: authHeader,
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        clearTimeout(timeoutId);
+
+        if (res.status === 401) {
+          this.handleUnauthorizedSession();
+          return [];
+        }
+        if (res.ok) {
+          const serverTeams = await res.json();
+          if (Array.isArray(serverTeams)) {
+            teams = serverTeams;
+            // Perbarui cache IndexedDB di background untuk persistensi offline
+            this.cacheToIndexedDB('teams', serverTeams).catch(() => {});
+          }
+        }
+      } catch (err) {
+        console.warn('⚠️ [API] Gagal mengambil data regu langsung dari server:', err);
+      }
+    }
+
+    // Fallback Offline: Hanya digunakan bila perangkat offline atau server gagal merespon
+    if (teams.length === 0 && (!isOnline || options.allowOfflineFallback || options.forceLocal)) {
+      const db = await this.getDB();
+      teams = await this.getAllFromStore(db, 'teams');
+    }
     if (!Array.isArray(teams)) teams = [];
+
     let tasks = Array.isArray(options?.tasks) ? options.tasks : await this.fetchServerDirect('tasks', options);
     if (!Array.isArray(tasks)) tasks = [];
 
@@ -2709,7 +2783,12 @@ export class BeremEnterpriseAPI {
   async createTeam(teamData) {
     this.assertAdminOrSuperAdmin('membuat regu operasional baru');
     const db = await this.getDB();
-    const teams = await this.getAllFromStore(db, 'teams');
+    
+    // Ambil daftar regu mutakhir langsung dari server
+    let teams = await this.getTeams({ forceServer: true, timeoutMs: 5000 });
+    if (!teams || teams.length === 0) {
+      teams = await this.getAllFromStore(db, 'teams');
+    }
 
     this._assertTeamUnique(teams, null, teamData.name, teamData.supervisorId);
     
@@ -2748,6 +2827,11 @@ export class BeremEnterpriseAPI {
     };
 
     await this.putToStore(db, 'teams', newTeam);
+
+    // Sinkronkan segera ke Cloudflare Server
+    if (this.isCloudSyncEligible()) {
+      await this.pushToCloudflare('teams').catch(() => {});
+    }
 
     // Multiple-to-Multiple Bidirectional Sync with Segments
     const segments = await this.getAllFromStore(db, 'segments');
@@ -2789,17 +2873,25 @@ export class BeremEnterpriseAPI {
   async updateTeam(id, updateData) {
     this.assertAdminOrSuperAdmin('mengubah profil regu operasional');
     const db = await this.getDB();
-    const existing = await this.getFromStore(db, 'teams', id);
+
+    // Ambil data regu langsung dari server
+    let serverTeams = await this.getTeams({ forceServer: true, timeoutMs: 5000 });
+    let existing = (serverTeams || []).find(t => t.id === id);
     if (!existing) {
-      throw new Error(`Regu dengan ID [${id}] tidak ditemukan di database!`);
+      existing = await this.getFromStore(db, 'teams', id);
     }
+    if (!existing) {
+      throw new Error(`Regu dengan ID [${id}] tidak ditemukan di database server!`);
+    }
+
+    const allTeams = (serverTeams && serverTeams.length > 0) ? serverTeams : (await this.getAllFromStore(db, 'teams'));
 
     // Validasi keunikan hanya untuk field yang benar-benar diubah (data lama yang sudah ganda tidak memblokir edit lain)
     const nameChanged = updateData.name !== undefined && String(updateData.name).trim().toLowerCase() !== String(existing.name || '').trim().toLowerCase();
     const supChanged = updateData.supervisorId !== undefined && String(updateData.supervisorId || '').trim() !== String(existing.supervisorId || '').trim();
     if (nameChanged || supChanged) {
       this._assertTeamUnique(
-        await this.getAllFromStore(db, 'teams'), id,
+        allTeams, id,
         nameChanged ? updateData.name : null,
         supChanged ? updateData.supervisorId : null
       );
@@ -2822,6 +2914,11 @@ export class BeremEnterpriseAPI {
 
     await this.putToStore(db, 'teams', updatedTeam);
 
+    // Sinkronkan segera ke Cloudflare Server
+    if (this.isCloudSyncEligible()) {
+      await this.pushToCloudflare('teams').catch(() => {});
+    }
+
     // Jika pengawas regu diganti, SPK regu yang belum selesai ikut berpindah ke pengawas baru
     if (supChanged) {
       const openStatuses = ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'];
@@ -2840,9 +2937,9 @@ export class BeremEnterpriseAPI {
 
     // Multiple-to-Multiple Bidirectional Sync with Segments
     const segments = await this.getAllFromStore(db, 'segments');
-    const allTeams = await this.getAllFromStore(db, 'teams');
+    const dbTeams = await this.getAllFromStore(db, 'teams');
     // Masukkan updatedTeam ke daftar referensi
-    const teamMap = new Map(allTeams.map(t => [t.id, t]));
+    const teamMap = new Map(dbTeams.map(t => [t.id, t]));
     teamMap.set(id, updatedTeam);
 
     for (const seg of segments) {

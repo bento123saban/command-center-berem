@@ -88,6 +88,7 @@ export class CommandPalette {
       { icon: '🖨️', title: 'Ekspor: Cetak Laporan / PDF Eksekutif', cat: 'Ekspor', action: () => this.app.exportToPrintPDF() },
       { icon: '📊', title: 'Ekspor: Unduh Lembar Kerja Excel / CSV', cat: 'Ekspor', action: () => this.app.exportToCSV() },
       { icon: '🗺️', title: 'Ekspor: Unduh Dataset Spasial GeoJSON', cat: 'Ekspor', action: () => this.app.exportToGeoJSON() },
+      { icon: '☁️', title: 'Sistem: Push Master Dataset (4 Regu, 20 Ruas) ke Cloudflare Server', cat: 'Sistem', action: () => this.app.pushMasterDataToServer() },
       { icon: '🔄', title: 'Sistem: Reset Database ke Kondisi Default', cat: 'Sistem', action: () => api.resetData() }
     ];
 
