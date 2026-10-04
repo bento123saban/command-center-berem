@@ -2542,6 +2542,10 @@ export class BeremEnterpriseAPI {
       }
     }
 
+    if (this.isCloudSyncEligible()) {
+      await this.pushToCloudflare('segments').catch(() => {});
+    }
+
     await this.addAuditLog("Tambah Tim Lapangan", `Menambahkan regu baru [${newId}] ${newTeam.name} (${newTeam.supervisor})`, null, "TIM_LAPANGAN");
     if (this.syncStream) {
       this.syncStream.broadcast('TEAM_CREATED', newTeam);
@@ -2646,6 +2650,10 @@ export class BeremEnterpriseAPI {
         seg.supervisorIds = assignedTeamsList.map(t => t.supervisorId).filter(Boolean);
         await this.putToStore(db, 'segments', seg);
       }
+    }
+
+    if (this.isCloudSyncEligible()) {
+      await this.pushToCloudflare('segments').catch(() => {});
     }
 
     await this.addAuditLog("Update Tim Lapangan", `Memperbarui data regu [${id}] ${updatedTeam.name}`, null, "TIM_LAPANGAN");
