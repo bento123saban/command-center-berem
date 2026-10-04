@@ -1783,7 +1783,10 @@ export class BeremEnterpriseAPI {
 
   async addAuditLog(action, details, operator = null, category = 'OPERASIONAL') {
     const db = await this.getDB();
-    const logs = await this.getAuditLogs();
+    let logs = await this.getAllFromStore(db, 'auditLogs');
+    if (!Array.isArray(logs) || logs.length === 0) {
+      logs = await this.getAuditLogs();
+    }
 
     // 1. Resolve Active Logged-in User Context
     let activeUser = this.getCurrentUser();
@@ -1851,8 +1854,9 @@ export class BeremEnterpriseAPI {
 
     // Create Forensic Hash for Tamper-Proof Audit Verification (Cryptographic SHA-256)
     const rawTimestamp = this.getTimestamp();
-    const logId = this.generateNextId('AUD', logs);
-    const prevLog = logs.length > 0 ? logs[logs.length - 1] : null;
+    const sortedLogs = [...logs].sort((a, b) => (a.id || '').localeCompare(b.id || '', undefined, { numeric: true }));
+    const logId = this.generateNextId('AUD', sortedLogs);
+    const prevLog = sortedLogs.length > 0 ? sortedLogs[sortedLogs.length - 1] : null;
     const previousHash = prevLog ? (prevLog.forensicHash || 'GENESIS') : 'GENESIS';
 
     const { forensicHash, fullForensicHash } = await this.calculateAuditHash(
@@ -1890,7 +1894,7 @@ export class BeremEnterpriseAPI {
     if (this.syncStream) {
       this.syncStream.broadcast('AUDIT_LOG_ADDED', logItem);
     }
-    this.pushToCloudflare('auditLogs');
+    await this.pushToCloudflare('auditLogs');
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('berem:audit-logged', { detail: logItem }));
