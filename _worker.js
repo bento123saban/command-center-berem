@@ -25,8 +25,6 @@
  * CATATAN SSE: sseClients Set hanya hidup dalam satu Worker isolate.
  */
 
-import { DEFAULT_INITIAL_DATA } from './js/initial-data.js';
-
 const sseClients = new Set();
 
 // ─── GEOSPATIAL HELPERS ───────────────────────────────────────────────────────
@@ -748,9 +746,10 @@ export default {
       if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum dikonfigurasi.' }), { status: 500, headers: apiJsonHeaders });
 
       const { data: customData } = await parseRequestJSON(request);
-      const seedSource = (customData && typeof customData === 'object' && Object.keys(customData).length > 0)
-        ? customData
-        : DEFAULT_INITIAL_DATA;
+      if (!customData || typeof customData !== 'object' || Object.keys(customData).length === 0) {
+        return new Response(JSON.stringify({ error: 'Data payload tidak boleh kosong.' }), { status: 400, headers: apiJsonHeaders });
+      }
+      const seedSource = customData;
 
       const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs'];
       const seededCounts = {};
@@ -782,12 +781,12 @@ export default {
       ctx.waitUntil(Promise.all([
         pushEventToKV(env, 'DATA_UPDATED', ep),
         (async () => { broadcastSSE('DATA_UPDATED', ep); })(),
-        serverAuditLog(env, ctx, 'Inisialisasi Master Server', `Seed master data (4 Regu, 20 Ruas, 20 SPK, 20 Log) berhasil didorong ke Cloudflare KV oleh ${auth.user.name}`, auth.user.name, 'SISTEM')
+        serverAuditLog(env, ctx, 'Sinkronisasi Data Server', `Data master server berhasil disinkronkan ke Cloudflare KV oleh ${auth.user.name}`, auth.user.name, 'SISTEM')
       ]));
 
       return new Response(JSON.stringify({
         success: true,
-        message: 'Master data (4 Regu, 20 Ruas, 20 SPK, 20 Log Kerja) berhasil disimpan permanen di Cloudflare KV.',
+        message: 'Data berhasil disimpan permanen di Cloudflare KV.',
         seeded: seededCounts
       }), { headers: apiJsonHeaders });
     }
@@ -933,19 +932,7 @@ export default {
 
         const rawUsers = await env.BEREM_KV.get('users', 'json');
         let users = Array.isArray(rawUsers) ? rawUsers : [];
-        if (users.length === 0 && DEFAULT_INITIAL_DATA.users) {
-          users = DEFAULT_INITIAL_DATA.users;
-          ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)));
-        }
         let matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
-        if (!matchedUser && DEFAULT_INITIAL_DATA.users) {
-          const masterMatch = DEFAULT_INITIAL_DATA.users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
-          if (masterMatch) {
-            matchedUser = masterMatch;
-            users.push(masterMatch);
-            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(users)));
-          }
-        }
 
         if (!matchedUser) {
           return new Response(JSON.stringify({
@@ -1031,11 +1018,7 @@ export default {
         const allData = {};
         await Promise.all(stores.map(async s => {
           let val = await env.BEREM_KV.get(s, 'json');
-          if ((val === null || val === undefined || (Array.isArray(val) && val.length === 0)) && DEFAULT_INITIAL_DATA[s]) {
-            val = DEFAULT_INITIAL_DATA[s];
-            ctx.waitUntil(env.BEREM_KV.put(s, JSON.stringify(val)));
-          }
-          allData[s] = (s === 'users') ? sanitizeUsersList(val) : val;
+          allData[s] = (s === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || (s === 'settings' ? null : []));
         }));
         return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
@@ -1057,11 +1040,7 @@ export default {
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
         let val = await env.BEREM_KV.get(key, 'json');
-        if ((val === null || val === undefined || (Array.isArray(val) && val.length === 0)) && DEFAULT_INITIAL_DATA[key]) {
-          val = DEFAULT_INITIAL_DATA[key];
-          ctx.waitUntil(env.BEREM_KV.put(key, JSON.stringify(val)));
-        }
-        const responseData = (key === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || null);
+        const responseData = (key === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || (key === 'settings' ? null : []));
         return new Response(JSON.stringify(responseData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 

@@ -6006,17 +6006,17 @@ class BeremEnterpriseApp {
 
   async pushMasterDataToServer() {
     if (this.currentUser && !['super_admin', 'admin'].includes(this.currentUser.role)) {
-      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak mendorong data master ke server!', 'error');
+      this.ui.showToast('Akses Ditolak: Hanya Admin / Super Admin yang berhak menyinkronkan data ke server!', 'error');
       return;
     }
     try {
-      this.ui.showToast('☁️ Sedang mendorong seluruh data master (4 Regu, 20 Ruas, 20 SPK, 20 Log) ke Cloudflare KV...', 'info');
+      this.ui.showToast('☁️ Sedang menyinkronkan data lokal ke Cloudflare KV...', 'info');
       const res = await api.pushMasterDataToServer();
-      this.ui.showToast('✅ Berhasil: 4 Regu, 20 Ruas, 20 SPK, dan 20 Log Kerja tersimpan permanen di Cloudflare Server!', 'success');
+      this.ui.showToast('✅ Berhasil: Data tersimpan permanen di Cloudflare Server!', 'success');
       await this.refreshData();
     } catch (err) {
-      console.error('Gagal mendorong data master ke server:', err);
-      this.ui.showToast(`Gagal mendorong ke server: ${err.message}`, 'error');
+      console.error('Gagal menyinkronkan data ke server:', err);
+      this.ui.showToast(`Gagal menyinkronkan ke server: ${err.message}`, 'error');
     }
   }
 

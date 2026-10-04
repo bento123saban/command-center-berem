@@ -268,7 +268,6 @@ command-center-berem/
 │   ├── charts.js              # Visualisasi grafik performa dan statistik operasional
 │   ├── command-palette.js     # Modal pencarian cepat (Ctrl+K) ruas, regu, dan SPK
 │   ├── filter-engine.js       # Mesin filter spasial multi-kriteria (wilayah, status, prioritas)
-│   ├── initial-data.js        # Seed konfigurasi bawaan dan akun administratif resmi
 │   ├── map.js                 # Handler peta Leaflet, render layer GeoJSON, popup status jalan
 │   ├── osrm-service.js        # Integrasi Open Source Routing Machine untuk rute operasional
 │   ├── overpass-service.js    # Integrasi OpenStreetMap Overpass API untuk data jalan

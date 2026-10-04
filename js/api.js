@@ -5,8 +5,6 @@
  * all backed by native browser IndexedDB.
  */
 
-import { DEFAULT_INITIAL_DATA } from './initial-data.js';
-
 const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
 const DB_VERSION = 6;
 const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
@@ -650,6 +648,7 @@ export class BeremEnterpriseAPI {
         if (res.status === 401) {
           console.warn(`🔒 [ServerDirect] Sesi otentikasi ditolak saat mengambil '${storeName}'.`);
           this.handleUnauthorizedSession();
+          return storeName === 'settings' ? null : [];
         } else if (res.ok) {
           const serverData = await res.json();
           if (serverData !== null && serverData !== undefined) {
@@ -665,6 +664,10 @@ export class BeremEnterpriseAPI {
       } catch (netErr) {
         console.warn(`⚠️ [ServerDirect] Gagal terhubung ke server untuk store '${storeName}', fallback ke IndexedDB:`, netErr);
       }
+    }
+
+    if (options.forceServer && !options.allowOfflineFallback) {
+      return storeName === 'settings' ? null : [];
     }
 
     // Fallback Offline: Ambil dari IndexedDB lokal
@@ -1417,178 +1420,13 @@ export class BeremEnterpriseAPI {
 
 
   /**
-   * Seed default 3-tier data if stores are empty or incomplete
+   * Pembersihan total data dummy legacy dari IndexedDB lokal jika ada sisa.
+   * Tidak melakukan seeding dummy; seluruh data operasional diambil langsung dari server.
    */
   async seedInitialDataIfEmpty(db) {
-    if (typeof DEFAULT_INITIAL_DATA === 'undefined') return;
-
-    // 1. Master Users & Settings Seeding
-    const users = await this.getAllFromStore(db, 'users');
-    if (users.length === 0 && DEFAULT_INITIAL_DATA.users) {
-      console.log('🌱 Melakukan inisialisasi Master User & Settings...');
-      const tx = db.transaction(['settings', 'users'], 'readwrite');
-      
-      if (DEFAULT_INITIAL_DATA.settings) tx.objectStore('settings').put(DEFAULT_INITIAL_DATA.settings);
-      DEFAULT_INITIAL_DATA.users.forEach(item => tx.objectStore('users').put(item));
-
-      await new Promise((resolve, reject) => {
-        tx.oncomplete = () => {
-          console.log('✅ Inisialisasi Master Data Berhasil!');
-          this.pushToCloudflare('settings');
-          this.pushToCloudflare('users');
-          resolve();
-        };
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-      });
-    } else if (DEFAULT_INITIAL_DATA.users) {
-      // Self-healing: pastikan seluruh akun master terdaftar di database users
-      const missingUsers = DEFAULT_INITIAL_DATA.users.filter(du => !users.some(u => u.id === du.id || u.username === du.username));
-      for (const mu of missingUsers) {
-        await this.putToStore(db, 'users', mu);
-        console.log(`👤 [Migration] Akun ${mu.id} (${mu.username} - ${mu.role}) berhasil disinkronkan ke IndexedDB`);
-      }
-    }
-
-    // 2. Master Ruas Jalan (Segments) Seeding
-    const segs = await this.getAllFromStore(db, 'segments');
-    if (segs.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.segments) && DEFAULT_INITIAL_DATA.segments.length > 0) {
-      console.log(`🌱 Melakukan inisialisasi ${DEFAULT_INITIAL_DATA.segments.length} Ruas Jalan Master Kota Ambon...`);
-      const txSeg = db.transaction('segments', 'readwrite');
-      DEFAULT_INITIAL_DATA.segments.forEach(seg => txSeg.objectStore('segments').put(seg));
-      await new Promise((resolve, reject) => {
-        txSeg.oncomplete = () => {
-          console.log('✅ Inisialisasi Ruas Jalan Master Berhasil!');
-          this.pushToCloudflare('segments');
-          resolve();
-        };
-        txSeg.onerror = () => reject(txSeg.error);
-        txSeg.onabort = () => reject(txSeg.error);
-      });
-    } else if (Array.isArray(DEFAULT_INITIAL_DATA.segments)) {
-      let segsChanged = false;
-      for (const mSeg of DEFAULT_INITIAL_DATA.segments) {
-        const found = segs.find(s => s.id === mSeg.id);
-        if (!found) {
-          await this.putToStore(db, 'segments', mSeg);
-          segsChanged = true;
-        } else if (!found.teamId && mSeg.teamId) {
-          found.teamId = mSeg.teamId;
-          found.teamIds = mSeg.teamIds;
-          found.assignedTeams = mSeg.assignedTeams;
-          found.assignedTo = mSeg.assignedTo;
-          found.supervisor = mSeg.supervisor;
-          found.supervisorId = mSeg.supervisorId;
-          found.supervisorIds = mSeg.supervisorIds;
-          await this.putToStore(db, 'segments', found);
-          segsChanged = true;
-        }
-      }
-      if (segsChanged) this.pushToCloudflare('segments').catch(() => {});
-    }
-
-    // 3. Master Regu (Teams) Seeding
-    const teamsList = await this.getAllFromStore(db, 'teams');
-    if (teamsList.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.teams) && DEFAULT_INITIAL_DATA.teams.length > 0) {
-      console.log(`🌱 Melakukan inisialisasi ${DEFAULT_INITIAL_DATA.teams.length} Regu Operasional Master...`);
-      const txTeam = db.transaction('teams', 'readwrite');
-      DEFAULT_INITIAL_DATA.teams.forEach(team => txTeam.objectStore('teams').put(team));
-      await new Promise((resolve, reject) => {
-        txTeam.oncomplete = () => {
-          console.log('✅ Inisialisasi Regu Master Berhasil!');
-          this.pushToCloudflare('teams');
-          resolve();
-        };
-        txTeam.onerror = () => reject(txTeam.error);
-        txTeam.onabort = () => reject(txTeam.error);
-      });
-    } else if (Array.isArray(DEFAULT_INITIAL_DATA.teams)) {
-      let teamsChanged = false;
-      for (const mTeam of DEFAULT_INITIAL_DATA.teams) {
-        const foundTeam = teamsList.find(t => t.id === mTeam.id);
-        if (!foundTeam) {
-          await this.putToStore(db, 'teams', mTeam);
-          teamsChanged = true;
-        } else if (!foundTeam.assignedSegments || foundTeam.assignedSegments.length === 0) {
-          foundTeam.assignedSegments = mTeam.assignedSegments;
-          foundTeam.assignedSegment = mTeam.assignedSegment;
-          await this.putToStore(db, 'teams', foundTeam);
-          teamsChanged = true;
-        }
-      }
-      if (teamsChanged) this.pushToCloudflare('teams').catch(() => {});
-    }
-
-    // 4. Master Penugasan (Tasks) Seeding
-    const tasksList = await this.getAllFromStore(db, 'tasks');
-    if (tasksList.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.tasks) && DEFAULT_INITIAL_DATA.tasks.length > 0) {
-      console.log(`🌱 Melakukan inisialisasi ${DEFAULT_INITIAL_DATA.tasks.length} Penugasan SPK Master...`);
-      const txTask = db.transaction('tasks', 'readwrite');
-      DEFAULT_INITIAL_DATA.tasks.forEach(task => txTask.objectStore('tasks').put(task));
-      await new Promise((resolve, reject) => {
-        txTask.oncomplete = () => {
-          console.log('✅ Inisialisasi Penugasan SPK Master Berhasil!');
-          this.pushToCloudflare('tasks');
-          resolve();
-        };
-        txTask.onerror = () => reject(txTask.error);
-        txTask.onabort = () => reject(txTask.error);
-      });
-    } else if (Array.isArray(DEFAULT_INITIAL_DATA.tasks)) {
-      let tasksChanged = false;
-      for (const mTask of DEFAULT_INITIAL_DATA.tasks) {
-        if (!tasksList.some(t => t.id === mTask.id)) {
-          await this.putToStore(db, 'tasks', mTask);
-          tasksChanged = true;
-        }
-      }
-      if (tasksChanged) this.pushToCloudflare('tasks').catch(() => {});
-    }
-
-    // 5. Master Jurnal Log Kerja (WorkLogs) Seeding
-    const workLogsList = await this.getAllFromStore(db, 'workLogs');
-    if (workLogsList.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.workLogs) && DEFAULT_INITIAL_DATA.workLogs.length > 0) {
-      console.log(`🌱 Melakukan inisialisasi ${DEFAULT_INITIAL_DATA.workLogs.length} WorkLogs Master...`);
-      const txLog = db.transaction('workLogs', 'readwrite');
-      DEFAULT_INITIAL_DATA.workLogs.forEach(log => txLog.objectStore('workLogs').put(log));
-      await new Promise((resolve, reject) => {
-        txLog.oncomplete = () => {
-          console.log('✅ Inisialisasi WorkLogs Master Berhasil!');
-          this.pushToCloudflare('workLogs');
-          resolve();
-        };
-        txLog.onerror = () => reject(txLog.error);
-        txLog.onabort = () => reject(txLog.error);
-      });
-    } else if (Array.isArray(DEFAULT_INITIAL_DATA.workLogs)) {
-      let logsChanged = false;
-      for (const mLog of DEFAULT_INITIAL_DATA.workLogs) {
-        if (!workLogsList.some(l => l.id === mLog.id)) {
-          await this.putToStore(db, 'workLogs', mLog);
-          logsChanged = true;
-        }
-      }
-      if (logsChanged) this.pushToCloudflare('workLogs').catch(() => {});
-    }
-
-    // 6. Master Audit Logs Seeding
-    const auditLogsList = await this.getAllFromStore(db, 'auditLogs');
-    if (auditLogsList.length === 0 && Array.isArray(DEFAULT_INITIAL_DATA.auditLogs) && DEFAULT_INITIAL_DATA.auditLogs.length > 0) {
-      const txAud = db.transaction('auditLogs', 'readwrite');
-      DEFAULT_INITIAL_DATA.auditLogs.forEach(a => txAud.objectStore('auditLogs').put(a));
-      await new Promise(r => { txAud.oncomplete = r; txAud.onerror = r; });
-    } else if (Array.isArray(DEFAULT_INITIAL_DATA.auditLogs)) {
-      for (const mAud of DEFAULT_INITIAL_DATA.auditLogs) {
-        if (!auditLogsList.some(a => a.id === mAud.id)) {
-          await this.putToStore(db, 'auditLogs', mAud);
-        }
-      }
-    }
-
-    // 6. Auto-purge any legacy dummy records from IndexedDB
     try {
       const currentSegs = await this.getAllFromStore(db, 'segments');
-      const dummySegs = currentSegs.filter(s => s.id?.startsWith('SEG-') && (s.name?.includes('Protokol') || s.roadName?.includes('Poka') || s.name?.includes('Jembatan Merah Putih')));
+      const dummySegs = currentSegs.filter(s => s && (s.isDummy === true || (s.id && s.id.includes('DUMMY')) || (s.name && (s.name.includes('Protokol') || s.roadName?.includes('Poka') || s.name.includes('Jembatan Merah Putih')))));
       if (dummySegs.length > 0) {
         console.log(`🧹 [Purge] Menghapus ${dummySegs.length} dummy ruas jalan dari IndexedDB...`);
         const tx = db.transaction('segments', 'readwrite');
@@ -1597,7 +1435,7 @@ export class BeremEnterpriseAPI {
       }
 
       const teams = await this.getAllFromStore(db, 'teams');
-      const dummyTeams = teams.filter(t => t.id?.startsWith('TEAM-00') && (t.name?.includes('Merah Putih') || t.name?.includes('Pattimura') || t.name?.includes('Siwalima') || t.name?.includes('Martha Christina')));
+      const dummyTeams = teams.filter(t => t && (t.isDummy === true || (t.id && t.id.includes('DUMMY')) || (t.id?.startsWith('TEAM-00') && (t.name?.includes('Merah Putih') || t.name?.includes('Pattimura') || t.name?.includes('Siwalima') || t.name?.includes('Martha Christina')))));
       if (dummyTeams.length > 0) {
         console.log(`🧹 [Purge] Menghapus ${dummyTeams.length} dummy regu dari IndexedDB...`);
         const tx = db.transaction('teams', 'readwrite');
@@ -1606,7 +1444,7 @@ export class BeremEnterpriseAPI {
       }
 
       const tasks = await this.getAllFromStore(db, 'tasks');
-      const dummyTasks = tasks.filter(t => t.isDummy === true || (t.id && t.id.includes('DUMMY')) || (t.segmentId && t.segmentId.includes('DUMMY')) || (t.teamId && t.teamId.includes('DUMMY')));
+      const dummyTasks = tasks.filter(t => t && (t.isDummy === true || (t.id && t.id.includes('DUMMY')) || (t.segmentId && t.segmentId.includes('DUMMY')) || (t.teamId && t.teamId.includes('DUMMY'))));
       if (dummyTasks.length > 0) {
         console.log(`🧹 [Purge] Menghapus ${dummyTasks.length} dummy SPK tugas dari IndexedDB...`);
         const tx = db.transaction('tasks', 'readwrite');
@@ -1615,7 +1453,7 @@ export class BeremEnterpriseAPI {
       }
 
       const workLogs = await this.getAllFromStore(db, 'workLogs');
-      const dummyLogs = workLogs.filter(l => l.id?.startsWith('LOG-90'));
+      const dummyLogs = workLogs.filter(l => l && (l.isDummy === true || (l.id && l.id.includes('DUMMY')) || (l.id && l.id.startsWith('LOG-90'))));
       if (dummyLogs.length > 0) {
         console.log(`🧹 [Purge] Menghapus ${dummyLogs.length} dummy log pengerjaan dari IndexedDB...`);
         const tx = db.transaction('workLogs', 'readwrite');
@@ -2178,31 +2016,14 @@ export class BeremEnterpriseAPI {
   }
 
   /**
-   * Mendorong seluruh dataset master resmi (4 Regu, 20 Ruas, 20 SPK, 20 Log, 7 Akun)
-   * secara permanen ke Cloudflare KV Server.
+   * Mendorong seluruh dataset lokal saat ini ke Cloudflare KV Server secara permanen.
    */
   async pushMasterDataToServer() {
-    this.assertAdminOrSuperAdmin('mendorong dataset master ke Cloudflare');
+    this.assertAdminOrSuperAdmin('mendorong dataset ke Cloudflare');
     if (!this.isCloudSyncEligible()) {
       throw new Error('Tidak dapat mendorong dataset ke server dalam mode offline.');
     }
 
-    try {
-      const res = await fetch('/api/admin/seed-master', {
-        method: 'POST',
-        headers: { ...this.getAuthHeader(), 'Content-Type': 'application/json' },
-        body: JSON.stringify(DEFAULT_INITIAL_DATA)
-      });
-      if (res.ok) {
-        const result = await res.json();
-        console.log('☁️ [MasterSeed] Seed master server berhasil:', result);
-        return result;
-      }
-    } catch (seedErr) {
-      console.warn('⚠️ Gagal /api/admin/seed-master, beralih ke push individual:', seedErr);
-    }
-
-    // Fallback: push masing-masing store dengan replace_all
     const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings'];
     const results = {};
     for (const st of stores) {
