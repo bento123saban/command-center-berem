@@ -2066,7 +2066,10 @@ export class BeremEnterpriseAPI {
     this.assertAdminOrSuperAdmin('menambah ruas jalan baru');
     const db = await this.getDB();
     const segments = await this.getSegments();
-    const newId = this.generateNextId('SEG', segments);
+    let newId = segmentData.id ? segmentData.id.trim().toUpperCase() : '';
+    if (!newId || segments.some(s => s.id === newId)) {
+      newId = this.generateNextId('SEG', segments);
+    }
 
     let teamName = segmentData.assignedTo || 'Belum Ditugaskan';
     let supervisorName = segmentData.supervisor || 'Pengawas Lapangan';
@@ -2870,7 +2873,10 @@ export class BeremEnterpriseAPI {
     this.assertAdminOrSuperAdmin('menerbitkan SPK penugasan baru');
     const db = await this.getDB();
     const tasks = await this.getTasks();
-    const newId = this.generateNextId('TSK', tasks);
+    let newId = taskData.id ? taskData.id.trim().toUpperCase() : '';
+    if (!newId || tasks.some(t => t.id === newId)) {
+      newId = this.generateNextId('TSK', tasks);
+    }
 
     let teamName = taskData.teamName || 'Regu Terpilih';
     let supervisor = taskData.supervisor || 'Pengawas Lapangan';
@@ -2943,6 +2949,9 @@ export class BeremEnterpriseAPI {
     await this.addAuditLog("Buat Penugasan", `Menerbitkan tugas [${newId}] (${newTask.taskType}) untuk ${teamName} pada ruas ${taskData.segmentId}`, null, "PENUGASAN");
     if (this.syncStream) {
       this.syncStream.broadcast(newTask.taskType === 'LEADERSHIP_URGENT' ? 'URGENT_HOTSPOT' : 'TASK_ASSIGNED', newTask);
+    }
+    if (this.isCloudSyncEligible()) {
+      await this.pushToCloudflare('tasks').catch(() => {});
     }
     return newTask;
   }
@@ -3075,6 +3084,9 @@ export class BeremEnterpriseAPI {
     if (this.syncStream) {
       this.syncStream.broadcast('TASK_UPDATED', updated);
     }
+    if (this.isCloudSyncEligible()) {
+      await this.pushToCloudflare('tasks').catch(() => {});
+    }
     return updated;
   }
 
@@ -3173,6 +3185,11 @@ export class BeremEnterpriseAPI {
       this.syncStream.broadcast('TASK_UPDATED', updatedTask);
     }
     return updatedTask;
+  }
+
+  async startTask(taskId) {
+    const updated = await this.startTaskBySupervisor(taskId);
+    return { success: true, task: updated, ...updated };
   }
 
   async deleteTask(taskId) {

@@ -2176,6 +2176,10 @@ class BeremEnterpriseApp {
           this.ui.assignCustomCorridors = [];
           this.pendingSpkPayload = null;
 
+          if (api.isCloudSyncEligible()) {
+            await api.pushToCloudflare('tasks').catch(() => {});
+          }
+
           await this.refreshData();
           this.ui.closeModal('modal-confirm-assign-spk');
           this.ui.closeModal('modal-task-assign');

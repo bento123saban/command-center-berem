@@ -1953,7 +1953,7 @@ export class BeremUI {
 
     // Update Nav Tab Badge
     const totalActiveTasks = countScheduled + countProgress + countOverdue + countSubmitted;
-    this.setText('badge-kanban-count', totalActiveTasks);
+    this.setText('badge-kanban-count', `${totalActiveTasks} SPK`);
   }
 
   scrollKanbanCol(colKey) {
@@ -3867,10 +3867,10 @@ export class BeremUI {
   // =========================================================================
   // MODAL: EDIT DATA PENUGASAN (SPK) - USES SAME ENTERPRISE FORM AS DISPATCH
   // =========================================================================
-  openEditTaskModal(task, activeSegments = [], activeTeams = []) {
+  async openEditTaskModal(task, activeSegments = [], activeTeams = []) {
     if (!task) return;
     this.closeTaskDetailSidePanel();
-    this.openAssignModal(null, task);
+    await this.openAssignModal(null, task);
   }
 
   // =========================================================================
@@ -4509,8 +4509,8 @@ export class BeremUI {
       badgeEl.style.display = pendingApprovalLogs.length > 0 ? 'inline-flex' : 'none';
     }
 
-    this.setText('badge-kanban-count', (window.beremApp?.tasks?.length || 4));
-    this.setText('badge-worklogs-count', pendingApprovalLogs.length > 0 ? `${pendingApprovalLogs.length} QA` : workLogs.length);
+    this.setText('badge-kanban-count', `${(window.beremApp?.activeTasks?.length || 0)} SPK`);
+    this.setText('badge-worklogs-count', pendingApprovalLogs.length > 0 ? `${pendingApprovalLogs.length} QA` : `${workLogs.length} Log`);
 
     const sidebarApprovalBadge = document.getElementById('badge-approval-count');
     if (sidebarApprovalBadge) {
