@@ -27,14 +27,76 @@ const MIME_TYPES = {
 const sseClients = new Set();
 const recentServerEvents = [];
 
-// Local in-memory caches (initialized empty)
-let localSegmentsCache = null;
+const DEFAULT_SYSTEM_SETTINGS = {
+  id: "system_settings",
+  degradationCycles: {
+    freshDays: 15,
+    growthDays: 20,
+    warningDays: 25,
+    cycleDays: 30
+  },
+  colors: {
+    fresh: "#10b981",
+    growth: "#eab308",
+    warning: "#f97316",
+    overdue: "#ef4444",
+    hotspot: "#ec4899"
+  },
+  gis: {
+    lineWeight: 6,
+    hotspotWeight: 6,
+    defaultZoom: 12,
+    defaultLat: -3.65739,
+    defaultLng: 128.19191,
+    defaultBasemap: "satellite"
+  },
+  operational: {
+    geofenceRadiusMeter: 200,
+    dailyProductivityMeter: 100,
+    shiftHours: "08:00 - 16:00",
+    approvalMode: "qa_qc"
+  },
+  sync: {
+    pollingIntervalSec: 15
+  }
+};
+
+const ROOT_SUPERADMIN_USER = {
+  id: "USR-001",
+  username: "superadmin",
+  name: "Super Administrator (DLHP Ambon)",
+  role: "super_admin",
+  roleLabel: "Super Admin",
+  tier: "ROOT",
+  scope: "all",
+  portalAccess: "all",
+  portalUrl: "/admin",
+  email: "superadmin@berem.ambon.go.id",
+  phone: "0811-4400-0001",
+  department: "Bidang Tata Lingkungan DLHP",
+  status: "active",
+  avatar: "👑",
+  permissions: {
+    all: true,
+    manageUsers: true,
+    manageSettings: true,
+    manageCycles: true,
+    manageTeams: true,
+    manageTasks: true,
+    verifyWorklogs: true,
+    deleteWorklogs: true,
+    viewAuditLog: true
+  }
+};
+
+// Local in-memory caches (initialized with ONLY system settings & super admin)
+let localSegmentsCache = [];
 let localTeamsCache = [];
 let localTasksCache = [];
 let localWorkLogsCache = [];
-let localSettingsCache = {};
+let localSettingsCache = { ...DEFAULT_SYSTEM_SETTINGS };
 let localAuditLogsCache = [];
-let localUsersCache = [];
+let localUsersCache = [ { ...ROOT_SUPERADMIN_USER } ];
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -64,15 +126,15 @@ const server = http.createServer((req, res) => {
       return;
     }
     if (reqPath === '/api/cache/clear' || reqPath === '/api/data/clear') {
-      localSegmentsCache = null;
+      localSegmentsCache = [];
       localTeamsCache = [];
       localTasksCache = [];
       localWorkLogsCache = [];
-      localSettingsCache = {};
+      localSettingsCache = { ...DEFAULT_SYSTEM_SETTINGS };
       localAuditLogsCache = [];
-      localUsersCache = [];
+      localUsersCache = [ { ...ROOT_SUPERADMIN_USER } ];
       res.writeHead(200);
-      res.end(JSON.stringify({ success: true, message: 'Semua local cache berhasil dibersihkan.' }));
+      res.end(JSON.stringify({ success: true, message: 'Semua data operasional dibersihkan. Hanya tersisa konfigurasi sistem dan Super Admin.' }));
       return;
     }
     // Real-Time Server-Sent Events (SSE) Stream
@@ -156,13 +218,49 @@ const server = http.createServer((req, res) => {
       return;
     }
     if (reqPath === '/api/data/segments') {
-      res.writeHead(200);
-      res.end(JSON.stringify(req.method === 'GET' ? (localSegmentsCache || []) : { success: true }));
+      if (req.method === 'GET') {
+        res.writeHead(200);
+        res.end(JSON.stringify(localSegmentsCache || []));
+      } else {
+        let body = '';
+        req.on('data', chunk => { body += chunk; });
+        req.on('end', () => {
+          try {
+            const parsed = JSON.parse(body);
+            if (Array.isArray(parsed)) localSegmentsCache = parsed;
+            else if (parsed && typeof parsed === 'object' && parsed.id) {
+              const idx = (localSegmentsCache || []).findIndex(s => s.id === parsed.id);
+              if (idx >= 0) localSegmentsCache[idx] = { ...localSegmentsCache[idx], ...parsed };
+              else localSegmentsCache.push(parsed);
+            }
+          } catch (_) {}
+          res.writeHead(200);
+          res.end(JSON.stringify({ success: true, segments: localSegmentsCache }));
+        });
+      }
       return;
     }
     if (reqPath === '/api/data/teams') {
-      res.writeHead(200);
-      res.end(JSON.stringify(req.method === 'GET' ? (localTeamsCache || []) : { success: true }));
+      if (req.method === 'GET') {
+        res.writeHead(200);
+        res.end(JSON.stringify(localTeamsCache || []));
+      } else {
+        let body = '';
+        req.on('data', chunk => { body += chunk; });
+        req.on('end', () => {
+          try {
+            const parsed = JSON.parse(body);
+            if (Array.isArray(parsed)) localTeamsCache = parsed;
+            else if (parsed && typeof parsed === 'object' && parsed.id) {
+              const idx = (localTeamsCache || []).findIndex(t => t.id === parsed.id);
+              if (idx >= 0) localTeamsCache[idx] = { ...localTeamsCache[idx], ...parsed };
+              else localTeamsCache.push(parsed);
+            }
+          } catch (_) {}
+          res.writeHead(200);
+          res.end(JSON.stringify({ success: true, teams: localTeamsCache }));
+        });
+      }
       return;
     }
     // Atomic Task Start Endpoint
@@ -340,6 +438,28 @@ const server = http.createServer((req, res) => {
       } : { success: true }));
       return;
     }
+    // DELETE single item handler across all stores
+    const deleteMatch = reqPath.match(/^\/api\/data\/([^/]+)\/([^/]+)$/);
+    if (deleteMatch && req.method === 'DELETE') {
+      const storeName = decodeURIComponent(deleteMatch[1]);
+      const itemId = decodeURIComponent(deleteMatch[2]);
+      if (storeName === 'users' && (itemId === 'USR-001' || itemId === 'superadmin')) {
+        res.writeHead(403);
+        res.end(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!' }));
+        return;
+      }
+      if (storeName === 'segments') localSegmentsCache = (localSegmentsCache || []).filter(s => s.id !== itemId);
+      else if (storeName === 'teams') localTeamsCache = (localTeamsCache || []).filter(t => t.id !== itemId);
+      else if (storeName === 'tasks') localTasksCache = (localTasksCache || []).filter(t => t.id !== itemId);
+      else if (storeName === 'workLogs') localWorkLogsCache = (localWorkLogsCache || []).filter(l => l.id !== itemId);
+      else if (storeName === 'auditLogs') localAuditLogsCache = (localAuditLogsCache || []).filter(a => a.id !== itemId);
+      else if (storeName === 'users') localUsersCache = (localUsersCache || []).filter(u => u.id !== itemId && u.username !== itemId);
+
+      res.writeHead(200);
+      res.end(JSON.stringify({ success: true, message: `Item [${itemId}] dari store [${storeName}] berhasil dihapus.` }));
+      return;
+    }
+
     if (reqPath.startsWith('/api/sync') || reqPath.startsWith('/api/data/')) {
       res.writeHead(200);
       res.end(JSON.stringify(req.method === 'GET' ? null : { success: true }));
@@ -355,22 +475,28 @@ const server = http.createServer((req, res) => {
           if (parsed.role) requestedRole = parsed.role;
         } catch (_) {}
 
-        const mockUser = {
-          id: requestedRole === 'pengawas' ? "USR-003" : (requestedRole === 'petugas' ? "USR-006" : "USR-001"),
-          username: requestedRole === 'pengawas' ? "winchez" : (requestedRole === 'petugas' ? "petugas1" : "superadmin"),
-          name: requestedRole === 'pengawas' ? "Winchez (Pengawas Lapangan)" : (requestedRole === 'petugas' ? "Petugas Lapangan" : "Super Administrator (DLHP Ambon)"),
-          role: requestedRole,
-          email: requestedRole === 'pengawas' ? "wiwinailiaparwak@gmail.com" : (requestedRole === 'petugas' ? "petugas@berem.ambon.go.id" : "superadmin@berem.ambon.go.id"),
-          phone: "0811-4400-0001",
-          department: "Bidang Tata Lingkungan DLHP",
-          status: "active",
-          avatar: requestedRole === 'pengawas' ? "👷" : (requestedRole === 'petugas' ? "🛠️" : "👑")
-        };
+        let matchedUser = (localUsersCache || []).find(u => u.role === requestedRole);
+        if (!matchedUser && requestedRole === 'super_admin') {
+          matchedUser = ROOT_SUPERADMIN_USER;
+        }
+        if (!matchedUser) {
+          matchedUser = {
+            id: requestedRole === 'pengawas' ? "USR-003" : (requestedRole === 'petugas' ? "USR-006" : "USR-001"),
+            username: requestedRole === 'pengawas' ? "winchez" : (requestedRole === 'petugas' ? "petugas1" : "superadmin"),
+            name: requestedRole === 'pengawas' ? "Winchez (Pengawas Lapangan)" : (requestedRole === 'petugas' ? "Petugas Lapangan" : "Super Administrator (DLHP Ambon)"),
+            role: requestedRole,
+            email: requestedRole === 'pengawas' ? "wiwinailiaparwak@gmail.com" : (requestedRole === 'petugas' ? "petugas@berem.ambon.go.id" : "superadmin@berem.ambon.go.id"),
+            phone: "0811-4400-0001",
+            department: "Bidang Tata Lingkungan DLHP",
+            status: "active",
+            avatar: requestedRole === 'pengawas' ? "👷" : (requestedRole === 'petugas' ? "🛠️" : "👑")
+          };
+        }
 
         res.writeHead(200);
         res.end(JSON.stringify({
           success: true,
-          user: mockUser,
+          user: matchedUser,
           token: "mock_jwt_token_local_" + Date.now()
         }));
       });

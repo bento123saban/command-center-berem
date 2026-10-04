@@ -6115,7 +6115,7 @@ class BeremEnterpriseApp {
     const teamData = {
       name,
       specialization,
-      baseLocation: baseLocation || 'Posko Sektor Sirimau / JL. Pattimura',
+      baseLocation: baseLocation || 'Posko Operasional DLHP',
       supervisor,
       supervisorId,
       contact,

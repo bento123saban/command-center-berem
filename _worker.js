@@ -27,6 +27,68 @@
 
 const sseClients = new Set();
 
+const DEFAULT_SYSTEM_SETTINGS = {
+  id: "system_settings",
+  degradationCycles: {
+    freshDays: 15,
+    growthDays: 20,
+    warningDays: 25,
+    cycleDays: 30
+  },
+  colors: {
+    fresh: "#10b981",
+    growth: "#eab308",
+    warning: "#f97316",
+    overdue: "#ef4444",
+    hotspot: "#ec4899"
+  },
+  gis: {
+    lineWeight: 6,
+    hotspotWeight: 6,
+    defaultZoom: 12,
+    defaultLat: -3.65739,
+    defaultLng: 128.19191,
+    defaultBasemap: "satellite"
+  },
+  operational: {
+    geofenceRadiusMeter: 200,
+    dailyProductivityMeter: 100,
+    shiftHours: "08:00 - 16:00",
+    approvalMode: "qa_qc"
+  },
+  sync: {
+    pollingIntervalSec: 15
+  }
+};
+
+const ROOT_SUPERADMIN_USER = {
+  id: "USR-001",
+  username: "superadmin",
+  name: "Super Administrator (DLHP Ambon)",
+  role: "super_admin",
+  roleLabel: "Super Admin",
+  tier: "ROOT",
+  scope: "all",
+  portalAccess: "all",
+  portalUrl: "/admin",
+  email: "superadmin@berem.ambon.go.id",
+  phone: "0811-4400-0001",
+  department: "Bidang Tata Lingkungan DLHP",
+  status: "active",
+  avatar: "👑",
+  permissions: {
+    all: true,
+    manageUsers: true,
+    manageSettings: true,
+    manageCycles: true,
+    manageTeams: true,
+    manageTasks: true,
+    verifyWorklogs: true,
+    deleteWorklogs: true,
+    viewAuditLog: true
+  }
+};
+
 // ─── GEOSPATIAL HELPERS ───────────────────────────────────────────────────────
 function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
   if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
@@ -931,7 +993,7 @@ export default {
         if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum dikonfigurasi.' }), { status: 500, headers: corsHeaders });
 
         const rawUsers = await env.BEREM_KV.get('users', 'json');
-        let users = Array.isArray(rawUsers) ? rawUsers : [];
+        let users = Array.isArray(rawUsers) && rawUsers.length > 0 ? rawUsers : [ROOT_SUPERADMIN_USER];
         let matchedUser = users.find(u => u.email && u.email.toLowerCase() === profile.email.toLowerCase());
 
         if (!matchedUser) {
@@ -1018,7 +1080,14 @@ export default {
         const allData = {};
         await Promise.all(stores.map(async s => {
           let val = await env.BEREM_KV.get(s, 'json');
-          allData[s] = (s === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || (s === 'settings' ? null : []));
+          if (s === 'users') {
+            const list = Array.isArray(val) && val.length > 0 ? val : [ROOT_SUPERADMIN_USER];
+            allData[s] = sanitizeUsersList(list);
+          } else if (s === 'settings') {
+            allData[s] = val || DEFAULT_SYSTEM_SETTINGS;
+          } else {
+            allData[s] = val || [];
+          }
         }));
         return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
@@ -1031,7 +1100,7 @@ export default {
         if (key === 'users' && !['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
           if (itemId && (sessionUser.id === itemId || sessionUser.username === itemId)) {
             const rawUsers = await env.BEREM_KV.get('users', 'json');
-            const userArr = Array.isArray(rawUsers) ? rawUsers : [];
+            const userArr = Array.isArray(rawUsers) && rawUsers.length > 0 ? rawUsers : [ROOT_SUPERADMIN_USER];
             const me = userArr.find(u => u.id === itemId || u.username === itemId);
             if (me) {
               return new Response(JSON.stringify(sanitizeUserData(me)), { headers: apiJsonHeaders });
@@ -1040,7 +1109,15 @@ export default {
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
         let val = await env.BEREM_KV.get(key, 'json');
-        const responseData = (key === 'users') ? sanitizeUsersList(Array.isArray(val) ? val : []) : (val || (key === 'settings' ? null : []));
+        let responseData;
+        if (key === 'users') {
+          const list = Array.isArray(val) && val.length > 0 ? val : [ROOT_SUPERADMIN_USER];
+          responseData = sanitizeUsersList(list);
+        } else if (key === 'settings') {
+          responseData = val || DEFAULT_SYSTEM_SETTINGS;
+        } else {
+          responseData = val || [];
+        }
         return new Response(JSON.stringify(responseData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
       }
 

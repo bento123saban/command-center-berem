@@ -8615,7 +8615,7 @@ export class BeremUI {
       if (idDisplay) idDisplay.textContent = 'AUTO-GEN ID';
       if (nameInput) nameInput.value = '';
       if (specSelect) specSelect.value = 'Potong Rumput';
-      if (baseInput) baseInput.value = 'Posko Sektor Sirimau / JL. Pattimura';
+      if (baseInput) baseInput.value = '';
       // supervisor select will be reset in populateSupervisorDropdown below
       if (contactInput) contactInput.value = '';
       if (vehicleInput) vehicleInput.value = 'Truk Engkel Operasional';
