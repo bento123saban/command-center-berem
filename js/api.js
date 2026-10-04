@@ -631,7 +631,7 @@ export class BeremEnterpriseAPI {
   async fetchServerDirect(storeName, options = {}) {
     const isOnline = this.isCloudSyncEligible();
 
-    if (isOnline && !options.forceLocal) {
+    if (isOnline) {
       try {
         const authHeader = this.getAuthHeader();
         const timeout = options.timeoutMs || 8000;
@@ -652,37 +652,17 @@ export class BeremEnterpriseAPI {
         } else if (res.ok) {
           const serverData = await res.json();
           if (serverData !== null && serverData !== undefined) {
-            // Update cache IndexedDB di background tanpa memblokir return
-            this.cacheToIndexedDB(storeName, serverData).catch(err => {
-              console.warn(`⚠️ [ServerDirect] Gagal update cache offline IndexedDB '${storeName}':`, err);
-            });
             return serverData;
           }
         } else {
-          console.warn(`⚠️ [ServerDirect] Server merespon ${res.status} untuk store '${storeName}', beralih ke cache IndexedDB.`);
+          console.warn(`⚠️ [ServerDirect] Server merespon ${res.status} untuk store '${storeName}'.`);
         }
       } catch (netErr) {
-        console.warn(`⚠️ [ServerDirect] Gagal terhubung ke server untuk store '${storeName}', fallback ke IndexedDB:`, netErr);
+        console.warn(`⚠️ [ServerDirect] Gagal terhubung ke server untuk store '${storeName}':`, netErr);
       }
     }
 
-    if (options.forceServer && !options.allowOfflineFallback) {
-      return storeName === 'settings' ? null : [];
-    }
-
-    // Fallback Offline: Ambil dari IndexedDB lokal
-    const db = await this.getDB();
-    if (storeName === 'settings') {
-      const s = await this.getFromStore(db, 'settings', 'system_settings');
-      if (s) return s;
-      try {
-        const cached = localStorage.getItem('BEREM_ENTERPRISE_SETTINGS_CACHE');
-        if (cached) return JSON.parse(cached);
-      } catch (_) {}
-      return null;
-    }
-
-    return await this.getAllFromStore(db, storeName);
+    return storeName === 'settings' ? null : [];
   }
 
   /**
@@ -694,7 +674,7 @@ export class BeremEnterpriseAPI {
    */
   async fetchAllServerDirect(options = {}) {
     const isOnline = this.isCloudSyncEligible();
-    if (isOnline && !options.forceLocal) {
+    if (isOnline) {
       try {
         const authHeader = this.getAuthHeader();
         const timeout = options.timeoutMs || 10000;
@@ -713,32 +693,15 @@ export class BeremEnterpriseAPI {
         } else if (res.ok) {
           const allData = await res.json();
           if (allData && typeof allData === 'object') {
-            const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs'];
-            for (const s of stores) {
-              if (allData[s] !== undefined) {
-                this.cacheToIndexedDB(s, allData[s]).catch(() => {});
-              }
-            }
-            // users: tidak pernah di-cache ke IndexedDB lokal, selalu ambil langsung dari server
             return allData;
           }
         }
       } catch (err) {
-        console.warn('⚠️ [ServerDirect] fetchAllServerDirect gagal, fallback ke IndexedDB:', err);
+        console.warn('⚠️ [ServerDirect] fetchAllServerDirect gagal terhubung ke server:', err);
       }
     }
 
-    const db = await this.getDB();
-    const [segments, teams, tasks, workLogs, settings, auditLogs] = await Promise.all([
-      this.getAllFromStore(db, 'segments'),
-      this.getAllFromStore(db, 'teams'),
-      this.getAllFromStore(db, 'tasks'),
-      this.getAllFromStore(db, 'workLogs'),
-      this.getFromStore(db, 'settings', 'system_settings'),
-      this.getAllFromStore(db, 'auditLogs'),
-      // users: tidak pernah dari lokal, selalu server-direct via getUsers()
-    ]);
-    return { segments, teams, tasks, workLogs, settings, auditLogs, users: [] };
+    return { segments: [], teams: [], tasks: [], workLogs: [], settings: null, auditLogs: [], users: [] };
   }
 
   async syncFromCloudflare(db = null) {
@@ -1484,72 +1447,13 @@ export class BeremEnterpriseAPI {
             dc.cycleDays = 30;
           }
         }
-        try {
-          localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(settings));
-        } catch (e) {}
         return settings;
       }
     } catch (err) {
-      console.warn('⚠️ Server-direct settings fetch fallback to local cache:', err);
+      console.warn('⚠️ Server-direct settings fetch error:', err);
     }
 
-    try {
-      const db = await this.getDB();
-      let settings = await this.getFromStore(db, 'settings', 'system_settings');
-      if (settings && settings.degradationCycles) {
-        // Auto-migration: Selaraskan legacy/salah data ke standar Admin yang benar (15, 20, 25, 30)
-        const dc = settings.degradationCycles;
-        if (Number(dc.cycleDays) === 15 || Number(dc.freshDays) === 5 || Number(dc.freshDays) === 7) {
-          dc.freshDays = 15;
-          dc.growthDays = 20;
-          dc.warningDays = 25;
-          dc.cycleDays = 30;
-          try {
-            await this.putToStore(db, 'settings', settings);
-          } catch (e) { /* ignore */ }
-        }
-        // Cache to localStorage for instantaneous synchronous access & cross-session safety
-        try {
-          localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(settings));
-        } catch (e) { /* ignore storage quota */ }
-        return settings;
-      }
-    } catch (err) {
-      console.warn('⚠️ IndexedDB settings fetch fallback to localStorage cache:', err);
-    }
-
-    // 2. Fallback to LocalStorage Cache
-    try {
-      const cached = localStorage.getItem('BEREM_ENTERPRISE_SETTINGS_CACHE');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed && parsed.degradationCycles) {
-          const dc = parsed.degradationCycles;
-          if (Number(dc.cycleDays) === 15 || Number(dc.freshDays) === 5 || Number(dc.freshDays) === 7) {
-            dc.freshDays = 15;
-            dc.growthDays = 20;
-            dc.warningDays = 25;
-            dc.cycleDays = 30;
-            try {
-              localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(parsed));
-              const db = await this.getDB();
-              await this.putToStore(db, 'settings', parsed);
-            } catch (e) { /* ignore */ }
-          }
-          return parsed;
-        }
-      }
-    } catch (e) { /* ignore parse error */ }
-
-    // 3. Fallback to Default Built-in Seed Data
-    const defaultSettings = DEFAULT_SYSTEM_SETTINGS;
-    try {
-      const db = await this.getDB();
-      await this.putToStore(db, 'settings', defaultSettings);
-      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(defaultSettings));
-    } catch (e) { /* ignore */ }
-
-    return defaultSettings;
+    return DEFAULT_SYSTEM_SETTINGS;
   }
 
   async updateSettings(settingsData) {
@@ -1795,8 +1699,7 @@ export class BeremEnterpriseAPI {
    * @returns {Promise<{valid: boolean, total: number, tamperedCount: number, verifiedCount: number, details: Array, verifiedAt: string, algorithm: string}>}
    */
   async verifyLedgerIntegrity() {
-    const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'auditLogs');
+    const logs = await this.getAuditLogs();
     if (!logs || logs.length === 0) {
       return {
         valid: true,
@@ -1866,7 +1769,7 @@ export class BeremEnterpriseAPI {
 
   async addAuditLog(action, details, operator = null, category = 'OPERASIONAL') {
     const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'auditLogs');
+    const logs = await this.getAuditLogs();
 
     // 1. Resolve Active Logged-in User Context
     let activeUser = this.getCurrentUser();
@@ -2156,15 +2059,13 @@ export class BeremEnterpriseAPI {
     const targetId = id === 'SEG-0010' ? 'SEG-010' : id;
     const segments = await this.getSegments(options);
     const found = segments.find(s => s && s.id === targetId);
-    if (found) return found;
-    const db = await this.getDB();
-    return await this.getFromStore(db, 'segments', targetId);
+    return found || null;
   }
 
   async createSegment(segmentData) {
     this.assertAdminOrSuperAdmin('menambah ruas jalan baru');
     const db = await this.getDB();
-    const segments = await this.getAllFromStore(db, 'segments');
+    const segments = await this.getSegments();
     const newId = this.generateNextId('SEG', segments);
 
     let teamName = segmentData.assignedTo || 'Belum Ditugaskan';
@@ -2246,7 +2147,7 @@ export class BeremEnterpriseAPI {
     }
 
     const db = await this.getDB();
-    const seg = await this.getFromStore(db, 'segments', id);
+    const seg = await this.getSegmentById(id);
     if (!seg) throw new Error(`Ruas jalan dengan ID [${id}] tidak ditemukan.`);
 
     // 1. Data Sanitization & Math Normalization
@@ -2278,7 +2179,7 @@ export class BeremEnterpriseAPI {
         ? updateFields.teamIds 
         : (updateFields.teamId ? [updateFields.teamId] : []);
       
-      const allTeams = await this.getAllFromStore(db, 'teams');
+      const allTeams = await this.getTeams();
       const teamMap = new Map(allTeams.map(t => [t.id, t]));
       const resolvedTeams = incomingTeamIds.map(tId => teamMap.get(tId)).filter(Boolean);
 
@@ -2318,7 +2219,7 @@ export class BeremEnterpriseAPI {
 
     // 4. Synchronize linked active tasks if segment name or team changed
     try {
-      const tasks = await this.getAllFromStore(db, 'tasks');
+      const tasks = await this.getTasks();
       const linkedTasks = tasks.filter(t => t.segmentId === id && t.status !== 'approved');
       for (const task of linkedTasks) {
         let taskModified = false;
@@ -2371,9 +2272,9 @@ export class BeremEnterpriseAPI {
 
   async deleteSegment(id) {
     this.assertAdminOrSuperAdmin('menghapus ruas jalan');
-    const db = await this.getDB();
-    const seg = await this.getFromStore(db, 'segments', id);
+    const seg = await this.getSegmentById(id);
     if (!seg) return false;
+    const db = await this.getDB();
 
     // 1. Batalkan pending debounce push untuk segments agar timer lama tidak menimpa cloud
     if (this._pushTimers && this._pushTimers.has('segments')) {
@@ -2490,46 +2391,7 @@ export class BeremEnterpriseAPI {
   // =========================================================================
 
   async getTeams(options = {}) {
-    let teams = [];
-    const isOnline = this.isCloudSyncEligible();
-
-    // 100% Server-First: Selalu ambil data regu langsung dari Cloudflare KV Server saat online
-    if (isOnline && !options.forceLocal) {
-      try {
-        const authHeader = this.getAuthHeader();
-        const timeout = options.timeoutMs || 8000;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), timeout);
-
-        const res = await fetch(`/api/data/teams?_t=${Date.now()}`, {
-          headers: authHeader,
-          cache: 'no-store',
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-
-        if (res.status === 401) {
-          this.handleUnauthorizedSession();
-          return [];
-        }
-        if (res.ok) {
-          const serverTeams = await res.json();
-          if (Array.isArray(serverTeams)) {
-            teams = serverTeams;
-            // Perbarui cache IndexedDB di background untuk persistensi offline
-            this.cacheToIndexedDB('teams', serverTeams).catch(() => {});
-          }
-        }
-      } catch (err) {
-        console.warn('⚠️ [API] Gagal mengambil data regu langsung dari server:', err);
-      }
-    }
-
-    // Fallback Offline: Hanya digunakan bila perangkat offline atau server gagal merespon
-    if (teams.length === 0 && (!isOnline || options.allowOfflineFallback || options.forceLocal)) {
-      const db = await this.getDB();
-      teams = await this.getAllFromStore(db, 'teams');
-    }
+    let teams = await this.fetchServerDirect('teams', options);
     if (!Array.isArray(teams)) teams = [];
 
     let tasks = Array.isArray(options?.tasks) ? options.tasks : await this.fetchServerDirect('tasks', options);
@@ -2563,9 +2425,7 @@ export class BeremEnterpriseAPI {
   async getTeamById(id, options = {}) {
     const teams = await this.getTeams(options);
     const found = teams.find(t => t && t.id === id);
-    if (found) return found;
-    const db = await this.getDB();
-    return await this.getFromStore(db, 'teams', id);
+    return found || null;
   }
 
   async getTeamsBySegmentId(segmentId, options = {}) {
@@ -2607,9 +2467,7 @@ export class BeremEnterpriseAPI {
     
     // Ambil daftar regu mutakhir langsung dari server
     let teams = await this.getTeams({ forceServer: true, timeoutMs: 5000 });
-    if (!teams || teams.length === 0) {
-      teams = await this.getAllFromStore(db, 'teams');
-    }
+    if (!Array.isArray(teams)) teams = [];
 
     this._assertTeamUnique(teams, null, teamData.name, teamData.supervisorId);
     
@@ -2655,7 +2513,7 @@ export class BeremEnterpriseAPI {
     }
 
     // Multiple-to-Multiple Bidirectional Sync with Segments
-    const segments = await this.getAllFromStore(db, 'segments');
+    const segments = await this.getSegments();
     for (const seg of segments) {
       let changed = false;
       const currentTeamIds = Array.isArray(seg.teamIds) ? [...seg.teamIds] : (seg.teamId ? [seg.teamId] : []);
@@ -2699,13 +2557,10 @@ export class BeremEnterpriseAPI {
     let serverTeams = await this.getTeams({ forceServer: true, timeoutMs: 5000 });
     let existing = (serverTeams || []).find(t => t.id === id);
     if (!existing) {
-      existing = await this.getFromStore(db, 'teams', id);
-    }
-    if (!existing) {
       throw new Error(`Regu dengan ID [${id}] tidak ditemukan di database server!`);
     }
 
-    const allTeams = (serverTeams && serverTeams.length > 0) ? serverTeams : (await this.getAllFromStore(db, 'teams'));
+    const allTeams = serverTeams || [];
 
     // Validasi keunikan hanya untuk field yang benar-benar diubah (data lama yang sudah ganda tidak memblokir edit lain)
     const nameChanged = updateData.name !== undefined && String(updateData.name).trim().toLowerCase() !== String(existing.name || '').trim().toLowerCase();
@@ -2743,7 +2598,7 @@ export class BeremEnterpriseAPI {
     // Jika pengawas regu diganti, SPK regu yang belum selesai ikut berpindah ke pengawas baru
     if (supChanged) {
       const openStatuses = ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'];
-      const allTasks = await this.getAllFromStore(db, 'tasks');
+      const allTasks = await this.getTasks();
       for (const t of allTasks) {
         if (t.teamId === id && openStatuses.includes(t.status)) {
           await this.putToStore(db, 'tasks', {
@@ -2757,8 +2612,8 @@ export class BeremEnterpriseAPI {
     }
 
     // Multiple-to-Multiple Bidirectional Sync with Segments
-    const segments = await this.getAllFromStore(db, 'segments');
-    const dbTeams = await this.getAllFromStore(db, 'teams');
+    const segments = await this.getSegments();
+    const dbTeams = allTeams;
     // Masukkan updatedTeam ke daftar referensi
     const teamMap = new Map(dbTeams.map(t => [t.id, t]));
     teamMap.set(id, updatedTeam);
@@ -2802,23 +2657,23 @@ export class BeremEnterpriseAPI {
 
   async deleteTeam(id) {
     this.assertAdminOrSuperAdmin('menghapus regu operasional');
-    const db = await this.getDB();
-    const existing = await this.getFromStore(db, 'teams', id);
+    const existing = await this.getTeamById(id);
     if (!existing) {
       throw new Error(`Regu dengan ID [${id}] tidak ditemukan!`);
     }
 
     // Check if team currently has active tasks
-    const tasks = await this.getAllFromStore(db, 'tasks');
+    const tasks = await this.getTasks();
     const activeTasks = tasks.filter(t => t.teamId === id && ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'].includes(t.status));
     if (activeTasks.length > 0) {
       throw new Error(`Regu [${id}] tidak dapat dihapus karena masih memiliki ${activeTasks.length} SPK aktif. Selesaikan atau batalkan SPK tersebut terlebih dahulu.`);
     }
 
     // Reset references in segments (Multiple-to-Multiple Safe)
-    const segments = await this.getAllFromStore(db, 'segments');
-    const remainingTeams = (await this.getAllFromStore(db, 'teams')).filter(t => t.id !== id);
+    const segments = await this.getSegments();
+    const remainingTeams = (await this.getTeams()).filter(t => t.id !== id);
     const remainingTeamMap = new Map(remainingTeams.map(t => [t.id, t]));
+    const db = await this.getDB();
 
     for (const seg of segments) {
       let currentTeamIds = Array.isArray(seg.teamIds) ? [...seg.teamIds] : (seg.teamId ? [seg.teamId] : []);
@@ -2898,22 +2753,7 @@ export class BeremEnterpriseAPI {
   async getTaskById(taskId, options = {}) {
     const tasks = await this.getTasks(options);
     const found = tasks.find(t => t && t.id === taskId);
-    if (found) return found;
-    const db = await this.getDB();
-    const t = await this.getFromStore(db, 'tasks', taskId);
-    if (!t) return null;
-    if (t.directiveIssuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.directiveIssuedBy === 'Pimpinan') {
-      t.directiveIssuedBy = 'Admin Pusat Berem';
-    }
-    if (t.executiveDirectives) {
-      if (t.executiveDirectives.issuedBy === 'Kepala Dinas DLHP Kota Ambon' || t.executiveDirectives.issuedBy === 'Pimpinan') {
-        t.executiveDirectives.issuedBy = 'Admin Pusat Berem';
-      }
-      if (!t.directiveIssuedBy && t.executiveDirectives.issuedBy) {
-        t.directiveIssuedBy = t.executiveDirectives.issuedBy;
-      }
-    }
-    return t;
+    return found || null;
   }
 
   async getTeamsForSupervisor(supervisorId) {
@@ -2991,10 +2831,9 @@ export class BeremEnterpriseAPI {
   async syncTeamStatus(teamId) {
     if (!teamId) return;
     try {
-      const db = await this.getDB();
-      const team = await this.getFromStore(db, 'teams', teamId);
+      const team = await this.getTeamById(teamId);
       if (!team) return;
-      const tasks = await this.getAllFromStore(db, 'tasks');
+      const tasks = await this.getTasks();
       const teamIdNorm = String(team.id || '').trim().toLowerCase();
       const teamNameNorm = String(team.name || '').trim().toLowerCase();
       const activeTasks = tasks.filter(t => {
@@ -3012,6 +2851,7 @@ export class BeremEnterpriseAPI {
         hasActiveTask: hasActive,
         updatedAt: new Date().toISOString()
       };
+      const db = await this.getDB();
       await this.putToStore(db, 'teams', updatedTeam);
     } catch (e) {
       console.warn('[API] syncTeamStatus error:', e);
@@ -3021,7 +2861,7 @@ export class BeremEnterpriseAPI {
   async createTask(taskData) {
     this.assertAdminOrSuperAdmin('menerbitkan SPK penugasan baru');
     const db = await this.getDB();
-    const tasks = await this.getAllFromStore(db, 'tasks');
+    const tasks = await this.getTasks();
     const newId = this.generateNextId('TSK', tasks);
 
     let teamName = taskData.teamName || 'Regu Terpilih';
@@ -3100,9 +2940,9 @@ export class BeremEnterpriseAPI {
   }
 
   async updateTask(taskId, updates) {
-    const db = await this.getDB();
-    const task = await this.getFromStore(db, 'tasks', taskId);
+    const task = await this.getTaskById(taskId);
     if (!task) return null;
+    const db = await this.getDB();
 
     // 🔒 STRICT FIELD DATA PROTECTION:
     // Attributes generated or filled by field workers (mandor/regu) or QA/QC process
@@ -3204,7 +3044,7 @@ export class BeremEnterpriseAPI {
 
     // If segment changed, release old segment if no other active task
     if (oldSegmentId && oldSegmentId !== updated.segmentId) {
-      const otherTasks = (await this.getAllFromStore(db, 'tasks'))
+      const otherTasks = (await this.getTasks())
         .filter(t => t.id !== taskId && t.segmentId === oldSegmentId && ['in_progress', 'scheduled', 'waiting_approval'].includes(t.status));
       if (otherTasks.length === 0) {
         await this.updateSegment(oldSegmentId, { assignedTo: 'Belum Ditugaskan', teamId: '' });
@@ -3237,16 +3077,16 @@ export class BeremEnterpriseAPI {
    * saat laporan fisik disetujui (approved) oleh QA/QC Admin pusat.
    */
   async startTaskBySupervisor(taskId) {
-    const db = await this.getDB();
-    const task = await this.getFromStore(db, 'tasks', taskId);
+    const task = await this.getTaskById(taskId);
     if (!task) return null;
+    const db = await this.getDB();
 
     const user = this.getCurrentUser();
     if (user && user.role === 'pengawas') {
       const uId = String(user.id || '').trim().toLowerCase();
       const uName = String(user.name || '').trim().toLowerCase();
       const uUsername = String(user.username || '').trim().toLowerCase();
-      const allTeams = await this.getAllFromStore(db, 'teams');
+      const allTeams = await this.getTeams();
       const myTeams = allTeams.filter(t => {
         const tSupId = String(t.supervisorId || '').trim().toLowerCase();
         const tSupName = String(t.supervisor || '').trim().toLowerCase();
@@ -3329,12 +3169,12 @@ export class BeremEnterpriseAPI {
 
   async deleteTask(taskId) {
     this.assertAdminOrSuperAdmin('menghapus penugasan SPK');
-    const db = await this.getDB();
-    const task = await this.getFromStore(db, 'tasks', taskId);
+    const task = await this.getTaskById(taskId);
     if (!task) return false;
+    const db = await this.getDB();
 
-    // 1. Cari seluruh log kerja terkait di IndexedDB store 'workLogs'
-    const allLogs = await this.getAllFromStore(db, 'workLogs');
+    // 1. Cari seluruh log kerja terkait
+    const allLogs = await this.getWorkLogs();
     const normalizedTaskId = String(taskId).trim().toLowerCase();
     const taskLogIdsSet = new Set(Array.isArray(task.logs) ? task.logs.map(l => (typeof l === 'string' ? l : l?.id)).filter(Boolean) : []);
 
@@ -3353,7 +3193,7 @@ export class BeremEnterpriseAPI {
 
       // Koreksi akumulasi completedKm regu jika log yang dihapus sebelumnya berstatus approved
       if (log.teamId && log.status === 'approved') {
-        const team = await this.getFromStore(db, 'teams', log.teamId);
+        const team = await this.getTeamById(log.teamId);
         if (team) {
           const removedKm = (Number(log.distanceMeters) || 0) / 1000;
           team.completedKm = Math.max(0, Number(((team.completedKm || 0) - removedKm).toFixed(3)));
@@ -3437,7 +3277,7 @@ export class BeremEnterpriseAPI {
 
     // 2. Cascade delete seluruh berkas log terkait dari store 'workLogs'
     try {
-      const allLogs = await this.getAllFromStore(db, 'workLogs');
+      const allLogs = await this.getWorkLogs();
       const normalizedTaskId = String(taskId).trim().toLowerCase();
       const explicitIds = new Set(Array.isArray(deletedLogIds) ? deletedLogIds : []);
 
@@ -3472,7 +3312,7 @@ export class BeremEnterpriseAPI {
   async clearAllTasks() {
     this.assertAdminOrSuperAdmin('menghapus seluruh data tugas SPK');
     const db = await this.getDB();
-    const tasks = await this.getAllFromStore(db, 'tasks');
+    const tasks = await this.getTasks();
     for (const t of tasks) {
       await this.deleteFromStore(db, 'tasks', t.id);
       if (t.segmentId) {
@@ -3536,7 +3376,7 @@ export class BeremEnterpriseAPI {
 
   async submitWorkLog(logData) {
     const db = await this.getDB();
-    const logs = await this.getAllFromStore(db, 'workLogs');
+    const logs = await this.getWorkLogs();
     const newId = this.generateNextId('LOG', logs);
 
     let teamName = logData.teamName || 'Regu Lapangan';
@@ -3641,12 +3481,12 @@ export class BeremEnterpriseAPI {
 
     // 2. Update associated task (akumulasi progres, riwayat log, titik sambung besok)
     if (newLog.taskId && !newLog.taskId.startsWith('RUTIN-')) {
-      const task = await this.getFromStore(db, 'tasks', newLog.taskId);
+      const task = await this.getTaskById(newLog.taskId);
       if (task) {
         if (!Array.isArray(task.logs)) task.logs = [];
         if (!task.logs.includes(newLog.id)) task.logs.push(newLog.id);
 
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const validTaskLogs = allLogs.filter(l => 
           l.status !== 'rejected' && 
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
@@ -3723,7 +3563,8 @@ export class BeremEnterpriseAPI {
   async updateWorkLog(logId, updates) {
     this.assertAdminOrSuperAdmin('memperbarui data log kerja');
     const db = await this.getDB();
-    const log = await this.getFromStore(db, 'workLogs', logId);
+    const allWorkLogs = await this.getWorkLogs();
+    const log = allWorkLogs.find(l => l.id === logId);
     if (!log) throw new Error(`Log kerja [${logId}] tidak ditemukan.`);
 
     const oldStatus = log.status;
@@ -3770,9 +3611,9 @@ export class BeremEnterpriseAPI {
     // 1. Rekalkulasi akumulasi progres dan status SPK (Task) terkait
     const tasksToSync = new Set([updatedLog.taskId, oldTaskId].filter(t => t && !t.startsWith('RUTIN-')));
     for (const tId of tasksToSync) {
-      const task = await this.getFromStore(db, 'tasks', tId);
+      const task = await this.getTaskById(tId);
       if (task) {
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const validTaskLogs = allLogs.filter(l => 
           l.status !== 'rejected' && 
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
@@ -3804,9 +3645,9 @@ export class BeremEnterpriseAPI {
     // 2. Rekalkulasi akumulasi km regu (completedKm) jika ada perubahan status/jarak
     const teamsToSync = new Set([updatedLog.teamId, oldTeamId].filter(Boolean));
     for (const tId of teamsToSync) {
-      const team = await this.getFromStore(db, 'teams', tId);
+      const team = await this.getTeamById(tId);
       if (team) {
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const approvedTeamLogs = allLogs.filter(l => 
           l.status === 'approved' && 
           (l.teamId === team.id || l.teamName === team.name)
@@ -3821,9 +3662,9 @@ export class BeremEnterpriseAPI {
     // 3. Update segmen jika status tuntas disetujui
     const segsToSync = new Set([updatedLog.segmentId, oldSegmentId].filter(Boolean));
     for (const sId of segsToSync) {
-      const seg = await this.getFromStore(db, 'segments', sId);
+      const seg = await this.getSegmentById(sId);
       if (seg) {
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const segLogs = allLogs.filter(l => l.segmentId === sId && l.status !== 'rejected');
         const hasApproved = segLogs.some(l => l.status === 'approved');
         const hasPending = segLogs.some(l => l.status === 'pending_approval');
@@ -3862,7 +3703,8 @@ export class BeremEnterpriseAPI {
   async approveWorkLog(id, verifiedBy = null, notes = null) {
     this.assertAdminOrSuperAdmin('menyetujui laporan fisik QA/QC');
     const db = await this.getDB();
-    const log = await this.getFromStore(db, 'workLogs', id);
+    const allWorkLogs = await this.getWorkLogs();
+    const log = allWorkLogs.find(l => l.id === id);
     if (!log) return null;
 
     const activeUser = this.getCurrentUser();
@@ -3901,9 +3743,9 @@ export class BeremEnterpriseAPI {
 
     // 2. Update associated task status (jika harian, tugas TETAP in_progress)
     if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
-      const task = await this.getFromStore(db, 'tasks', log.taskId);
+      const task = await this.getTaskById(log.taskId);
       if (task) {
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const validLogs = allLogs.filter(l => 
           l.status !== 'rejected' && 
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
@@ -3926,9 +3768,9 @@ export class BeremEnterpriseAPI {
 
     // 3. Update team's completedKm (dihitung ulang secara presisi dari seluruh log terverifikasi)
     if (log.teamId) {
-      const team = await this.getFromStore(db, 'teams', log.teamId);
+      const team = await this.getTeamById(log.teamId);
       if (team) {
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const approvedTeamLogs = allLogs.filter(l => 
           (l.id === log.id ? 'approved' : l.status) === 'approved' && 
           (l.teamId === team.id || l.teamName === team.name)
@@ -3961,7 +3803,8 @@ export class BeremEnterpriseAPI {
   async rejectWorkLog(id, reason = "Pekerjaan kurang rapi", verifier = null) {
     this.assertAdminOrSuperAdmin('menolak laporan fisik QA/QC');
     const db = await this.getDB();
-    const log = await this.getFromStore(db, 'workLogs', id);
+    const allWorkLogs = await this.getWorkLogs();
+    const log = allWorkLogs.find(l => l.id === id);
     if (!log) return null;
 
     const activeUser = this.getCurrentUser();
@@ -3985,10 +3828,10 @@ export class BeremEnterpriseAPI {
 
     // 2. Return associated task to in_progress and RECALCULATE PROGRESS
     if (log.taskId) {
-      const task = await this.getFromStore(db, 'tasks', log.taskId);
+      const task = await this.getTaskById(log.taskId);
       if (task) {
         task.status = 'in_progress';
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const remainingValidLogs = allLogs.filter(l => 
           l.id !== id && 
           l.status !== 'rejected' && 
@@ -4003,9 +3846,9 @@ export class BeremEnterpriseAPI {
 
     // 3. Recalculate team's completedKm after rejection
     if (log.teamId) {
-      const team = await this.getFromStore(db, 'teams', log.teamId);
+      const team = await this.getTeamById(log.teamId);
       if (team) {
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const approvedTeamLogs = allLogs.filter(l => 
           l.id !== id && 
           l.status === 'approved' && 
@@ -4044,7 +3887,8 @@ export class BeremEnterpriseAPI {
     if (!id) throw new Error('ID log kerja tidak valid');
 
     const db = await this.getDB();
-    const log = await this.getFromStore(db, 'workLogs', id);
+    const allWorkLogs = await this.getWorkLogs();
+    const log = allWorkLogs.find(l => l.id === id);
 
     // 1. Eksekusi penghapusan langsung di Server Cloudflare KV jika online
     if (this.isCloudSyncEligible()) {
@@ -4087,7 +3931,7 @@ export class BeremEnterpriseAPI {
 
     // 3. Koreksi penugasan (task) terkait jika terikat dengan SPK
     if (log && log.taskId && !log.taskId.startsWith('RUTIN-')) {
-      const task = await this.getFromStore(db, 'tasks', log.taskId);
+      const task = await this.getTaskById(log.taskId);
       if (task) {
         // Bersihkan ID log dari daftar task.logs
         if (Array.isArray(task.logs)) {
@@ -4095,7 +3939,7 @@ export class BeremEnterpriseAPI {
         }
 
         // Ambil sisa log kerja valid yang terikat dengan penugasan ini
-        const allLogs = await this.getAllFromStore(db, 'workLogs');
+        const allLogs = await this.getWorkLogs();
         const remainingValidLogs = allLogs.filter(l => 
           l.id !== id && 
           l.status !== 'rejected' && 
@@ -4129,7 +3973,7 @@ export class BeremEnterpriseAPI {
 
     // 4. Koreksi team completedKm jika log yang dihapus sebelumnya berstatus approved
     if (log && log.teamId && log.status === 'approved') {
-      const team = await this.getFromStore(db, 'teams', log.teamId);
+      const team = await this.getTeamById(log.teamId);
       if (team) {
         const removedKm = (Number(log.distanceMeters) || 0) / 1000;
         team.completedKm = Math.max(0, Number(((team.completedKm || 0) - removedKm).toFixed(3)));
@@ -4592,7 +4436,7 @@ export class BeremEnterpriseAPI {
     if (existing.role === 'pengawas' && updated.role !== 'pengawas') {
       try {
         const db = await this.getDB();
-        const teams = await this.getAllFromStore(db, 'teams');
+        const teams = await this.getTeams();
         let teamsUpdated = false;
         for (const t of teams) {
           if (t && (t.supervisorId === id || t.supervisor === existing.name)) {
@@ -4618,7 +4462,7 @@ export class BeremEnterpriseAPI {
     if (updated.role === 'pengawas') {
       try {
         const db = await this.getDB();
-        const teams = await this.getAllFromStore(db, 'teams');
+        const teams = await this.getTeams();
         let teamsUpdated = false;
         for (const t of teams) {
           if (t && (t.supervisorId === id || t.supervisor === existing.name)) {

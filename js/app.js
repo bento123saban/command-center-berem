@@ -227,15 +227,13 @@ class BeremEnterpriseApp {
     this.updateSyncStatusUI(true);
 
     // [SERVER-FIRST] Selalu tarik data terbaru dari Cloudflare KV saat online
-    // agar Admin/Pimpinan tidak melihat data stale dari IndexedDB lokal.
-    if (!options?.localOnly && navigator.onLine && window.location.protocol !== 'file:') {
+    if (navigator.onLine && window.location.protocol !== 'file:') {
       try {
         await api.syncFromCloudflare();
         this._lastCloudSyncAt = new Date();
         this._updateCloudSyncIndicator();
       } catch (_syncErr) {
-        // Jika cloud pull gagal, lanjutkan dengan data lokal
-        console.warn('⚠️ [App] Cloud pull gagal, fallback ke data lokal IndexedDB.');
+        console.warn('⚠️ [App] Cloud pull warning:', _syncErr);
       }
     }
 
@@ -1217,7 +1215,7 @@ class BeremEnterpriseApp {
       await api.syncFromCloudflare();
       this._lastCloudSyncAt = new Date();
       this._updateCloudSyncIndicator();
-      await this.refreshData({ localOnly: true }); // Sudah sync, baca lokal saja
+      await this.refreshData();
       if (this.ui) this.ui.showToast('✅ Sinkronisasi cloud selesai. Data terbaru ditampilkan.', 'success');
     } catch (err) {
       console.error('[App] Force sync gagal:', err);
@@ -4421,7 +4419,7 @@ class BeremEnterpriseApp {
         await api.deleteSegment(segId);
         this.activeSegments = (this.activeSegments || []).filter(s => String(s.id) !== String(segId));
         this.ui.showToast(`Segmen [${segId}] berhasil dihapus permanen.`, 'success');
-        await this.refreshData({ localOnly: true });
+        await this.refreshData();
       } catch (err) {
         console.error("Gagal menghapus segmen:", err);
         this.ui.showToast(`Gagal menghapus segmen: ${err.message}`, 'error');
