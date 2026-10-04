@@ -2596,6 +2596,7 @@ export class BeremUI {
     const logList = (workLogs && workLogs.length > 0) ? workLogs : [];
     const tState = tableState || window.beremApp?.tableState?.worklogs || { sortCol: null, sortDir: 'asc', filters: {} };
     const colFilters = tState.filters || {};
+    const segmentMap = new Map((segments || []).map(s => [s.id, s]));
 
     // 0. Update sort icon states on header
     ['id', 'timestamp', 'segmentName', 'distanceMeters', 'teamName', 'category', 'remarks', 'status'].forEach(col => {
@@ -2619,7 +2620,7 @@ export class BeremUI {
     const pendingLogs = logList.filter(l => l.status === 'pending_approval');
     const approvedLogs = logList.filter(l => l.status === 'approved');
 
-    this.setText('badge-worklogs-count', totalLogs);
+    this.setText('badge-worklogs-count', pendingLogs.length > 0 ? `${pendingLogs.length} QA` : `${totalLogs} Log`);
     this.setText('worklogs-stat-total', `${totalLogs} Log`);
     this.setText('worklogs-stat-meters', totalMeters > 0 ? `${(totalMeters / 1000).toFixed(1)} km` : '0 m');
     this.setText('worklogs-stat-pending', `${pendingLogs.length} Log`);
@@ -2672,7 +2673,8 @@ export class BeremUI {
         (l.id && l.id.toLowerCase().includes(kw)) ||
         (l.segmentName && l.segmentName.toLowerCase().includes(kw)) ||
         (l.teamName && l.teamName.toLowerCase().includes(kw)) ||
-        (l.remarks && l.remarks.toLowerCase().includes(kw))
+        (l.remarks && l.remarks.toLowerCase().includes(kw)) ||
+        (l.segmentId && segmentMap.get(l.segmentId)?.name && segmentMap.get(l.segmentId).name.toLowerCase().includes(kw))
       );
     }
     if (team !== 'all') {
@@ -2899,7 +2901,6 @@ export class BeremUI {
     });
 
     const teamMap = new Map((teams || []).map(t => [t.name, t]));
-    const segmentMap = new Map((segments || []).map(s => [s.id, s]));
 
     const isSuperAdmin = (window.beremApp?.currentUser?.role === 'super_admin');
     const canEdit = !window.beremApp?.currentUser || ['super_admin', 'admin'].includes(window.beremApp?.currentUser?.role);

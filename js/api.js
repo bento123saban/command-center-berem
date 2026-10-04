@@ -764,6 +764,15 @@ export class BeremEnterpriseAPI {
                           }
                         }
                       }
+                      if (storeName === 'workLogs') {
+                        const localL = localItems.find(ll => ll.id === item.id);
+                        if (localL && (localL.status === 'approved' || localL.status === 'rejected') && item.status === 'pending_approval') {
+                          item.status = localL.status;
+                          item.verifiedBy = localL.verifiedBy || item.verifiedBy;
+                          item.verifiedAt = localL.verifiedAt || item.verifiedAt;
+                          item.remarks = localL.remarks || item.remarks;
+                        }
+                      }
                       if (storeName === 'users') {
                         const localU = localItems.find(lu => lu.id === item.id);
                         if (localU && localU.updatedAt && item.updatedAt) {
@@ -3402,11 +3411,19 @@ export class BeremEnterpriseAPI {
   async submitWorkLog(logData) {
     const db = await this.getDB();
     const logs = await this.getWorkLogs();
-    const newId = this.generateNextId('LOG', logs);
+    const newId = logData.id ? String(logData.id).trim().toUpperCase() : this.generateNextId('LOG', logs);
 
     let teamName = logData.teamName || 'Regu Lapangan';
     let supervisor = logData.supervisor || 'Pengawas Lapangan';
     let supervisorId = logData.supervisorId || null;
+
+    let segmentName = logData.segmentName || null;
+    if (logData.segmentId && !segmentName) {
+      const segObj = await this.getSegmentById(logData.segmentId);
+      if (segObj) {
+        segmentName = segObj.name;
+      }
+    }
 
     if (logData.teamId) {
       const team = await this.getTeamById(logData.teamId);
@@ -3463,6 +3480,7 @@ export class BeremEnterpriseAPI {
       sourceType: logData.sourceType || (logData.taskId && logData.taskId.startsWith('RUTIN-') ? 'routine' : 'spk'),
       submissionType: submissionType,
       segmentId: logData.segmentId,
+      segmentName: segmentName || logData.segmentName || logData.segmentId,
       teamId: logData.teamId || 'TEAM-001',
       teamName: teamName,
       userId: userId,
@@ -3511,7 +3529,13 @@ export class BeremEnterpriseAPI {
         if (!Array.isArray(task.logs)) task.logs = [];
         if (!task.logs.includes(newLog.id)) task.logs.push(newLog.id);
 
-        const allLogs = await this.getWorkLogs();
+        let allLogs = await this.getAllFromStore(db, 'workLogs');
+        if (!Array.isArray(allLogs) || allLogs.length === 0) {
+          allLogs = await this.getWorkLogs();
+        }
+        if (!allLogs.some(l => l.id === newLog.id)) {
+          allLogs.push(newLog);
+        }
         const validTaskLogs = allLogs.filter(l => 
           l.status !== 'rejected' && 
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
@@ -3728,8 +3752,11 @@ export class BeremEnterpriseAPI {
   async approveWorkLog(id, verifiedBy = null, notes = null) {
     this.assertAdminOrSuperAdmin('menyetujui laporan fisik QA/QC');
     const db = await this.getDB();
-    const allWorkLogs = await this.getWorkLogs();
-    const log = allWorkLogs.find(l => l.id === id);
+    let log = await this.getFromStore(db, 'workLogs', id);
+    if (!log) {
+      const allWorkLogs = await this.getWorkLogs();
+      log = allWorkLogs.find(l => l.id === id);
+    }
     if (!log) return null;
 
     const activeUser = this.getCurrentUser();
@@ -3770,7 +3797,10 @@ export class BeremEnterpriseAPI {
     if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
       const task = await this.getTaskById(log.taskId);
       if (task) {
-        const allLogs = await this.getWorkLogs();
+        let allLogs = await this.getAllFromStore(db, 'workLogs');
+        if (!Array.isArray(allLogs) || allLogs.length === 0) {
+          allLogs = await this.getWorkLogs();
+        }
         const validLogs = allLogs.filter(l => 
           l.status !== 'rejected' && 
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
@@ -3795,7 +3825,10 @@ export class BeremEnterpriseAPI {
     if (log.teamId) {
       const team = await this.getTeamById(log.teamId);
       if (team) {
-        const allLogs = await this.getWorkLogs();
+        let allLogs = await this.getAllFromStore(db, 'workLogs');
+        if (!Array.isArray(allLogs) || allLogs.length === 0) {
+          allLogs = await this.getWorkLogs();
+        }
         const approvedTeamLogs = allLogs.filter(l => 
           (l.id === log.id ? 'approved' : l.status) === 'approved' && 
           (l.teamId === team.id || l.teamName === team.name)
@@ -3803,7 +3836,7 @@ export class BeremEnterpriseAPI {
         const totalTeamKm = approvedTeamLogs.reduce((sum, l) => sum + ((Number(l.distanceMeters) || 0) / 1000), 0);
         team.completedKm = Number(totalTeamKm.toFixed(3));
         await this.putToStore(db, 'teams', team);
-        this.debouncedPushToCloudflare('teams');
+        await this.pushToCloudflare('teams');
       }
     }
 
@@ -3812,12 +3845,12 @@ export class BeremEnterpriseAPI {
       : `Menyetujui progres harian [${id}] (+${Number(log.distanceMeters) || 0}m) - Terverifikasi QA/QC (${notes || 'Milestone Harian'})`;
 
     await this.addAuditLog("Validasi QA/QC", auditDetail, verifierName, "QA_QC");
-    this.pushToCloudflare('workLogs');
+    await this.pushToCloudflare('workLogs');
     if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
-      this.pushToCloudflare('tasks');
+      await this.pushToCloudflare('tasks');
     }
     if (log.segmentId) {
-      this.pushToCloudflare('segments');
+      await this.pushToCloudflare('segments');
     }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_APPROVED', log);
@@ -3828,8 +3861,11 @@ export class BeremEnterpriseAPI {
   async rejectWorkLog(id, reason = "Pekerjaan kurang rapi", verifier = null) {
     this.assertAdminOrSuperAdmin('menolak laporan fisik QA/QC');
     const db = await this.getDB();
-    const allWorkLogs = await this.getWorkLogs();
-    const log = allWorkLogs.find(l => l.id === id);
+    let log = await this.getFromStore(db, 'workLogs', id);
+    if (!log) {
+      const allWorkLogs = await this.getWorkLogs();
+      log = allWorkLogs.find(l => l.id === id);
+    }
     if (!log) return null;
 
     const activeUser = this.getCurrentUser();
@@ -3856,7 +3892,10 @@ export class BeremEnterpriseAPI {
       const task = await this.getTaskById(log.taskId);
       if (task) {
         task.status = 'in_progress';
-        const allLogs = await this.getWorkLogs();
+        let allLogs = await this.getAllFromStore(db, 'workLogs');
+        if (!Array.isArray(allLogs) || allLogs.length === 0) {
+          allLogs = await this.getWorkLogs();
+        }
         const remainingValidLogs = allLogs.filter(l => 
           l.id !== id && 
           l.status !== 'rejected' && 
@@ -3873,7 +3912,10 @@ export class BeremEnterpriseAPI {
     if (log.teamId) {
       const team = await this.getTeamById(log.teamId);
       if (team) {
-        const allLogs = await this.getWorkLogs();
+        let allLogs = await this.getAllFromStore(db, 'workLogs');
+        if (!Array.isArray(allLogs) || allLogs.length === 0) {
+          allLogs = await this.getWorkLogs();
+        }
         const approvedTeamLogs = allLogs.filter(l => 
           l.id !== id && 
           l.status === 'approved' && 
@@ -3882,17 +3924,17 @@ export class BeremEnterpriseAPI {
         const totalTeamKm = approvedTeamLogs.reduce((sum, l) => sum + ((Number(l.distanceMeters) || 0) / 1000), 0);
         team.completedKm = Number(totalTeamKm.toFixed(3));
         await this.putToStore(db, 'teams', team);
-        this.debouncedPushToCloudflare('teams');
+        await this.pushToCloudflare('teams');
       }
     }
 
     await this.addAuditLog("Tolak Log Lapangan", `Menolak log [${id}]: ${reason}`, verifierName, "QA_QC");
-    this.pushToCloudflare('workLogs');
+    await this.pushToCloudflare('workLogs');
     if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
-      this.pushToCloudflare('tasks');
+      await this.pushToCloudflare('tasks');
     }
     if (log.segmentId) {
-      this.pushToCloudflare('segments');
+      await this.pushToCloudflare('segments');
     }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_REJECTED', log);

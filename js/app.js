@@ -223,6 +223,10 @@ class BeremEnterpriseApp {
   }
 
   async refreshData(options = {}) {
+    if (this._refreshDebounceTimer) {
+      clearTimeout(this._refreshDebounceTimer);
+      this._refreshDebounceTimer = null;
+    }
     this.isSyncing = true;
     this.updateSyncStatusUI(true);
 
