@@ -3337,9 +3337,22 @@ export class BeremUI {
 
     const siagaPill = document.getElementById('fleet-siaga-pill');
     if (siagaPill) {
-      siagaPill.innerHTML = totalDuty > 0
-        ? `⚡ ${totalDuty} Regu Bertugas • ${totalStandby} Siaga`
-        : `🟢 ${enrichedTeams.length} Regu Operasional • Siaga 100%`;
+      if (enrichedTeams.length === 0) {
+        siagaPill.innerHTML = `⚪ 0 Regu Terdaftar`;
+      } else {
+        siagaPill.innerHTML = totalDuty > 0
+          ? `⚡ ${totalDuty} Regu Bertugas • ${totalStandby} Siaga`
+          : `🟢 ${enrichedTeams.length} Regu Operasional • Siaga 100%`;
+      }
+    }
+
+    const telemTeams = document.getElementById('telemetry-stat-teams');
+    if (telemTeams) {
+      telemTeams.textContent = `${rawTeams.length} Regu`;
+    }
+    const healthTeams = document.getElementById('health-stat-teams');
+    if (healthTeams) {
+      healthTeams.textContent = `${rawTeams.length} Regu`;
     }
 
     // Update preset pills active class
@@ -3428,14 +3441,25 @@ export class BeremUI {
     }
 
     if (filteredTeams.length === 0) {
-      container.innerHTML = `
-        <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(255,255,255,0.12); border-radius: 12px;">
-          <div style="font-size: 2rem; margin-bottom: 8px;">🔍</div>
-          <div style="font-weight: 700; color: #f1f5f9; font-size: 0.95rem; margin-bottom: 4px;">Tidak Ada Regu yang Sesuai</div>
-          <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px;">Silakan sesuaikan kata kunci atau kriteria filter lanjutan Anda.</div>
-          <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.78rem;" onclick="window.beremApp.resetFleetFilters()">↺ Reset Filter</button>
-        </div>
-      `;
+      if (rawTeams.length === 0) {
+        container.innerHTML = `
+          <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(255,255,255,0.12); border-radius: 12px;">
+            <div style="font-size: 2.5rem; margin-bottom: 8px;">👥</div>
+            <div style="font-weight: 700; color: #f1f5f9; font-size: 1.05rem; margin-bottom: 4px;">Belum Ada Regu Operasional Terdaftar</div>
+            <div style="font-size: 0.80rem; color: #94a3b8; margin-bottom: 16px;">Sistem beroperasi murni dengan data server tanpa data dummy lokal. Daftarkan regu baru untuk memulai alokasi armada.</div>
+            <button type="button" class="btn-action-primary" style="padding: 8px 20px; font-size: 0.82rem;" onclick="window.beremApp.openCreateTeamModal()">➕ Tambah Regu Baru</button>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div style="grid-column: 1 / -1; padding: 48px 24px; text-align: center; background: rgba(15, 23, 42, 0.6); border: 1px dashed rgba(255,255,255,0.12); border-radius: 12px;">
+            <div style="font-size: 2rem; margin-bottom: 8px;">🔍</div>
+            <div style="font-weight: 700; color: #f1f5f9; font-size: 0.95rem; margin-bottom: 4px;">Tidak Ada Regu yang Sesuai</div>
+            <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 14px;">Silakan sesuaikan kata kunci atau kriteria filter lanjutan Anda.</div>
+            <button type="button" class="btn-action-primary" style="padding: 6px 16px; font-size: 0.78rem;" onclick="window.beremApp.resetFleetFilters()">↺ Reset Filter</button>
+          </div>
+        `;
+      }
       return;
     }
 

@@ -1432,7 +1432,7 @@
         <a href="#" class="nav-tab-item" data-view-tab="fleet">
           <span class="nav-tab-icon">👥</span>
           <span class="nav-tab-label">Manajemen Regu & Armada</span>
-          <span class="nav-tab-badge badge-purple font-mono" id="badge-fleet-count">3 Regu</span>
+          <span class="nav-tab-badge badge-purple font-mono" id="badge-fleet-count">0 Regu</span>
         </a>
 
         <!-- Group 3: Pelaporan & Mutu (QA/QC) -->
@@ -1662,11 +1662,11 @@
             <div class="telemetry-card-label">🛣️ CAKUPAN MONITORING KORIDOR</div>
             <div class="telemetry-metrics-grid">
               <div class="telemetry-metric-pill">
-                <span class="metric-val">20</span>
+                <span class="metric-val" id="telemetry-stat-segments">0</span>
                 <span class="metric-lbl">Ruas Jalan</span>
               </div>
               <div class="telemetry-metric-pill">
-                <span class="metric-val text-green">3 Regu</span>
+                <span class="metric-val text-green" id="telemetry-stat-teams">0 Regu</span>
                 <span class="metric-lbl">Tim Armada</span>
               </div>
               <div class="telemetry-metric-pill">
@@ -2649,7 +2649,7 @@
                 </div>
 
                 <span class="badge badge-green font-mono fleet-header-siaga-pill" id="fleet-siaga-pill">
-                  🟢 4 Regu Operasional • Siaga 100%
+                  ⚪ 0 Regu Terdaftar
                 </span>
 
                 <button type="button" class="btn-cycles-header-tool" id="btn-toggle-fleet-filter"
@@ -4423,19 +4423,19 @@
               <div class="settings-storage-health-grid" style="margin-bottom: 16px;">
                 <div class="settings-storage-health-card">
                   <div class="stat-lbl">Total Ruas Jalan</div>
-                  <div class="stat-val text-cyan" id="health-stat-segments">10 Ruas</div>
+                  <div class="stat-val text-cyan" id="health-stat-segments">0 Ruas</div>
                 </div>
                 <div class="settings-storage-health-card">
                   <div class="stat-lbl">Panjang Jaringan</div>
-                  <div class="stat-val text-green" id="health-stat-distance">2,71 km</div>
+                  <div class="stat-val text-green" id="health-stat-distance">0,00 km</div>
                 </div>
                 <div class="settings-storage-health-card">
                   <div class="stat-lbl">Regu Operasional</div>
-                  <div class="stat-val text-yellow" id="health-stat-teams">4 Regu</div>
+                  <div class="stat-val text-yellow" id="health-stat-teams">0 Regu</div>
                 </div>
                 <div class="settings-storage-health-card">
                   <div class="stat-lbl">Total Log Fisik</div>
-                  <div class="stat-val text-purple" id="health-stat-logs">10 Log</div>
+                  <div class="stat-val text-purple" id="health-stat-logs">0 Log</div>
                 </div>
               </div>
 
@@ -4858,10 +4858,7 @@
     <div class="filter-form-group">
       <label for="filter-team">Regu Pelaksana</label>
       <select id="filter-team" class="form-control-custom">
-        <option value="all">Semua Regu (3 Tim JMP)</option>
-        <option value="Merah Putih">Regu Merah Putih (Willem T.)</option>
-        <option value="Pattimura">Regu Pattimura (Jacob L.)</option>
-        <option value="Siwalima">Regu Siwalima (Ahmad H.)</option>
+        <option value="all">Semua Regu Pelaksana</option>
       </select>
     </div>
 

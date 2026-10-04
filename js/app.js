@@ -2661,7 +2661,16 @@ class BeremEnterpriseApp {
     if (btnRoutine) btnRoutine.classList.toggle('active', currentRoadType === 'routine');
     if (btnNonRoutine) btnNonRoutine.classList.toggle('active', currentRoadType === 'non_routine');
 
-    if (filterTeam) filterTeam.value = this.filterEngine.filters.team;
+    if (filterTeam) {
+      if (this.activeTeams && Array.isArray(this.activeTeams)) {
+        const curVal = this.filterEngine.filters.team || filterTeam.value || 'all';
+        filterTeam.innerHTML = '<option value="all">Semua Regu Pelaksana</option>' +
+          this.activeTeams.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+        filterTeam.value = curVal;
+      } else {
+        filterTeam.value = this.filterEngine.filters.team;
+      }
+    }
     if (filterCategory) filterCategory.value = this.filterEngine.filters.category;
     if (filterStatus) filterStatus.value = this.filterEngine.filters.status;
     if (filterDateStart) filterDateStart.value = this.filterEngine.filters.dateStart;

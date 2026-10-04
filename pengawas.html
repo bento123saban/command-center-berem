@@ -6121,7 +6121,7 @@
                     <span>🌱</span> ${task.category || 'Potong Rumput'}
                   </span>
                   <span style="color: #94a3b8; display: inline-flex; align-items: center; gap: 4px; margin-left: 2px;">
-                    <span>👥</span> Regu: <strong class="text-white">${task.teamName || 'Regu Alpha'}</strong>
+                    <span>👥</span> Regu: <strong class="text-white">${task.teamName || '-'}</strong>
                   </span>
                   ${staRangeText ? `<span style="color: #475569;">•</span><span class="font-mono text-cyan" style="font-weight: 600;">${staRangeText}</span>` : ''}
                 </div>
@@ -7545,13 +7545,13 @@
         if (this.worklogSourceType === 'spk') {
           task = this.activeTasks.find(t => t.id === selectedVal);
           seg = this.activeSegments.find(s => s.id === (task?.segmentId || segId));
-          teamName = task?.teamName || defaultTeam?.name || 'Regu Alpha';
+          teamName = task?.teamName || defaultTeam?.name || '-';
           category = task?.category || 'Potong Rumput';
           targetLength = task?.targetLengthMeter || seg?.lengthMeter || 500;
           segName = task?.segmentName || seg?.name || 'Ruas Penugasan SPK';
         } else {
           seg = this.activeSegments.find(s => s.id === selectedVal || s.id === segId);
-          teamName = defaultTeam?.name || seg?.teamName || 'Regu Rutin';
+          teamName = defaultTeam?.name || seg?.teamName || '-';
           category = seg?.category || 'Potong Rumput';
           targetLength = seg?.lengthMeter || 500;
           segName = seg?.name || seg?.roadName || 'Ruas Jalan Rutin Binaan';
@@ -8493,7 +8493,7 @@
           roadName: seg?.name || target?.segName || 'Ruas Jalan Kota',
           staClaim: document.getElementById('log-sta-claim')?.value || target?.staClaim || 'STA 00+000',
           supervisor: this.currentUser?.name || this.currentUser?.username || 'Pengawas Lapangan',
-          teamName: myTeam?.name || 'Regu Swakelola',
+          teamName: myTeam?.name || '-',
           gps: firstWp ? { lat: firstWp.lat, lng: firstWp.lng, acc: firstWp.accuracy } : null
         };
 
@@ -8752,7 +8752,7 @@
 
         // 4. Validasi Tim / Regu Lapangan
         const myTeams = this.getMyTeams();
-        const activeTeam = myTeams.length > 0 ? myTeams[0] : (task?.teamId ? { id: task.teamId, name: task.teamName } : { id: 'TM-001', name: 'Regu Lapangan' });
+        const activeTeam = myTeams.length > 0 ? myTeams[0] : (task?.teamId ? { id: task.teamId, name: task.teamName } : null);
 
         // 5. Validasi Pemilihan Mode Laporan (Wajib Dipilih)
         if (!this.worklogSubmissionType) {
