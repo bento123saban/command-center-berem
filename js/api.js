@@ -1053,7 +1053,12 @@ export class BeremEnterpriseAPI {
       const db = await this.getDB();
       let data = await this.getAllFromStore(db, storeName);
       if (storeName === 'settings') {
-        data = await this.getSettings();
+        let localSettings = await this.getFromStore(db, 'settings', 'system_settings');
+        if (!localSettings) {
+          const allSettings = await this.getAllFromStore(db, 'settings');
+          localSettings = Array.isArray(allSettings) && allSettings.length > 0 ? allSettings[0] : allSettings;
+        }
+        data = localSettings || await this.getSettings();
       }
 
       // [BASE64-STRIP] Hapus data foto Base64 dari payload workLogs sebelum push ke KV
