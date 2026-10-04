@@ -626,6 +626,9 @@ export class BeremUI {
     }
 
     this.currentView = viewId;
+    if (window.beremApp) {
+      window.beremApp._currentView = viewId;
+    }
 
     // Update Tab Classes
     document.querySelectorAll('[data-view-tab]').forEach(tab => {
