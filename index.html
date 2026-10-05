@@ -16,8 +16,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v15) ---
-    if (!localStorage.getItem('cache_migrated_smart_v15')) {
+    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v16) ---
+    if (!localStorage.getItem('cache_migrated_smart_v16')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -29,7 +29,7 @@
         });
       }
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v15', 'true');
+      localStorage.setItem('cache_migrated_smart_v16', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>

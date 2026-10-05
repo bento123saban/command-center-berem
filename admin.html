@@ -55,8 +55,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // --- FINAL CACHE MIGRATION + DATA REFRESH (v15) ---
-    if (!localStorage.getItem('cache_migrated_smart_v15')) {
+    // --- FINAL CACHE MIGRATION + DATA REFRESH (v16) ---
+    if (!localStorage.getItem('cache_migrated_smart_v16')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -69,7 +69,7 @@
       }
       // Reset app database to load enterprise settings & clean production data
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v15', 'true');
+      localStorage.setItem('cache_migrated_smart_v16', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>
@@ -4467,6 +4467,13 @@
                   <div style="font-size: 0.7rem; color: #94a3b8; margin-top: 2px;">Klik di sini untuk mengunggah berkas snapshot .json cadangan</div>
                 </label>
                 <input type="file" id="input-settings-restore-json" accept=".json" style="display: none;" aria-label="Pilih File Cadangan JSON">
+
+                <!-- Tombol Pembersihan Total / Reset Zero Data Server -->
+                <button type="button" class="btn-action-danger" id="btn-settings-purge-zero-data"
+                  onclick="window.beremApp.purgeDatabaseToZeroState()"
+                  style="margin-top: 8px; padding: 12px; font-size: 0.82rem; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #f87171; border-radius: 8px; cursor: pointer; transition: all 0.2s ease;">
+                  🗑️ Kosongkan Server ke Status Bersih (Hanya Simpan Super Admin)
+                </button>
 
               </div>
             </div>

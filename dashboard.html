@@ -60,8 +60,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // --- FINAL CACHE MIGRATION + DATA REFRESH (v15) ---
-    if (!localStorage.getItem('cache_migrated_smart_v15')) {
+    // --- FINAL CACHE MIGRATION + DATA REFRESH (v16) ---
+    if (!localStorage.getItem('cache_migrated_smart_v16')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -74,7 +74,7 @@
       }
       // Reset app database to load enterprise settings & clean production data
       indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v15', 'true');
+      localStorage.setItem('cache_migrated_smart_v16', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>

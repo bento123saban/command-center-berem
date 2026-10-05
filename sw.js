@@ -223,7 +223,7 @@ async function pruneIDBTilesSafe() {
 // SECTION 2: SMART ASSET CACHE (Network-First local + SWR for CDN)
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const CACHE_NAME = 'berem-smart-cache-v12';
+const CACHE_NAME = 'berem-smart-cache-v16';
 
 // Domains that should NEVER be cached
 const BYPASS_DOMAINS = [
@@ -486,7 +486,7 @@ self.addEventListener('message', (event) => {
     event.ports?.[0]?.postMessage({
       cacheName: CACHE_NAME,
       precacheCount: PRECACHE_ASSETS.length,
-      version: '10.0'
+      version: '16.0'
     });
   }
 });

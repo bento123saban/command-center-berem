@@ -71,7 +71,7 @@ const ROOT_SUPERADMIN_USER = {
   scope: "all",
   portalAccess: "all",
   portalUrl: "/admin",
-  email: "superadmin@berem.ambon.go.id",
+  email: "bendhard16@gmail.com",
   phone: "0811-4400-0001",
   department: "Bidang Tata Lingkungan DLHP",
   status: "active",
@@ -89,6 +89,16 @@ const ROOT_SUPERADMIN_USER = {
   }
 };
 
+const ROOT_SUPERADMIN_USERS = [
+  ROOT_SUPERADMIN_USER,
+  {
+    ...ROOT_SUPERADMIN_USER,
+    id: "USR-002",
+    username: "superadmin_dlhp",
+    email: "superadmin@berem.ambon.go.id"
+  }
+];
+
 // Local in-memory caches (initialized with ONLY system settings & super admin)
 let localSegmentsCache = [];
 let localTeamsCache = [];
@@ -96,7 +106,7 @@ let localTasksCache = [];
 let localWorkLogsCache = [];
 let localSettingsCache = { ...DEFAULT_SYSTEM_SETTINGS };
 let localAuditLogsCache = [];
-let localUsersCache = [ { ...ROOT_SUPERADMIN_USER } ];
+let localUsersCache = [ ...ROOT_SUPERADMIN_USERS ];
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -125,14 +135,14 @@ const server = http.createServer((req, res) => {
       res.end(JSON.stringify({ status: 'ok', environment: 'local_development', version: '3.0.0', time: new Date().toISOString() }));
       return;
     }
-    if (reqPath === '/api/cache/clear' || reqPath === '/api/data/clear') {
+    if (reqPath === '/api/cache/clear' || reqPath === '/api/data/clear' || reqPath === '/api/admin/purge-server-zero-data') {
       localSegmentsCache = [];
       localTeamsCache = [];
       localTasksCache = [];
       localWorkLogsCache = [];
       localSettingsCache = { ...DEFAULT_SYSTEM_SETTINGS };
       localAuditLogsCache = [];
-      localUsersCache = [ { ...ROOT_SUPERADMIN_USER } ];
+      localUsersCache = [ ...ROOT_SUPERADMIN_USERS ];
       res.writeHead(200);
       res.end(JSON.stringify({ success: true, message: 'Semua data operasional dibersihkan. Hanya tersisa konfigurasi sistem dan Super Admin.' }));
       return;

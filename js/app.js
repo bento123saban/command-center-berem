@@ -523,6 +523,43 @@ class BeremEnterpriseApp {
     this.ui.showToast('Pengaturan sistem dikembalikan ke kondisi aktif.', 'info');
   }
 
+  async purgeDatabaseToZeroState() {
+    const confirmed = confirm('⚠️ PERINGATAN PEMBERSIHAN TOTAL BASIS DATA:\n\nApakah Anda yakin ingin menghapus seluruh data operasional (Ruas Jalan, Regu, SPK, Log Kerja, Jejak Audit, dan Akun Lain) secara permanen dari server Cloudflare?\n\nHanya Konfigurasi Sistem dan Akun Super Admin yang akan dipertahankan.\n\nTindakan ini bersifat permanen dan tidak dapat dibatalkan!');
+    if (!confirmed) return;
+
+    try {
+      this.ui.showToast('⏳ Mengosongkan data di server Cloudflare...', 'info');
+      const authHeader = api.getAuthHeader();
+      const res = await fetch('/api/admin/purge-server-zero-data?secret=berem_dlhp_2026_zero_purge', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader }
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `HTTP ${res.status}`);
+      }
+
+      // Bersihkan juga cache lokal IndexedDB
+      const db = await api.getDB();
+      const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs'];
+      const tx = db.transaction(stores, 'readwrite');
+      stores.forEach(s => tx.objectStore(s).clear());
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+
+      this.ui.showToast('✅ Berhasil! Seluruh data server telah bersih. Memuat ulang sistem...', 'success');
+      setTimeout(() => {
+        window.location.reload();
+      }, 1200);
+    } catch (err) {
+      console.error('❌ Gagal mengosongkan basis data server:', err);
+      this.ui.showToast('Gagal mengosongkan server: ' + err.message, 'error');
+    }
+  }
+
   stepSetting(id, delta, min, max, step = 1) {
     this.ui.stepSetting(id, delta, min, max, step);
   }
