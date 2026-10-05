@@ -17,42 +17,65 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // 🔒 STRICT PRODUCTION AUTH GUARD — Pengawas Portal
+    // 🔒 STRICT PRODUCTION AUTH GUARD — Pengawas Portal (Single-Role Enforced)
     (function () {
       const isFile = window.location.protocol === 'file:';
-      let userStr = sessionStorage.getItem('berem_gis_user');
-      if (!userStr) {
-        try {
-          userStr = localStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_session_sync');
-          if (userStr) sessionStorage.setItem('berem_gis_user', userStr);
-        } catch (_) {}
-      }
-      let user = null;
-      try { 
-        if (userStr) {
-          user = JSON.parse(userStr);
-          const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
-          if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
-            sessionStorage.removeItem('berem_gis_user');
-            localStorage.removeItem('berem_gis_user');
-            localStorage.removeItem('berem_gis_session_sync');
-            user = null;
-            userStr = null;
+      let sessUser = null, locUser = null;
+      try {
+        const sStr = sessionStorage.getItem('berem_gis_user');
+        if (sStr) sessUser = JSON.parse(sStr);
+      } catch (_) {}
+      try {
+        const lStr = localStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_session_sync');
+        if (lStr) locUser = JSON.parse(lStr);
+      } catch (_) {}
+
+      // Sinkronisasi Multi-Tab: Jika localStorage memiliki user berbeda atau sesi lebih baru, mutlak gunakan localStorage!
+      let user = sessUser;
+      if (locUser) {
+        if (!sessUser) {
+          user = locUser;
+          sessionStorage.setItem('berem_gis_user', JSON.stringify(locUser));
+        } else {
+          const sessTime = sessUser.sessionTimestamp || (sessUser.loginAt ? new Date(sessUser.loginAt).getTime() : 0);
+          const locTime = locUser.sessionTimestamp || (locUser.loginAt ? new Date(locUser.loginAt).getTime() : 0);
+          if (locUser.loginSessionId !== sessUser.loginSessionId || locUser.id !== sessUser.id || locUser.token !== sessUser.token || locTime > sessTime) {
+            user = locUser;
+            sessionStorage.setItem('berem_gis_user', JSON.stringify(locUser));
           }
         }
-      } catch (_) { }
+      } else if (!locUser && sessUser) {
+        // Jika localStorage telah dihapus dari tab lain (logout / login ulang), bersihkan sesi di tab ini
+        sessionStorage.removeItem('berem_gis_user');
+        sessionStorage.removeItem('berem_just_logged_in');
+        user = null;
+      }
+
+      // Evaluasi TTL sesi (24 Jam)
+      const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
+      if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
+        sessionStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_session_sync');
+        user = null;
+      }
 
       // Tolak akses tanpa sesi dan token yang sah
-      if (!userStr || !user || !user.token) {
+      if (!user || !user.token) {
         window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir atau belum masuk. Silakan masuk terlebih dahulu.');
         return;
       }
 
-      if (user.role === 'admin') {
+      // PORTAL INI KHUSUS UNTUK ROLE PENGAWAS!
+      // Jika akun adalah Super Admin atau Admin, arahkan langsung ke Portal Admin
+      if (user.role === 'super_admin' || user.role === 'admin') {
+        console.log('🔒 Pengalihan: Akun terdeteksi sebagai Administrator, mengalihkan ke Portal Admin...');
         window.location.href = isFile ? 'admin.html' : '/admin';
         return;
       }
-      if (user.role !== 'pengawas' && user.role !== 'super_admin') {
+
+      // Jika role selain pengawas (misal pimpinan), arahkan ke dashboard
+      if (user.role !== 'pengawas') {
         window.location.href = isFile ? 'dashboard.html' : '/dashboard';
         return;
       }
@@ -90,7 +113,7 @@
 
   <!-- Core Stylesheets -->
   <link rel="stylesheet" href="css/style.css?v=3.4">
-  <link rel="stylesheet" href="css/enterprise.css?v=4.0">
+  <link rel="stylesheet" href="css/enterprise.css?v=4.2">
 
   <!-- Chart.js Engine for Field Analytics (Deferred to prevent render-blocking) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
@@ -3922,7 +3945,7 @@
 
   <!-- ES6 APP LOGIC MODULE -->
   <script type="module">
-    import { api } from './js/api.js';
+    import { api } from './js/api.js?v=4.2';
     import { analyticsEngine } from './js/analytics-engine.js';
     import { createBasemapPair, createCachedTileLayer, BeremTileCache } from './js/tile-cache.js';
 
@@ -3991,12 +4014,23 @@
           }
         }
 
-        // 1. Authenticate user & RBAC Verification
+        // 1. Authenticate user & RBAC Verification (Hanya Pengawas Resmi)
         let user = api.getCurrentUser();
-        const isAllowedRole = user && (user.role === 'pengawas' || user.role === 'super_admin');
-        if (!user || !isAllowedRole || !user.token) {
-          console.warn('🔒 Akses ditolak: Sesi pengawas tidak valid. Mengalihkan ke login...');
+        if (!user || !user.token) {
+          console.warn('🔒 Akses ditolak: Sesi tidak ditemukan. Mengalihkan ke login...');
           window.location.href = './index.html?reason=' + encodeURIComponent('Sesi pengawas tidak valid atau belum masuk.');
+          return;
+        }
+        if (user.role === 'super_admin' || user.role === 'admin') {
+          console.log('🔒 Pengalihan: Akun Administrator dialihkan ke Portal Admin...');
+          const isFile = window.location.protocol === 'file:';
+          window.location.href = isFile ? 'admin.html' : '/admin';
+          return;
+        }
+        if (user.role !== 'pengawas') {
+          console.warn('🔒 Akses ditolak: Role akun bukan pengawas lapangan.');
+          const isFile = window.location.protocol === 'file:';
+          window.location.href = isFile ? 'dashboard.html' : '/dashboard';
           return;
         }
 
@@ -4471,6 +4505,31 @@
             this.broadcastBus.onmessage = (e) => {
               if (e.data && e.data.type) {
                 const type = e.data.type;
+                if (type === 'AUTH_SESSION_REPLACED') {
+                  const newUser = e.data.newUser;
+                  if (newUser) {
+                    const isFile = window.location.protocol === 'file:';
+                    if (newUser.role !== 'pengawas') {
+                      console.log('🔄 [PengawasSync] Pengguna berganti akun (non-pengawas) dari tab lain, mengalihkan...');
+                      window.location.href = (newUser.role === 'super_admin' || newUser.role === 'admin')
+                        ? (isFile ? 'admin.html' : '/admin')
+                        : (isFile ? 'dashboard.html' : '/dashboard');
+                      return;
+                    }
+                    if (newUser.id !== this.currentUser?.id || newUser.loginSessionId !== this.currentUser?.loginSessionId) {
+                      console.log('🔄 [PengawasSync] Sesi pengawas baru aktif dari tab lain, memuat ulang...');
+                      sessionStorage.setItem('berem_gis_user', JSON.stringify(newUser));
+                      window.location.reload();
+                      return;
+                    }
+                  }
+                  return;
+                }
+                if (type === 'AUTH_SESSION_TERMINATED') {
+                  sessionStorage.clear();
+                  window.location.href = './index.html?reason=' + encodeURIComponent('Sesi telah diakhiri.');
+                  return;
+                }
                 // Abaikan sinyal internal cluster sync-stream (LEADER_HEARTBEAT, LEADER_PING, LEADER_PONG, LEADER_RESIGN, SSE_RELAY)
                 if (type.startsWith('LEADER_') || type === 'PING' || type === 'PONG' || type === 'SSE_RELAY') {
                   return;
@@ -4500,7 +4559,31 @@
 
         // 4. Cross-tab storage synchronization
         window.addEventListener('storage', (e) => {
-          if (e.key === 'BEREM_ENTERPRISE_SETTINGS_CACHE' && e.newValue) {
+          if (e.key === 'berem_gis_user' || e.key === 'berem_gis_session_sync') {
+            if (!e.newValue) {
+              sessionStorage.removeItem('berem_gis_user');
+              sessionStorage.removeItem('berem_just_logged_in');
+              window.location.href = './index.html?reason=' + encodeURIComponent('Sesi telah diakhiri dari tab lain.');
+              return;
+            }
+            try {
+              const newUser = JSON.parse(e.newValue);
+              const isFile = window.location.protocol === 'file:';
+              if (newUser.role !== 'pengawas') {
+                console.log('🔄 [PengawasSync] Pengguna beralih ke role non-pengawas dari tab lain, mengalihkan...');
+                window.location.href = (newUser.role === 'super_admin' || newUser.role === 'admin')
+                  ? (isFile ? 'admin.html' : '/admin')
+                  : (isFile ? 'dashboard.html' : '/dashboard');
+                return;
+              }
+              if (newUser.id !== this.currentUser?.id || newUser.loginSessionId !== this.currentUser?.loginSessionId) {
+                console.log('🔄 [PengawasSync] Akun pengawas baru terdeteksi dari tab lain, memuat ulang...');
+                sessionStorage.setItem('berem_gis_user', e.newValue);
+                window.location.reload();
+                return;
+              }
+            } catch (_) {}
+          } else if (e.key === 'BEREM_ENTERPRISE_SETTINGS_CACHE' && e.newValue) {
             try {
               const parsed = JSON.parse(e.newValue);
               if (parsed && parsed.degradationCycles) {
@@ -4508,7 +4591,7 @@
                 this.handleRealtimeEvent('SETTINGS_UPDATED', parsed);
               }
             } catch (_) {}
-          } else if (e.key && (e.key.includes('BEREM_') || e.key === 'berem_gis_user')) {
+          } else if (e.key && e.key.includes('BEREM_')) {
             this.debouncedRefreshData({ silent: true });
           }
         });
@@ -9165,12 +9248,16 @@
           });
           document.getElementById('btn-pengawas-logout-confirm').addEventListener('click', () => {
             const btn = document.getElementById('btn-pengawas-logout-confirm');
-            if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Keluar...'; }
             try {
-              sessionStorage.removeItem('berem_gis_user');
-              sessionStorage.removeItem('berem_just_logged_in');
+              sessionStorage.clear();
               localStorage.removeItem('berem_gis_user');
               localStorage.removeItem('berem_gis_session_sync');
+              localStorage.removeItem('berem_just_logged_in');
+              if ('BroadcastChannel' in window) {
+                const bc = new BroadcastChannel('berem-enterprise-bus');
+                bc.postMessage({ type: 'AUTH_SESSION_TERMINATED' });
+                setTimeout(() => { try { bc.close(); } catch(_) {} }, 100);
+              }
             } catch (_) { }
             api.logout('Anda telah berhasil keluar dari Portal Pengawas.');
             setTimeout(() => {

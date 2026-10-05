@@ -4666,28 +4666,50 @@ export class BeremEnterpriseAPI {
         ? localStorage
         : ((typeof window !== 'undefined') ? window.localStorage : null);
 
-      let stored = sessStorage ? sessStorage.getItem('berem_gis_user') : null;
-
-      // Cross-tab fallback: Jika sesi belum ada di sessionStorage tab baru, ambil dari localStorage sync
-      if (!stored && locStorage) {
-        stored = locStorage.getItem('berem_gis_user') || locStorage.getItem('berem_gis_session_sync');
-        if (stored && sessStorage) {
-          sessStorage.setItem('berem_gis_user', stored);
-        }
+      let sessUser = null, locUser = null;
+      if (sessStorage) {
+        const s = sessStorage.getItem('berem_gis_user');
+        if (s) { try { sessUser = JSON.parse(s); } catch (_) {} }
+      }
+      if (locStorage) {
+        const l = locStorage.getItem('berem_gis_user') || locStorage.getItem('berem_gis_session_sync');
+        if (l) { try { locUser = JSON.parse(l); } catch (_) {} }
       }
 
-      if (stored) {
-        let user = JSON.parse(stored);
+      // Prioritas sinkronisasi: Jika localStorage memiliki user berbeda atau sesi lebih baru, mutlak gunakan localStorage!
+      let user = sessUser;
+      if (locUser) {
+        if (!sessUser) {
+          user = locUser;
+          if (sessStorage) sessStorage.setItem('berem_gis_user', JSON.stringify(locUser));
+        } else {
+          const sessTime = sessUser.sessionTimestamp || (sessUser.loginAt ? new Date(sessUser.loginAt).getTime() : 0);
+          const locTime = locUser.sessionTimestamp || (locUser.loginAt ? new Date(locUser.loginAt).getTime() : 0);
+          if (locUser.loginSessionId !== sessUser.loginSessionId || locUser.id !== sessUser.id || locUser.token !== sessUser.token || locTime > sessTime) {
+            user = locUser;
+            if (sessStorage) sessStorage.setItem('berem_gis_user', JSON.stringify(locUser));
+          }
+        }
+      } else if (!locUser && sessUser) {
+        // Jika localStorage telah dihapus dari tab lain (logout / login ulang), bersihkan sesi di tab ini
+        if (sessStorage) {
+          sessStorage.removeItem('berem_gis_user');
+          sessStorage.removeItem('berem_just_logged_in');
+        }
+        user = null;
+      }
+
+      if (user) {
         const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
         // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)
         // HANYA invalidasi saat online. Jika sedang offline di lapangan, izinkan grace period agar pengawas tidak terkunci tanpa sinyal.
-        if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
+        if (!isOffline && user.expiresAt && Date.now() > user.expiresAt) {
           console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
           this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
           return null;
         }
         // Self-heal: Jika akun adalah milik Super Admin bendhard16@gmail.com, pastikan username, nama, dan id baku
-        if (user && user.email && (user.email.toLowerCase() === 'bendhard16@gmail.com' || user.email.toLowerCase() === 'bendhardd16@gmail.com')) {
+        if (user.email && (user.email.toLowerCase() === 'bendhard16@gmail.com' || user.email.toLowerCase() === 'bendhardd16@gmail.com')) {
           if (user.id !== 'USR-001' || user.username !== 'superadmin' || user.role !== 'super_admin' || user.name !== 'Super Administrator (DLHP Ambon)') {
             user.id = 'USR-001';
             user.username = 'superadmin';
@@ -4701,7 +4723,7 @@ export class BeremEnterpriseAPI {
             this.setCurrentUser(user);
           }
         }
-        if (user && (!user.tier || !user.permissions || !user.portalAccess)) {
+        if (!user.tier || !user.permissions || !user.portalAccess) {
           user = this.applyRoleStructure(user, user.role || 'pengawas');
         }
         return user;
@@ -4718,6 +4740,12 @@ export class BeremEnterpriseAPI {
         if (user) {
           if (!user.tier || !user.permissions || !user.portalAccess) {
             user = this.applyRoleStructure(user, user.role || 'pengawas');
+          }
+          if (!user.sessionTimestamp) {
+            user.sessionTimestamp = Date.now();
+          }
+          if (!user.loginSessionId) {
+            user.loginSessionId = 'sess_' + user.sessionTimestamp + '_' + Math.random().toString(36).substring(2, 9);
           }
           // Tetapkan masa aktif sesi client 24 jam jika belum ada
           if (!user.expiresAt) {
@@ -4742,9 +4770,17 @@ export class BeremEnterpriseAPI {
   logout(reason = null) {
     try {
       if (typeof window !== 'undefined') {
-        sessionStorage.removeItem('berem_gis_user');
+        sessionStorage.clear();
         localStorage.removeItem('berem_gis_user');
         localStorage.removeItem('berem_gis_session_sync');
+        localStorage.removeItem('berem_just_logged_in');
+        try {
+          if ('BroadcastChannel' in window) {
+            const authBus = new BroadcastChannel('berem-enterprise-bus');
+            authBus.postMessage({ type: 'AUTH_SESSION_TERMINATED' });
+            setTimeout(() => { try { authBus.close(); } catch (_) {} }, 100);
+          }
+        } catch (_) {}
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: null }));
         const reasonParam = reason ? `?reason=${encodeURIComponent(reason)}` : '';
         const isFile = window.location.protocol === 'file:';

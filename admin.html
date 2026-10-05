@@ -3,39 +3,63 @@
 
 <head>
   <script>
-    // 🔒 STRICT PRODUCTION AUTH GUARD
+    // 🔒 STRICT PRODUCTION AUTH GUARD — Admin Portal
     (function() {
       const isFile = window.location.protocol === 'file:';
-      let userStr = sessionStorage.getItem('berem_gis_user');
-      if (!userStr) {
-        try {
-          userStr = localStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_session_sync');
-          if (userStr) sessionStorage.setItem('berem_gis_user', userStr);
-        } catch (_) {}
-      }
-      let user = null;
-      try { 
-        if (userStr) {
-          user = JSON.parse(userStr);
-          const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
-          if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
-            sessionStorage.removeItem('berem_gis_user');
-            localStorage.removeItem('berem_gis_user');
-            localStorage.removeItem('berem_gis_session_sync');
-            user = null;
-            userStr = null;
-          }
-        }
+      let sessUser = null, locUser = null;
+      try {
+        const sStr = sessionStorage.getItem('berem_gis_user');
+        if (sStr) sessUser = JSON.parse(sStr);
+      } catch (_) {}
+      try {
+        const lStr = localStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_session_sync');
+        if (lStr) locUser = JSON.parse(lStr);
       } catch (_) {}
 
+      // Sinkronisasi Multi-Tab: Jika localStorage memiliki user berbeda atau sesi lebih baru, mutlak gunakan localStorage!
+      let user = sessUser;
+      if (locUser) {
+        if (!sessUser) {
+          user = locUser;
+          sessionStorage.setItem('berem_gis_user', JSON.stringify(locUser));
+        } else {
+          const sessTime = sessUser.sessionTimestamp || (sessUser.loginAt ? new Date(sessUser.loginAt).getTime() : 0);
+          const locTime = locUser.sessionTimestamp || (locUser.loginAt ? new Date(locUser.loginAt).getTime() : 0);
+          if (locUser.loginSessionId !== sessUser.loginSessionId || locUser.id !== sessUser.id || locUser.token !== sessUser.token || locTime > sessTime) {
+            user = locUser;
+            sessionStorage.setItem('berem_gis_user', JSON.stringify(locUser));
+          }
+        }
+      } else if (!locUser && sessUser) {
+        sessionStorage.removeItem('berem_gis_user');
+        sessionStorage.removeItem('berem_just_logged_in');
+        user = null;
+      }
+
+      const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
+      if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
+        sessionStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_session_sync');
+        user = null;
+      }
+
       // Tolak akses tanpa sesi dan token yang sah
-      if (!userStr || !user || !user.token) {
+      if (!user || !user.token) {
         window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Akses Terbatas: Silakan masuk terlebih dahulu menggunakan Akun Resmi DLHP Kota Ambon.');
         return;
       }
+
+      // Portal Admin HANYA untuk Super Admin dan Admin!
+      // Jika akun adalah Pengawas Lapangan, alihkan seketika ke Portal Pengawas
+      if (user.role === 'pengawas') {
+        console.log('🔒 Pengalihan: Akun terdeteksi sebagai Pengawas Lapangan, mengalihkan ke Portal Pengawas...');
+        window.location.href = isFile ? 'pengawas.html' : '/pengawas';
+        return;
+      }
+
       if (user.role !== 'super_admin' && user.role !== 'admin') {
-        const dest = user.role === 'pengawas' ? (isFile ? 'pengawas.html' : '/pengawas') : (isFile ? 'dashboard.html' : '/dashboard');
-        window.location.href = dest;
+        window.location.href = isFile ? 'dashboard.html' : '/dashboard';
         return;
       }
     })();
@@ -7516,13 +7540,79 @@
       const btn = document.getElementById('btn-logout-confirm');
       if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Mengalihkan...'; }
       try {
-        sessionStorage.removeItem('berem_gis_user');
-        sessionStorage.removeItem('berem_just_logged_in');
+        sessionStorage.clear();
         localStorage.removeItem('berem_gis_user');
         localStorage.removeItem('berem_gis_session_sync');
+        localStorage.removeItem('berem_just_logged_in');
+        if ('BroadcastChannel' in window) {
+          const bc = new BroadcastChannel('berem-enterprise-bus');
+          bc.postMessage({ type: 'AUTH_SESSION_TERMINATED' });
+          setTimeout(() => { try { bc.close(); } catch(_) {} }, 100);
+        }
       } catch (_) {}
       window.location.href = './index.html?reason=' + encodeURIComponent('Anda telah berhasil keluar dari sistem.');
     };
+
+    // Cross-Tab Session Replacement & Sync Listener for Admin Portal
+    (function setupCrossTabAuthListener() {
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'berem_gis_user' || e.key === 'berem_gis_session_sync') {
+          if (!e.newValue) {
+            sessionStorage.removeItem('berem_gis_user');
+            sessionStorage.removeItem('berem_just_logged_in');
+            window.location.href = './index.html?reason=' + encodeURIComponent('Sesi Anda telah diakhiri dari tab lain.');
+            return;
+          }
+          try {
+            const newUser = JSON.parse(e.newValue);
+            const isFile = window.location.protocol === 'file:';
+            if (newUser.role === 'pengawas') {
+              console.log('🔄 [AdminSync] Pengguna beralih ke role Pengawas dari tab lain, mengalihkan...');
+              window.location.href = isFile ? 'pengawas.html' : '/pengawas';
+              return;
+            }
+            if (newUser.role !== 'super_admin' && newUser.role !== 'admin') {
+              window.location.href = isFile ? 'dashboard.html' : '/dashboard';
+              return;
+            }
+            const currentStored = sessionStorage.getItem('berem_gis_user');
+            const currentUser = currentStored ? JSON.parse(currentStored) : null;
+            if (!currentUser || currentUser.id !== newUser.id || currentUser.loginSessionId !== newUser.loginSessionId) {
+              sessionStorage.setItem('berem_gis_user', e.newValue);
+              window.location.reload();
+            }
+          } catch (_) {}
+        }
+      });
+
+      if ('BroadcastChannel' in window) {
+        try {
+          const authBus = new BroadcastChannel('berem-enterprise-bus');
+          authBus.addEventListener('message', (ev) => {
+            const data = ev.data;
+            if (data && data.type === 'AUTH_SESSION_REPLACED') {
+              const newUser = data.newUser;
+              if (newUser) {
+                const isFile = window.location.protocol === 'file:';
+                if (newUser.role === 'pengawas') {
+                  window.location.href = isFile ? 'pengawas.html' : '/pengawas';
+                  return;
+                }
+                if (newUser.role !== 'super_admin' && newUser.role !== 'admin') {
+                  window.location.href = isFile ? 'dashboard.html' : '/dashboard';
+                  return;
+                }
+                sessionStorage.setItem('berem_gis_user', JSON.stringify(newUser));
+                window.location.reload();
+              }
+            } else if (data && data.type === 'AUTH_SESSION_TERMINATED') {
+              sessionStorage.clear();
+              window.location.href = './index.html?reason=' + encodeURIComponent('Sesi telah diakhiri.');
+            }
+          });
+        } catch (_) {}
+      }
+    })();
   </script>
 </body>
 

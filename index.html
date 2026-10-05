@@ -930,12 +930,26 @@
 
     window.addEventListener('load', initGoogleIdentity);
 
+    // Bersihkan sesi lama dari tab ini saat membuka halaman portal login
+    try {
+      sessionStorage.removeItem('berem_gis_user');
+      sessionStorage.removeItem('berem_just_logged_in');
+    } catch (_) {}
+
     function handleGoogleSignIn() {
       const btn = document.getElementById('btn-google-signin');
       if (btn) {
         btn.classList.add('loading');
         btn.disabled = true;
       }
+
+      // Bersihkan sesi lama sebelum memulai proses otentikasi baru
+      try {
+        sessionStorage.clear();
+        localStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_session_sync');
+        localStorage.removeItem('berem_just_logged_in');
+      } catch (_) {}
 
       if (!tokenClient && typeof google !== 'undefined' && google.accounts?.oauth2) {
         tokenClient = google.accounts.oauth2.initTokenClient({
@@ -976,7 +990,6 @@
         .then(data => {
           if (!data.success || !data.user || !data.token) throw new Error('Otentikasi ditolak.');
           const user = data.user;
-          user.loginAt = new Date().toISOString();
           user.token = data.token;
           redirectByRole(user);
         })
@@ -1008,7 +1021,6 @@
         .then(data => {
           if (!data.success || !data.user || !data.token) throw new Error('Otentikasi ditolak.');
           const user = data.user;
-          user.loginAt = new Date().toISOString();
           user.token = data.token;
           redirectByRole(user);
         })
@@ -1020,19 +1032,52 @@
     }
 
     function redirectByRole(user) {
+      // 1. Mutlak bersihkan seluruh sesi lama dari sessionStorage dan localStorage
+      try {
+        sessionStorage.clear();
+        localStorage.removeItem('berem_gis_user');
+        localStorage.removeItem('berem_gis_session_sync');
+        localStorage.removeItem('berem_just_logged_in');
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('berem_profile_prompt_')) localStorage.removeItem(k);
+        });
+      } catch (_) {}
+
+      // 2. Berikan metadata timestamp unik untuk sesi baru
+      const now = Date.now();
+      user.sessionTimestamp = now;
+      user.loginSessionId = 'sess_' + now + '_' + Math.random().toString(36).substring(2, 9);
+      user.loginAt = new Date(now).toISOString();
       if (!user.expiresAt) {
-        user.expiresAt = Date.now() + (24 * 60 * 60 * 1000);
+        user.expiresAt = now + (24 * 60 * 60 * 1000);
       }
+
+      // 3. Simpan data sesi baru ke sessionStorage & localStorage
       const userJson = JSON.stringify(user);
       sessionStorage.setItem('berem_gis_user', userJson);
       localStorage.setItem('berem_gis_user', userJson);
       localStorage.setItem('berem_gis_session_sync', userJson);
       sessionStorage.setItem('berem_just_logged_in', 'true');
+
+      // 4. Siarkan sinyal pergantian sesi ke seluruh tab browser via BroadcastChannel
+      try {
+        if ('BroadcastChannel' in window) {
+          const authBus = new BroadcastChannel('berem-enterprise-bus');
+          authBus.postMessage({
+            type: 'AUTH_SESSION_REPLACED',
+            newUser: user,
+            sessionTimestamp: now
+          });
+          setTimeout(() => { try { authBus.close(); } catch (_) {} }, 150);
+        }
+      } catch (_) {}
+
+      // 5. Arahkan pengguna ke portal yang tepat sesuai role resmi
       const isFile = window.location.protocol === 'file:';
-      if (user.role === 'super_admin' || user.role === 'admin') {
-        window.location.href = isFile ? 'admin.html' : '/admin';
-      } else if (user.role === 'pengawas') {
+      if (user.role === 'pengawas') {
         window.location.href = isFile ? 'pengawas.html' : '/pengawas';
+      } else if (user.role === 'super_admin' || user.role === 'admin') {
+        window.location.href = isFile ? 'admin.html' : '/admin';
       } else {
         window.location.href = isFile ? 'dashboard.html' : '/dashboard';
       }

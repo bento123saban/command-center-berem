@@ -679,10 +679,15 @@ class BeremEnterpriseApp {
     const btn = document.getElementById('btn-logout-confirm');
     if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span> Mengalihkan...'; }
     try {
-      sessionStorage.removeItem('berem_gis_user');
-      sessionStorage.removeItem('berem_just_logged_in');
+      sessionStorage.clear();
       localStorage.removeItem('berem_gis_user');
       localStorage.removeItem('berem_gis_session_sync');
+      localStorage.removeItem('berem_just_logged_in');
+      if ('BroadcastChannel' in window) {
+        const bc = new BroadcastChannel('berem-enterprise-bus');
+        bc.postMessage({ type: 'AUTH_SESSION_TERMINATED' });
+        setTimeout(() => { try { bc.close(); } catch(_) {} }, 100);
+      }
     } catch (_) {}
     api.logout('Anda telah berhasil keluar dari sistem.');
     setTimeout(() => {
