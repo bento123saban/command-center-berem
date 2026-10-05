@@ -95,9 +95,26 @@ const ROOT_SUPERADMIN_USERS = [
     ...ROOT_SUPERADMIN_USER,
     id: "USR-002",
     username: "superadmin_dlhp",
+    name: "Super Administrator DLHP",
     email: "superadmin@berem.ambon.go.id"
   }
 ];
+
+function reconcileKVUsers(rawUsers) {
+  const rootIds = new Set(ROOT_SUPERADMIN_USERS.map(r => r.id));
+  const rootUsernames = new Set(ROOT_SUPERADMIN_USERS.map(r => r.username.toLowerCase()));
+  const rootEmails = new Set(ROOT_SUPERADMIN_USERS.map(r => (r.email || '').toLowerCase()));
+
+  const otherUsers = (Array.isArray(rawUsers) ? rawUsers : []).filter(u => {
+    if (!u || !u.id) return false;
+    if (rootIds.has(u.id)) return false;
+    if (u.username && rootUsernames.has(String(u.username).trim().toLowerCase())) return false;
+    if (u.email && rootEmails.has(String(u.email).trim().toLowerCase())) return false;
+    return true;
+  });
+
+  return [...ROOT_SUPERADMIN_USERS, ...otherUsers];
+}
 
 // ─── GEOSPATIAL HELPERS ───────────────────────────────────────────────────────
 function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
@@ -392,6 +409,14 @@ async function getAuthenticatedUser(request, env) {
 
   if (!sessionUser || sessionUser.status !== 'active') {
     return { user: null, error: 'Sesi otentikasi tidak valid atau telah berakhir. Silakan masuk kembali.', status: 401 };
+  }
+
+  // Self-heal: Jika sessionUser memiliki email Super Admin Utama (bendhard16@gmail.com)
+  // tapi username atau id-nya bukan USR-001/superadmin, pulihkan ke ROOT_SUPERADMIN_USER
+  if (sessionUser.email && (sessionUser.email.toLowerCase() === 'bendhard16@gmail.com' || sessionUser.email.toLowerCase() === 'bendhardd16@gmail.com')) {
+    if (sessionUser.id !== 'USR-001' || sessionUser.username !== 'superadmin' || sessionUser.role !== 'super_admin') {
+      sessionUser = { ...ROOT_SUPERADMIN_USER, ...sessionUser, id: 'USR-001', username: 'superadmin', role: 'super_admin', tier: 'ROOT' };
+    }
   }
 
   return { user: sessionUser, error: null };
@@ -1057,11 +1082,16 @@ export default {
         if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'Database KV belum dikonfigurasi.' }), { status: 500, headers: corsHeaders });
 
         const rawUsers = await env.BEREM_KV.get('users', 'json');
-        let users = Array.isArray(rawUsers) && rawUsers.length > 0 ? rawUsers : ROOT_SUPERADMIN_USERS;
+        let users = reconcileKVUsers(rawUsers);
         let matchedUser = users.find(u => u.email && (
           u.email.toLowerCase() === profile.email.toLowerCase() ||
           (u.role === 'super_admin' && (profile.email.toLowerCase() === 'bendhard16@gmail.com' || profile.email.toLowerCase() === 'bendhardd16@gmail.com'))
         ));
+
+        // Jika user adalah Super Admin Utama bendhard16, pastikan objek profil mutlak otentik
+        if (profile.email && (profile.email.toLowerCase() === 'bendhard16@gmail.com' || profile.email.toLowerCase() === 'bendhardd16@gmail.com')) {
+          matchedUser = { ...ROOT_SUPERADMIN_USER };
+        }
 
         if (!matchedUser) {
           return new Response(JSON.stringify({
@@ -1077,7 +1107,7 @@ export default {
         await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(matchedUser), { expirationTtl: 86400 });
         ctx.waitUntil((async () => {
           try {
-            const currentUsers = Array.isArray(await env.BEREM_KV.get('users', 'json')) ? await env.BEREM_KV.get('users', 'json') : users;
+            const currentUsers = reconcileKVUsers(await env.BEREM_KV.get('users', 'json'));
             await env.BEREM_KV.put('users', JSON.stringify(currentUsers.map(u => u.id === matchedUser.id ? matchedUser : u)));
           } catch (_) {}
         })());
@@ -1148,7 +1178,11 @@ export default {
         await Promise.all(stores.map(async s => {
           let val = await env.BEREM_KV.get(s, 'json');
           if (s === 'users') {
-            const list = Array.isArray(val) && val.length > 0 ? val : ROOT_SUPERADMIN_USERS;
+            const rawUsers = await env.BEREM_KV.get('users', 'json');
+            const list = reconcileKVUsers(rawUsers);
+            if (!Array.isArray(rawUsers) || rawUsers.length !== list.length || rawUsers[0]?.id !== 'USR-001' || rawUsers[1]?.id !== 'USR-002' || rawUsers[0]?.username !== 'superadmin' || rawUsers[1]?.username !== 'superadmin_dlhp') {
+              ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(list)));
+            }
             allData[s] = sanitizeUsersList(list);
           } else if (s === 'settings') {
             allData[s] = val || DEFAULT_SYSTEM_SETTINGS;
@@ -1167,7 +1201,7 @@ export default {
         if (key === 'users' && !['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
           if (itemId && (sessionUser.id === itemId || sessionUser.username === itemId)) {
             const rawUsers = await env.BEREM_KV.get('users', 'json');
-            const userArr = Array.isArray(rawUsers) && rawUsers.length > 0 ? rawUsers : ROOT_SUPERADMIN_USERS;
+            const userArr = reconcileKVUsers(rawUsers);
             const me = userArr.find(u => u.id === itemId || u.username === itemId);
             if (me) {
               return new Response(JSON.stringify(sanitizeUserData(me)), { headers: apiJsonHeaders });
@@ -1178,7 +1212,10 @@ export default {
         let val = await env.BEREM_KV.get(key, 'json');
         let responseData;
         if (key === 'users') {
-          const list = Array.isArray(val) && val.length > 0 ? val : ROOT_SUPERADMIN_USERS;
+          const list = reconcileKVUsers(val);
+          if (!Array.isArray(val) || val.length !== list.length || val[0]?.id !== 'USR-001' || val[1]?.id !== 'USR-002' || val[0]?.username !== 'superadmin' || val[1]?.username !== 'superadmin_dlhp') {
+            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(list)));
+          }
           responseData = sanitizeUsersList(list);
         } else if (key === 'settings') {
           responseData = val || DEFAULT_SYSTEM_SETTINGS;
@@ -1452,7 +1489,7 @@ export default {
         if (Array.isArray(data) && ['tasks', 'teams', 'segments', 'users'].includes(key)) {
           if (key === 'users') {
             const rawKVUsers = await env.BEREM_KV?.get('users', 'json');
-            const existingUsers = (Array.isArray(rawKVUsers) && rawKVUsers.length > 0) ? rawKVUsers : ROOT_SUPERADMIN_USERS;
+            const existingUsers = reconcileKVUsers(rawKVUsers);
             const validation = validateUsersPayload(data, sessionUser, existingUsers);
             if (!validation.valid) {
               return new Response(JSON.stringify({ error: validation.error, code: validation.code }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -1463,23 +1500,28 @@ export default {
           if (env?.BEREM_KV) {
             try {
               const rawExistingItems = await env.BEREM_KV.get(key, 'json');
-              const existingItems = (key === 'users' && (!Array.isArray(rawExistingItems) || rawExistingItems.length === 0))
-                ? ROOT_SUPERADMIN_USERS
+              const existingItems = (key === 'users')
+                ? reconcileKVUsers(rawExistingItems)
                 : rawExistingItems;
               if (Array.isArray(existingItems) && existingItems.length > 0) {
                 const itemMap = new Map(existingItems.map(item => [item?.id, item]));
                 if (isReplaceAll) {
                   // In replace_all mode, preserve passwordHash for remaining users if client omitted it
                   if (key === 'users') {
-                    const incomingUserIds = new Set(data.map(u => u?.id));
-                    const incomingUsernames = new Set(data.map(u => (u?.username || '').toLowerCase()));
-                    const rootToPrepend = [];
-                    for (const root of ROOT_SUPERADMIN_USERS) {
-                      if (!incomingUserIds.has(root.id) && !incomingUsernames.has(root.username.toLowerCase())) {
-                        rootToPrepend.push(root);
-                      }
-                    }
-                    const fullData = [...rootToPrepend, ...data];
+                    const rootIds = new Set(ROOT_SUPERADMIN_USERS.map(r => r.id));
+                    const rootUsernames = new Set(ROOT_SUPERADMIN_USERS.map(r => r.username.toLowerCase()));
+                    const rootEmails = new Set(ROOT_SUPERADMIN_USERS.map(r => (r.email || '').toLowerCase()));
+
+                    // Filter out incoming items that spoof or collide with root accounts
+                    const cleanIncoming = data.filter(u => {
+                      if (!u || !u.id) return false;
+                      if (rootIds.has(u.id)) return false;
+                      if (u.username && rootUsernames.has(String(u.username).trim().toLowerCase())) return false;
+                      if (u.email && rootEmails.has(String(u.email).trim().toLowerCase())) return false;
+                      return true;
+                    });
+
+                    const fullData = [...ROOT_SUPERADMIN_USERS, ...cleanIncoming];
                     finalData = fullData.map(item => {
                       if (item?.id && !item.passwordHash) {
                         const existing = itemMap.get(item.id) || ROOT_SUPERADMIN_USERS.find(r => r.id === item.id);

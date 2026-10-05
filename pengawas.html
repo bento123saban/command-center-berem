@@ -59,8 +59,8 @@
   </script>
 
   <script>
-    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v18) ---
-    if (!localStorage.getItem('cache_migrated_smart_v18')) {
+    // --- CACHE MIGRATION & IMMEDIATE SERVICE WORKER REFRESH (v19) ---
+    if (!localStorage.getItem('cache_migrated_smart_v19')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -71,7 +71,15 @@
           regs.forEach(reg => reg.unregister());
         });
       }
-      localStorage.setItem('cache_migrated_smart_v18', 'true');
+      try {
+        const syncSess = localStorage.getItem('berem_gis_session_sync');
+        if (syncSess && (syncSess.includes('test_officer') || syncSess.includes('USR-002'))) {
+          localStorage.removeItem('berem_gis_session_sync');
+          localStorage.removeItem('berem_gis_user');
+          sessionStorage.removeItem('berem_gis_user');
+        }
+      } catch(_) {}
+      localStorage.setItem('cache_migrated_smart_v19', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>

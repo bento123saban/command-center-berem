@@ -4148,6 +4148,36 @@ export class BeremEnterpriseAPI {
         const serverUsers = await res.json();
         if (Array.isArray(serverUsers)) {
           return serverUsers.map(u => {
+            if (u.id === 'USR-001') {
+              return {
+                ...u,
+                id: 'USR-001',
+                username: 'superadmin',
+                name: 'Super Administrator (DLHP Ambon)',
+                role: 'super_admin',
+                roleLabel: 'Super Admin',
+                tier: 'ROOT',
+                avatar: '👑',
+                email: 'bendhard16@gmail.com',
+                department: 'Bidang Tata Lingkungan DLHP',
+                status: 'active'
+              };
+            }
+            if (u.id === 'USR-002') {
+              return {
+                ...u,
+                id: 'USR-002',
+                username: 'superadmin_dlhp',
+                name: 'Super Administrator DLHP',
+                role: 'super_admin',
+                roleLabel: 'Super Admin',
+                tier: 'ROOT',
+                avatar: '👑',
+                email: 'superadmin@berem.ambon.go.id',
+                department: 'Bidang Tata Lingkungan DLHP',
+                status: 'active'
+              };
+            }
             if (!u.tier || !u.permissions || !u.portalAccess) {
               return this.applyRoleStructure(u, u.role || 'pengawas');
             }
@@ -4671,6 +4701,21 @@ export class BeremEnterpriseAPI {
           console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
           this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
           return null;
+        }
+        // Self-heal: Jika akun adalah milik Super Admin bendhard16@gmail.com, pastikan username, nama, dan id baku
+        if (user && user.email && (user.email.toLowerCase() === 'bendhard16@gmail.com' || user.email.toLowerCase() === 'bendhardd16@gmail.com')) {
+          if (user.id !== 'USR-001' || user.username !== 'superadmin' || user.name === 'test_officer' || user.role !== 'super_admin') {
+            user.id = 'USR-001';
+            user.username = 'superadmin';
+            user.name = 'Super Administrator (DLHP Ambon)';
+            user.role = 'super_admin';
+            user.roleLabel = 'Super Admin';
+            user.tier = 'ROOT';
+            user.avatar = '👑';
+            user.portalAccess = 'all';
+            user.portalUrl = '/admin';
+            this.setCurrentUser(user);
+          }
         }
         if (user && (!user.tier || !user.permissions || !user.portalAccess)) {
           user = this.applyRoleStructure(user, user.role || 'pengawas');

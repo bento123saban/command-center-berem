@@ -9491,7 +9491,7 @@ export class BeremUI {
         u.username === currentUser.username ||
         (u.email && currentUser.email && u.email.toLowerCase() === currentUser.email.toLowerCase())
       ));
-      const isRoot = (u.role === 'super_admin' && (u.id === 'USR-001' || u.username === 'superadmin'));
+      const isRoot = (u.role === 'super_admin' || ['USR-001', 'USR-002'].includes(u.id) || ['superadmin', 'superadmin_dlhp'].includes(u.username));
       const canDelete = !isSelf && !isRoot;
 
       const statusBadge = u.status === 'active' || u.status === true
@@ -9553,7 +9553,7 @@ export class BeremUI {
           </td>
           <td class="table-actions-cell">
             <div class="table-actions-wrapper">
-              ${u.role === 'super_admin' ? `
+              ${(u.role === 'super_admin' || isRoot) ? `
               <button type="button" class="btn-table-action btn-view-action btn-detail-action"
                 onclick="window.beremApp.viewUserDetail('${safeId}')" title="Lihat Detail Akun Super Admin (${safeName})" aria-label="Lihat Detail">
                 <span>👁️</span>

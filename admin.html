@@ -55,8 +55,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // --- FINAL CACHE MIGRATION + DATA REFRESH (v18) ---
-    if (!localStorage.getItem('cache_migrated_smart_v18')) {
+    // --- FINAL CACHE MIGRATION + DATA REFRESH (v19) ---
+    if (!localStorage.getItem('cache_migrated_smart_v19')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -67,7 +67,15 @@
           regs.forEach(reg => reg.unregister());
         });
       }
-      localStorage.setItem('cache_migrated_smart_v18', 'true');
+      try {
+        const syncSess = localStorage.getItem('berem_gis_session_sync');
+        if (syncSess && (syncSess.includes('test_officer') || syncSess.includes('USR-002'))) {
+          localStorage.removeItem('berem_gis_session_sync');
+          localStorage.removeItem('berem_gis_user');
+          sessionStorage.removeItem('berem_gis_user');
+        }
+      } catch(_) {}
+      localStorage.setItem('cache_migrated_smart_v19', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>
@@ -7122,7 +7130,7 @@
   </script>
 
   <!-- ES6 Modules Entry Point -->
-  <script type="module" src="js/app.js?v=3.9"></script>
+  <script type="module" src="js/app.js?v=4.0"></script>
 
   <!-- =========================================================================
        MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)
