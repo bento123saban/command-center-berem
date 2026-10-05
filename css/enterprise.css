@@ -12319,27 +12319,163 @@ body.modal-open {
    SUPER ADVANCED MULTI-AREA SPATIAL RANGE PICKER GIS STYLES
    ========================================================================= */
 
-.corridor-list-card {
-  background: rgba(30, 41, 59, 0.5) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.1) !important;
-  border-radius: 8px !important;
-  padding: 8px 10px !important;
-  cursor: pointer !important;
-  transition: all 0.2s ease !important;
+/* 1. Dedicated Backdrop: Eliminates 100vw/100vh overflow and bounds modal to viewport */
+.modal-backdrop#modal-spatial-range-picker,
+#modal-spatial-range-picker.modal-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  padding: 12px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: rgba(3, 7, 18, 0.85) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  z-index: 100000 !important;
+}
+
+/* 2. Main Modal Card (Isolated from generic segment card rules) */
+.modal-spatial-picker-card {
+  width: 100% !important;
+  max-width: 1480px !important;
+  height: 100% !important;
+  max-height: calc(100vh - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  margin: 0 auto !important;
   display: flex !important;
   flex-direction: column !important;
-  gap: 4px !important;
+  background: #070d1e !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.35) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 50px rgba(56, 189, 248, 0.12) !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  position: relative !important;
+}
+
+/* 3. Header */
+.spatial-picker-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 10px 18px !important;
+  background: rgba(11, 19, 41, 0.95) !important;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.22) !important;
+  flex-shrink: 0 !important;
+  z-index: 10 !important;
+}
+
+/* 4. Split Body Grid */
+.spatial-picker-split-body {
+  display: grid !important;
+  grid-template-columns: 390px 1fr !important;
+  gap: 12px !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: calc(100% - 58px) !important;
+  padding: 12px 14px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  background: radial-gradient(circle at 10% 20%, rgba(14, 165, 233, 0.04) 0%, transparent 60%) !important;
+}
+
+/* 5. Left Column (Corridor Manager) */
+.spatial-picker-left-pane {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  background: rgba(11, 19, 41, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
+}
+
+.spatial-left-pane-top {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  padding: 10px 12px !important;
+  background: rgba(15, 23, 42, 0.95) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  flex-shrink: 0 !important;
+}
+
+.spatial-left-pane-scroll {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding: 10px 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(56, 189, 248, 0.4) transparent !important;
+}
+
+.spatial-left-pane-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.spatial-left-pane-scroll::-webkit-scrollbar-thumb {
+  background: rgba(56, 189, 248, 0.35);
+  border-radius: 4px;
+}
+
+/* Sticky Footer at bottom of left pane: NEVER hidden */
+.spatial-left-pane-footer {
+  padding: 10px 12px !important;
+  background: rgba(7, 13, 30, 0.98) !important;
+  border-top: 1px solid rgba(56, 189, 248, 0.25) !important;
+  flex-shrink: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5) !important;
+  z-index: 5 !important;
+}
+
+/* Corridor Cards List */
+#spatial-corridors-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  max-height: 190px !important;
+  overflow-y: auto !important;
+  padding-right: 2px !important;
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(56, 189, 248, 0.3) transparent !important;
+}
+
+.corridor-list-card {
+  background: rgba(15, 23, 42, 0.7) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 8px !important;
+  padding: 7px 10px !important;
+  cursor: pointer !important;
+  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 3px !important;
 }
 
 .corridor-list-card:hover {
-  background: rgba(30, 41, 59, 0.8) !important;
+  background: rgba(30, 41, 59, 0.85) !important;
   border-color: rgba(56, 189, 248, 0.4) !important;
+  transform: translateX(2px) !important;
 }
 
 .corridor-list-card.active {
-  background: rgba(14, 165, 233, 0.15) !important;
+  background: rgba(14, 165, 233, 0.16) !important;
   border-color: #38bdf8 !important;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25) !important;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.22) !important;
 }
 
 .corridor-card-header {
@@ -12351,7 +12487,9 @@ body.modal-open {
 .corridor-card-title-wrap {
   display: flex !important;
   align-items: center !important;
-  gap: 6px !important;
+  gap: 7px !important;
+  min-width: 0 !important;
+  flex: 1 !important;
 }
 
 .corridor-color-dot {
@@ -12359,6 +12497,7 @@ body.modal-open {
   height: 10px !important;
   border-radius: 50% !important;
   display: inline-block !important;
+  flex-shrink: 0 !important;
   box-shadow: 0 0 6px currentColor !important;
 }
 
@@ -12366,6 +12505,9 @@ body.modal-open {
   font-size: 0.76rem !important;
   font-weight: 700 !important;
   color: #f8fafc !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 .corridor-card-meta {
@@ -12374,24 +12516,167 @@ body.modal-open {
   align-items: center !important;
   font-size: 0.66rem !important;
   color: #94a3b8 !important;
+  padding-left: 17px !important;
+}
+
+.btn-corridor-mini-del {
+  background: rgba(239, 68, 68, 0.12) !important;
+  border: 1px solid rgba(239, 68, 68, 0.3) !important;
+  border-radius: 4px !important;
+  color: #f87171 !important;
+  width: 18px !important;
+  height: 18px !important;
+  font-size: 0.65rem !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.btn-corridor-mini-del:hover {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+  border-color: #ef4444 !important;
+  transform: scale(1.1) !important;
+}
+
+/* Active Corridor Detail Editor Box */
+.adv-active-corridor-box {
+  background: rgba(15, 23, 42, 0.95) !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.45) !important;
+  border-radius: 8px !important;
+  padding: 10px 11px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 7px !important;
+}
+
+.spatial-active-name-input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  background: rgba(3, 7, 18, 0.85) !important;
+  border: 1px solid rgba(56, 189, 248, 0.3) !important;
+  border-radius: 6px !important;
+  color: #ffffff !important;
+  font-size: 0.74rem !important;
+  padding: 7px 10px !important;
+  line-height: 1.35 !important;
+  resize: vertical !important;
+  min-height: 44px !important;
+  font-family: inherit !important;
+  transition: all 0.2s ease !important;
+}
+
+.spatial-active-name-input:focus {
+  outline: none !important;
+  border-color: #38bdf8 !important;
+  background: rgba(11, 19, 41, 0.95) !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3) !important;
+}
+
+.spatial-active-actions-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr 1fr !important;
+  gap: 6px !important;
+}
+
+.btn-spatial-action {
+  padding: 6px 8px !important;
+  font-size: 0.67rem !important;
+  font-weight: 600 !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  transition: all 0.15s ease !important;
+  user-select: none !important;
+  background: rgba(30, 41, 59, 0.9) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #38bdf8 !important;
+}
+
+.btn-spatial-action:hover {
+  background: rgba(56, 189, 248, 0.2) !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+.btn-spatial-action-warn {
+  color: #f59e0b !important;
+}
+.btn-spatial-action-warn:hover {
+  background: rgba(245, 158, 11, 0.2) !important;
+  border-color: #f59e0b !important;
+  color: #ffffff !important;
+}
+
+.btn-spatial-action-danger {
+  color: #f87171 !important;
+}
+.btn-spatial-action-danger:hover {
+  background: rgba(239, 68, 68, 0.25) !important;
+  border-color: #ef4444 !important;
+  color: #ffffff !important;
+}
+
+/* Spatial Guide Card */
+.spatial-guide-card {
+  background: rgba(14, 116, 144, 0.12) !important;
+  border: 1px dashed rgba(56, 189, 248, 0.3) !important;
+  border-radius: 8px !important;
+  padding: 8px 10px !important;
+}
+
+/* 6. Right Column (Leaflet Map Pane) */
+.spatial-picker-right-pane {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  gap: 7px !important;
+}
+
+.spatial-map-controls-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-shrink: 0 !important;
+  flex-wrap: wrap !important;
+}
+
+.spatial-poi-bar {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  overflow-x: auto !important;
+  padding-bottom: 2px !important;
+  flex-shrink: 0 !important;
+  scrollbar-width: none !important;
+}
+.spatial-poi-bar::-webkit-scrollbar {
+  display: none !important;
 }
 
 .spatial-poi-chip {
-  background: rgba(15, 23, 42, 0.7) !important;
+  background: rgba(15, 23, 42, 0.8) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 20px !important;
+  border-radius: 14px !important;
   color: #cbd5e1 !important;
   font-size: 0.65rem !important;
   padding: 3px 9px !important;
   cursor: pointer !important;
-  transition: all 0.2s ease !important;
+  transition: all 0.18s ease !important;
   white-space: nowrap !important;
 }
 
 .spatial-poi-chip:hover {
-  background: rgba(56, 189, 248, 0.2) !important;
+  background: rgba(56, 189, 248, 0.22) !important;
   border-color: #38bdf8 !important;
-  color: #38bdf8 !important;
+  color: #ffffff !important;
   transform: translateY(-1px) !important;
 }
 
@@ -12407,30 +12692,80 @@ body.modal-open {
   gap: 6px !important;
 }
 
-.adv-active-corridor-box {
-  background: rgba(15, 23, 42, 0.95) !important;
+/* Map Wrapper */
+.spatial-map-wrapper {
+  flex: 1 1 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  position: relative !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  border: 1.5px solid rgba(56, 189, 248, 0.35) !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.7) !important;
+}
+
+#spatial-range-mini-map {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
+  background: #020617 !important;
+}
+
+/* Floating overlay tools inside the map */
+.spatial-map-floating-overlay-top {
+  position: absolute !important;
+  top: 10px !important;
+  right: 10px !important;
+  z-index: 500 !important;
+  display: flex !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+  max-width: calc(100% - 60px) !important;
+  justify-content: flex-end !important;
+}
+
+/* Drawing Hint Banner top-center */
+.spatial-map-drawing-hint {
+  position: absolute !important;
+  top: 10px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  z-index: 490 !important;
+  background: rgba(11, 19, 41, 0.92) !important;
+  backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(56, 189, 248, 0.45) !important;
+  border-radius: 20px !important;
+  padding: 4px 14px !important;
+  font-size: 0.68rem !important;
+  font-weight: 600 !important;
+  color: #7dd3fc !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  pointer-events: none !important;
+  white-space: nowrap !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6) !important;
+}
+
+/* Floating Live HUD bottom-left */
+.spatial-map-floating-hud {
+  position: absolute !important;
+  bottom: 12px !important;
+  left: 12px !important;
+  z-index: 500 !important;
+  background: rgba(11, 19, 41, 0.95) !important;
+  backdrop-filter: blur(12px) !important;
   border: 1px solid rgba(56, 189, 248, 0.4) !important;
   border-radius: 8px !important;
-  padding: 10px 12px !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4) !important;
-}
-
-.corridor-card-actions-row {
+  padding: 6px 12px !important;
   display: flex !important;
-  gap: 4px !important;
   align-items: center !important;
-  margin-top: 6px !important;
+  gap: 8px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.75) !important;
+  font-size: 0.70rem !important;
+  color: #f8fafc !important;
+  max-width: calc(100% - 24px) !important;
   flex-wrap: wrap !important;
-  width: 100% !important;
-}
-
-.corridor-card-actions-row .btn-input-accessory,
-.adv-active-corridor-box .btn-input-accessory {
-  flex: 1 !important;
-  min-width: 0 !important;
-  padding: 4px 6px !important;
-  font-size: 0.65rem !important;
-  text-align: center !important;
 }
 
 /* Custom High-Contrast Dark Popups for Spatial GIS Map */
@@ -12486,13 +12821,79 @@ body.modal-open {
 }
 
 .spatial-polyline-tooltip-dist {
-  font-family: 'JetBrains Mono', monospace, monospace !important;
+  font-family: 'JetBrains Mono', monospace !important;
   font-size: 0.65rem !important;
   color: #34d399 !important;
   background: rgba(16, 185, 129, 0.15) !important;
   border: 1px solid rgba(16, 185, 129, 0.35) !important;
   padding: 1px 5px !important;
   border-radius: 4px !important;
+}
+
+/* Responsive Layout for Screens <= 992px (Mobile & Tablets) */
+@media (max-width: 992px) {
+  .modal-backdrop#modal-spatial-range-picker,
+  #modal-spatial-range-picker.modal-backdrop {
+    padding: 6px !important;
+  }
+
+  .modal-spatial-picker-card {
+    height: 100% !important;
+    max-height: calc(100vh - 12px) !important;
+    max-height: calc(100dvh - 12px) !important;
+    border-radius: 10px !important;
+  }
+
+  .spatial-picker-header {
+    padding: 8px 12px !important;
+  }
+
+  .spatial-picker-subtitle {
+    display: none !important;
+  }
+
+  .spatial-picker-split-body {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: minmax(240px, 46vh) 1fr !important;
+    display: grid !important;
+    gap: 8px !important;
+    padding: 8px !important;
+    height: calc(100% - 48px) !important;
+    overflow: hidden !important;
+  }
+
+  /* Map is placed on TOP row */
+  .spatial-picker-right-pane {
+    grid-row: 1 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  /* Corridor manager is placed on BOTTOM row */
+  .spatial-picker-left-pane {
+    grid-row: 2 !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  .spatial-map-controls-bar {
+    gap: 4px !important;
+  }
+
+  .spatial-map-controls-bar .btn-map-control {
+    padding: 5px 8px !important;
+    font-size: 0.67rem !important;
+  }
+
+  .spatial-map-drawing-hint {
+    font-size: 0.62rem !important;
+    padding: 3px 10px !important;
+  }
+
+  .spatial-map-floating-overlay-top .btn-map-control {
+    padding: 4px 7px !important;
+    font-size: 0.65rem !important;
+  }
 }
 
 /* ==========================================================================

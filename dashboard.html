@@ -83,7 +83,7 @@
 
   <!-- Core & Enterprise CSS -->
   <link rel="stylesheet" href="css/style.css?v=3.4">
-  <link rel="stylesheet" href="css/enterprise.css?v=4.0">
+  <link rel="stylesheet" href="css/enterprise.css?v=4.2">
   <!-- Super Advance RBAC Modal Styles -->
   <style>
   /* ==========================================================================
@@ -5104,20 +5104,24 @@
        MODAL: SUPER ADVANCED MULTI-AREA SPATIAL RANGE PICKER GIS
        ========================================================================= -->
   <div class="modal-backdrop" id="modal-spatial-range-picker">
-    <div class="modal-content-card modal-advance-segment-card">
+    <div class="modal-content-card modal-spatial-picker-card">
       <!-- HEADER -->
-      <div class="modal-header adv-modal-header">
+      <div class="modal-header spatial-picker-header">
         <div class="adv-modal-title-group">
-          <div class="adv-modal-icon-badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8;">🗺️</div>
+          <div class="adv-modal-icon-badge" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);">🗺️</div>
           <div>
-            <div class="adv-modal-main-title">
-              <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #ffffff;">Spatial Custom Range Picker GIS</h3>
-              <span class="badge badge-cyan" style="font-size: 0.65rem; padding: 2px 7px;">Multi-Area & Multi-Waypoint Routing</span>
+            <div class="adv-modal-main-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <h3 style="margin: 0; font-size: 1.05rem; font-weight: 800; color: #ffffff; letter-spacing: -0.01em;">Spatial Custom Range Picker GIS</h3>
+              <span class="badge badge-cyan font-mono" style="font-size: 0.62rem; padding: 2px 7px;">Multi-Koridor GIS</span>
+              <span class="badge badge-emerald font-mono" style="font-size: 0.62rem; padding: 2px 7px;">Snapped Routing</span>
             </div>
+            <p class="spatial-picker-subtitle" style="margin: 2px 0 0; font-size: 0.70rem; color: #94a3b8; line-height: 1.3;">
+              Digitasi rute bahu jalan kustom, kelola multi-koridor area penugasan, dan kalkulasi jarak geodesic otomatis.
+            </p>
           </div>
         </div>
         <button type="button" class="btn-close-drawer" data-close-modal="modal-spatial-range-picker"
-          title="Tutup Modal">
+          title="Tutup Modal (Esc)">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
             stroke-linecap="round" stroke-linejoin="round">
             <path d="M18 6L6 18M6 6l12 12" />
@@ -5125,162 +5129,173 @@
         </button>
       </div>
 
-      <div class="adv-full-height-form">
-        <div class="modal-body advance-segment-split-body">
-          <!-- LEFT COLUMN: CORRIDOR MANAGER & AGGREGATE TELEMETRY -->
-          <div class="adv-segment-left-pane">
-
-            <!-- Toolbar Tambah Koridor -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-              <div>
-                <span style="font-size: 0.78rem; font-weight: 700; color: #f8fafc;">📍 Daftar Koridor / Area</span>
-              </div>
-              <button type="button" id="btn-spatial-add-corridor" class="btn-action-primary"
-                style="padding: 6px 12px; font-size: 0.72rem; display: flex; align-items: center; gap: 4px;">
-                <span>+ Tambah Koridor / Area</span>
-              </button>
+      <!-- SPLIT BODY -->
+      <div class="spatial-picker-split-body">
+        <!-- LEFT COLUMN: CORRIDOR MANAGER & AGGREGATE TELEMETRY -->
+        <div class="spatial-picker-left-pane">
+          <!-- Top Toolbar: Corridor Header & Add Action -->
+          <div class="spatial-left-pane-top">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="font-size: 0.78rem; font-weight: 700; color: #f8fafc;">📍 Daftar Koridor / Area</span>
             </div>
+            <button type="button" id="btn-spatial-add-corridor" class="btn-action-primary"
+              style="padding: 5px 11px; font-size: 0.70rem; display: flex; align-items: center; gap: 4px; font-weight: 700;">
+              <span>+ Tambah Koridor</span>
+            </button>
+          </div>
 
-            <!-- Scrollable Corridor Cards List -->
-            <div id="spatial-corridors-list"
-              style="display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; padding-right: 4px; margin-bottom: 10px;">
+          <!-- Middle Scrollable Container -->
+          <div class="spatial-left-pane-scroll">
+            <!-- Dynamic Corridor Cards List -->
+            <div id="spatial-corridors-list">
               <!-- Populated dynamically via ui.js -->
             </div>
 
-            <!-- Panel Pengaturan Koridor Aktif / Terpilih (Edit & Delete Controls) -->
-            <div id="spatial-active-corridor-box" class="adv-active-corridor-box" style="margin-bottom: 10px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                <span style="font-size: 0.72rem; font-weight: 700; color: #38bdf8;">⚡ Koridor Terpilih (Aktif):</span>
+            <!-- Active Corridor Detail Editor Card -->
+            <div id="spatial-active-corridor-box" class="adv-active-corridor-box">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.72rem; font-weight: 700; color: #38bdf8; display: flex; align-items: center; gap: 4px;">
+                  <span>⚡</span><span>Koridor Terpilih (Aktif):</span>
+                </span>
                 <span class="badge badge-cyan font-mono" id="spatial-active-corridor-badge"
-                  style="font-size: 0.58rem;">Sedang Aktif</span>
+                  style="font-size: 0.58rem; padding: 2px 6px;">Sedang Aktif</span>
               </div>
-              <div style="margin-bottom: 8px;">
-                <textarea id="spatial-active-corridor-input-name" class="form-control-custom" rows="2"
-                  placeholder="Ketik nama jalan / area / deskripsi koridor..."
-                  style="font-size: 0.74rem; padding: 6px 10px; width: 100%; box-sizing: border-box; resize: vertical; min-height: 48px; line-height: 1.3;"></textarea>
+              <div>
+                <textarea id="spatial-active-corridor-input-name" class="spatial-active-name-input" rows="2"
+                  placeholder="Ketik nama jalan / area / deskripsi koridor ini..."></textarea>
               </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px;">
-                <button type="button" id="btn-spatial-active-focus" class="btn-input-accessory"
-                  style="padding: 5px 6px; font-size: 0.65rem; color: #38bdf8; display: flex; align-items: center; justify-content: center; gap: 3px;"
-                  title="Pusatkan peta ke garis koridor">
-                  🎯 Fokus
+              <div class="spatial-active-actions-grid">
+                <button type="button" id="btn-spatial-active-focus" class="btn-spatial-action"
+                  title="Pusatkan peta ke garis koridor ini">
+                  <span>🎯</span><span>Fokus</span>
                 </button>
-                <button type="button" id="btn-spatial-active-reset" class="btn-input-accessory"
-                  style="padding: 5px 6px; font-size: 0.65rem; color: #f59e0b; display: flex; align-items: center; justify-content: center; gap: 3px;"
-                  title="Kosongkan titik untuk digitasi ulang">
-                  ↩️ Re-Digitasi
+                <button type="button" id="btn-spatial-active-reset" class="btn-spatial-action btn-spatial-action-warn"
+                  title="Kosongkan titik koridor ini untuk digitasi ulang">
+                  <span>↩️</span><span>Re-Digitasi</span>
                 </button>
-                <button type="button" id="btn-spatial-active-del" class="btn-input-accessory"
-                  style="padding: 5px 6px; font-size: 0.65rem; color: #ef4444; display: flex; align-items: center; justify-content: center; gap: 3px;"
+                <button type="button" id="btn-spatial-active-del" class="btn-spatial-action btn-spatial-action-danger"
                   title="Hapus koridor ini">
-                  🗑️ Hapus
+                  <span>🗑️</span><span>Hapus</span>
                 </button>
               </div>
             </div>
 
-            <!-- Unified Compact Summary & Apply Container -->
-            <div
-              style="background: rgba(3, 7, 18, 0.85); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 8px; padding: 8px 10px; margin-top: auto; display: flex; flex-direction: column; gap: 6px;">
-              <!-- Mini Telemetry Row (Small Fonts) -->
-              <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div style="display: flex; align-items: center; gap: 4px;">
-                  <span style="font-size: 0.65rem; color: #94a3b8;">Total:</span>
-                  <strong class="font-mono text-green" id="spatial-telemetry-total-distance"
-                    style="font-size: 0.76rem;">0 m (0,00 km)</strong>
-                </div>
-                <div style="display: flex; gap: 4px; align-items: center;">
-                  <span class="badge badge-cyan font-mono" id="spatial-telemetry-corridors-count"
-                    style="font-size: 0.58rem; padding: 1px 5px;">0 Koridor</span>
-                  <span class="badge badge-blue font-mono" id="spatial-telemetry-total-points"
-                    style="font-size: 0.58rem; padding: 1px 5px;">0 Titik</span>
-                </div>
+            <!-- Quick Digitizing Instructions Help Card -->
+            <div class="spatial-guide-card">
+              <div style="display: flex; align-items: center; gap: 5px; font-size: 0.70rem; font-weight: 700; color: #38bdf8; margin-bottom: 4px;">
+                <span>💡</span><span>Panduan Digitasi Spasial:</span>
               </div>
-
-              <!-- Action Buttons Row -->
-              <div style="display: flex; gap: 6px;">
-                <button type="button" class="btn-clear-all-chips" data-close-modal="modal-spatial-range-picker"
-                  style="flex: 1; padding: 6px 10px; font-size: 0.70rem;">
-                  Batal
-                </button>
-                <button type="button" class="btn-action-emerald" id="btn-spatial-apply-to-assign"
-                  style="flex: 2; padding: 6px 12px; font-size: 0.74rem; display: flex; align-items: center; justify-content: center; gap: 4px; font-weight: 700;">
-                  <span>✓ Terapkan ke Form Penugasan</span>
-                </button>
-              </div>
+              <ul style="margin: 0; padding-left: 15px; font-size: 0.66rem; color: #94a3b8; line-height: 1.45;">
+                <li>Klik pada peta untuk membuat titik rute jalan (minimal 2 titik).</li>
+                <li>Pin nomor di peta dapat <strong>digeser (drag)</strong> untuk menyesuaikan trase.</li>
+                <li>Gunakan <strong>+ Tambah Koridor</strong> jika penugasan mencakup lebih dari satu ruas jalan.</li>
+              </ul>
             </div>
           </div>
 
-          <!-- RIGHT COLUMN: FULL HEIGHT INTERACTIVE EMBEDDED LEAFLET GIS MAP -->
-          <div class="adv-segment-right-pane">
-            <!-- Search & Geolocation Bar (Top of Mini Map) -->
-            <div class="adv-map-toolbar">
-              <div class="adv-map-search-wrap">
-                <span class="adv-search-icon">🔍</span>
-                <input type="text" id="spatial-map-search-input" class="adv-map-search-input"
-                  placeholder="Cari lokasi jalan, gedung, atau landmark di Kota Ambon...">
-                <button type="button" id="btn-spatial-search-clear" class="btn-adv-search-clear"
-                  style="display: none;">✕</button>
+          <!-- Bottom Pinned Sticky Footer: ALWAYS VISIBLE -->
+          <div class="spatial-left-pane-footer">
+            <!-- Telemetry Row -->
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div style="display: flex; flex-direction: column;">
+                <span style="font-size: 0.60rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600;">Total Jarak Akumulasi</span>
+                <strong class="font-mono text-green" id="spatial-telemetry-total-distance"
+                  style="font-size: 0.86rem; font-weight: 800; line-height: 1.2;">0 m (0,00 km)</strong>
               </div>
-              <button type="button" id="btn-spatial-locate-me" class="btn-map-control"
-                title="Pusatkan peta ke lokasi GPS Anda">
-                🎯 GPS Saya
+              <div style="display: flex; gap: 4px; align-items: center;">
+                <span class="badge badge-cyan font-mono" id="spatial-telemetry-corridors-count"
+                  style="font-size: 0.60rem; padding: 2px 6px;">0 Koridor</span>
+                <span class="badge badge-blue font-mono" id="spatial-telemetry-total-points"
+                  style="font-size: 0.60rem; padding: 2px 6px;">0 Titik</span>
+              </div>
+            </div>
+
+            <!-- Action Buttons Row -->
+            <div style="display: flex; gap: 6px; margin-top: 2px;">
+              <button type="button" class="btn-clear-all-chips" data-close-modal="modal-spatial-range-picker"
+                style="flex: 1; padding: 7px 10px; font-size: 0.72rem; font-weight: 600; border-radius: 6px;">
+                Batal
               </button>
-              <button type="button" id="btn-spatial-fit-all" class="btn-map-control"
-                title="Pusatkan seluruh koridor ke layar">
-                🔍 Fit Koridor
+              <button type="button" class="btn-action-emerald" id="btn-spatial-apply-to-assign"
+                style="flex: 2; padding: 7px 12px; font-size: 0.74rem; display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 700; border-radius: 6px; box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);">
+                <span>✓ Terapkan ke Penugasan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: INTERACTIVE LEAFLET GIS MAP -->
+        <div class="spatial-picker-right-pane">
+          <!-- Top Search & Controls Bar -->
+          <div class="spatial-map-controls-bar">
+            <div class="adv-map-search-wrap" style="flex: 1; min-width: 170px;">
+              <span class="adv-search-icon">🔍</span>
+              <input type="text" id="spatial-map-search-input" class="adv-map-search-input"
+                placeholder="Cari lokasi jalan, gedung, landmark Kota Ambon...">
+              <button type="button" id="btn-spatial-search-clear" class="btn-adv-search-clear"
+                style="display: none;">✕</button>
+            </div>
+            <button type="button" id="btn-spatial-locate-me" class="btn-map-control"
+              title="Pusatkan peta ke lokasi GPS Anda">
+              <span>🎯</span><span>GPS Saya</span>
+            </button>
+            <button type="button" id="btn-spatial-fit-all" class="btn-map-control"
+              title="Pusatkan seluruh koridor ke layar">
+              <span>🔍</span><span>Fit Koridor</span>
+            </button>
+          </div>
+
+          <!-- Quick Landmark POI Jump Chips -->
+          <div class="spatial-poi-bar">
+            <span class="adv-poi-lbl" style="font-size: 0.66rem; color: #94a3b8; font-weight: 700; white-space: nowrap; margin-right: 2px;">⚡ Lompat Cepat:</span>
+            <button type="button" class="spatial-poi-chip" data-lat="-3.6954" data-lng="128.1814">🏛️ Pusat Kota</button>
+            <button type="button" class="spatial-poi-chip" data-lat="-3.6596" data-lng="128.1890">🌉 JMP</button>
+            <button type="button" class="spatial-poi-chip" data-lat="-3.6922" data-lng="128.1885">🏢 Pasar Mardika</button>
+            <button type="button" class="spatial-poi-chip" data-lat="-3.6268" data-lng="128.2435">🏖️ Passo</button>
+            <button type="button" class="spatial-poi-chip" data-lat="-3.6542" data-lng="128.1925">⚓ Poka / Unpatti</button>
+          </div>
+
+          <!-- Embedded GIS Map Container -->
+          <div class="spatial-map-wrapper">
+            <div id="spatial-range-mini-map"></div>
+
+            <!-- Floating Map Action Buttons (Top-Right) -->
+            <div class="spatial-map-floating-overlay-top">
+              <button type="button" class="btn-map-control" id="btn-spatial-map-satellite"
+                title="Ganti Tampilan Satelit / OSM">
+                🛰️ Satelit
+              </button>
+              <button type="button" class="btn-map-control" id="btn-spatial-map-undo"
+                title="Hapus titik koordinat terakhir pada koridor aktif">
+                ↩️ Undo Titik
+              </button>
+              <button type="button" class="btn-map-control" id="btn-spatial-map-clear"
+                title="Bersihkan seluruh titik pada koridor aktif">
+                ✕ Reset
               </button>
             </div>
 
-            <!-- Quick Landmark POI Jump Chips -->
-            <div class="adv-poi-chips-row">
-              <span class="adv-poi-lbl">Lompat Cepat:</span>
-              <button type="button" class="spatial-poi-chip" data-lat="-3.6954" data-lng="128.1814">🏛️ Pusat
-                Kota</button>
-              <button type="button" class="spatial-poi-chip" data-lat="-3.6596" data-lng="128.1890">🌉 Jembatan Merah
-                Putih</button>
-              <button type="button" class="spatial-poi-chip" data-lat="-3.6922" data-lng="128.1885">🏢 Pasar
-                Mardika</button>
-              <button type="button" class="spatial-poi-chip" data-lat="-3.6268" data-lng="128.2435">🏖️ Passo</button>
-              <button type="button" class="spatial-poi-chip" data-lat="-3.6542" data-lng="128.1925">⚓ Poka /
-                Unpatti</button>
+            <!-- Floating Drawing Hint (Top-Center) -->
+            <div class="spatial-map-drawing-hint">
+              <span>📍</span>
+              <span>Klik pada peta untuk menambah titik rute jalan</span>
             </div>
 
-            <!-- Embedded Mini-GIS Map Container (Maximized Full Height) -->
-            <div class="adv-mini-map-wrapper">
-              <div id="spatial-range-mini-map" class="adv-mini-gis-map"></div>
-
-              <!-- Floating Map Action Buttons (Top-Right) -->
-              <div class="adv-mini-map-floating-tools">
-                <button type="button" class="btn-map-control" id="btn-spatial-map-satellite"
-                  title="Ganti Tampilan Satelit / OSM">
-                  🛰️ Satelit
-                </button>
-                <button type="button" class="btn-map-control" id="btn-spatial-map-undo"
-                  title="Hapus titik koordinat terakhir pada koridor aktif">
-                  ↩️ Undo Titik
-                </button>
-                <button type="button" class="btn-map-control" id="btn-spatial-map-clear"
-                  title="Bersihkan seluruh titik pada koridor aktif">
-                  ✕ Reset Koridor
-                </button>
+            <!-- Floating Telemetry HUD (Bottom-Left) -->
+            <div class="spatial-map-floating-hud" id="spatial-mini-map-hud">
+              <div class="adv-hud-item">
+                <span class="adv-hud-icon">📍</span>
+                <span id="spatial-hud-active-label" class="font-mono text-cyan font-semibold">Koridor 1 Aktif</span>
               </div>
-
-              <!-- Compact Unified Floating HUD (Bottom-Left Inside Map Container) -->
-              <div class="adv-mini-map-hud" id="spatial-mini-map-hud">
-                <div class="adv-hud-item">
-                  <span class="adv-hud-icon">📍</span>
-                  <span id="spatial-hud-active-label" class="font-mono text-cyan font-semibold">Koridor 1 Aktif</span>
-                </div>
-                <span class="adv-hud-sep">•</span>
-                <div class="adv-hud-item">
-                  <span id="spatial-hud-total-points" class="text-white font-mono font-semibold">0 Titik</span>
-                </div>
-                <span class="adv-hud-sep">•</span>
-                <div class="adv-hud-item">
-                  <span class="adv-hud-icon">🛣️</span>
-                  <span style="color: #94a3b8;">Total:</span>
-                  <strong id="spatial-hud-total-distance" class="text-green font-mono">0 m</strong>
-                </div>
+              <span class="adv-hud-sep">•</span>
+              <div class="adv-hud-item">
+                <span id="spatial-hud-total-points" class="text-white font-mono font-semibold">0 Titik</span>
+              </div>
+              <span class="adv-hud-sep">•</span>
+              <div class="adv-hud-item">
+                <span class="adv-hud-icon">🛣️</span>
+                <span style="color: #94a3b8;">Total:</span>
+                <strong id="spatial-hud-total-distance" class="text-green font-mono">0 m</strong>
               </div>
             </div>
           </div>
@@ -6111,7 +6126,7 @@
   </script>
 
   <!-- ES6 Modules Entry Point -->
-  <script type="module" src="js/app.js?v=4.1"></script>
+  <script type="module" src="js/app.js?v=4.2"></script>
 
   <!-- =========================================================================
        MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)

@@ -6428,6 +6428,8 @@ export class BeremUI {
     const list = document.getElementById('spatial-corridors-list');
     if (!list) return;
 
+    const canDelete = (this.spatialCorridors || []).length > 1;
+
     list.innerHTML = (this.spatialCorridors || []).map((corr, idx) => {
       const isActive = idx === this.activeSpatialCorridorIndex;
       const color = corr.color || '#38bdf8';
@@ -6435,15 +6437,18 @@ export class BeremUI {
       const distStr = corr.distanceMeters ? `${corr.distanceMeters.toLocaleString('id-ID')} m` : (ptsCount < 2 ? 'Klik peta...' : '0 m');
 
       return `
-        <div class="corridor-list-card ${isActive ? 'active' : ''}" data-corridor-idx="${idx}" style="${isActive ? `border-left: 4px solid ${color} !important; background: rgba(14, 165, 233, 0.18) !important;` : ''} cursor: pointer; padding: 8px 10px; border-radius: 6px; transition: all 0.18s ease;">
-          <div class="corridor-card-header" style="display: flex; justify-content: space-between; align-items: center;">
-            <div class="corridor-card-title-wrap" style="display: flex; align-items: center; gap: 6px;">
-              <span class="corridor-color-dot" style="background:${color}; color:${color}; width: 9px; height: 9px; border-radius: 50%; display: inline-block;"></span>
-              <strong class="corridor-card-name" style="color: ${isActive ? '#ffffff' : '#e2e8f0'}; font-size: 0.78rem;">${corr.name}</strong>
+        <div class="corridor-list-card ${isActive ? 'active' : ''}" data-corridor-idx="${idx}" style="${isActive ? `border-left: 4px solid ${color} !important;` : ''}">
+          <div class="corridor-card-header">
+            <div class="corridor-card-title-wrap">
+              <span class="corridor-color-dot" style="background:${color}; color:${color};"></span>
+              <strong class="corridor-card-name">${corr.name}</strong>
             </div>
-            ${isActive ? '<span class="badge badge-cyan font-mono" style="font-size: 0.56rem; padding: 1px 5px;">Aktif</span>' : ''}
+            <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+              ${isActive ? '<span class="badge badge-cyan font-mono" style="font-size: 0.56rem; padding: 1px 5px;">Aktif</span>' : ''}
+              ${canDelete ? `<button type="button" class="btn-corridor-mini-del" data-del-idx="${idx}" title="Hapus Koridor Ini">✕</button>` : ''}
+            </div>
           </div>
-          <div class="corridor-card-meta" style="margin-top: 4px; display: flex; justify-content: space-between; font-size: 0.68rem; color: #94a3b8;">
+          <div class="corridor-card-meta">
             <span>📍 ${ptsCount} Titik</span>
             <span class="font-mono text-green font-bold">📏 ${distStr}</span>
           </div>
@@ -6453,9 +6458,18 @@ export class BeremUI {
 
     // Attach click events on corridor cards: clicking anywhere activates it
     list.querySelectorAll('.corridor-list-card').forEach(card => {
-      card.onclick = () => {
+      card.onclick = (e) => {
+        if (e.target.closest('.btn-corridor-mini-del')) return;
         const idx = parseInt(card.getAttribute('data-corridor-idx'), 10);
         this.selectSpatialCorridor(idx);
+      };
+    });
+
+    list.querySelectorAll('.btn-corridor-mini-del').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const idx = parseInt(btn.getAttribute('data-del-idx'), 10);
+        this.removeSpatialCorridor(idx);
       };
     });
   }
