@@ -555,6 +555,12 @@ export class BeremEnterpriseAPI {
     return true;
   }
 
+  isPengawasPortal() {
+    if (typeof window === 'undefined') return false;
+    const path = (window.location && window.location.pathname) ? window.location.pathname.toLowerCase() : '';
+    return path.includes('pengawas') || Boolean(window.pengawasApp) || (this.getCurrentUser()?.role === 'pengawas');
+  }
+
   // =========================================================================
   // SERVER-DIRECT DATA ENGINE (WITH RESILIENT OFFLINE FALLBACK)
   // =========================================================================
@@ -562,6 +568,8 @@ export class BeremEnterpriseAPI {
   /**
    * Menyimpan data dari server ke IndexedDB sebagai cache offline snapshot,
    * dengan mempertahankan draft offline lokal yang belum tersinkronisasi.
+   * HANYA berlaku untuk portal pengawas lapangan (pengawas.html).
+   * Command Center tidak pernah menyimpan data aplikasi di IndexedDB.
    *
    * @param {string} storeName Nama tabel/store
    * @param {any} cloudData Data dari server
@@ -569,6 +577,7 @@ export class BeremEnterpriseAPI {
    * @returns {Promise<boolean>}
    */
   async cacheToIndexedDB(storeName, cloudData, db = null) {
+    if (!this.isPengawasPortal()) return false;
     if (!cloudData) return false;
     if (!db) db = await this.getDB();
 
@@ -657,6 +666,9 @@ export class BeremEnterpriseAPI {
         } else if (res.ok) {
           const serverData = await res.json();
           if (serverData !== null && serverData !== undefined) {
+            if (this.isPengawasPortal()) {
+              this.cacheToIndexedDB(storeName, serverData).catch(() => {});
+            }
             return serverData;
           }
         } else {
@@ -667,12 +679,22 @@ export class BeremEnterpriseAPI {
       }
     }
 
+    if (this.isPengawasPortal()) {
+      try {
+        const db = await this.getDB();
+        const localData = await this.getAllFromStore(db, storeName);
+        if (localData && (Array.isArray(localData) ? localData.length > 0 : true)) {
+          return localData;
+        }
+      } catch (_) {}
+    }
+
     return storeName === 'settings' ? null : [];
   }
 
   /**
    * Mengambil seluruh data sistem sekaligus dalam 1 request batch langsung dari server,
-   * dan menyinkronkan ke IndexedDB sebagai cache snapshot offline.
+   * dan menyinkronkan ke IndexedDB sebagai cache snapshot offline jika pada portal pengawas.
    *
    * @param {Object} options Opsi pengambilan
    * @returns {Promise<Object>}
@@ -698,6 +720,11 @@ export class BeremEnterpriseAPI {
         } else if (res.ok) {
           const allData = await res.json();
           if (allData && typeof allData === 'object') {
+            if (this.isPengawasPortal()) {
+              for (const [storeName, cloudData] of Object.entries(allData)) {
+                this.cacheToIndexedDB(storeName, cloudData).catch(() => {});
+              }
+            }
             return allData;
           }
         }
@@ -710,6 +737,9 @@ export class BeremEnterpriseAPI {
   }
 
   async syncFromCloudflare(db = null) {
+    if (!this.isPengawasPortal()) {
+      return; // Command Center 100% Server-First, tidak menyimpan data ke IndexedDB
+    }
     if (!this.isCloudSyncEligible()) {
       console.log('🔄 [CloudSync] Mode lokal/offline aktif: lewati sinkronisasi Cloudflare.');
       return;
@@ -1043,6 +1073,10 @@ export class BeremEnterpriseAPI {
 
   async pushToCloudflare(storeName, options = {}) {
     if (!this.isCloudSyncEligible()) return true;
+    if (!this.isPengawasPortal()) {
+      // Command Center 100% Server-First via REST API langsung (POST/PATCH/DELETE), jangan pernah push dari IndexedDB lokal
+      return true;
+    }
     if (storeName === 'users' || storeName === 'teams') {
       // Data akun pengguna dan regu 100% Server-First murni via dedicated REST API endpoint, jangan pernah push dari IndexedDB lokal
       return true;
@@ -2023,7 +2057,6 @@ export class BeremEnterpriseAPI {
   async getSegments(options = {}) {
     let segments = await this.fetchServerDirect('segments', options);
     if (!Array.isArray(segments)) segments = [];
-    const db = await this.getDB();
     let allLogs = null;
 
     // Self-healing migration for legacy SEG-0010 id typo & canonical lastWorkDate
@@ -2033,7 +2066,6 @@ export class BeremEnterpriseAPI {
       if (!seg) continue;
 
       if (seg.id === 'SEG-0010') {
-        await this.deleteFromStore(db, 'segments', 'SEG-0010');
         seg.id = 'SEG-010';
         modified = true;
       }
@@ -2083,7 +2115,12 @@ export class BeremEnterpriseAPI {
       }
 
       if (modified) {
-        try { await this.putToStore(db, 'segments', seg); } catch (_) {}
+        if (this.isPengawasPortal()) {
+          try {
+            const db = await this.getDB();
+            await this.putToStore(db, 'segments', seg);
+          } catch (_) {}
+        }
         segments[i] = seg;
       }
     }
@@ -2099,7 +2136,6 @@ export class BeremEnterpriseAPI {
 
   async createSegment(segmentData) {
     this.assertAdminOrSuperAdmin('menambah ruas jalan baru');
-    const db = await this.getDB();
     const segments = await this.getSegments();
     let newId = segmentData.id ? segmentData.id.trim().toUpperCase() : '';
     if (!newId || segments.some(s => s.id === newId)) {
@@ -2163,13 +2199,41 @@ export class BeremEnterpriseAPI {
       remarks: segmentData.remarks || 'Ruas baru terdaftar melalui Enterprise GIS Route Generator.'
     };
 
-    await this.putToStore(db, 'segments', newSegment);
-    await this.addAuditLog("Tambah Ruas Jalan", `Menambahkan ruas baru [${newId}] ${newSegment.name}`, null, "RUAS_JALAN");
-    if (this.syncStream) {
-      this.syncStream.broadcast('SEGMENT_CREATED', newSegment);
+    let createdSegment = newSegment;
+
+    // [SERVER-FIRST DIRECT POST] Kirim langsung data ruas baru ke server Cloudflare KV
+    if (this.isCloudSyncEligible()) {
+      const res = await fetch('/api/data/segments', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeader()
+        },
+        body: JSON.stringify(newSegment)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal mendaftarkan ruas di server (HTTP ${res.status})`);
+      }
+
+      const resJson = await res.json();
+      if (resJson.item) {
+        createdSegment = resJson.item;
+      }
     }
-    await this.pushToCloudflare('segments');
-    return newSegment;
+
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.putToStore(db, 'segments', createdSegment);
+      await this.pushToCloudflare('segments');
+    }
+
+    await this.addAuditLog("Tambah Ruas Jalan", `Menambahkan ruas baru [${newId}] ${createdSegment.name}`, null, "RUAS_JALAN");
+    if (this.syncStream) {
+      this.syncStream.broadcast('SEGMENT_CREATED', createdSegment);
+    }
+    return createdSegment;
   }
 
   async updateSegment(id, updateFields) {
@@ -2184,7 +2248,6 @@ export class BeremEnterpriseAPI {
       this.assertAdminOrSuperAdmin('mengubah master data ruas jalan');
     }
 
-    const db = await this.getDB();
     const seg = await this.getSegmentById(id);
     if (!seg) throw new Error(`Ruas jalan dengan ID [${id}] tidak ditemukan.`);
 
@@ -2257,29 +2320,58 @@ export class BeremEnterpriseAPI {
       const linkedTasks = tasks.filter(t => t.segmentId === id && t.status !== 'approved');
       for (const task of linkedTasks) {
         let taskModified = false;
+        const taskPatch = {};
         if (updateFields.name && task.segmentName !== updateFields.name) {
-          task.segmentName = updateFields.name;
-          task.roadName = updateFields.name;
+          taskPatch.segmentName = updateFields.name;
+          taskPatch.roadName = updateFields.name;
           taskModified = true;
         }
         if (newTeamId && updateFields.assignedTo && task.teamId !== newTeamId) {
-          task.teamId = newTeamId;
-          task.assignedTo = updateFields.assignedTo;
-          task.teamName = updateFields.assignedTo;
+          taskPatch.teamId = newTeamId;
+          taskPatch.assignedTo = updateFields.assignedTo;
+          taskPatch.teamName = updateFields.assignedTo;
           taskModified = true;
         }
         if (taskModified) {
-          task.lastUpdate = this.getTimestamp();
-          await this.putToStore(db, 'tasks', task);
+          await this.updateTask(task.id, taskPatch).catch(() => {});
         }
       }
     } catch (taskErr) {
       console.warn("Non-fatal sync error updating linked tasks:", taskErr);
     }
 
-    // 5. Commit updated segment
-    const updated = { ...seg, ...updateFields, lastUpdate: this.getTimestamp() };
-    await this.putToStore(db, 'segments', updated);
+    let finalSegment = null;
+    const patchPayload = { ...updateFields, lastUpdate: this.getTimestamp() };
+
+    // [SERVER-FIRST DIRECT PATCH] Kirim langsung perubahan data ruas ke server Cloudflare KV
+    if (this.isCloudSyncEligible()) {
+      const res = await fetch(`/api/data/segments/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeader()
+        },
+        body: JSON.stringify(patchPayload)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal memperbarui ruas di server (HTTP ${res.status})`);
+      }
+
+      const resJson = await res.json();
+      finalSegment = resJson.item || null;
+    }
+
+    if (!finalSegment) {
+      finalSegment = { ...seg, ...patchPayload, id };
+    }
+
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.putToStore(db, 'segments', finalSegment);
+      await this.pushToCloudflare('segments');
+    }
 
     // 6. Enterprise Forensic Audit Log with detailed diff
     const changesSummary = [];
@@ -2292,23 +2384,21 @@ export class BeremEnterpriseAPI {
 
     const detailsStr = changesSummary.length > 0 
       ? `Perubahan: ${changesSummary.join(', ')}`
-      : `Pembaruan data teknis koridor [${id}] ${updated.name} (${updated.lengthMeter}m, ${updated.assignedTo})`;
+      : `Pembaruan data teknis koridor [${id}] ${finalSegment.name} (${finalSegment.lengthMeter}m, ${finalSegment.assignedTo})`;
 
-    await this.addAuditLog("Pembaruan Master Ruas", `Memperbarui ruas [${id}] ${updated.name}. ${detailsStr}`, null, "RUAS_JALAN");
+    await this.addAuditLog("Pembaruan Master Ruas", `Memperbarui ruas [${id}] ${finalSegment.name}. ${detailsStr}`, null, "RUAS_JALAN");
 
-    // 7. Realtime Broadcast & Cloudflare Push
+    // 7. Realtime Broadcast
     if (this.syncStream) {
-      this.syncStream.broadcast('SEGMENT_UPDATED', updated);
+      this.syncStream.broadcast('SEGMENT_UPDATED', finalSegment);
     }
-    await this.pushToCloudflare('segments');
-    return updated;
+    return finalSegment;
   }
 
   async deleteSegment(id) {
     this.assertAdminOrSuperAdmin('menghapus ruas jalan');
     const seg = await this.getSegmentById(id);
     if (!seg) return false;
-    const db = await this.getDB();
 
     // 1. Batalkan pending debounce push untuk segments agar timer lama tidak menimpa cloud
     if (this._pushTimers && this._pushTimers.has('segments')) {
@@ -2316,15 +2406,16 @@ export class BeremEnterpriseAPI {
       this._pushTimers.delete('segments');
     }
 
-    // 2. Hapus langsung dari store IndexedDB lokal
-    const tx = db.transaction('segments', 'readwrite');
-    const segStore = tx.objectStore('segments');
-    segStore.delete(id);
-
-    await new Promise((resolve, reject) => {
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
+    // 2. Jika di portal pengawas, hapus dari IndexedDB
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      const tx = db.transaction('segments', 'readwrite');
+      tx.objectStore('segments').delete(id);
+      await new Promise((resolve, reject) => {
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    }
 
     // 3. Bersihkan referensi ruas ini pada regu di server
     try {
@@ -2342,22 +2433,15 @@ export class BeremEnterpriseAPI {
     const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Super Administrator";
     await this.addAuditLog("Hapus Ruas", `Menghapus ruas [${id}] ${seg.name} (${seg.lengthMeter || 0}m)`, operatorName, "RUAS_JALAN");
 
-    // 5. Sinkronisasi Instan & Wajib Menunggu (AWAIT) Server Cloudflare
-    if (window.location.protocol !== 'file:' && navigator.onLine) {
-      try {
-        const authHeader = this.getAuthHeader();
-        // Coba endpoint DELETE langsung ke Cloudflare Worker
-        const delRes = await fetch(`/api/data/segments/${encodeURIComponent(id)}`, {
-          method: 'DELETE',
-          headers: { ...authHeader, 'Content-Type': 'application/json' }
-        });
-        if (!delRes.ok) {
-          // Jika DELETE endpoint ditolak atau fallback, lakukan PUT snapshot yang sudah terhapus
-          await this.pushToCloudflare('segments');
-        }
-      } catch (cloudErr) {
-        console.warn('⚠️ Gagal memanggil endpoint DELETE server, fallback ke pushToCloudflare:', cloudErr);
-        await this.pushToCloudflare('segments');
+    // 5. Hapus langsung di server Cloudflare KV
+    if (this.isCloudSyncEligible()) {
+      const delRes = await fetch(`/api/data/segments/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { ...this.getAuthHeader(), 'Content-Type': 'application/json' }
+      });
+      if (!delRes.ok && delRes.status !== 404) {
+        const errData = await delRes.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal menghapus ruas di server (HTTP ${delRes.status})`);
       }
     }
 
@@ -2368,7 +2452,6 @@ export class BeremEnterpriseAPI {
     }
     await this.notifyCloudflare('SEGMENT_DELETED', payload);
 
-    this.notifyChange();
     return true;
   }
 

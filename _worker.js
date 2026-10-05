@@ -1486,6 +1486,22 @@ export default {
             }
           }
         }
+        if (key === 'segments') {
+          const kvTeams = await env.BEREM_KV.get('teams', 'json');
+          if (Array.isArray(kvTeams)) {
+            let teamsChanged = false;
+            for (const tm of kvTeams) {
+              if (Array.isArray(tm.assignedSegments) && tm.assignedSegments.includes(itemId)) {
+                tm.assignedSegments = tm.assignedSegments.filter(sId => sId !== itemId);
+                tm.assignedSegment = tm.assignedSegments.length > 0 ? tm.assignedSegments.join(', ') : '-';
+                teamsChanged = true;
+              }
+            }
+            if (teamsChanged) {
+              await env.BEREM_KV.put('teams', JSON.stringify(kvTeams));
+            }
+          }
+        }
 
         const filtered = arr.filter(item => item.id !== itemId);
         if (filtered.length === arr.length) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -1708,11 +1724,12 @@ export default {
         }
 
         // Non-workLog stores — Intelligent Upsert Merge untuk mencegah race condition / lost updates
-        if (Array.isArray(data) && ['tasks', 'segments', 'users'].includes(key)) {
+        const incomingItems = Array.isArray(data) ? data : (data && typeof data === 'object' ? [data] : []);
+        if (incomingItems.length > 0 && ['tasks', 'segments', 'users'].includes(key)) {
           if (key === 'users') {
             const rawKVUsers = await env.BEREM_KV?.get('users', 'json');
             const existingUsers = reconcileKVUsers(rawKVUsers);
-            const validation = validateUsersPayload(data, sessionUser, existingUsers);
+            const validation = validateUsersPayload(incomingItems, sessionUser, existingUsers);
             if (!validation.valid) {
               return new Response(JSON.stringify({ error: validation.error, code: validation.code }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
             }
@@ -1735,7 +1752,7 @@ export default {
                     const rootEmails = new Set(ROOT_SUPERADMIN_USERS.map(r => (r.email || '').toLowerCase()));
 
                     // Filter out incoming items that spoof or collide with root accounts
-                    const cleanIncoming = data.filter(u => {
+                    const cleanIncoming = incomingItems.filter(u => {
                       if (!u || !u.id) return false;
                       if (rootIds.has(u.id)) return false;
                       if (u.username && rootUsernames.has(String(u.username).trim().toLowerCase())) return false;
@@ -1753,9 +1770,11 @@ export default {
                       }
                       return item;
                     });
+                  } else {
+                    finalData = incomingItems;
                   }
                 } else {
-                  for (const item of data) {
+                  for (const item of incomingItems) {
                     if (item?.id) {
                       const existing = itemMap.get(item.id) || {};
                       if (key === 'users' && !item.passwordHash && existing.passwordHash) {
@@ -1766,18 +1785,23 @@ export default {
                   }
                   finalData = Array.from(itemMap.values());
                 }
+              } else {
+                finalData = incomingItems;
               }
-            } catch (_) {}
+            } catch (_) {
+              finalData = incomingItems;
+            }
           }
         }
 
         const et = key.toUpperCase().includes('SETTINGS') ? 'SETTINGS_UPDATED' : 'DATA_UPDATED';
-        const ep = { key, store: key, timestamp: new Date().toISOString() };
+        const createdSingle = !Array.isArray(data) && data && typeof data === 'object' ? data : (incomingItems[0] || null);
+        const ep = { key, store: key, id: createdSingle?.id, item: createdSingle, timestamp: new Date().toISOString() };
         // Await KV write dahulu sebelum response dikembalikan untuk semua store,
         // mencegah race condition dimana client pull data sebelum KV selesai tersimpan.
         await env.BEREM_KV.put(key, JSON.stringify(finalData));
         ctx.waitUntil(Promise.all([pushEventToKV(env, et, ep), (async () => { broadcastSSE(et, ep); })()]));
-        return new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify({ success: true, key, item: createdSingle }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
     }
 

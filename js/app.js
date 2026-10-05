@@ -2467,17 +2467,23 @@ class BeremEnterpriseApp {
               updateData.geojson = geojson;
             }
 
-            await api.updateSegment(segId, updateData);
+            const updatedSeg = await api.updateSegment(segId, updateData);
+            if (Array.isArray(this.activeSegments)) {
+              const sIdx = this.activeSegments.findIndex(s => s && s.id === segId);
+              if (sIdx !== -1) {
+                this.activeSegments[sIdx] = { ...this.activeSegments[sIdx], ...updatedSeg };
+              }
+            }
             if (selectedTeamId) {
               await api.syncTeamStatus(selectedTeamId);
             }
 
             this.ui.closeModal('modal-new-segment');
             this.ui.showToast(`Data ruas "${name}" [${segId}] berhasil diperbarui!`, 'success');
-            await this.refreshData();
+            this.applyFiltersAndRefresh();
           } else {
             // --- CREATE MODE (Default lastWorkDate 20 hari yang lalu secara otomatis oleh API) ---
-            await api.createSegment({
+            const createdSeg = await api.createSegment({
               name,
               roadType,
               lengthMeter: Math.round(distanceMeter),
@@ -2501,13 +2507,17 @@ class BeremEnterpriseApp {
               isOfflineGeometrySaved: true
             });
 
+            if (Array.isArray(this.activeSegments)) {
+              this.activeSegments.push(createdSeg);
+            }
+
             if (selectedTeamId) {
               await api.syncTeamStatus(selectedTeamId);
             }
 
             this.ui.closeModal('modal-new-segment');
             this.ui.showToast(`Ruas baru "${name}" (${distanceMeter}m - Kec. ${district}, Kel. ${subDistrict}) berhasil disimpan!`, 'success');
-            await this.refreshData();
+            this.applyFiltersAndRefresh();
           }
         } catch (err) {
           console.error("Gagal menyimpan data ruas:", err);
@@ -4547,7 +4557,7 @@ class BeremEnterpriseApp {
         await api.deleteSegment(segId);
         this.activeSegments = (this.activeSegments || []).filter(s => String(s.id) !== String(segId));
         this.ui.showToast(`Segmen [${segId}] berhasil dihapus permanen.`, 'success');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
       } catch (err) {
         console.error("Gagal menghapus segmen:", err);
         this.ui.showToast(`Gagal menghapus segmen: ${err.message}`, 'error');
