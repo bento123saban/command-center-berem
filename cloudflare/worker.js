@@ -277,6 +277,47 @@ function broadcastSSE(type, payload) {
   sseClients.forEach(c => { try { c.enqueue(encoded); } catch (_) { sseClients.delete(c); } });
 }
 
+// ─── HELPER: NORMALISASI TIMESTAMP LOG LAPANGAN (MULTI-TIMEZONE INDONESIA: WIT/WITA/WIB) ─
+function parseWorkLogTimestamp(log) {
+  if (!log) return null;
+  // 1. Prioritaskan ISO-8601 UTC jika dikirim client
+  if (log.timestampIso) {
+    const d = new Date(log.timestampIso);
+    if (!isNaN(d.getTime())) return d;
+  }
+  const rawTs = log.timestamp || log.endTime || log.startTime;
+  if (!rawTs) return null;
+  if (typeof rawTs === 'number') {
+    const d = new Date(rawTs);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof rawTs !== 'string') return null;
+
+  const trimmed = rawTs.trim();
+  // 2. Jika string sudah memiliki penanda zona waktu (Z atau +HH:mm / -HH:mm)
+  if (/Z|[+-]\d{2}(:?\d{2})?$/i.test(trimmed)) {
+    const d = new Date(trimmed);
+    if (!isNaN(d.getTime())) return d;
+  }
+
+  // 3. String lokal format "YYYY-MM-DD HH:mm:ss" tanpa timezone
+  // Default wilayah operasional Kota Ambon / Maluku (WIT = UTC+9)
+  let tzOffset = '+09:00';
+  if (log.clientTimezone) {
+    const tz = String(log.clientTimezone).toLowerCase();
+    if (tz.includes('jakarta') || tz.includes('pontianak') || tz.includes('wib')) tzOffset = '+07:00';
+    else if (tz.includes('makassar') || tz.includes('denpasar') || tz.includes('wita')) tzOffset = '+08:00';
+    else if (tz.includes('jayapura') || tz.includes('wit')) tzOffset = '+09:00';
+  }
+
+  const isoFormatted = trimmed.replace(' ', 'T');
+  const localized = new Date(`${isoFormatted}${tzOffset}`);
+  if (!isNaN(localized.getTime())) return localized;
+
+  const fallback = new Date(trimmed);
+  return isNaN(fallback.getTime()) ? null : fallback;
+}
+
 // ─── PURE ANTI-FRAUD VALIDATOR ────────────────────────────────────────────────
 // [G1] Pure function: tidak ada KV reads, semua data dipass dari caller
 // [P4] Tambah validasi timestamp manipulation
@@ -314,14 +355,14 @@ function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], task
 
     const seg = segmentMap.get(log.segmentId);
 
-    // 3. [P4] Validasi timestamp — cegah backdating >48jam & future-dating >1jam
-    if (log.timestamp) {
-      const logTime = new Date(log.timestamp);
-      if (!isNaN(logTime.getTime())) {
-        const diffMs = Date.now() - logTime.getTime();
-        if (diffMs < -3600000) return { valid: false, code: 'FUTURE_TIMESTAMP', error: `Deteksi Manipulasi Temporal: Timestamp laporan [${log.id || 'Draft'}] berada di masa depan (${Math.abs(Math.round(diffMs / 3600000))} jam ke depan).` };
-        if (diffMs > 172800000) return { valid: false, code: 'TIMESTAMP_TOO_OLD', error: `Deteksi Manipulasi Temporal: Timestamp laporan [${log.id || 'Draft'}] terlalu lama (${Math.round(diffMs / 3600000)} jam lalu). Batas 48 jam.` };
-      }
+    // 3. [P4] Validasi timestamp — cegah backdating >48jam & future-dating >2jam
+    const logTime = parseWorkLogTimestamp(log);
+    if (logTime && !isNaN(logTime.getTime())) {
+      const diffMs = Date.now() - logTime.getTime();
+      // Toleransi 2 jam ke depan untuk kompensasi clock-drift perangkat di lapangan
+      if (diffMs < -7200000) return { valid: false, code: 'FUTURE_TIMESTAMP', error: `Deteksi Manipulasi Temporal: Timestamp laporan [${log.id || 'Draft'}] berada di masa depan (${Math.abs(Math.round(diffMs / 3600000))} jam ke depan).` };
+      // Toleransi 48 jam ke belakang
+      if (diffMs > 172800000) return { valid: false, code: 'TIMESTAMP_TOO_OLD', error: `Deteksi Manipulasi Temporal: Timestamp laporan [${log.id || 'Draft'}] terlalu lama (${Math.round(diffMs / 3600000)} jam lalu). Batas 48 jam.` };
     }
 
     // 4. Validasi foto (minimal 2, tidak duplikat)

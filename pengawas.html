@@ -8950,6 +8950,8 @@
           afterPhoto: photoList[1] || photoList[0] || defaultFallbackPhoto,
           geofenceValid: isGeofenceValid,
           status: 'pending_approval',
+          timestampIso: new Date().toISOString(),
+          clientTimezone: (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Asia/Jayapura'),
           remarks: remarks || `Pengerjaan fisik sepanjang ${distanceMeters} meter berhasil dilaporkan oleh pengawas lapangan (${photoList.length} foto kamera terlampir).`
         };
 
