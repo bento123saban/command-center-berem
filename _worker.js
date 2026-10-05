@@ -89,31 +89,27 @@ const ROOT_SUPERADMIN_USER = {
   }
 };
 
-const ROOT_SUPERADMIN_USERS = [
-  ROOT_SUPERADMIN_USER,
-  {
-    ...ROOT_SUPERADMIN_USER,
-    id: "USR-002",
-    username: "superadmin_dlhp",
-    name: "Super Administrator DLHP",
-    email: "superadmin@berem.ambon.go.id"
-  }
-];
+const ROOT_SUPERADMIN_USERS = [ ROOT_SUPERADMIN_USER ];
 
 function reconcileKVUsers(rawUsers) {
-  const rootIds = new Set(ROOT_SUPERADMIN_USERS.map(r => r.id));
-  const rootUsernames = new Set(ROOT_SUPERADMIN_USERS.map(r => r.username.toLowerCase()));
-  const rootEmails = new Set(ROOT_SUPERADMIN_USERS.map(r => (r.email || '').toLowerCase()));
+  // Hanya 1 akun Super Admin resmi: USR-001 (superadmin / bendhard16@gmail.com)
+  const rootIds = new Set(['USR-001']);
+  const rootUsernames = new Set(['superadmin']);
+  const rootEmails = new Set(['bendhard16@gmail.com', 'bendhardd16@gmail.com']);
 
   const otherUsers = (Array.isArray(rawUsers) ? rawUsers : []).filter(u => {
     if (!u || !u.id) return false;
+    // USR-001 adalah Super Admin mutlak
     if (rootIds.has(u.id)) return false;
+    // Jangan izinkan user lain memakai username atau email superadmin
     if (u.username && rootUsernames.has(String(u.username).trim().toLowerCase())) return false;
     if (u.email && rootEmails.has(String(u.email).trim().toLowerCase())) return false;
+    // Bersihkan akun dummy lama (superadmin_dlhp) dan akun rusak yang mengaitkan bendhard16 ke ID lain
+    if (u.username === 'superadmin_dlhp' || (u.email && u.email.toLowerCase() === 'superadmin@berem.ambon.go.id')) return false;
     return true;
   });
 
-  return [...ROOT_SUPERADMIN_USERS, ...otherUsers];
+  return [ROOT_SUPERADMIN_USER, ...otherUsers];
 }
 
 // ─── GEOSPATIAL HELPERS ───────────────────────────────────────────────────────
@@ -412,10 +408,13 @@ async function getAuthenticatedUser(request, env) {
   }
 
   // Self-heal: Jika sessionUser memiliki email Super Admin Utama (bendhard16@gmail.com)
-  // tapi username atau id-nya bukan USR-001/superadmin, pulihkan ke ROOT_SUPERADMIN_USER
+  // pastikan profil adalah ROOT_SUPERADMIN_USER murni tanpa terkontaminasi akun lain
   if (sessionUser.email && (sessionUser.email.toLowerCase() === 'bendhard16@gmail.com' || sessionUser.email.toLowerCase() === 'bendhardd16@gmail.com')) {
-    if (sessionUser.id !== 'USR-001' || sessionUser.username !== 'superadmin' || sessionUser.role !== 'super_admin') {
-      sessionUser = { ...ROOT_SUPERADMIN_USER, ...sessionUser, id: 'USR-001', username: 'superadmin', role: 'super_admin', tier: 'ROOT' };
+    if (sessionUser.id !== 'USR-001' || sessionUser.username !== 'superadmin' || sessionUser.role !== 'super_admin' || sessionUser.name !== ROOT_SUPERADMIN_USER.name) {
+      sessionUser = { ...ROOT_SUPERADMIN_USER };
+      try {
+        await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(sessionUser), { expirationTtl: 86400 });
+      } catch (_) {}
     }
   }
 
@@ -1180,8 +1179,8 @@ export default {
           if (s === 'users') {
             const rawUsers = await env.BEREM_KV.get('users', 'json');
             const list = reconcileKVUsers(rawUsers);
-            if (!Array.isArray(rawUsers) || rawUsers.length !== list.length || rawUsers[0]?.id !== 'USR-001' || rawUsers[1]?.id !== 'USR-002' || rawUsers[0]?.username !== 'superadmin' || rawUsers[1]?.username !== 'superadmin_dlhp') {
-              ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(list)));
+            if (!Array.isArray(rawUsers) || rawUsers.length !== list.length || rawUsers[0]?.id !== 'USR-001' || rawUsers.some(u => u.username === 'superadmin_dlhp')) {
+              await env.BEREM_KV.put('users', JSON.stringify(list));
             }
             allData[s] = sanitizeUsersList(list);
           } else if (s === 'settings') {
@@ -1213,8 +1212,8 @@ export default {
         let responseData;
         if (key === 'users') {
           const list = reconcileKVUsers(val);
-          if (!Array.isArray(val) || val.length !== list.length || val[0]?.id !== 'USR-001' || val[1]?.id !== 'USR-002' || val[0]?.username !== 'superadmin' || val[1]?.username !== 'superadmin_dlhp') {
-            ctx.waitUntil(env.BEREM_KV.put('users', JSON.stringify(list)));
+          if (!Array.isArray(val) || val.length !== list.length || val[0]?.id !== 'USR-001' || val.some(u => u.username === 'superadmin_dlhp')) {
+            await env.BEREM_KV.put('users', JSON.stringify(list));
           }
           responseData = sanitizeUsersList(list);
         } else if (key === 'settings') {

@@ -6428,12 +6428,12 @@ class BeremEnterpriseApp {
 
       // Super Admin accounts cannot be edited
       if (id) {
-        if (['USR-001', 'USR-002'].includes(id)) {
+        if (id === 'USR-001') {
           this.ui.showToast('Akses Ditolak: Akun Super Admin Utama tidak dapat diedit!', 'error');
           return;
         }
         const targetUser = (this.activeUsers || []).find(u => u.id === id);
-        if (targetUser && (targetUser.role === 'super_admin' || ['superadmin', 'superadmin_dlhp'].includes(targetUser.username))) {
+        if (targetUser && (targetUser.role === 'super_admin' || targetUser.username === 'superadmin')) {
           this.ui.showToast('Akses Ditolak: Akun Super Admin tidak dapat diedit!', 'error');
           return;
         }

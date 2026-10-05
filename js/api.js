@@ -1641,7 +1641,7 @@ export class BeremEnterpriseAPI {
    * @returns {string} ID unik yang belum pernah digunakan
    */
   generateNextId(prefix, existingList = []) {
-    let maxNum = (prefix === 'USR') ? 2 : 0; // USR-001 dan USR-002 adalah akun reservasi Super Admin
+    let maxNum = (prefix === 'USR') ? 1 : 0; // USR-001 adalah akun reservasi Super Admin Utama
     const regex = new RegExp(`^${prefix}-(\\d+)$`, 'i');
     for (const item of (existingList || [])) {
       if (!item || !item.id) continue;
@@ -1658,7 +1658,6 @@ export class BeremEnterpriseAPI {
     const existingIds = new Set((existingList || []).map(item => String(item?.id || '').trim().toUpperCase()));
     if (prefix === 'USR') {
       existingIds.add('USR-001');
-      existingIds.add('USR-002');
     }
     while (existingIds.has(candidateId.toUpperCase())) {
       candidateNum++;
@@ -4163,21 +4162,6 @@ export class BeremEnterpriseAPI {
                 status: 'active'
               };
             }
-            if (u.id === 'USR-002') {
-              return {
-                ...u,
-                id: 'USR-002',
-                username: 'superadmin_dlhp',
-                name: 'Super Administrator DLHP',
-                role: 'super_admin',
-                roleLabel: 'Super Admin',
-                tier: 'ROOT',
-                avatar: '👑',
-                email: 'superadmin@berem.ambon.go.id',
-                department: 'Bidang Tata Lingkungan DLHP',
-                status: 'active'
-              };
-            }
             if (!u.tier || !u.permissions || !u.portalAccess) {
               return this.applyRoleStructure(u, u.role || 'pengawas');
             }
@@ -4390,7 +4374,7 @@ export class BeremEnterpriseAPI {
 
     // Cek duplikasi username
     const cleanUsername = (userData.username || '').toLowerCase().trim();
-    const RESERVED_ROOT_USERNAMES = ['superadmin', 'superadmin_dlhp'];
+    const RESERVED_ROOT_USERNAMES = ['superadmin'];
     if (RESERVED_ROOT_USERNAMES.includes(cleanUsername)) {
       throw new Error(`Username "${userData.username}" merupakan username reservasi sistem!`);
     }
@@ -4400,7 +4384,7 @@ export class BeremEnterpriseAPI {
     }
 
     // Cek duplikasi & reservasi email
-    const RESERVED_ROOT_EMAILS = ['bendhard16@gmail.com', 'superadmin@berem.ambon.go.id'];
+    const RESERVED_ROOT_EMAILS = ['bendhard16@gmail.com', 'bendhardd16@gmail.com'];
     if (userData.email && userData.email.trim()) {
       const emailLower = userData.email.trim().toLowerCase();
       if (RESERVED_ROOT_EMAILS.includes(emailLower)) {
@@ -4638,7 +4622,7 @@ export class BeremEnterpriseAPI {
     if (!existing) return false;
 
     // Super Admin accounts cannot be deleted in CRUD
-    const isRoot = ['USR-001', 'USR-002'].includes(existing.id) || ['superadmin', 'superadmin_dlhp'].includes(existing.username);
+    const isRoot = existing.id === 'USR-001' || existing.username === 'superadmin';
     if (existing.role === 'super_admin' || isRoot) {
       throw new Error("Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!");
     }
@@ -4704,7 +4688,7 @@ export class BeremEnterpriseAPI {
         }
         // Self-heal: Jika akun adalah milik Super Admin bendhard16@gmail.com, pastikan username, nama, dan id baku
         if (user && user.email && (user.email.toLowerCase() === 'bendhard16@gmail.com' || user.email.toLowerCase() === 'bendhardd16@gmail.com')) {
-          if (user.id !== 'USR-001' || user.username !== 'superadmin' || user.name === 'test_officer' || user.role !== 'super_admin') {
+          if (user.id !== 'USR-001' || user.username !== 'superadmin' || user.role !== 'super_admin' || user.name !== 'Super Administrator (DLHP Ambon)') {
             user.id = 'USR-001';
             user.username = 'superadmin';
             user.name = 'Super Administrator (DLHP Ambon)';

@@ -89,15 +89,7 @@ const ROOT_SUPERADMIN_USER = {
   }
 };
 
-const ROOT_SUPERADMIN_USERS = [
-  ROOT_SUPERADMIN_USER,
-  {
-    ...ROOT_SUPERADMIN_USER,
-    id: "USR-002",
-    username: "superadmin_dlhp",
-    email: "superadmin@berem.ambon.go.id"
-  }
-];
+const ROOT_SUPERADMIN_USERS = [ ROOT_SUPERADMIN_USER ];
 
 // Local in-memory caches (initialized with ONLY system settings & super admin)
 let localSegmentsCache = [];
