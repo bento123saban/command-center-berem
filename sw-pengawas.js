@@ -1,0 +1,109 @@
+/**
+ * sw-pengawas.js - Service Worker Darurat Khusus Portal Pengawas Lapangan
+ * 
+ * STRATEGI: TRUE NETWORK-FIRST DENGAN CADANGAN DARURAT OFFLINE
+ * 1. Saat Ada Sinyal: 100% WAJIB memuat file versi terbaru langsung dari Cloudflare Pages.
+ *    (Tidak ada delay, kode selalu up-to-date setiap ada push GitHub baru).
+ * 2. Saat Offline Total (0% Sinyal / Blank Spot di Jalan):
+ *    Membuka salinan darurat dari memori HP sehingga halaman tetap bisa dibuka tanpa layar dinosaurus.
+ * 3. HANYA berlaku untuk Portal Pengawas (pengawas.html).
+ *    Admin, Dashboard, Index, dan seluruh API (/api/*) TIDAK PERNAH dicache.
+ */
+
+const CACHE_NAME = 'berem-pengawas-emergency-v1';
+
+const EMERGENCY_PRECACHE = [
+  './pengawas.html',
+  './pengawas',
+  './manifest.json',
+  './css/style.css',
+  './css/enterprise.css',
+  './js/api.js',
+  './js/tile-cache.js',
+  './js/analytics-engine.js',
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
+  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+  'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js'
+];
+
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(EMERGENCY_PRECACHE).catch((err) => {
+        console.warn('[SW-Pengawas] Precache asset non-fatal warning:', err);
+      });
+    })
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k.startsWith('berem-pengawas-') && k !== CACHE_NAME)
+          .map((k) => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  const url = new URL(event.request.url);
+
+  // 1. MUTLAK BYPASS: API, Auth, Admin, Dashboard, dan Halaman Utama
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.includes('admin') ||
+    url.pathname.includes('dashboard') ||
+    url.pathname === '/' ||
+    url.pathname.endsWith('index.html')
+  ) {
+    return; // Direct passthrough ke live network
+  }
+
+  // 2. Evaluasi apakah permintaan berasal dari Portal Pengawas
+  const isPengawasDoc = url.pathname.includes('pengawas');
+  const isPengawasReferrer = (event.request.referrer || '').includes('pengawas');
+  if (!isPengawasDoc && !isPengawasReferrer) {
+    return; // Passthrough untuk halaman non-pengawas
+  }
+
+  // 3. TRUE NETWORK-FIRST (Utamakan Jaringan Pages, Cadangan Darurat saat Offline Total)
+  event.respondWith(
+    fetch(event.request, { cache: 'no-cache' })
+      .then((networkResponse) => {
+        // Jika jaringan live berhasil, simpan/perbarui salinan darurat di HP
+        if (networkResponse && networkResponse.status === 200) {
+          const clone = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, clone);
+          }).catch(() => {});
+        }
+        return networkResponse;
+      })
+      .catch(async () => {
+        // Jaringan GAGAL (Kondisi Offline Total / Blank Spot di Lapangan)
+        // Buka cadangan darurat dari cache HP agar tidak muncul layar dinosaurus
+        const cached = await caches.match(event.request);
+        if (cached) return cached;
+
+        // Fallback navigasi dokumen ke pengawas.html
+        if (event.request.mode === 'navigate' || event.request.destination === 'document') {
+          return (await caches.match('./pengawas.html')) || (await caches.match('/pengawas')) || (await caches.match('./pengawas'));
+        }
+
+        return new Response('Offline: Data tidak tersedia di cache lokal.', {
+          status: 503,
+          statusText: 'Service Unavailable',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      })
+  );
+});

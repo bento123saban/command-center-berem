@@ -59,16 +59,13 @@
   </script>
 
   <script>
-    // --- NONAKTIFKAN SERVICE WORKER & BERSIHKAN SEMUA CACHE BROWSER ---
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(regs => {
-        for (const reg of regs) reg.unregister();
-      }).catch(() => {});
-    }
+    // --- PENGAWAS: BERSIHKAN CACHE LAMA & PRESERVE EMERGENCY SHELL & TILES ---
     if ('caches' in window) {
       caches.keys().then(names => {
         for (const name of names) {
-          if (!name.includes('tiles')) caches.delete(name);
+          if (!name.includes('tiles') && !name.startsWith('berem-pengawas-')) {
+            caches.delete(name);
+          }
         }
       }).catch(() => {});
     }
@@ -4006,18 +4003,14 @@
       }
 
       async init() {
-        // 0. Pastikan Service Worker dan Cache nonaktif agar data dan file dimuat murni langsung dari Pages
+        // 0. Register Service Worker Darurat khusus Pengawas (True Network-First dengan Fallback Offline)
         if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.getRegistrations().then(regs => {
-            for (const reg of regs) reg.unregister();
-          }).catch(() => {});
-        }
-        if ('caches' in window) {
-          caches.keys().then(names => {
-            for (const name of names) {
-              if (!name.includes('tiles')) caches.delete(name);
-            }
-          }).catch(() => {});
+          try {
+            await navigator.serviceWorker.register('./sw-pengawas.js');
+            console.log('🛡️ [PWA Pengawas] Network-First Emergency Protection aktif.');
+          } catch (swErr) {
+            console.warn('[PWA Pengawas] SW registration:', swErr);
+          }
         }
 
         // 1. Authenticate user & RBAC Verification
