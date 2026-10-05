@@ -2291,13 +2291,13 @@ class BeremEnterpriseApp {
           this.ui.assignCustomCorridors = [];
           this.pendingSpkPayload = null;
 
-          if (api.isCloudSyncEligible()) {
-            await api.pushToCloudflare('tasks').catch(() => {});
+          if (Array.isArray(this.activeTasks)) {
+            this.activeTasks.push(...createdTasks);
           }
 
-          await this.refreshData();
           this.ui.closeModal('modal-confirm-assign-spk');
           this.ui.closeModal('modal-task-assign');
+          this.applyFiltersAndRefresh();
 
           const totalTargets = selectedSegIds.length + customCorridors.length;
           this.ui.showToast(`🚀 Sukses! Berhasil menerbitkan ${createdTasks.length} SPK Penugasan untuk ${totalTargets} Target Koridor ke ${teamObjects.length} Regu Lapangan.`, 'success');
@@ -5395,6 +5395,12 @@ class BeremEnterpriseApp {
     try {
       const updated = await api.updateTask(taskId, { status: newStatus });
       if (updated) {
+        if (Array.isArray(this.activeTasks)) {
+          const tIdx = this.activeTasks.findIndex(t => t && t.id === taskId);
+          if (tIdx !== -1) {
+            this.activeTasks[tIdx] = { ...this.activeTasks[tIdx], ...updated };
+          }
+        }
         let statusLabel = newStatus;
         if (newStatus === 'in_progress') statusLabel = 'Sedang Dikerjakan';
         else if (newStatus === 'waiting_approval') statusLabel = 'Menunggu Validasi';
@@ -5402,7 +5408,7 @@ class BeremEnterpriseApp {
         else if (newStatus === 'scheduled') statusLabel = 'Terjadwal';
 
         this.ui.showToast(`Status tugas ${taskId} berhasil diubah ke: ${statusLabel}`, 'success');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
       }
     } catch (e) {
       this.ui.showToast(`Gagal update status tugas: ${e.message}`, 'error');
@@ -5570,11 +5576,17 @@ class BeremEnterpriseApp {
       updatedFields._source = 'admin_edit';
       const result = await api.updateTask(taskId, updatedFields);
       if (result) {
+        if (Array.isArray(this.activeTasks)) {
+          const tIdx = this.activeTasks.findIndex(t => t && t.id === taskId);
+          if (tIdx !== -1) {
+            this.activeTasks[tIdx] = { ...this.activeTasks[tIdx], ...result };
+          }
+        }
         this.ui.closeModal('modal-task-assign');
         this.ui.closeModal('modal-edit-task');
         this.ui.currentEditingTaskId = null;
         this.ui.showToast(`Penugasan [${taskId}] berhasil diperbarui!`, 'success');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
 
         // If task detail side panel is open, refresh its content
         if (this.ui.currentSelectedDetailTask && String(this.ui.currentSelectedDetailTask.id) === String(taskId)) {
@@ -5678,7 +5690,7 @@ class BeremEnterpriseApp {
           ? ` beserta ${deletedLogCount} berkas log kerja terkait berhasil dihapus permanen.` 
           : ` berhasil dihapus.`;
         this.ui.showToast(`Penugasan [${task.id}]${logMsg}`, 'success');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
       } catch (err) {
         console.error("[App] Gagal menghapus penugasan:", err);
         this.ui.showToast(`Gagal menghapus penugasan: ${err.message}`, 'error');
@@ -5712,7 +5724,7 @@ class BeremEnterpriseApp {
         this.activeTasks = [];
         this.closeTaskDetailSidePanel();
         this.ui.showToast(`Berhasil menghapus seluruh (${count}) penugasan SPK dari papan kanban.`, 'success');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
       } catch (err) {
         console.error('[App] clearAllKanbanTasks error:', err);
         this.ui.showToast(`Gagal membersihkan data kanban: ${err.message}`, 'error');

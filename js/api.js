@@ -2819,7 +2819,6 @@ export class BeremEnterpriseAPI {
 
   async createTask(taskData) {
     this.assertAdminOrSuperAdmin('menerbitkan SPK penugasan baru');
-    const db = await this.getDB();
     const tasks = await this.getTasks();
     let newId = taskData.id ? taskData.id.trim().toUpperCase() : '';
     if (!newId || tasks.some(t => t.id === newId)) {
@@ -2876,42 +2875,63 @@ export class BeremEnterpriseAPI {
       logs: []
     };
 
-    await this.putToStore(db, 'tasks', newTask);
+    let createdTask = newTask;
 
-    // Update segment assignment
+    // [SERVER-FIRST DIRECT POST] Kirim langsung SPK baru ke server Cloudflare KV
+    if (this.isCloudSyncEligible()) {
+      const res = await fetch('/api/data/tasks', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeader()
+        },
+        body: JSON.stringify(newTask)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal mendaftarkan tugas di server (HTTP ${res.status})`);
+      }
+
+      const resJson = await res.json();
+      if (resJson.item) {
+        createdTask = resJson.item;
+      }
+    }
+
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.putToStore(db, 'tasks', createdTask);
+      await this.pushToCloudflare('tasks');
+    }
+
+    // Update segment assignment via server-first updateSegment
     if (taskData.segmentId && !taskData.isCustomSpatial) {
       const seg = await this.getSegmentById(taskData.segmentId);
       if (seg) {
         const isAdvanced = ['waiting_approval', 'approved'].includes(seg.status);
         await this.updateSegment(taskData.segmentId, {
-          teamId: newTask.teamId,
-          assignedTo: newTask.teamName,
-          supervisorId: newTask.supervisorId,
-          supervisor: newTask.supervisor,
-          status: isAdvanced ? seg.status : (newTask.status === 'scheduled' ? 'pending' : (newTask.status === 'in_progress' ? 'in_progress' : 'pending'))
+          teamId: createdTask.teamId,
+          assignedTo: createdTask.teamName,
+          supervisorId: createdTask.supervisorId,
+          supervisor: createdTask.supervisor,
+          status: isAdvanced ? seg.status : (createdTask.status === 'scheduled' ? 'pending' : (createdTask.status === 'in_progress' ? 'in_progress' : 'pending'))
         });
       }
     }
 
-    if (newTask.teamId) { await this.syncTeamStatus(newTask.teamId); }
-    await this.addAuditLog("Buat Penugasan", `Menerbitkan tugas [${newId}] (${newTask.taskType}) untuk ${teamName} pada ruas ${taskData.segmentId}`, null, "PENUGASAN");
+    await this.addAuditLog("Buat Penugasan", `Menerbitkan tugas [${newId}] (${createdTask.taskType}) untuk ${teamName} pada ruas ${taskData.segmentId}`, null, "PENUGASAN");
     if (this.syncStream) {
-      this.syncStream.broadcast(newTask.taskType === 'LEADERSHIP_URGENT' ? 'URGENT_HOTSPOT' : 'TASK_ASSIGNED', newTask);
+      this.syncStream.broadcast(createdTask.taskType === 'LEADERSHIP_URGENT' ? 'URGENT_HOTSPOT' : 'TASK_ASSIGNED', createdTask);
     }
-    if (this.isCloudSyncEligible()) {
-      await this.pushToCloudflare('tasks').catch(() => {});
-    }
-    return newTask;
+    return createdTask;
   }
 
   async updateTask(taskId, updates) {
     const task = await this.getTaskById(taskId);
     if (!task) return null;
-    const db = await this.getDB();
 
     // 🔒 STRICT FIELD DATA PROTECTION:
-    // Attributes generated or filled by field workers (mandor/regu) or QA/QC process
-    // MUST NOT be altered or overwritten by administrative form edits.
     const isAdministrativeEdit = updates._source === 'admin_edit';
     if (isAdministrativeEdit) {
       delete updates._source;
@@ -2975,40 +2995,71 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    const updated = { ...task, ...updates, lastUpdated: this.getTimestamp() };
+    const patchPayload = { ...updates, lastUpdated: this.getTimestamp() };
     if (updates.status === 'approved' || updates.status === 'completed') {
-      updated.completedDate = updated.completedDate || this.getTimestamp().split(' ')[0];
+      patchPayload.completedDate = patchPayload.completedDate || this.getTimestamp().split(' ')[0];
     }
-    await this.putToStore(db, 'tasks', updated);
+
+    let finalTask = null;
+
+    // [SERVER-FIRST DIRECT PATCH] Kirim langsung perubahan data tugas ke server Cloudflare KV
+    if (this.isCloudSyncEligible()) {
+      const res = await fetch(`/api/data/tasks/${encodeURIComponent(taskId)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeader()
+        },
+        body: JSON.stringify(patchPayload)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal memperbarui penugasan di server (HTTP ${res.status})`);
+      }
+
+      const resJson = await res.json();
+      finalTask = resJson.item || null;
+    }
+
+    if (!finalTask) {
+      finalTask = { ...task, ...patchPayload, id: taskId };
+    }
+
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.putToStore(db, 'tasks', finalTask);
+      await this.pushToCloudflare('tasks');
+    }
 
     // Sync segment assignment if segment changed or status changed
-    if (updated.segmentId && !updated.isCustomSpatial) {
-      const seg = await this.getSegmentById(updated.segmentId);
+    if (finalTask.segmentId && !finalTask.isCustomSpatial) {
+      const seg = await this.getSegmentById(finalTask.segmentId);
       if (seg) {
         const segPatch = {};
-        if (updated.status === 'approved' || updated.status === 'completed') {
+        if (finalTask.status === 'approved' || finalTask.status === 'completed') {
           segPatch.status = 'approved';
-        } else if (updated.status === 'in_progress' || updated.status === 'progress') {
+        } else if (finalTask.status === 'in_progress' || finalTask.status === 'progress') {
           segPatch.status = 'in_progress';
-          segPatch.assignedTo = updated.teamName;
-          if (updated.teamId) segPatch.teamId = updated.teamId;
-          if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
-          if (updated.supervisor) segPatch.supervisor = updated.supervisor;
-        } else if (updated.status === 'waiting_approval' || updated.status === 'submitted') {
+          segPatch.assignedTo = finalTask.teamName;
+          if (finalTask.teamId) segPatch.teamId = finalTask.teamId;
+          if (finalTask.supervisorId) segPatch.supervisorId = finalTask.supervisorId;
+          if (finalTask.supervisor) segPatch.supervisor = finalTask.supervisor;
+        } else if (finalTask.status === 'waiting_approval' || finalTask.status === 'submitted') {
           segPatch.status = 'waiting_approval';
-        } else if (updated.status === 'scheduled' || updated.status === 'pending') {
+        } else if (finalTask.status === 'scheduled' || finalTask.status === 'pending') {
           segPatch.status = 'pending';
-          segPatch.assignedTo = updated.teamName;
-          if (updated.teamId) segPatch.teamId = updated.teamId;
-          if (updated.supervisorId) segPatch.supervisorId = updated.supervisorId;
-          if (updated.supervisor) segPatch.supervisor = updated.supervisor;
+          segPatch.assignedTo = finalTask.teamName;
+          if (finalTask.teamId) segPatch.teamId = finalTask.teamId;
+          if (finalTask.supervisorId) segPatch.supervisorId = finalTask.supervisorId;
+          if (finalTask.supervisor) segPatch.supervisor = finalTask.supervisor;
         }
-        await this.updateSegment(updated.segmentId, segPatch);
+        await this.updateSegment(finalTask.segmentId, segPatch);
       }
     }
 
     // If segment changed, release old segment if no other active task
-    if (oldSegmentId && oldSegmentId !== updated.segmentId) {
+    if (oldSegmentId && oldSegmentId !== finalTask.segmentId) {
       const otherTasks = (await this.getTasks())
         .filter(t => t.id !== taskId && t.segmentId === oldSegmentId && ['in_progress', 'scheduled', 'waiting_approval'].includes(t.status));
       if (otherTasks.length === 0) {
@@ -3016,26 +3067,15 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    // Sync team status for old and new team
-    if (oldTeamId && oldTeamId !== updated.teamId) {
-      await this.syncTeamStatus(oldTeamId);
-    }
-    if (updated.teamId) {
-      await this.syncTeamStatus(updated.teamId);
-    }
-
     const auditDetail = isAdministrativeEdit
-      ? `Konfigurasi SPK [${taskId}] diperbarui: Ruas [${updated.segmentName || updated.segmentId}], Regu [${updated.teamName}], Urgensi [${updated.priority}], Target [${updated.targetLengthMeter}m]`
-      : `Status penugasan [${taskId}] ➔ ${updated.status}`;
+      ? `Konfigurasi SPK [${taskId}] diperbarui: Ruas [${finalTask.segmentName || finalTask.segmentId}], Regu [${finalTask.teamName}], Urgensi [${finalTask.priority}], Target [${finalTask.targetLengthMeter}m]`
+      : `Status penugasan [${taskId}] ➔ ${finalTask.status}`;
 
     await this.addAuditLog(isAdministrativeEdit ? "Pembaruan SPK Penugasan" : "Update Tugas", auditDetail, null, "PENUGASAN");
     if (this.syncStream) {
-      this.syncStream.broadcast('TASK_UPDATED', updated);
+      this.syncStream.broadcast('TASK_UPDATED', finalTask);
     }
-    if (this.isCloudSyncEligible()) {
-      await this.pushToCloudflare('tasks').catch(() => {});
-    }
-    return updated;
+    return finalTask;
   }
 
   /**
@@ -3086,8 +3126,10 @@ export class BeremEnterpriseAPI {
 
     const updatedTask = { ...task, ...updates };
 
-    // 1. Simpan ke IndexedDB lokal
-    await this.putToStore(db, 'tasks', updatedTask);
+    // 1. Simpan ke IndexedDB lokal jika portal pengawas
+    if (this.isPengawasPortal()) {
+      await this.putToStore(db, 'tasks', updatedTask);
+    }
 
     // 2. Hubungi Dedicated Atomic Server Endpoint jika online
     if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.protocol !== 'file:' && navigator.onLine) {
@@ -3105,7 +3147,7 @@ export class BeremEnterpriseAPI {
         if (res.ok) {
           const resData = await res.json().catch(() => ({}));
           console.log(`🚀 [ServerAction] SPK [${taskId}] aktif 'in_progress' di Cloudflare:`, resData);
-          if (resData.task) {
+          if (resData.task && this.isPengawasPortal()) {
             await this.putToStore(db, 'tasks', { ...updatedTask, ...resData.task });
           }
         } else {
@@ -3144,9 +3186,8 @@ export class BeremEnterpriseAPI {
     this.assertAdminOrSuperAdmin('menghapus penugasan SPK');
     const task = await this.getTaskById(taskId);
     if (!task) return false;
-    const db = await this.getDB();
 
-    // 1. Cari seluruh log kerja terkait
+    // 1. Cari seluruh log kerja terkait untuk jejak audit dan broadcast
     const allLogs = await this.getWorkLogs();
     const normalizedTaskId = String(taskId).trim().toLowerCase();
     const taskLogIdsSet = new Set(Array.isArray(task.logs) ? task.logs.map(l => (typeof l === 'string' ? l : l?.id)).filter(Boolean) : []);
@@ -3157,14 +3198,19 @@ export class BeremEnterpriseAPI {
       return (tId && tId === normalizedTaskId) || taskLogIdsSet.has(l.id);
     });
 
-    const deletedLogIds = [];
-    let teamsModified = false;
+    const deletedLogIds = relatedLogs.map(l => l.id);
 
+    // Jika di portal pengawas, hapus dari IndexedDB
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      for (const log of relatedLogs) {
+        await this.deleteFromStore(db, 'workLogs', log.id);
+      }
+      await this.deleteFromStore(db, 'tasks', taskId);
+    }
+
+    // Koreksi akumulasi completedKm regu jika log yang dihapus sebelumnya berstatus approved
     for (const log of relatedLogs) {
-      await this.deleteFromStore(db, 'workLogs', log.id);
-      deletedLogIds.push(log.id);
-
-      // Koreksi akumulasi completedKm regu jika log yang dihapus sebelumnya berstatus approved
       if (log.teamId && log.status === 'approved') {
         const team = await this.getTeamById(log.teamId);
         if (team) {
@@ -3175,32 +3221,25 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    // 2. Hapus entitas penugasan itu sendiri dari store 'tasks'
-    await this.deleteFromStore(db, 'tasks', taskId);
-
-    // 3. Jejak Audit Penugasan & QA/QC
+    // 2. Jejak Audit Penugasan & QA/QC
     const activeUser = this.getCurrentUser();
     const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Admin Operasional";
     const logInfo = deletedLogIds.length > 0 ? ` beserta ${deletedLogIds.length} berkas log kerja terkait secara permanen` : '';
     await this.addAuditLog("Hapus Penugasan", `Menghapus SPK [${taskId}] (${task.segmentName || task.segmentId})${logInfo}`, operatorName, "PENUGASAN");
 
-    // 4. Push seketika ke Cloudflare KV tanpa delay debounce agar langsung tersimpan di Cloud
+    // 3. Hapus langsung di server Cloudflare KV (server menangani cascade deletion log dan pelepasan segmen)
     if (this.isCloudSyncEligible()) {
-      try {
-        await fetch(`/api/data/tasks/${encodeURIComponent(taskId)}`, {
-          method: 'DELETE',
-          headers: {
-            'Content-Type': 'application/json',
-            ...this.getAuthHeader()
-          }
-        });
-      } catch (cloudErr) {
-        console.warn('⚠️ Gagal memanggil endpoint DELETE server, fallback ke pushToCloudflare:', cloudErr);
+      const delRes = await fetch(`/api/data/tasks/${encodeURIComponent(taskId)}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeader()
+        }
+      });
+      if (!delRes.ok && delRes.status !== 404) {
+        const errData = await delRes.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal menghapus penugasan di server (HTTP ${delRes.status})`);
       }
-    }
-    await this.debouncedPushToCloudflare('tasks', { actionMode: 'replace_all' });
-    if (deletedLogIds.length > 0) {
-      await this.debouncedPushToCloudflare('workLogs', { actionMode: 'replace_all' });
     }
 
     const payload = {
@@ -3211,7 +3250,7 @@ export class BeremEnterpriseAPI {
       teamId: task.teamId
     };
 
-    // 5. Broadcast lokal (lintas tab pada browser/perangkat yang sama)
+    // 4. Broadcast lokal & SSE
     if (this.syncStream) {
       this.syncStream.broadcast('TASK_DELETED', payload);
       if (deletedLogIds.length > 0) {
@@ -3221,7 +3260,6 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    // 6. Broadcast lintas perangkat (ke HP Pengawas Lapangan) melalui Cloudflare Worker
     await this.notifyCloudflare('TASK_DELETED', payload);
 
     return { success: true, deletedLogCount: deletedLogIds.length };
@@ -3280,24 +3318,33 @@ export class BeremEnterpriseAPI {
    */
   async clearAllTasks() {
     this.assertAdminOrSuperAdmin('menghapus seluruh data tugas SPK');
-    const db = await this.getDB();
     const tasks = await this.getTasks();
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      for (const t of tasks) {
+        await this.deleteFromStore(db, 'tasks', t.id);
+      }
+    }
     for (const t of tasks) {
-      await this.deleteFromStore(db, 'tasks', t.id);
       if (t.segmentId) {
         try {
           await this.updateSegment(t.segmentId, { assignedTo: 'Belum Ditugaskan', teamId: '' });
         } catch (_) {}
       }
     }
-    await this.pushToCloudflare('tasks', { actionMode: 'replace_all' });
+    if (this.isCloudSyncEligible()) {
+      await fetch('/api/data/tasks', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'X-Action-Mode': 'replace_all', ...this.getAuthHeader() },
+        body: JSON.stringify([])
+      });
+    }
     const activeUser = this.getCurrentUser();
     const operatorName = activeUser?.name ? `${activeUser.name} (${activeUser.roleLabel || activeUser.role})` : "Admin Operasional";
     await this.addAuditLog("Pembersihan Kanban", `Menghapus seluruh (${tasks.length}) data penugasan SPK kanban dari sistem.`, operatorName, "PENUGASAN");
     if (this.syncStream) {
       this.syncStream.broadcast('TASKS_CLEARED', { count: tasks.length });
     }
-    this.notifyChange();
     return { success: true, count: tasks.length };
   }
 

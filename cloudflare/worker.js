@@ -1502,6 +1502,34 @@ export default {
             }
           }
         }
+        if (key === 'tasks') {
+          const taskToDelete = arr.find(t => t && t.id === itemId);
+          if (taskToDelete) {
+            // Cascade delete workLogs in KV
+            const kvLogs = await env.BEREM_KV.get('workLogs', 'json');
+            if (Array.isArray(kvLogs)) {
+              const remainingLogs = kvLogs.filter(l => l && l.taskId !== itemId);
+              if (remainingLogs.length !== kvLogs.length) {
+                await env.BEREM_KV.put('workLogs', JSON.stringify(remainingLogs));
+              }
+            }
+            // Release segment assignment if no other active task
+            if (taskToDelete.segmentId) {
+              const remainingTasks = arr.filter(t => t && t.id !== itemId && t.segmentId === taskToDelete.segmentId && ['in_progress', 'scheduled', 'waiting_approval', 'ready'].includes(t.status));
+              if (remainingTasks.length === 0) {
+                const kvSegments = await env.BEREM_KV.get('segments', 'json');
+                if (Array.isArray(kvSegments)) {
+                  const sIdx = kvSegments.findIndex(s => s && s.id === taskToDelete.segmentId);
+                  if (sIdx !== -1) {
+                    kvSegments[sIdx].assignedTo = 'Belum Ditugaskan';
+                    kvSegments[sIdx].teamId = '';
+                    await env.BEREM_KV.put('segments', JSON.stringify(kvSegments));
+                  }
+                }
+              }
+            }
+          }
+        }
 
         const filtered = arr.filter(item => item.id !== itemId);
         if (filtered.length === arr.length) return new Response(JSON.stringify({ error: `Item [${itemId}] tidak ditemukan.` }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
