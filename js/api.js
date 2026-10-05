@@ -3542,7 +3542,7 @@ export class BeremEnterpriseAPI {
             'Content-Type': 'application/json',
             ...this.getAuthHeader()
           },
-          body: JSON.stringify(newLog)
+          body: JSON.stringify([newLog])
         });
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));

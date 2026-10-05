@@ -1568,8 +1568,14 @@ export default {
           const existingKVLogs = Array.isArray(existingLogs) ? existingLogs : [];
           const existingKVLogIds = new Set(existingKVLogs.map(l => l.id));
 
+          // Normalisasi payload workLogs: terima baik array maupun objek tunggal
+          const incomingLogs = Array.isArray(data) ? data : (data && typeof data === 'object' ? [data] : []);
+          if (incomingLogs.length === 0) {
+            return new Response(JSON.stringify({ error: 'Format data tidak valid: payload workLogs kosong atau bukan objek/array valid.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
+
           // [G1] Pure function validator — tidak ada KV call di dalamnya
-          const validation = validateWorkLogsPayload(data, sessionUser, {
+          const validation = validateWorkLogsPayload(incomingLogs, sessionUser, {
             segments: Array.isArray(kvSegments) ? kvSegments : [],
             tasks: Array.isArray(kvTasks) ? kvTasks : [],
             systemSettings: kvSettings || null,
@@ -1581,19 +1587,16 @@ export default {
 
           // Intelligent Upsert Merge / Replace-All Support
           let isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
-          let mergeSource = data;
+          let mergeSource = incomingLogs;
 
           if (sessionUser.role === 'pengawas') {
-            if (!Array.isArray(data)) {
-              return new Response(JSON.stringify({ error: 'Format data tidak valid: workLogs harus berupa array.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-            }
             // Pengawas tidak boleh mengganti seluruh isi store
             isReplaceAll = false;
             // Log yang sudah ada di server hanya boleh diperbarui oleh pemiliknya dan selama belum final.
             // Item yang melanggar dibuang (versi server dipertahankan) alih-alih menolak seluruh batch,
             // karena salinan lokal yang basi itu wajar terjadi saat resync setelah offline.
             const kvLogById = new Map(existingKVLogs.map(l => [l.id, l]));
-            mergeSource = data.filter(item => {
+            mergeSource = incomingLogs.filter(item => {
               if (!item || !item.id) return true;
               const existing = kvLogById.get(item.id);
               if (!existing) return true;
@@ -1667,7 +1670,7 @@ export default {
           if (tasksToWrite) await env.BEREM_KV.put('tasks', JSON.stringify(tasksToWrite));
           if (segmentsToWrite) await env.BEREM_KV.put('segments', JSON.stringify(segmentsToWrite));
 
-          const response = new Response(JSON.stringify({ success: true, key }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          const response = new Response(JSON.stringify({ success: true, key, item: newestLog, items: newLogs }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
           ctx.waitUntil(Promise.all([
             pushEventToKV(env, 'LOG_SUBMITTED', eventPayload),
             (async () => { broadcastSSE('LOG_SUBMITTED', eventPayload); })(),
