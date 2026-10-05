@@ -4301,13 +4301,19 @@ class BeremEnterpriseApp {
     try {
       const approverName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
       const approvedLog = await api.approveWorkLog(logId, approverName, notes || 'Hasil inspeksi lapangan memenuhi standar teknis.');
+      if (Array.isArray(this.activeLogs)) {
+        const lIdx = this.activeLogs.findIndex(l => l && l.id === logId);
+        if (lIdx !== -1) {
+          this.activeLogs[lIdx] = { ...this.activeLogs[lIdx], ...approvedLog };
+        }
+      }
       if (approvedLog?.submissionType === 'daily_progress') {
         const dist = Number(approvedLog.distanceMeters) || 0;
         this.ui.showToast(`Progres Harian [${logId}] Disetujui (+${dist.toLocaleString('id-ID')} m)! Status SPK tetap Berjalan.`, 'success');
       } else {
         this.ui.showToast(`Laporan ${logId} Disetujui! Segmen jalan & SPK tervalidasi tuntas 100%.`, 'success');
       }
-      await this.refreshData();
+      this.applyFiltersAndRefresh();
 
       // Auto-refresh task detail drawer if currently viewing this SPK
       if (approvedLog?.taskId) {
@@ -4337,9 +4343,15 @@ class BeremEnterpriseApp {
       try {
         const targetLog = (this.activeLogs || []).find(l => String(l.id) === String(logId));
         const verifierName = this.currentUser?.name ? `${this.currentUser.name} (${this.currentUser.roleLabel || 'Verifikator'})` : 'Admin Pusat Kendali';
-        await api.rejectWorkLog(logId, reason, verifierName);
+        const rejectedLog = await api.rejectWorkLog(logId, reason, verifierName);
+        if (Array.isArray(this.activeLogs)) {
+          const lIdx = this.activeLogs.findIndex(l => l && l.id === logId);
+          if (lIdx !== -1) {
+            this.activeLogs[lIdx] = { ...this.activeLogs[lIdx], ...(rejectedLog || { status: 'rejected' }) };
+          }
+        }
         this.ui.showToast(`Laporan ${logId} Ditolak untuk revisi regu.`, 'warning');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
         if (targetLog?.taskId) {
           await this.refreshOpenTaskDrawerIfMatches(targetLog.taskId);
         }
@@ -4440,9 +4452,15 @@ class BeremEnterpriseApp {
 
       const result = await api.updateWorkLog(logId, updates);
       if (result) {
+        if (Array.isArray(this.activeLogs)) {
+          const lIdx = this.activeLogs.findIndex(l => l && l.id === logId);
+          if (lIdx !== -1) {
+            this.activeLogs[lIdx] = { ...this.activeLogs[lIdx], ...result };
+          }
+        }
         this.ui.closeModal('modal-worklog-edit');
         this.ui.showToast(`Jurnal Log [${logId}] berhasil diperbarui!`, 'success');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
 
         if (updates.taskId) {
           await this.refreshOpenTaskDrawerIfMatches(updates.taskId);
@@ -4528,7 +4546,7 @@ class BeremEnterpriseApp {
         this.activeLogs = (this.activeLogs || []).filter(l => String(l.id) !== String(logId));
         this.ui.showToast(`Berkas log [${logId}] berhasil dihapus permanen.`, 'success');
         this.ui.closeModal('modal-log-detail');
-        await this.refreshData();
+        this.applyFiltersAndRefresh();
 
         if (log.taskId) {
           await this.refreshOpenTaskDrawerIfMatches(log.taskId);

@@ -3593,7 +3593,6 @@ export class BeremEnterpriseAPI {
    */
   async updateWorkLog(logId, updates) {
     this.assertAdminOrSuperAdmin('memperbarui data log kerja');
-    const db = await this.getDB();
     const allWorkLogs = await this.getWorkLogs();
     const log = allWorkLogs.find(l => l.id === logId);
     if (!log) throw new Error(`Log kerja [${logId}] tidak ditemukan.`);
@@ -3637,10 +3636,33 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    await this.putToStore(db, 'workLogs', updatedLog);
+    // [SERVER-FIRST DIRECT PATCH] Kirim langsung perubahan data log kerja ke Cloudflare KV
+    let finalLog = null;
+    if (this.isCloudSyncEligible()) {
+      const res = await fetch(`/api/data/workLogs/${encodeURIComponent(logId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
+        body: JSON.stringify(updatedLog)
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal memperbarui log di server (HTTP ${res.status})`);
+      }
+      const resJson = await res.json().catch(() => ({}));
+      finalLog = resJson.item || null;
+    }
+
+    if (!finalLog) {
+      finalLog = updatedLog;
+    }
+
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.putToStore(db, 'workLogs', finalLog);
+    }
 
     // 1. Rekalkulasi akumulasi progres dan status SPK (Task) terkait
-    const tasksToSync = new Set([updatedLog.taskId, oldTaskId].filter(t => t && !t.startsWith('RUTIN-')));
+    const tasksToSync = new Set([finalLog.taskId, oldTaskId].filter(t => t && !t.startsWith('RUTIN-')));
     for (const tId of tasksToSync) {
       const task = await this.getTaskById(tId);
       if (task) {
@@ -3651,30 +3673,36 @@ export class BeremEnterpriseAPI {
         );
         const distSum = validTaskLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
         const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || distSum);
-        task.progressLengthMeter = Math.min(targetLen, distSum);
 
         const hasFinalApproved = validTaskLogs.some(l => l.status === 'approved' && (l.submissionType === 'final_completion' || l.sourceType === 'routine'));
         const hasFinalPending = validTaskLogs.some(l => l.status === 'pending_approval' && (l.submissionType === 'final_completion' || l.sourceType === 'routine'));
 
+        let taskStatus = task.status;
+        let taskProg = Math.min(targetLen, distSum);
+        let completedDate = task.completedDate;
+
         if (hasFinalApproved) {
-          task.status = 'approved';
-          task.completedDate = this.getTimestamp().split(' ')[0];
-          task.progressLengthMeter = Math.max(task.progressLengthMeter, targetLen);
+          taskStatus = 'approved';
+          completedDate = this.getTimestamp().split(' ')[0];
+          taskProg = Math.max(taskProg, targetLen);
         } else if (hasFinalPending) {
-          task.status = 'waiting_approval';
+          taskStatus = 'waiting_approval';
         } else if (distSum > 0) {
-          task.status = 'in_progress';
+          taskStatus = 'in_progress';
         } else {
-          task.status = 'scheduled';
+          taskStatus = 'scheduled';
         }
 
-        await this.putToStore(db, 'tasks', task);
-        await this.pushToCloudflare('tasks').catch(() => {});
+        await this.updateTask(task.id, {
+          status: taskStatus,
+          progressLengthMeter: taskProg,
+          completedDate
+        });
       }
     }
 
     // 2. Rekalkulasi akumulasi km regu (completedKm) jika ada perubahan status/jarak
-    const teamsToSync = new Set([updatedLog.teamId, oldTeamId].filter(Boolean));
+    const teamsToSync = new Set([finalLog.teamId, oldTeamId].filter(Boolean));
     for (const tId of teamsToSync) {
       const team = await this.getTeamById(tId);
       if (team) {
@@ -3690,7 +3718,7 @@ export class BeremEnterpriseAPI {
     }
 
     // 3. Update segmen jika status tuntas disetujui
-    const segsToSync = new Set([updatedLog.segmentId, oldSegmentId].filter(Boolean));
+    const segsToSync = new Set([finalLog.segmentId, oldSegmentId].filter(Boolean));
     for (const sId of segsToSync) {
       const seg = await this.getSegmentById(sId);
       if (seg) {
@@ -3700,9 +3728,9 @@ export class BeremEnterpriseAPI {
         const hasPending = segLogs.some(l => l.status === 'pending_approval');
         
         const segUpdates = { lastUpdate: this.getTimestamp() };
-        if (hasApproved && updatedLog.status === 'approved') {
+        if (hasApproved && finalLog.status === 'approved') {
           segUpdates.status = 'approved';
-          segUpdates.lastWorkDate = updatedLog.timestamp || this.getTimestamp();
+          segUpdates.lastWorkDate = finalLog.timestamp || this.getTimestamp();
           segUpdates.lastWork = segUpdates.lastWorkDate;
         } else if (hasPending) {
           segUpdates.status = 'waiting_approval';
@@ -3710,34 +3738,27 @@ export class BeremEnterpriseAPI {
           segUpdates.status = 'in_progress';
         }
         await this.updateSegment(sId, segUpdates);
-        await this.pushToCloudflare('segments').catch(() => {});
       }
     }
 
     // 4. Catat Audit Log Forensik
     const currentUser = this.getCurrentUser();
     const actorName = currentUser?.name ? `${currentUser.name} (${currentUser.roleLabel || currentUser.role})` : "Admin Operasional";
-    const changeSummary = `ID [${logId}], Ruas: ${updatedLog.segmentName || updatedLog.segmentId}, Jarak: ${updatedLog.distanceMeters}m, Status: ${updatedLog.status}`;
+    const changeSummary = `ID [${logId}], Ruas: ${finalLog.segmentName || finalLog.segmentId}, Jarak: ${finalLog.distanceMeters}m, Status: ${finalLog.status}`;
     await this.addAuditLog("Edit Log Kerja", `Memperbarui rekaman log: ${changeSummary}`, actorName, "QA_QC");
 
-    // 5. Sinkronisasi Cloudflare KV & Siaran Event Lintas Tab/Perangkat
-    await this.pushToCloudflare('workLogs').catch(() => {});
     if (this.syncStream) {
-      this.syncStream.broadcast('LOG_UPDATED', updatedLog);
+      this.syncStream.broadcast('LOG_UPDATED', finalLog);
     }
-    await this.notifyCloudflare('LOG_UPDATED', { id: logId, log: updatedLog }).catch(() => {});
+    await this.notifyCloudflare('LOG_UPDATED', { id: logId, log: finalLog }).catch(() => {});
 
-    return updatedLog;
+    return finalLog;
   }
 
   async approveWorkLog(id, verifiedBy = null, notes = null) {
     this.assertAdminOrSuperAdmin('menyetujui laporan fisik QA/QC');
-    const db = await this.getDB();
-    let log = await this.getFromStore(db, 'workLogs', id);
-    if (!log) {
-      const allWorkLogs = await this.getWorkLogs();
-      log = allWorkLogs.find(l => l.id === id);
-    }
+    const allWorkLogs = await this.getWorkLogs();
+    let log = allWorkLogs.find(l => l.id === id);
     if (!log) return null;
 
     const activeUser = this.getCurrentUser();
@@ -3752,9 +3773,29 @@ export class BeremEnterpriseAPI {
       log.approvalNotes = notes;
     }
 
-    await this.putToStore(db, 'workLogs', log);
+    // [SERVER-FIRST DIRECT CALL] Hubungi endpoint atomic approve pada Cloudflare Worker
+    if (this.isCloudSyncEligible()) {
+      try {
+        const res = await fetch(`/api/workLogs/${encodeURIComponent(id)}/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
+          body: JSON.stringify({ verifiedBy: verifierName, notes })
+        });
+        if (res.ok) {
+          const resJson = await res.json().catch(() => ({}));
+          if (resJson.log) log = { ...log, ...resJson.log };
+        }
+      } catch (cloudErr) {
+        console.warn('⚠️ Gagal memanggil endpoint atomic approve di server:', cloudErr);
+      }
+    }
 
-    // 1. Update segment status, photos, and lastWorkDate (reset degradation cycle hanya jika final)
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.putToStore(db, 'workLogs', log);
+    }
+
+    // 1. Update segment status, photos, and lastWorkDate
     if (log.segmentId) {
       const completionTime = log.verifiedAt || log.timestamp || this.getTimestamp();
       if (isFinal) {
@@ -3774,14 +3815,11 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    // 2. Update associated task status (jika harian, tugas TETAP in_progress)
+    // 2. Update associated task status
     if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
       const task = await this.getTaskById(log.taskId);
       if (task) {
-        let allLogs = await this.getAllFromStore(db, 'workLogs');
-        if (!Array.isArray(allLogs) || allLogs.length === 0) {
-          allLogs = await this.getWorkLogs();
-        }
+        const allLogs = await this.getWorkLogs();
         const validLogs = allLogs.filter(l => 
           l.status !== 'rejected' && 
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
@@ -3789,27 +3827,24 @@ export class BeremEnterpriseAPI {
         const distSum = validLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
         const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
 
+        const taskPatch = {};
         if (isFinal) {
-          task.status = 'approved';
-          task.completedDate = this.getTimestamp().split(' ')[0];
-          task.progressLengthMeter = Math.max(task.progressLengthMeter || 0, targetLen);
+          taskPatch.status = 'approved';
+          taskPatch.completedDate = this.getTimestamp().split(' ')[0];
+          taskPatch.progressLengthMeter = Math.max(task.progressLengthMeter || 0, targetLen);
         } else {
-          // Validasi Harian: Tugas TETAP in_progress!
-          task.status = 'in_progress';
-          task.progressLengthMeter = Math.min(targetLen, Math.max(Number(task.progressLengthMeter) || 0, distSum));
+          taskPatch.status = 'in_progress';
+          taskPatch.progressLengthMeter = Math.min(targetLen, Math.max(Number(task.progressLengthMeter) || 0, distSum));
         }
-        await this.putToStore(db, 'tasks', task);
+        await this.updateTask(task.id, taskPatch);
       }
     }
 
-    // 3. Update team's completedKm (dihitung ulang secara presisi dari seluruh log terverifikasi)
+    // 3. Update team's completedKm
     if (log.teamId) {
       const team = await this.getTeamById(log.teamId);
       if (team) {
-        let allLogs = await this.getAllFromStore(db, 'workLogs');
-        if (!Array.isArray(allLogs) || allLogs.length === 0) {
-          allLogs = await this.getWorkLogs();
-        }
+        const allLogs = await this.getWorkLogs();
         const approvedTeamLogs = allLogs.filter(l => 
           (l.id === log.id ? 'approved' : l.status) === 'approved' && 
           (l.teamId === team.id || l.teamName === team.name)
@@ -3825,13 +3860,6 @@ export class BeremEnterpriseAPI {
       : `Menyetujui progres harian [${id}] (+${Number(log.distanceMeters) || 0}m) - Terverifikasi QA/QC (${notes || 'Milestone Harian'})`;
 
     await this.addAuditLog("Validasi QA/QC", auditDetail, verifierName, "QA_QC");
-    await this.pushToCloudflare('workLogs');
-    if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
-      await this.pushToCloudflare('tasks');
-    }
-    if (log.segmentId) {
-      await this.pushToCloudflare('segments');
-    }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_APPROVED', log);
     }
@@ -3840,12 +3868,8 @@ export class BeremEnterpriseAPI {
 
   async rejectWorkLog(id, reason = "Pekerjaan kurang rapi", verifier = null) {
     this.assertAdminOrSuperAdmin('menolak laporan fisik QA/QC');
-    const db = await this.getDB();
-    let log = await this.getFromStore(db, 'workLogs', id);
-    if (!log) {
-      const allWorkLogs = await this.getWorkLogs();
-      log = allWorkLogs.find(l => l.id === id);
-    }
+    const allWorkLogs = await this.getWorkLogs();
+    let log = allWorkLogs.find(l => l.id === id);
     if (!log) return null;
 
     const activeUser = this.getCurrentUser();
@@ -3857,7 +3881,27 @@ export class BeremEnterpriseAPI {
     log.verifiedAt = this.getTimestamp();
     log.remarks = baseRemarks ? `${baseRemarks} [DITOLAK: ${reason}]` : `[DITOLAK: ${reason}]`;
 
-    await this.putToStore(db, 'workLogs', log);
+    // [SERVER-FIRST DIRECT CALL] Hubungi endpoint atomic reject pada Cloudflare Worker
+    if (this.isCloudSyncEligible()) {
+      try {
+        const res = await fetch(`/api/workLogs/${encodeURIComponent(id)}/reject`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...this.getAuthHeader() },
+          body: JSON.stringify({ verifiedBy: verifierName, reason, notes: reason })
+        });
+        if (res.ok) {
+          const resJson = await res.json().catch(() => ({}));
+          if (resJson.log) log = { ...log, ...resJson.log };
+        }
+      } catch (cloudErr) {
+        console.warn('⚠️ Gagal memanggil endpoint atomic reject di server:', cloudErr);
+      }
+    }
+
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.putToStore(db, 'workLogs', log);
+    }
 
     // 1. Return segment to in_progress so team can rework
     if (log.segmentId) {
@@ -3871,11 +3915,7 @@ export class BeremEnterpriseAPI {
     if (log.taskId) {
       const task = await this.getTaskById(log.taskId);
       if (task) {
-        task.status = 'in_progress';
-        let allLogs = await this.getAllFromStore(db, 'workLogs');
-        if (!Array.isArray(allLogs) || allLogs.length === 0) {
-          allLogs = await this.getWorkLogs();
-        }
+        const allLogs = await this.getWorkLogs();
         const remainingValidLogs = allLogs.filter(l => 
           l.id !== id && 
           l.status !== 'rejected' && 
@@ -3883,8 +3923,10 @@ export class BeremEnterpriseAPI {
         );
         const validDistSum = remainingValidLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
         const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
-        task.progressLengthMeter = Math.min(targetLen, validDistSum);
-        await this.putToStore(db, 'tasks', task);
+        await this.updateTask(task.id, {
+          status: 'in_progress',
+          progressLengthMeter: Math.min(targetLen, validDistSum)
+        });
       }
     }
 
@@ -3892,10 +3934,7 @@ export class BeremEnterpriseAPI {
     if (log.teamId) {
       const team = await this.getTeamById(log.teamId);
       if (team) {
-        let allLogs = await this.getAllFromStore(db, 'workLogs');
-        if (!Array.isArray(allLogs) || allLogs.length === 0) {
-          allLogs = await this.getWorkLogs();
-        }
+        const allLogs = await this.getWorkLogs();
         const approvedTeamLogs = allLogs.filter(l => 
           l.id !== id && 
           l.status === 'approved' && 
@@ -3908,31 +3947,16 @@ export class BeremEnterpriseAPI {
     }
 
     await this.addAuditLog("Tolak Log Lapangan", `Menolak log [${id}]: ${reason}`, verifierName, "QA_QC");
-    await this.pushToCloudflare('workLogs');
-    if (log.taskId && !log.taskId.startsWith('RUTIN-')) {
-      await this.pushToCloudflare('tasks');
-    }
-    if (log.segmentId) {
-      await this.pushToCloudflare('segments');
-    }
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_REJECTED', log);
     }
     return log;
   }
 
-  /**
-   * Enterprise Deletion: Hapus berkas log pengerjaan secara permanen langsung di Server Cloudflare KV
-   * Khusus hak akses Super Admin. Otomatis mengoreksi progres meter penugasan (SPK) terkait di server & lokal,
-   * status penugasan, riwayat audit, dan memastikan snapshot Cloudflare KV 100% konsisten.
-   * @param {string} id ID log pengerjaan
-   * @returns {Promise<boolean>}
-   */
   async deleteWorkLog(id) {
     this.assertSuperAdmin('menghapus berkas log pengerjaan');
     if (!id) throw new Error('ID log kerja tidak valid');
 
-    const db = await this.getDB();
     const allWorkLogs = await this.getWorkLogs();
     const log = allWorkLogs.find(l => l.id === id);
 
@@ -3961,7 +3985,6 @@ export class BeremEnterpriseAPI {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || `Server merespon kode status error ${res.status}`);
         }
-        console.log(`🗑️ [ServerDirect] Log [${id}] berhasil dihapus langsung di Cloudflare KV.`);
       } catch (netErr) {
         if (!navigator.onLine) {
           console.warn('⚠️ Mode offline aktif: log kerja dihapus dari IndexedDB lokal.');
@@ -3972,19 +3995,16 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    // 2. Hapus entitas log dari IndexedDB
-    await this.deleteFromStore(db, 'workLogs', id);
+    // 2. Jika di portal pengawas, hapus dari IndexedDB
+    if (this.isPengawasPortal()) {
+      const db = await this.getDB();
+      await this.deleteFromStore(db, 'workLogs', id);
+    }
 
     // 3. Koreksi penugasan (task) terkait jika terikat dengan SPK
     if (log && log.taskId && !log.taskId.startsWith('RUTIN-')) {
       const task = await this.getTaskById(log.taskId);
       if (task) {
-        // Bersihkan ID log dari daftar task.logs
-        if (Array.isArray(task.logs)) {
-          task.logs = task.logs.filter(l => (typeof l === 'string' ? l !== id : l.id !== id));
-        }
-
-        // Ambil sisa log kerja valid yang terikat dengan penugasan ini
         const allLogs = await this.getWorkLogs();
         const remainingValidLogs = allLogs.filter(l => 
           l.id !== id && 
@@ -3992,28 +4012,25 @@ export class BeremEnterpriseAPI {
           String(l.taskId || '').trim().toLowerCase() === String(task.id || '').trim().toLowerCase()
         );
 
-        // Hitung ulang akumulasi progres riil
         const distSum = remainingValidLogs.reduce((sum, l) => sum + (Number(l.distanceMeters || l.calculatedDistanceMeters) || 0), 0);
         const targetLen = Math.max(1, Number(task.targetLengthMeter || task.lengthMeter) || 100);
-        task.progressLengthMeter = Math.min(targetLen, distSum);
 
-        // Tentukan status tugas berdasarkan sisa laporan
         const hasRemainingFinal = remainingValidLogs.some(l => l.submissionType === 'final_completion');
+        let nextTaskStatus = 'scheduled';
         if (hasRemainingFinal) {
-          task.status = 'waiting_approval';
+          nextTaskStatus = 'waiting_approval';
         } else if (distSum > 0) {
-          task.status = 'in_progress';
-        } else {
-          task.status = 'scheduled';
+          nextTaskStatus = 'in_progress';
         }
 
-        // Jika titik akhir pengerjaan berasal dari log yang dihapus, bersihkan
-        if (task.lastFinishedPoint && task.lastFinishedPoint.logId === id) {
-          delete task.lastFinishedPoint;
+        const taskPatch = {
+          status: nextTaskStatus,
+          progressLengthMeter: Math.min(targetLen, distSum)
+        };
+        if (Array.isArray(task.logs)) {
+          taskPatch.logs = task.logs.filter(l => (typeof l === 'string' ? l !== id : l.id !== id));
         }
-
-        await this.putToStore(db, 'tasks', task);
-        await this.pushToCloudflare('tasks', { replaceAll: true });
+        await this.updateTask(task.id, taskPatch);
       }
     }
 
@@ -4027,14 +4044,7 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    if (log && log.segmentId) {
-      await this.pushToCloudflare('segments');
-    }
-
-    // 5. Pastikan snapshot workLogs di Cloudflare KV sinkron penuh dengan replaceAll
-    await this.pushToCloudflare('workLogs', { replaceAll: true });
-
-    // 6. Jejak Audit QA/QC
+    // 5. Jejak Audit QA/QC
     const activeUser = this.getCurrentUser();
     const operatorName = activeUser?.name ? `${activeUser.name} (Super Admin)` : "Super Admin";
     await this.addAuditLog(
@@ -4044,13 +4054,11 @@ export class BeremEnterpriseAPI {
       "QA_QC"
     );
 
-    // 7. Broadcast lokal (lintas tab pada browser/perangkat yang sama)
+    // 6. Broadcast
     if (this.syncStream) {
       this.syncStream.broadcast('LOG_DELETED', { id, logId: id, taskId: log?.taskId, segmentId: log?.segmentId });
       this.syncStream.broadcast('DATA_UPDATED', { store: 'workLogs', id });
     }
-
-    // 8. Broadcast lintas perangkat (ke HP Pengawas Lapangan & Admin lain)
     await this.notifyCloudflare('LOG_DELETED', { id, logId: id, taskId: log?.taskId, segmentId: log?.segmentId });
 
     return true;
