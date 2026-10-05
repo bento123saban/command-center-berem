@@ -1641,7 +1641,7 @@ export class BeremEnterpriseAPI {
    * @returns {string} ID unik yang belum pernah digunakan
    */
   generateNextId(prefix, existingList = []) {
-    let maxNum = 0;
+    let maxNum = (prefix === 'USR') ? 2 : 0; // USR-001 dan USR-002 adalah akun reservasi Super Admin
     const regex = new RegExp(`^${prefix}-(\\d+)$`, 'i');
     for (const item of (existingList || [])) {
       if (!item || !item.id) continue;
@@ -1656,6 +1656,10 @@ export class BeremEnterpriseAPI {
     let candidateNum = maxNum + 1;
     let candidateId = `${prefix}-${String(candidateNum).padStart(3, '0')}`;
     const existingIds = new Set((existingList || []).map(item => String(item?.id || '').trim().toUpperCase()));
+    if (prefix === 'USR') {
+      existingIds.add('USR-001');
+      existingIds.add('USR-002');
+    }
     while (existingIds.has(candidateId.toUpperCase())) {
       candidateNum++;
       candidateId = `${prefix}-${String(candidateNum).padStart(3, '0')}`;
@@ -4355,14 +4359,23 @@ export class BeremEnterpriseAPI {
     }
 
     // Cek duplikasi username
-    const existing = (users || []).find(u => (u.username || '').toLowerCase() === (userData.username || '').toLowerCase().trim());
+    const cleanUsername = (userData.username || '').toLowerCase().trim();
+    const RESERVED_ROOT_USERNAMES = ['superadmin', 'superadmin_dlhp'];
+    if (RESERVED_ROOT_USERNAMES.includes(cleanUsername)) {
+      throw new Error(`Username "${userData.username}" merupakan username reservasi sistem!`);
+    }
+    const existing = (users || []).find(u => (u.username || '').toLowerCase() === cleanUsername);
     if (existing) {
       throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
     }
 
-    // Cek duplikasi email
+    // Cek duplikasi & reservasi email
+    const RESERVED_ROOT_EMAILS = ['bendhard16@gmail.com', 'superadmin@berem.ambon.go.id'];
     if (userData.email && userData.email.trim()) {
       const emailLower = userData.email.trim().toLowerCase();
+      if (RESERVED_ROOT_EMAILS.includes(emailLower)) {
+        throw new Error(`Email "${userData.email}" merupakan email resmi Super Admin dan tidak dapat digunakan untuk akun lain!`);
+      }
       const emailDup = (users || []).find(u => u.email && u.email.trim().toLowerCase() === emailLower);
       if (emailDup) {
         throw new Error(`Email "${userData.email}" sudah terdaftar pada akun lain!`);
@@ -4595,7 +4608,8 @@ export class BeremEnterpriseAPI {
     if (!existing) return false;
 
     // Super Admin accounts cannot be deleted in CRUD
-    if (existing.role === 'super_admin' && (existing.id === 'USR-001' || existing.username === 'superadmin')) {
+    const isRoot = ['USR-001', 'USR-002'].includes(existing.id) || ['superadmin', 'superadmin_dlhp'].includes(existing.username);
+    if (existing.role === 'super_admin' || isRoot) {
       throw new Error("Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!");
     }
 

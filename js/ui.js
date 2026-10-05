@@ -9678,6 +9678,25 @@ export class BeremUI {
     if (statusBadge) { statusBadge.textContent = 'AKTIF'; statusBadge.classList.remove('inactive'); }
     this.updateRoleCardSelection('pengawas');
     modal.style.display = 'flex';
+
+    // Anti-autofill guard: cegah browser menempelkan kredensial Super Admin yang tersimpan
+    setTimeout(() => {
+      if (!document.getElementById('user-form-id')?.value) {
+        const uEmail = document.getElementById('user-form-email');
+        const uPass = document.getElementById('user-form-password');
+        const uUser = document.getElementById('user-form-username');
+        const currentU = window.beremApp?.currentUser || window.api?.getCurrentUser();
+        if (uEmail && currentU && uEmail.value === currentU.email) {
+          uEmail.value = '';
+        }
+        if (uUser && currentU && uUser.value === currentU.username) {
+          uUser.value = '';
+        }
+        if (uPass && (!uUser || !uUser.value)) {
+          uPass.value = '';
+        }
+      }
+    }, 60);
   }
 
   closeUserModal() {

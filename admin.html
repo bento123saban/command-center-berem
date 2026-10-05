@@ -55,8 +55,8 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // --- FINAL CACHE MIGRATION + DATA REFRESH (v16) ---
-    if (!localStorage.getItem('cache_migrated_smart_v16')) {
+    // --- FINAL CACHE MIGRATION + DATA REFRESH (v18) ---
+    if (!localStorage.getItem('cache_migrated_smart_v18')) {
       if ('caches' in window) {
         caches.keys().then(names => {
           names.forEach(n => caches.delete(n));
@@ -67,9 +67,7 @@
           regs.forEach(reg => reg.unregister());
         });
       }
-      // Reset app database to load enterprise settings & clean production data
-      indexedDB.deleteDatabase('BEREM_ENTERPRISE_GIS_DB');
-      localStorage.setItem('cache_migrated_smart_v16', 'true');
+      localStorage.setItem('cache_migrated_smart_v18', 'true');
       setTimeout(() => window.location.reload(true), 600);
     }
   </script>
@@ -7124,7 +7122,7 @@
   </script>
 
   <!-- ES6 Modules Entry Point -->
-  <script type="module" src="js/app.js?v=3.8"></script>
+  <script type="module" src="js/app.js?v=3.9"></script>
 
   <!-- =========================================================================
        MODAL: FORM TAMBAH / EDIT PENGGUNA (SUPER ADVANCE RBAC ARCHITECTURE)
@@ -7156,7 +7154,7 @@
       </div>
 
       <!-- Main Form Container -->
-      <form id="form-user-entry" class="adv-user-form" onsubmit="window.beremApp.saveUserForm(event)">
+      <form id="form-user-entry" class="adv-user-form" autocomplete="off" onsubmit="window.beremApp.saveUserForm(event)">
         <input type="hidden" id="user-form-id" value="">
         
         <!-- Scrollable Modal Body -->

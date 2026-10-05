@@ -474,18 +474,23 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = ROOT_
       }
     }
 
-    // Root Super Admin Protection (Semua akun dalam ROOT_SUPERADMIN_USERS terkunci mutlak)
-    const isRootUser = ROOT_SUPERADMIN_USERS.some(r =>
-      r.id === user.id ||
-      r.username === username ||
-      (r.email && user.email && r.email.toLowerCase() === String(user.email).trim().toLowerCase())
-    );
+    // Root Super Admin Protection:
+    // Akun root adalah akun resmi yang memiliki ID dan Username baku milik Super Admin
+    const isRootUser = ROOT_SUPERADMIN_USERS.some(r => r.id === user.id && r.username === username);
     if (isRootUser) {
       if (user.role !== 'super_admin') {
         return { valid: false, code: 'PROTECTED_ROOT_ROLE', error: `Akses Ditolak: Peran akun Super Admin Utama [${username}] terkunci mutlak pada 'super_admin' dan tidak dapat diubah.` };
       }
       if (user.status === 'inactive') {
         return { valid: false, code: 'PROTECTED_ROOT_STATUS', error: `Akses Ditolak: Akun Super Admin Utama [${username}] tidak dapat dinonaktifkan demi keutuhan sistem.` };
+      }
+    } else {
+      // Akun selain root TIDAK BOLEH membajak ID atau Username milik root super admin
+      if (ROOT_SUPERADMIN_USERS.some(r => r.id === user.id)) {
+        return { valid: false, code: 'RESERVED_ROOT_ID', error: `Akses Ditolak: ID [${user.id}] merupakan ID reservasi sistem dan tidak dapat digunakan untuk akun [${username}].` };
+      }
+      if (ROOT_SUPERADMIN_USERS.some(r => r.username === username)) {
+        return { valid: false, code: 'RESERVED_ROOT_USERNAME', error: `Akses Ditolak: Username [${username}] merupakan username reservasi sistem.` };
       }
     }
 
@@ -498,7 +503,7 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = ROOT_
     }
 
     // Protect logged-in super admin from self-demotion or self-deactivation
-    if (sessionUser && (user.id === sessionUser.id || username === sessionUser.username || (user.email && sessionUser.email && user.email.toLowerCase() === sessionUser.email.toLowerCase()))) {
+    if (sessionUser && (user.id === sessionUser.id || username === sessionUser.username)) {
       if (sessionUser.role === 'super_admin') {
         if (user.role !== 'super_admin') {
           return { valid: false, code: 'SELF_DEMOTION_FORBIDDEN', error: 'Akses Ditolak: Anda tidak dapat menurunkan peran (role) akun Super Admin Anda sendiri.' };
@@ -514,8 +519,7 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = ROOT_
   if (sessionUser && sessionUser.role === 'super_admin') {
     const isSelfPresent = users.some(u =>
       u.id === sessionUser.id ||
-      u.username === sessionUser.username ||
-      (u.email && sessionUser.email && u.email.toLowerCase() === sessionUser.email.toLowerCase())
+      (u.username && u.username.toLowerCase() === sessionUser.username.toLowerCase())
     );
     if (!isSelfPresent && safeExisting.some(u => u.id === sessionUser.id || u.username === sessionUser.username)) {
       return { valid: false, code: 'SELF_DELETE_FORBIDDEN', error: 'Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!' };
@@ -1266,7 +1270,7 @@ export default {
       // [P6] DELETE single item by ID
       if (method === 'DELETE' && itemId) {
         if (key === 'users') {
-          if (itemId === 'USR-001' || itemId === 'superadmin') {
+          if (ROOT_SUPERADMIN_USERS.some(r => r.id === itemId || r.username === itemId)) {
             return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus demi integritas sistem!' }), { status: 403, headers: corsHeaders });
           }
           if (sessionUser.id === itemId || sessionUser.username === itemId) {
@@ -1299,7 +1303,7 @@ export default {
 
         if (key === 'users') {
           const userToDelete = arr.find(u => u.id === itemId || u.username === itemId);
-          if (userToDelete && userToDelete.role === 'super_admin' && (userToDelete.id === 'USR-001' || userToDelete.username === 'superadmin')) {
+          if (userToDelete && (userToDelete.role === 'super_admin' || ROOT_SUPERADMIN_USERS.some(r => r.id === userToDelete.id || r.username === userToDelete.username))) {
             return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
           }
         }
@@ -1467,9 +1471,18 @@ export default {
                 if (isReplaceAll) {
                   // In replace_all mode, preserve passwordHash for remaining users if client omitted it
                   if (key === 'users') {
-                    finalData = data.map(item => {
+                    const incomingUserIds = new Set(data.map(u => u?.id));
+                    const incomingUsernames = new Set(data.map(u => (u?.username || '').toLowerCase()));
+                    const rootToPrepend = [];
+                    for (const root of ROOT_SUPERADMIN_USERS) {
+                      if (!incomingUserIds.has(root.id) && !incomingUsernames.has(root.username.toLowerCase())) {
+                        rootToPrepend.push(root);
+                      }
+                    }
+                    const fullData = [...rootToPrepend, ...data];
+                    finalData = fullData.map(item => {
                       if (item?.id && !item.passwordHash) {
-                        const existing = itemMap.get(item.id);
+                        const existing = itemMap.get(item.id) || ROOT_SUPERADMIN_USERS.find(r => r.id === item.id);
                         if (existing?.passwordHash) {
                           return { ...item, passwordHash: existing.passwordHash };
                         }
