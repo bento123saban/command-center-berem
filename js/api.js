@@ -528,11 +528,16 @@ export class BeremEnterpriseAPI {
       'Expires': '0'
     };
     try {
-      let userStr = (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('berem_gis_user') : null) ||
-                    (typeof localStorage !== 'undefined' ? localStorage.getItem('berem_gis_user') : null);
-      if (userStr) {
-        const user = JSON.parse(userStr);
-        if (user && user.token) headers['Authorization'] = `Bearer ${user.token}`;
+      const user = this.getCurrentUser();
+      if (user && user.token) {
+        headers['Authorization'] = `Bearer ${user.token}`;
+      } else {
+        let userStr = (typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('berem_gis_user') : null) ||
+                      (typeof localStorage !== 'undefined' ? (localStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_session_sync')) : null);
+        if (userStr) {
+          const u = JSON.parse(userStr);
+          if (u && u.token) headers['Authorization'] = `Bearer ${u.token}`;
+        }
       }
     } catch(e) {}
     return headers;
@@ -4340,10 +4345,17 @@ export class BeremEnterpriseAPI {
 
   async createUser(userData) {
     this.assertSuperAdmin('menambah akun pengguna baru');
-    const users = await this.getUsers(); // Data mutakhir langsung dari server
+    let users = await this.getUsers(); // Data mutakhir langsung dari server
+    if (!Array.isArray(users) || users.length === 0) {
+      console.warn('⚠️ [API] getUsers() returned empty, retrying with fetchAllServerDirect...');
+      const all = await this.fetchAllServerDirect().catch(() => null);
+      if (all && Array.isArray(all.users) && all.users.length > 0) {
+        users = all.users;
+      }
+    }
 
     // Cek duplikasi username
-    const existing = users.find(u => u.username.toLowerCase() === (userData.username || '').toLowerCase().trim());
+    const existing = (users || []).find(u => (u.username || '').toLowerCase() === (userData.username || '').toLowerCase().trim());
     if (existing) {
       throw new Error(`Username "${userData.username}" sudah digunakan oleh akun lain!`);
     }
@@ -4351,7 +4363,7 @@ export class BeremEnterpriseAPI {
     // Cek duplikasi email
     if (userData.email && userData.email.trim()) {
       const emailLower = userData.email.trim().toLowerCase();
-      const emailDup = users.find(u => u.email && u.email.trim().toLowerCase() === emailLower);
+      const emailDup = (users || []).find(u => u.email && u.email.trim().toLowerCase() === emailLower);
       if (emailDup) {
         throw new Error(`Email "${userData.email}" sudah terdaftar pada akun lain!`);
       }
@@ -4367,7 +4379,7 @@ export class BeremEnterpriseAPI {
       throw new Error(`Peran "${chosenRole}" tidak valid. Pilihan: ${ALLOWED_ROLES.join(', ')}`);
     }
 
-    const nextId = this.generateNextId('USR', users);
+    const nextId = this.generateNextId('USR', users || []);
     const rawPassword = userData.password || 'berem2026';
     const passwordHash = await this.hashPassword(rawPassword);
 
@@ -4389,7 +4401,7 @@ export class BeremEnterpriseAPI {
     newUser = this.applyRoleStructure(newUser, chosenRole);
 
     // Kirim langsung ke SERVER Cloudflare KV (Murni server-driven, tidak pernah simpan di IndexedDB lokal)
-    const updatedUsersList = [...users, newUser];
+    const updatedUsersList = [...(users || []), newUser];
     const res = await fetch('/api/data/users', {
       method: 'PUT',
       headers: {
@@ -4402,7 +4414,9 @@ export class BeremEnterpriseAPI {
 
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || `Gagal menyimpan akun ke server (HTTP ${res.status})`);
+      const errMsg = errData.error || `Gagal menyimpan akun ke server (HTTP ${res.status})`;
+      console.error('❌ [API] createUser error:', res.status, errData);
+      throw new Error(errMsg);
     }
 
     await this.addAuditLog("Pendaftaran Pengguna Baru", `Akun ${newUser.name} (${newUser.username} - ${newUser.roleLabel}) berhasil dibuat di server`, null, "MANAJEMEN_AKUN");

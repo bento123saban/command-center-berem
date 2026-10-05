@@ -416,7 +416,7 @@ function sanitizeUsersList(users) {
 }
 
 // ─── PURE USER MANAGEMENT VALIDATOR (RBAC & INTEGRITY) ──────────────────────
-function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
+function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = ROOT_SUPERADMIN_USERS) {
   if (!usersPayload) return { valid: false, code: 'EMPTY_PAYLOAD', error: 'Data pengguna tidak boleh kosong.' };
   const users = Array.isArray(usersPayload) ? usersPayload : [usersPayload];
   if (users.length === 0) return { valid: false, code: 'EMPTY_USERS', error: 'Daftar pengguna tidak boleh kosong.' };
@@ -428,6 +428,7 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
 
   const seenUsernames = new Set();
   const seenEmails = new Set();
+  const safeExisting = (Array.isArray(existingKVUsers) && existingKVUsers.length > 0) ? existingKVUsers : ROOT_SUPERADMIN_USERS;
 
   for (const user of users) {
     if (!user || typeof user !== 'object') {
@@ -473,8 +474,12 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
       }
     }
 
-    // Root Super Admin Protection (Hanya akun Super Admin Utama USR-001 / superadmin yang terkunci mutlak)
-    const isRootUser = user.role === 'super_admin' && (user.id === 'USR-001' || username === 'superadmin');
+    // Root Super Admin Protection (Semua akun dalam ROOT_SUPERADMIN_USERS terkunci mutlak)
+    const isRootUser = ROOT_SUPERADMIN_USERS.some(r =>
+      r.id === user.id ||
+      r.username === username ||
+      (r.email && user.email && r.email.toLowerCase() === String(user.email).trim().toLowerCase())
+    );
     if (isRootUser) {
       if (user.role !== 'super_admin') {
         return { valid: false, code: 'PROTECTED_ROOT_ROLE', error: `Akses Ditolak: Peran akun Super Admin Utama [${username}] terkunci mutlak pada 'super_admin' dan tidak dapat diubah.` };
@@ -486,7 +491,7 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
 
     // Super Admin accounts cannot be added or created
     if (user.role === 'super_admin' && !isRootUser) {
-      const existedInKV = existingKVUsers.some(u => (u.id === user.id || u.username === username) && u.role === 'super_admin');
+      const existedInKV = safeExisting.some(u => (u.id === user.id || u.username === username) && u.role === 'super_admin');
       if (!existedInKV) {
         return { valid: false, code: 'SUPERADMIN_ADD_FORBIDDEN', error: 'Akses Ditolak: Akun jenis Super Admin tidak dapat ditambahkan.' };
       }
@@ -507,8 +512,12 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = []) {
 
   // Prevent super admin from deleting themselves from the full users store during batch sync
   if (sessionUser && sessionUser.role === 'super_admin') {
-    const isSelfPresent = users.some(u => u.id === sessionUser.id || u.username === sessionUser.username || (u.email && sessionUser.email && u.email.toLowerCase() === sessionUser.email.toLowerCase()));
-    if (!isSelfPresent && existingKVUsers.some(u => u.id === sessionUser.id || u.username === sessionUser.username)) {
+    const isSelfPresent = users.some(u =>
+      u.id === sessionUser.id ||
+      u.username === sessionUser.username ||
+      (u.email && sessionUser.email && u.email.toLowerCase() === sessionUser.email.toLowerCase())
+    );
+    if (!isSelfPresent && safeExisting.some(u => u.id === sessionUser.id || u.username === sessionUser.username)) {
       return { valid: false, code: 'SELF_DELETE_FORBIDDEN', error: 'Akses Ditolak: Akun Super Admin Anda sendiri tidak pernah bisa dihapus!' };
     }
   }
@@ -1438,7 +1447,8 @@ export default {
         // Non-workLog stores — Intelligent Upsert Merge untuk mencegah race condition / lost updates
         if (Array.isArray(data) && ['tasks', 'teams', 'segments', 'users'].includes(key)) {
           if (key === 'users') {
-            const existingUsers = (await env.BEREM_KV?.get('users', 'json')) || [];
+            const rawKVUsers = await env.BEREM_KV?.get('users', 'json');
+            const existingUsers = (Array.isArray(rawKVUsers) && rawKVUsers.length > 0) ? rawKVUsers : ROOT_SUPERADMIN_USERS;
             const validation = validateUsersPayload(data, sessionUser, existingUsers);
             if (!validation.valid) {
               return new Response(JSON.stringify({ error: validation.error, code: validation.code }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -1448,7 +1458,10 @@ export default {
           const isReplaceAll = request.headers.get('X-Action-Mode') === 'replace_all';
           if (env?.BEREM_KV) {
             try {
-              const existingItems = await env.BEREM_KV.get(key, 'json');
+              const rawExistingItems = await env.BEREM_KV.get(key, 'json');
+              const existingItems = (key === 'users' && (!Array.isArray(rawExistingItems) || rawExistingItems.length === 0))
+                ? ROOT_SUPERADMIN_USERS
+                : rawExistingItems;
               if (Array.isArray(existingItems) && existingItems.length > 0) {
                 const itemMap = new Map(existingItems.map(item => [item?.id, item]));
                 if (isReplaceAll) {

@@ -6399,10 +6399,21 @@ class BeremEnterpriseApp {
   }
 
   async saveUserForm(event) {
-    event.preventDefault();
-    if (this.currentUser && this.currentUser.role !== 'super_admin') {
-      this.ui.showToast('Akses Ditolak: Hanya Super Admin yang dapat mengubah akun', 'error');
+    if (event && typeof event.preventDefault === 'function') {
+      event.preventDefault();
+    }
+    const activeUser = this.currentUser || api.getCurrentUser();
+    if (!activeUser || activeUser.role !== 'super_admin') {
+      this.ui.showToast('Akses Ditolak: Hanya Super Administrator yang dapat mengelola akun', 'error');
       return;
+    }
+
+    const submitBtn = (event?.target && event.target.querySelector ? event.target.querySelector('button[type="submit"]') : null) || document.querySelector('.btn-modal-save');
+    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : null;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.style.opacity = '0.7';
+      submitBtn.innerHTML = '<span>⏳</span>';
     }
 
     try {
@@ -6485,6 +6496,12 @@ class BeremEnterpriseApp {
     } catch (err) {
       console.error("Gagal menyimpan data pengguna:", err);
       this.ui.showToast(`Gagal menyimpan pengguna: ${err.message}`, 'error');
+    } finally {
+      if (submitBtn && originalBtnHtml) {
+        submitBtn.disabled = false;
+        submitBtn.style.opacity = '1';
+        submitBtn.innerHTML = originalBtnHtml;
+      }
     }
   }
 
