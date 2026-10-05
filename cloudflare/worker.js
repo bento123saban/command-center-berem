@@ -1280,6 +1280,83 @@ export default {
           }
         }
 
+        if (key === 'teams') {
+          // Validasi keunikan nama jika nama diubah
+          if (typeof patchBody.name === 'string' && patchBody.name.trim()) {
+            const wantedName = patchBody.name.trim().toLowerCase();
+            const taken = arr.some((t, i) => i !== idx && String(t?.name || '').trim().toLowerCase() === wantedName);
+            if (taken) {
+              return new Response(JSON.stringify({ error: `Nama regu "${patchBody.name}" sudah dipakai regu lain.` }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+          }
+          // Validasi kepemimpinan 1 pengawas = 1 regu
+          if (typeof patchBody.supervisorId === 'string' && patchBody.supervisorId.trim()) {
+            const sid = patchBody.supervisorId.trim().toLowerCase();
+            const conflict = arr.find((t, i) => i !== idx && String(t?.supervisorId || '').trim().toLowerCase() === sid);
+            if (conflict) {
+              return new Response(JSON.stringify({ error: `Pengawas tersebut sudah memimpin regu [${conflict.id}] ${conflict.name}.` }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+          }
+
+          // Sinkronkan nama dan pengawas ke tasks & segments di KV jika berubah
+          const oldTeam = arr[idx];
+          const newName = patchBody.name !== undefined ? String(patchBody.name).trim() : oldTeam.name;
+          const newSup = patchBody.supervisor !== undefined ? String(patchBody.supervisor).trim() : oldTeam.supervisor;
+          const newSupId = patchBody.supervisorId !== undefined ? String(patchBody.supervisorId).trim() : oldTeam.supervisorId;
+          const nameChanged = newName && newName !== oldTeam.name;
+          const supChanged = (newSup && newSup !== oldTeam.supervisor) || (patchBody.supervisorId !== undefined && newSupId !== oldTeam.supervisorId);
+
+          if (nameChanged || supChanged) {
+            try {
+              const [kvTasks, kvSegments] = await Promise.all([
+                env.BEREM_KV.get('tasks', 'json'),
+                env.BEREM_KV.get('segments', 'json')
+              ]);
+
+              let tasksModified = false;
+              if (Array.isArray(kvTasks)) {
+                for (const t of kvTasks) {
+                  if (t && t.teamId === itemId) {
+                    if (nameChanged) t.teamName = newName;
+                    if (supChanged && ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'].includes(t.status)) {
+                      if (newSup) t.supervisor = newSup;
+                      if (patchBody.supervisorId !== undefined) t.supervisorId = newSupId;
+                    }
+                    tasksModified = true;
+                  }
+                }
+                if (tasksModified) {
+                  await env.BEREM_KV.put('tasks', JSON.stringify(kvTasks));
+                }
+              }
+
+              let segsModified = false;
+              if (Array.isArray(kvSegments)) {
+                for (const s of kvSegments) {
+                  if (s && Array.isArray(s.assignedTeams)) {
+                    for (const at of s.assignedTeams) {
+                      if (at && at.id === itemId) {
+                        if (nameChanged) at.name = newName;
+                        if (newSup) at.supervisor = newSup;
+                        if (patchBody.supervisorId !== undefined) at.supervisorId = newSupId;
+                        segsModified = true;
+                      }
+                    }
+                    if (nameChanged && s.assignedTo) {
+                      s.assignedTo = s.assignedTeams.map(t => t.name).join(', ');
+                    }
+                  }
+                }
+                if (segsModified) {
+                  await env.BEREM_KV.put('segments', JSON.stringify(kvSegments));
+                }
+              }
+            } catch (propErr) {
+              console.warn('Gagal propagasi perubahan regu ke tasks/segments di KV:', propErr);
+            }
+          }
+        }
+
         arr[idx] = { ...arr[idx], ...patchBody, id: arr[idx].id };
         await env.BEREM_KV.put(key, JSON.stringify(arr));
 
@@ -1297,8 +1374,9 @@ export default {
           }
         }
 
-        const ep = { store: key, id: arr[idx].id, timestamp: new Date().toISOString() };
-        const response = new Response(JSON.stringify({ success: true, item: (key === 'users' ? sanitizeUserData(arr[idx]) : arr[idx]) }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+        const updatedItem = (key === 'users' ? sanitizeUserData(arr[idx]) : arr[idx]);
+        const ep = { store: key, id: arr[idx].id, item: updatedItem, timestamp: new Date().toISOString() };
+        const response = new Response(JSON.stringify({ success: true, item: updatedItem }), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
         ctx.waitUntil(Promise.all([pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })()]));
         return response;
       }

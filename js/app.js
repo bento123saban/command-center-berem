@@ -1100,10 +1100,42 @@ class BeremEnterpriseApp {
                 this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
               }
             }).catch(() => {});
+          } else if (store === 'teams') {
+            const updatedItem = payload?.item || payload?.team;
+            if (updatedItem && updatedItem.id && Array.isArray(this.activeTeams)) {
+              const idx = this.activeTeams.findIndex(t => t.id === updatedItem.id);
+              if (idx !== -1) {
+                this.activeTeams[idx] = { ...this.activeTeams[idx], ...updatedItem };
+              } else {
+                this.activeTeams.push(updatedItem);
+              }
+              const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+              const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+              this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+              this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
+            } else {
+              api.pullStoreFromCloudflare('teams').then(() => {
+                this.debouncedRefreshData(50);
+              }).catch(() => {});
+            }
           } else if (store) {
             api.pullStoreFromCloudflare(store).then(() => {
               this.debouncedRefreshData(50);
             }).catch(() => {});
+          }
+        } else if (type === 'TEAM_UPDATED') {
+          const updatedItem = payload?.item || payload?.team || payload;
+          if (updatedItem && updatedItem.id && Array.isArray(this.activeTeams)) {
+            const idx = this.activeTeams.findIndex(t => t.id === updatedItem.id);
+            if (idx !== -1) {
+              this.activeTeams[idx] = { ...this.activeTeams[idx], ...updatedItem };
+            } else {
+              this.activeTeams.push(updatedItem);
+            }
+            const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+            const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+            this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+            this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
           }
         } else if (type === 'USERS_UPDATED') {
           api.getUsers().then(users => {
@@ -1113,8 +1145,8 @@ class BeremEnterpriseApp {
             }
           }).catch(() => {});
         }
+        this.debouncedRefreshData(300);
       }
-      this.debouncedRefreshData(300);
     });
 
     // 3. Sync Status Indicator (Connected / Reconnecting / Offline / Broadcast)
@@ -6188,17 +6220,74 @@ class BeremEnterpriseApp {
 
     try {
       if (id) {
-        // Update existing team
-        await api.updateTeam(id, teamData);
-        this.ui.showToast(`Profil [${id}] ${name} (${membersCount} Buruh) berhasil diperbarui!`, 'success');
+        // Langsung kirim ke server melalui updateTeam (PATCH) dan ambil data yang diubah saja
+        const updatedTeam = await api.updateTeam(id, teamData);
+        this.ui.showToast(`Profil [${id}] ${updatedTeam.name || name} (${updatedTeam.membersCount || membersCount} Buruh) berhasil diperbarui!`, 'success');
+
+        // Ambil data yang diubah saja & mutasikan state memori lokal secara presisi
+        if (Array.isArray(this.activeTeams)) {
+          const idx = this.activeTeams.findIndex(t => t.id === id);
+          if (idx !== -1) {
+            this.activeTeams[idx] = { ...this.activeTeams[idx], ...updatedTeam };
+          } else {
+            this.activeTeams.push(updatedTeam);
+          }
+        }
+
+        // Sinkronkan nama & pengawas regu pada activeTasks yang berada di memori
+        if (Array.isArray(this.activeTasks)) {
+          this.activeTasks.forEach(t => {
+            if (t.teamId === id) {
+              if (updatedTeam.name) t.teamName = updatedTeam.name;
+              if (updatedTeam.supervisor && ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'].includes(t.status)) {
+                t.supervisor = updatedTeam.supervisor;
+                if (updatedTeam.supervisorId) t.supervisorId = updatedTeam.supervisorId;
+              }
+            }
+          });
+        }
+
+        // Sinkronkan nama regu pada activeSegments yang berada di memori
+        if (Array.isArray(this.activeSegments)) {
+          this.activeSegments.forEach(seg => {
+            if (Array.isArray(seg.assignedTeams)) {
+              let segMatched = false;
+              seg.assignedTeams.forEach(at => {
+                if (at && at.id === id) {
+                  if (updatedTeam.name) at.name = updatedTeam.name;
+                  if (updatedTeam.supervisor) at.supervisor = updatedTeam.supervisor;
+                  if (updatedTeam.supervisorId) at.supervisorId = updatedTeam.supervisorId;
+                  segMatched = true;
+                }
+              });
+              if (segMatched) {
+                seg.assignedTo = seg.assignedTeams.map(t => t.name).join(', ') || 'Belum Ditugaskan';
+              }
+            }
+          });
+        }
+
+        this.ui.closeTeamModal();
+
+        // Re-render UI views dengan data yang diubah saja tanpa trigger full server pull yang basi
+        const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+        const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+
+        this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+        this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
+        if (this.charts) {
+          this.charts.update(filteredSegments, filteredLogs, this.activeTeams, false, this.tableState?.leaderboard, this.activeTasks);
+        }
+        if (typeof this.ui.renderDrawerActiveTeams === 'function') {
+          this.ui.renderDrawerActiveTeams(this.activeTeams, this.activeTasks);
+        }
       } else {
         // Create new team
         const newTeam = await api.createTeam(teamData);
         this.ui.showToast(`Regu baru [${newTeam.id}] ${newTeam.name} (${membersCount} Buruh) berhasil didaftarkan!`, 'success');
+        this.ui.closeTeamModal();
+        await this.refreshData();
       }
-
-      this.ui.closeTeamModal();
-      await this.refreshData();
     } catch (err) {
       console.error("Gagal menyimpan data regu:", err);
       this.ui.showToast(`Gagal menyimpan regu: ${err.message}`, 'error');

@@ -2584,83 +2584,109 @@ export class BeremEnterpriseAPI {
 
   async updateTeam(id, updateData) {
     this.assertAdminOrSuperAdmin('mengubah profil regu operasional');
+    if (!id) {
+      throw new Error('ID regu tidak boleh kosong saat memperbarui data!');
+    }
+
     const db = await this.getDB();
-
-    // Ambil data regu langsung dari server
-    let serverTeams = await this.getTeams({ forceServer: true, timeoutMs: 5000 });
-    let existing = (serverTeams || []).find(t => t.id === id);
-    if (!existing) {
-      throw new Error(`Regu dengan ID [${id}] tidak ditemukan di database server!`);
-    }
-
-    const allTeams = serverTeams || [];
-
-    // Validasi keunikan hanya untuk field yang benar-benar diubah (data lama yang sudah ganda tidak memblokir edit lain)
-    const nameChanged = updateData.name !== undefined && String(updateData.name).trim().toLowerCase() !== String(existing.name || '').trim().toLowerCase();
-    const supChanged = updateData.supervisorId !== undefined && String(updateData.supervisorId || '').trim() !== String(existing.supervisorId || '').trim();
-    if (nameChanged || supChanged) {
-      this._assertTeamUnique(
-        allTeams, id,
-        nameChanged ? updateData.name : null,
-        supChanged ? updateData.supervisorId : null
-      );
-    }
 
     const assignedSegments = updateData.assignedSegments !== undefined
       ? (Array.isArray(updateData.assignedSegments) ? updateData.assignedSegments : [])
-      : (existing.assignedSegments || (existing.assignedSegment && existing.assignedSegment !== '-' ? [existing.assignedSegment] : []));
+      : undefined;
 
-    const updatedTeam = {
-      ...existing,
+    const patchPayload = {
       ...updateData,
-      id: existing.id, // Preserve ID
-      membersCount: updateData.membersCount !== undefined ? Number(updateData.membersCount) : existing.membersCount,
-      completedKm: updateData.completedKm !== undefined ? Number(updateData.completedKm) : existing.completedKm,
-      assignedSegments: assignedSegments,
-      assignedSegment: assignedSegments.length > 0 ? assignedSegments.join(', ') : '-',
+      id, // Preserve ID
       updatedAt: new Date().toISOString()
     };
-
-    await this.putToStore(db, 'teams', updatedTeam);
-
-    // Sinkronkan segera ke Cloudflare Server
-    if (this.isCloudSyncEligible()) {
-      await this.pushToCloudflare('teams').catch(() => {});
+    if (updateData.membersCount !== undefined) {
+      patchPayload.membersCount = Number(updateData.membersCount);
+    }
+    if (updateData.completedKm !== undefined) {
+      patchPayload.completedKm = Number(updateData.completedKm);
+    }
+    if (assignedSegments !== undefined) {
+      patchPayload.assignedSegments = assignedSegments;
+      patchPayload.assignedSegment = assignedSegments.length > 0 ? assignedSegments.join(', ') : '-';
     }
 
-    // Jika pengawas regu diganti, SPK regu yang belum selesai ikut berpindah ke pengawas baru
-    if (supChanged) {
-      const openStatuses = ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'];
+    let serverUpdatedTeam = null;
+
+    // [SERVER-FIRST DIRECT PATCH] Kirim langsung perubahan data regu ke server Cloudflare KV
+    if (this.isCloudSyncEligible()) {
+      const res = await fetch(`/api/data/teams/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          ...this.getAuthHeader()
+        },
+        body: JSON.stringify(patchPayload)
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal memperbarui profil regu di server (HTTP ${res.status})`);
+      }
+
+      const resJson = await res.json();
+      serverUpdatedTeam = resJson.item || null;
+    }
+
+    // Ambil data yang sudah ada di IndexedDB lokal untuk fallback offline
+    const localExisting = (await this.getFromStore(db, 'teams', id)) || {};
+    const finalTeam = serverUpdatedTeam || {
+      ...localExisting,
+      ...patchPayload,
+      id
+    };
+
+    // Ambil data yang diubah saja dan simpan ke IndexedDB lokal
+    await this.putToStore(db, 'teams', finalTeam);
+
+    // Sinkronkan nama dan pengawas regu ke tasks lokal di IndexedDB
+    const nameChanged = finalTeam.name && finalTeam.name !== localExisting.name;
+    const supChanged = (finalTeam.supervisorId && finalTeam.supervisorId !== localExisting.supervisorId) ||
+                       (finalTeam.supervisor && finalTeam.supervisor !== localExisting.supervisor);
+
+    if (nameChanged || supChanged) {
       const allTasks = await this.getTasks();
       for (const t of allTasks) {
-        if (t.teamId === id && openStatuses.includes(t.status)) {
-          await this.putToStore(db, 'tasks', {
-            ...t,
-            supervisorId: updatedTeam.supervisorId || '',
-            supervisor: updatedTeam.supervisor || t.supervisor,
-            updatedAt: new Date().toISOString()
-          });
+        if (t && t.teamId === id) {
+          let taskChanged = false;
+          if (nameChanged && t.teamName !== finalTeam.name) {
+            t.teamName = finalTeam.name;
+            taskChanged = true;
+          }
+          if (supChanged && ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'].includes(t.status)) {
+            t.supervisor = finalTeam.supervisor || t.supervisor;
+            t.supervisorId = finalTeam.supervisorId || t.supervisorId;
+            taskChanged = true;
+          }
+          if (taskChanged) {
+            t.updatedAt = new Date().toISOString();
+            await this.putToStore(db, 'tasks', t);
+          }
         }
       }
     }
 
-    // Multiple-to-Multiple Bidirectional Sync with Segments
+    // Multiple-to-Multiple Bidirectional Sync with Segments di IndexedDB
+    const teamAssignedSegments = finalTeam.assignedSegments || (finalTeam.assignedSegment && finalTeam.assignedSegment !== '-' ? [finalTeam.assignedSegment] : []);
     const segments = await this.getSegments();
-    const dbTeams = allTeams;
-    // Masukkan updatedTeam ke daftar referensi
-    const teamMap = new Map(dbTeams.map(t => [t.id, t]));
-    teamMap.set(id, updatedTeam);
+    const allDbTeams = await this.getAllFromStore(db, 'teams');
+    const teamMap = new Map((allDbTeams || []).map(t => [t.id, t]));
+    teamMap.set(id, finalTeam);
 
     for (const seg of segments) {
       let changed = false;
       let currentTeamIds = Array.isArray(seg.teamIds) ? [...seg.teamIds] : (seg.teamId ? [seg.teamId] : []);
       
-      if (assignedSegments.includes(seg.id)) {
+      if (teamAssignedSegments.includes(seg.id)) {
         if (!currentTeamIds.includes(id)) {
           currentTeamIds.push(id);
           changed = true;
         }
-      } else {
+      } else if (updateData.assignedSegments !== undefined) {
         if (currentTeamIds.includes(id)) {
           currentTeamIds = currentTeamIds.filter(tId => tId !== id);
           changed = true;
@@ -2681,15 +2707,11 @@ export class BeremEnterpriseAPI {
       }
     }
 
-    if (this.isCloudSyncEligible()) {
-      await this.pushToCloudflare('segments').catch(() => {});
-    }
-
-    await this.addAuditLog("Update Tim Lapangan", `Memperbarui data regu [${id}] ${updatedTeam.name}`, null, "TIM_LAPANGAN");
+    await this.addAuditLog("Update Tim Lapangan", `Memperbarui data regu [${id}] ${finalTeam.name}`, null, "TIM_LAPANGAN");
     if (this.syncStream) {
-      this.syncStream.broadcast('TEAM_UPDATED', updatedTeam);
+      this.syncStream.broadcast('TEAM_UPDATED', finalTeam);
     }
-    return updatedTeam;
+    return finalTeam;
   }
 
   async deleteTeam(id) {
