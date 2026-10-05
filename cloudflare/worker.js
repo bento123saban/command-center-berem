@@ -1558,8 +1558,29 @@ export default {
       }
     }
 
-    // Static Assets
-    if (!path.startsWith('/api/')) return env.ASSETS.fetch(request);
+    // Static Assets — pastikan browser selalu memvalidasi dan memuat versi terbaru langsung dari Pages
+    if (!path.startsWith('/api/')) {
+      const assetRes = await env.ASSETS.fetch(request);
+      const contentType = (assetRes.headers.get('content-type') || '').toLowerCase();
+      if (
+        contentType.includes('text/html') ||
+        contentType.includes('application/javascript') ||
+        contentType.includes('text/javascript') ||
+        path.endsWith('.js') ||
+        path.endsWith('.html') ||
+        path === '/' || path === '/admin' || path === '/dashboard' || path === '/pengawas'
+      ) {
+        const newHeaders = new Headers(assetRes.headers);
+        newHeaders.set('Cache-Control', 'no-cache, must-revalidate, max-age=0');
+        newHeaders.set('Pragma', 'no-cache');
+        return new Response(assetRes.body, {
+          status: assetRes.status,
+          statusText: assetRes.statusText,
+          headers: newHeaders
+        });
+      }
+      return assetRes;
+    }
 
     // 404 fallback
     return new Response(JSON.stringify({

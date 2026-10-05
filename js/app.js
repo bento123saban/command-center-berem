@@ -112,11 +112,16 @@ class BeremEnterpriseApp {
   async init() {
     console.log("🚀 Menginisialisasi Enterprise Command Center Perawatan Berem...");
 
-    // 0. Register Enterprise GIS Tile Cache Service Worker (0ms Tile Reload & Offline Support)
+    // 0. Pastikan Service Worker dan Cache browser nonaktif agar semua aset memuat versi terbaru langsung dari Cloudflare Pages
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js')
-        .then(() => console.log("⚡ Enterprise GIS Tile Cache Service Worker Terpasang!"))
-        .catch(err => console.warn("ServiceWorker registration:", err));
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        for (const reg of regs) reg.unregister();
+      }).catch(() => {});
+    }
+    if ('caches' in window) {
+      caches.keys().then(names => {
+        for (const name of names) caches.delete(name);
+      }).catch(() => {});
     }
 
     // 1. Initialize UI with view change listener
