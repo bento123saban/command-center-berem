@@ -120,7 +120,9 @@ class BeremEnterpriseApp {
     }
     if ('caches' in window) {
       caches.keys().then(names => {
-        for (const name of names) caches.delete(name);
+        for (const name of names) {
+          if (!name.includes('tiles')) caches.delete(name);
+        }
       }).catch(() => {});
     }
 
