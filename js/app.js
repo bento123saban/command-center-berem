@@ -530,7 +530,7 @@ class BeremEnterpriseApp {
     try {
       this.ui.showToast('⏳ Mengosongkan data di server Cloudflare...', 'info');
       const authHeader = api.getAuthHeader();
-      const res = await fetch('/api/admin/purge-server-zero-data?secret=berem_dlhp_2026_zero_purge', {
+      const res = await fetch('/api/admin/purge-server-zero-data', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader }
       });

@@ -99,28 +99,6 @@ const ROOT_SUPERADMIN_USERS = [
   }
 ];
 
-async function ensureServerZeroDummyState(env) {
-  if (!env?.BEREM_KV) return;
-  try {
-    const isPurged = await env.BEREM_KV.get('kv_purged_zero_v3');
-    if (isPurged !== 'true') {
-      await Promise.all([
-        env.BEREM_KV.put('segments', JSON.stringify([])),
-        env.BEREM_KV.put('teams', JSON.stringify([])),
-        env.BEREM_KV.put('tasks', JSON.stringify([])),
-        env.BEREM_KV.put('workLogs', JSON.stringify([])),
-        env.BEREM_KV.put('auditLogs', JSON.stringify([])),
-        env.BEREM_KV.put('users', JSON.stringify(ROOT_SUPERADMIN_USERS)),
-        env.BEREM_KV.put('settings', JSON.stringify(DEFAULT_SYSTEM_SETTINGS)),
-        env.BEREM_KV.put('kv_purged_zero_v3', 'true')
-      ]);
-      console.log('🧹 [ZeroPurge] Cloudflare KV berhasil direset ke status Zero Dummy Data murni!');
-    }
-  } catch (err) {
-    console.error('⚠️ [ZeroPurge] Gagal auto-purge KV:', err);
-  }
-}
-
 // ─── GEOSPATIAL HELPERS ───────────────────────────────────────────────────────
 function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
   if (lat1 == null || lon1 == null || lat2 == null || lon2 == null) return 0;
@@ -651,20 +629,10 @@ export default {
 
     const path = url.pathname;
 
-    // Pastikan status Zero Dummy Data di server Cloudflare KV
-    await ensureServerZeroDummyState(env);
-
     // ── PURGE SERVER ZERO DUMMY DATA ──────────────────────────────────────────
-    if (path === '/api/admin/purge-server-zero-data' && (method === 'GET' || method === 'POST')) {
-      const secret = url.searchParams.get('secret');
-      let isAuthorized = (secret === 'berem_dlhp_2026_zero_purge');
-      
-      if (!isAuthorized) {
-        const auth = await getAuthenticatedUser(request, env);
-        if (auth.user && auth.user.role === 'super_admin') {
-          isAuthorized = true;
-        }
-      }
+    if (path === '/api/admin/purge-server-zero-data' && (method === 'POST')) {
+      const auth = await getAuthenticatedUser(request, env);
+      const isAuthorized = Boolean(auth.user && auth.user.role === 'super_admin');
 
       if (!isAuthorized) {
         return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Administrator yang berhak membersihkan seluruh data server.' }), { status: 403, headers: apiJsonHeaders });
