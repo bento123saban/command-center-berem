@@ -547,15 +547,19 @@ class BeremEnterpriseApp {
         throw new Error(errData.error || `HTTP ${res.status}`);
       }
 
-      // Bersihkan juga cache lokal IndexedDB
-      const db = await api.getDB();
-      const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs'];
-      const tx = db.transaction(stores, 'readwrite');
-      stores.forEach(s => tx.objectStore(s).clear());
-      await new Promise((resolve, reject) => {
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
+      // Bersihkan juga cache lokal IndexedDB jika portal pengawas
+      if (api.isPengawasPortal()) {
+        try {
+          const db = await api.getDB();
+          const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs'];
+          const tx = db.transaction(stores, 'readwrite');
+          stores.forEach(s => tx.objectStore(s).clear());
+          await new Promise((resolve, reject) => {
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (_) {}
+      }
 
       this.ui.showToast('✅ Berhasil! Seluruh data server telah bersih. Memuat ulang sistem...', 'success');
       setTimeout(() => {
@@ -2670,38 +2674,54 @@ class BeremEnterpriseApp {
               });
 
               if (confirmed) {
-                const db = await api.getDB();
-                const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'], 'readwrite');
-                
-                if (importedData.segments) {
-                  tx.objectStore('segments').clear();
-                  importedData.segments.forEach(s => tx.objectStore('segments').put(s));
-                }
-                if (importedData.teams) {
-                  tx.objectStore('teams').clear();
-                  importedData.teams.forEach(t => tx.objectStore('teams').put(t));
-                }
-                if (importedData.tasks) {
-                  tx.objectStore('tasks').clear();
-                  importedData.tasks.forEach(t => tx.objectStore('tasks').put(t));
-                }
-                if (importedData.workLogs) {
-                  tx.objectStore('workLogs').clear();
-                  importedData.workLogs.forEach(w => tx.objectStore('workLogs').put(w));
-                }
-                if (importedData.auditLogs) {
-                  tx.objectStore('auditLogs').clear();
-                  importedData.auditLogs.forEach(a => tx.objectStore('auditLogs').put(a));
-                }
-                if (importedData.settings) {
-                  tx.objectStore('settings').clear();
-                  tx.objectStore('settings').put({ ...importedData.settings, id: 'system_settings' });
+                if (api.isCloudSyncEligible()) {
+                  this.ui.showToast('⏳ Mengirim data cadangan langsung ke server Cloudflare...', 'info');
+                  const seedRes = await fetch('/api/admin/seed-master', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...api.getAuthHeader() },
+                    body: JSON.stringify({ data: importedData })
+                  });
+                  if (!seedRes.ok) {
+                    const errData = await seedRes.json().catch(() => ({}));
+                    throw new Error(errData.error || `Gagal memulihkan ke server (HTTP ${seedRes.status}).`);
+                  }
                 }
 
-                await new Promise((res) => { tx.oncomplete = res; });
+                if (api.isPengawasPortal()) {
+                  try {
+                    const db = await api.getDB();
+                    const tx = db.transaction(['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'], 'readwrite');
+                    if (importedData.segments) {
+                      tx.objectStore('segments').clear();
+                      importedData.segments.forEach(s => tx.objectStore('segments').put(s));
+                    }
+                    if (importedData.teams) {
+                      tx.objectStore('teams').clear();
+                      importedData.teams.forEach(t => tx.objectStore('teams').put(t));
+                    }
+                    if (importedData.tasks) {
+                      tx.objectStore('tasks').clear();
+                      importedData.tasks.forEach(t => tx.objectStore('tasks').put(t));
+                    }
+                    if (importedData.workLogs) {
+                      tx.objectStore('workLogs').clear();
+                      importedData.workLogs.forEach(w => tx.objectStore('workLogs').put(w));
+                    }
+                    if (importedData.auditLogs) {
+                      tx.objectStore('auditLogs').clear();
+                      importedData.auditLogs.forEach(a => tx.objectStore('auditLogs').put(a));
+                    }
+                    if (importedData.settings) {
+                      tx.objectStore('settings').clear();
+                      tx.objectStore('settings').put({ ...importedData.settings, id: 'system_settings' });
+                    }
+                    await new Promise((res) => { tx.oncomplete = res; });
+                  } catch (_) {}
+                }
+
                 await api.addAuditLog("Pulihkan Database", `Memulihkan database dari file backup [${file.name}]`, "Admin Root");
                 await this.refreshData();
-                this.ui.showToast('Database berhasil dipulihkan dari backup JSON!', 'success');
+                this.ui.showToast('Database berhasil dipulihkan dari backup JSON langsung ke server!', 'success');
               }
             } catch (parseErr) {
               console.error("Parse JSON error:", parseErr);

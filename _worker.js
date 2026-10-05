@@ -1151,8 +1151,13 @@ export default {
         const targetItemId = path.replace('/api/data/', '').split('/')[1];
         const isSelfUserUpdate = (targetStore === 'users' && method === 'PATCH' && targetItemId && (targetItemId === sessionUser.id || targetItemId === sessionUser.username));
 
-        if (sessionUser.role === 'pengawas' && targetStore !== 'workLogs' && !isSelfUserUpdate) return new Response(JSON.stringify({ error: 'Akses Ditolak: Pengawas hanya dapat mengirim workLogs atau memperbarui profil akun sendiri.' }), { status: 403, headers: corsHeaders });
-        if (['users', 'auditLogs'].includes(targetStore) && sessionUser.role !== 'super_admin' && !isSelfUserUpdate) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat memodifikasi user atau log audit.' }), { status: 403, headers: corsHeaders });
+        if (sessionUser.role === 'pengawas' && !['workLogs', 'auditLogs'].includes(targetStore) && !isSelfUserUpdate) return new Response(JSON.stringify({ error: 'Akses Ditolak: Pengawas hanya dapat mengirim workLogs atau memperbarui profil akun sendiri.' }), { status: 403, headers: corsHeaders });
+        if (targetStore === 'auditLogs') {
+          if (['PUT', 'DELETE', 'PATCH'].includes(method) && sessionUser.role !== 'super_admin') {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat me-replace atau menghapus log audit.' }), { status: 403, headers: corsHeaders });
+          }
+        }
+        if (targetStore === 'users' && sessionUser.role !== 'super_admin' && !isSelfUserUpdate) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat memodifikasi user.' }), { status: 403, headers: corsHeaders });
         if (['settings'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang dapat memodifikasi pengaturan sistem.' }), { status: 403, headers: corsHeaders });
         if (['segments', 'teams', 'tasks'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin / Super Admin yang dapat memodifikasi data.' }), { status: 403, headers: corsHeaders });
         if (method === 'DELETE' && targetStore === 'segments' && sessionUser.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus ruas jalan.' }), { status: 403, headers: corsHeaders });
@@ -1749,6 +1754,46 @@ export default {
           const ep = { store: 'teams', id: createdItem?.id, item: createdItem, timestamp: new Date().toISOString() };
           ctx.waitUntil(Promise.all([pushEventToKV(env, 'TEAM_CREATED', ep), pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('TEAM_CREATED', ep); broadcastSSE('DATA_UPDATED', ep); })()]));
           return new Response(JSON.stringify({ success: true, item: createdItem, key: 'teams' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+
+        // Dedicated Audit Logs Creation / Append Handler
+        if (key === 'auditLogs') {
+          if (request.headers.get('X-Action-Mode') === 'replace_all') {
+            if (sessionUser.role !== 'super_admin') {
+              return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat mengganti seluruh log audit.' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+            const replaceList = Array.isArray(data) ? data : [];
+            await env.BEREM_KV.put('auditLogs', JSON.stringify(replaceList.slice(0, 1000)));
+            const ep = { store: 'auditLogs', timestamp: new Date().toISOString() };
+            ctx.waitUntil(Promise.all([pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })()]));
+            return new Response(JSON.stringify({ success: true, count: replaceList.length, key: 'auditLogs' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
+
+          const incomingItems = Array.isArray(data) ? data : (data && typeof data === 'object' ? [data] : []);
+          if (incomingItems.length === 0) {
+            return new Response(JSON.stringify({ error: 'Data log audit tidak valid.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
+
+          const rawExisting = await env.BEREM_KV.get('auditLogs', 'json');
+          let existingList = Array.isArray(rawExisting) ? rawExisting : [];
+
+          const existingIds = new Set(existingList.map(l => l && l.id));
+          const newItems = incomingItems.filter(item => item && item.id && !existingIds.has(item.id));
+
+          if (newItems.length > 0) {
+            existingList = [...newItems, ...existingList];
+            if (existingList.length > 1000) existingList.length = 1000;
+            await env.BEREM_KV.put('auditLogs', JSON.stringify(existingList));
+          }
+
+          const createdSingle = newItems[0] || incomingItems[0];
+          const ep = { store: 'auditLogs', id: createdSingle?.id, item: createdSingle, timestamp: new Date().toISOString() };
+          ctx.waitUntil(Promise.all([
+            pushEventToKV(env, 'AUDIT_LOG_ADDED', ep),
+            (async () => { broadcastSSE('AUDIT_LOG_ADDED', ep); })()
+          ]));
+
+          return new Response(JSON.stringify({ success: true, item: createdSingle, count: newItems.length, key: 'auditLogs' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         }
 
         // Non-workLog stores — Intelligent Upsert Merge untuk mencegah race condition / lost updates

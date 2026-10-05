@@ -1511,7 +1511,6 @@ export class BeremEnterpriseAPI {
 
   async updateSettings(settingsData) {
     this.assertAdminOrSuperAdmin('mengubah konfigurasi sistem');
-    const db = await this.getDB();
     const current = await this.getSettings();
 
     // Deep merge for nested config branches (degradationCycles, colors, gis, operational, sync)
@@ -1539,29 +1538,46 @@ export class BeremEnterpriseAPI {
       updatedAt: this.getTimestamp()
     };
 
-    // 1. Persist to IndexedDB
-    await this.putToStore(db, 'settings', merged);
+    // 1. Direct Server-First Persistence via REST API
+    if (this.isCloudSyncEligible()) {
+      const authHeader = this.getAuthHeader();
+      const res = await fetch(`/api/data/settings?_t=${Date.now()}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeader
+        },
+        body: JSON.stringify(merged)
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal menyimpan konfigurasi ke server (HTTP ${res.status}).`);
+      }
+    }
 
-    // 2. Persist to LocalStorage Cache (Immediate availability)
-    try {
-      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(merged));
-    } catch (e) { /* ignore quota */ }
+    // 2. Persist to IndexedDB HANYA jika portal pengawas
+    if (this.isPengawasPortal()) {
+      try {
+        const db = await this.getDB();
+        await this.putToStore(db, 'settings', merged);
+        try {
+          localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(merged));
+        } catch (e) { /* ignore quota */ }
+      } catch (_) {}
+    }
 
     // 3. Record in Immutable Audit Ledger
     const dc = merged.degradationCycles;
     const auditDetail = `Siklus: Bersih (0-${dc.freshDays}h) → Menurun (${dc.freshDays + 1}-${dc.growthDays}h) → Atensi (${dc.growthDays + 1}-${dc.warningDays}h) → Kritis (≥${dc.cycleDays}h) | Garis GIS: ${merged.gis?.lineWeight || 6}px | Geofence: ${merged.operational?.geofenceRadiusMeter || 200}m`;
     await this.addAuditLog("Update Pengaturan Sistem", auditDetail, null, "SISTEM");
 
-    // 4. Sinkronisasi Instan ke Cloudflare KV & Broadcast Real-Time SSE ke Seluruh Perangkat Klien (Pengawas & Dashboard)
-    await this.pushToCloudflare('settings');
+    // 4. Multi-Layer Real-Time Synchronization (BroadcastChannel + SSE + Event Dispatch)
     await this.notifyCloudflare('SETTINGS_UPDATED', merged);
-
-    // 5. Real-Time Multi-Tab Broadcast Synchronization
     if (this.syncStream) {
       this.syncStream.broadcast('SETTINGS_UPDATED', merged);
     }
 
-    // 6. Reactive DOM Custom Events for Instant View Engine Refresh
+    // 5. Reactive DOM Custom Events for Instant View Engine Refresh
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('berem:settings-updated', { detail: merged }));
       window.dispatchEvent(new CustomEvent('berem:settings-changed', { detail: merged }));
@@ -1824,11 +1840,18 @@ export class BeremEnterpriseAPI {
   }
 
   async addAuditLog(action, details, operator = null, category = 'OPERASIONAL') {
-    const db = await this.getDB();
-    let logs = await this.getAllFromStore(db, 'auditLogs');
-    if (!Array.isArray(logs) || logs.length === 0) {
+    let logs = [];
+    if (typeof window !== 'undefined' && Array.isArray(window.beremApp?.auditLogs) && window.beremApp.auditLogs.length > 0) {
+      logs = window.beremApp.auditLogs;
+    } else if (this.isPengawasPortal()) {
+      try {
+        const db = await this.getDB();
+        logs = await this.getAllFromStore(db, 'auditLogs');
+      } catch (_) {}
+    } else {
       logs = await this.getAuditLogs();
     }
+    if (!Array.isArray(logs)) logs = [];
 
     // 1. Resolve Active Logged-in User Context
     let activeUser = this.getCurrentUser();
@@ -1930,13 +1953,36 @@ export class BeremEnterpriseAPI {
       isoTimestamp: new Date().toISOString()
     };
 
-    await this.putToStore(db, 'auditLogs', logItem);
+    // 4. Direct Server-First Persistence via REST API
+    if (this.isCloudSyncEligible()) {
+      try {
+        const authHeader = this.getAuthHeader();
+        fetch(`/api/data/auditLogs?_t=${Date.now()}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...authHeader
+          },
+          body: JSON.stringify(logItem)
+        }).catch(err => console.warn('⚠️ [AuditLog] Gagal push audit log ke server:', err));
+      } catch (postErr) {
+        console.warn('⚠️ [AuditLog] Exception push audit log ke server:', postErr);
+      }
+    }
 
-    // 4. Multi-Layer Real-Time Synchronization (BroadcastChannel + SSE + Event Dispatch)
+    // 5. Persist to IndexedDB HANYA untuk portal pengawas
+    if (this.isPengawasPortal()) {
+      try {
+        const db = await this.getDB();
+        await this.putToStore(db, 'auditLogs', logItem);
+        await this.pushToCloudflare('auditLogs');
+      } catch (_) {}
+    }
+
+    // 6. Multi-Layer Real-Time Synchronization (BroadcastChannel + SSE + Event Dispatch)
     if (this.syncStream) {
       this.syncStream.broadcast('AUDIT_LOG_ADDED', logItem);
     }
-    await this.pushToCloudflare('auditLogs');
 
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('berem:audit-logged', { detail: logItem }));
@@ -2001,42 +2047,35 @@ export class BeremEnterpriseAPI {
 
   async resetData() {
     this.assertSuperAdmin('mereset basis data sistem');
-    const db = await this.getDB();
-    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'];
-    const tx = db.transaction(stores, 'readwrite');
-    stores.forEach(s => tx.objectStore(s).clear());
-    tx.objectStore('settings').put(DEFAULT_SYSTEM_SETTINGS);
 
-    await new Promise((resolve, reject) => {
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error);
-    });
-
-    try {
-      localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_SYSTEM_SETTINGS));
-    } catch (e) { /* ignore */ }
-
-    // Sinkronisasi pembersihan ke Cloudflare (Hanya data operasional, data akun pengguna di server tidak terpengaruh)
-    // Batalkan push tertunda agar tidak menimpa hasil reset, lalu kirim replace_all langsung (debounce tidak mendukung opsi)
-    for (const st of ['settings', 'segments', 'teams', 'tasks', 'workLogs', 'auditLogs']) {
-      if (this._pushTimers && this._pushTimers.has(st)) {
-        clearTimeout(this._pushTimers.get(st));
-        this._pushTimers.delete(st);
+    // 1. Direct Server-First Reset via atomic purge endpoint
+    if (this.isCloudSyncEligible()) {
+      const authHeader = this.getAuthHeader();
+      const res = await fetch('/api/admin/purge-server-zero-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeader }
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Gagal mereset server (HTTP ${res.status}).`);
       }
     }
-    await this.pushToCloudflare('settings');
-    for (const st of ['segments', 'tasks', 'workLogs', 'auditLogs']) {
-      const ok = await this.pushToCloudflare(st, { actionMode: 'replace_all' });
-      if (ok === false) console.warn(`[API] Reset ${st} di server gagal / ditolak.`);
-    }
-    if (this.isCloudSyncEligible()) {
+
+    // 2. Clear IndexedDB HANYA untuk portal pengawas
+    if (this.isPengawasPortal()) {
       try {
-        await fetch('/api/data/teams', {
-          method: 'PUT',
-          headers: { ...this.getAuthHeader(), 'Content-Type': 'application/json', 'X-Action-Mode': 'replace_all' },
-          body: JSON.stringify([])
+        const db = await this.getDB();
+        const stores = ['segments', 'teams', 'tasks', 'workLogs', 'auditLogs', 'settings'];
+        const tx = db.transaction(stores, 'readwrite');
+        stores.forEach(s => tx.objectStore(s).clear());
+        tx.objectStore('settings').put(DEFAULT_SYSTEM_SETTINGS);
+        await new Promise((resolve, reject) => {
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
         });
+        try {
+          localStorage.setItem('BEREM_ENTERPRISE_SETTINGS_CACHE', JSON.stringify(DEFAULT_SYSTEM_SETTINGS));
+        } catch (_) {}
       } catch (_) {}
     }
 
@@ -3494,9 +3533,31 @@ export class BeremEnterpriseAPI {
       photoCount: finalPhotos.length
     };
 
-    await this.putToStore(db, 'workLogs', newLog);
+    // 1. Direct Server-First Persistence via REST API
+    if (this.isCloudSyncEligible()) {
+      try {
+        const res = await fetch(`/api/data/workLogs?_t=${Date.now()}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...this.getAuthHeader()
+          },
+          body: JSON.stringify(newLog)
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          console.warn(`⚠️ [WorkLog] Server merespon ${res.status}:`, errData.error);
+        }
+      } catch (postErr) {
+        console.warn('⚠️ [WorkLog] Gagal push log ke server:', postErr);
+      }
+    }
 
-    // 1. Update segment status (hanya waiting_approval jika final, tetap in_progress jika harian)
+    if (this.isPengawasPortal()) {
+      await this.putToStore(db, 'workLogs', newLog);
+    }
+
+    // 2. Update segment status (hanya waiting_approval jika final, tetap in_progress jika harian)
     if (newLog.segmentId) {
       await this.updateSegment(newLog.segmentId, {
         status: isFinal ? 'waiting_approval' : 'in_progress',
@@ -3504,17 +3565,14 @@ export class BeremEnterpriseAPI {
       });
     }
 
-    // 2. Update associated task (akumulasi progres, riwayat log, titik sambung besok)
+    // 3. Update associated task (akumulasi progres, riwayat log, titik sambung besok)
     if (newLog.taskId && !newLog.taskId.startsWith('RUTIN-')) {
       const task = await this.getTaskById(newLog.taskId);
       if (task) {
         if (!Array.isArray(task.logs)) task.logs = [];
         if (!task.logs.includes(newLog.id)) task.logs.push(newLog.id);
 
-        let allLogs = await this.getAllFromStore(db, 'workLogs');
-        if (!Array.isArray(allLogs) || allLogs.length === 0) {
-          allLogs = await this.getWorkLogs();
-        }
+        let allLogs = await this.getWorkLogs();
         if (!allLogs.some(l => l.id === newLog.id)) {
           allLogs.push(newLog);
         }
@@ -3547,23 +3605,29 @@ export class BeremEnterpriseAPI {
           task.lastDailyReportDate = this.getTimestamp().split(' ')[0];
         }
 
-        await this.putToStore(db, 'tasks', task);
+        if (this.isPengawasPortal()) {
+          await this.putToStore(db, 'tasks', task);
+        } else {
+          await this.updateTask(task.id, task);
+        }
       }
     }
 
     const auditAction = isFinal ? "Submit Log Tuntas (Final)" : "Submit Log Progres Harian";
     await this.addAuditLog(auditAction, `Laporan [${newId}] (${isFinal ? 'Final 100%' : `+${newLog.distanceMeters}m Harian`}) disubmit oleh ${teamName}`, null, "QA_QC");
     
-    // Await push ke Cloudflare KV agar data server terkonfirmasi tersimpan
-    try {
-      const pushResult = await this.pushToCloudflare('workLogs');
-      if (pushResult) {
-        console.log(`☁️ [WorkLog] Laporan [${newId}] berhasil disinkronkan ke Cloudflare KV.`);
-      } else {
-        console.warn(`⚠️ [WorkLog] Laporan [${newId}] tersimpan lokal di IndexedDB (sinkronisasi cloud ditunda).`);
+    // Await push ke Cloudflare KV jika portal pengawas
+    if (this.isPengawasPortal()) {
+      try {
+        const pushResult = await this.pushToCloudflare('workLogs');
+        if (pushResult) {
+          console.log(`☁️ [WorkLog] Laporan [${newId}] berhasil disinkronkan ke Cloudflare KV.`);
+        } else {
+          console.warn(`⚠️ [WorkLog] Laporan [${newId}] tersimpan lokal di IndexedDB (sinkronisasi cloud ditunda).`);
+        }
+      } catch (pushErr) {
+        console.warn(`⚠️ [WorkLog] Error push ke Cloudflare:`, pushErr);
       }
-    } catch (pushErr) {
-      console.warn(`⚠️ [WorkLog] Error push ke Cloudflare:`, pushErr);
     }
 
     if (newLog.taskId && !newLog.taskId.startsWith('RUTIN-')) {
@@ -4087,8 +4151,12 @@ export class BeremEnterpriseAPI {
    */
   async updateWorkLogLocally(updatedLog) {
     if (!updatedLog || !updatedLog.id) return false;
-    const db = await this.getDB();
-    await this.putToStore(db, 'workLogs', updatedLog);
+    if (this.isPengawasPortal()) {
+      try {
+        const db = await this.getDB();
+        await this.putToStore(db, 'workLogs', updatedLog);
+      } catch (_) {}
+    }
     this.notifyChange();
     return true;
   }
