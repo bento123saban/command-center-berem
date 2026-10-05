@@ -10,7 +10,7 @@
  *    Admin, Dashboard, Index, dan seluruh API (/api/*) TIDAK PERNAH dicache.
  */
 
-const CACHE_NAME = 'berem-pengawas-emergency-v1';
+const CACHE_NAME = 'berem-pengawas-emergency-v2';
 
 const EMERGENCY_PRECACHE = [
   './pengawas.html',

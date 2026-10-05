@@ -23,7 +23,7 @@
       let userStr = sessionStorage.getItem('berem_gis_user');
       if (!userStr) {
         try {
-          userStr = localStorage.getItem('berem_gis_session_sync');
+          userStr = localStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_session_sync');
           if (userStr) sessionStorage.setItem('berem_gis_user', userStr);
         } catch (_) {}
       }
@@ -34,6 +34,7 @@
           const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
           if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
             sessionStorage.removeItem('berem_gis_user');
+            localStorage.removeItem('berem_gis_user');
             localStorage.removeItem('berem_gis_session_sync');
             user = null;
             userStr = null;
@@ -47,11 +48,11 @@
         return;
       }
 
-      if (user.role === 'super_admin' || user.role === 'admin') {
+      if (user.role === 'admin') {
         window.location.href = isFile ? 'admin.html' : '/admin';
         return;
       }
-      if (user.role !== 'pengawas') {
+      if (user.role !== 'pengawas' && user.role !== 'super_admin') {
         window.location.href = isFile ? 'dashboard.html' : '/dashboard';
         return;
       }
@@ -69,29 +70,6 @@
         }
       }).catch(() => {});
     }
-    try {
-      const rawUser = localStorage.getItem('berem_gis_user') || sessionStorage.getItem('berem_gis_user');
-      if (rawUser) {
-        const parsed = JSON.parse(rawUser);
-        if (parsed && parsed.email && (parsed.email.toLowerCase() === 'bendhard16@gmail.com' || parsed.email.toLowerCase() === 'bendhardd16@gmail.com')) {
-          parsed.id = 'USR-001';
-          parsed.username = 'superadmin';
-          parsed.name = 'Super Administrator (DLHP Ambon)';
-          parsed.role = 'super_admin';
-          parsed.roleLabel = 'Super Admin';
-          parsed.tier = 'ROOT';
-          parsed.avatar = '👑';
-          localStorage.setItem('berem_gis_user', JSON.stringify(parsed));
-          if (sessionStorage.getItem('berem_gis_user')) {
-            sessionStorage.setItem('berem_gis_user', JSON.stringify(parsed));
-          }
-        }
-      }
-      const syncSess = localStorage.getItem('berem_gis_session_sync');
-      if (syncSess && syncSess.includes('test_officer')) {
-        localStorage.removeItem('berem_gis_session_sync');
-      }
-    } catch(_) {}
   </script>
 
   <!-- Preconnect and DNS Prefetch for External Assets -->
@@ -4015,7 +3993,8 @@
 
         // 1. Authenticate user & RBAC Verification
         let user = api.getCurrentUser();
-        if (!user || user.role !== 'pengawas' || !user.token) {
+        const isAllowedRole = user && (user.role === 'pengawas' || user.role === 'super_admin');
+        if (!user || !isAllowedRole || !user.token) {
           console.warn('🔒 Akses ditolak: Sesi pengawas tidak valid. Mengalihkan ke login...');
           window.location.href = './index.html?reason=' + encodeURIComponent('Sesi pengawas tidak valid atau belum masuk.');
           return;

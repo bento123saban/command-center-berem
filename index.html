@@ -29,29 +29,6 @@
         }
       }).catch(() => {});
     }
-    try {
-      const rawUser = localStorage.getItem('berem_gis_user') || sessionStorage.getItem('berem_gis_user');
-      if (rawUser) {
-        const parsed = JSON.parse(rawUser);
-        if (parsed && parsed.email && (parsed.email.toLowerCase() === 'bendhard16@gmail.com' || parsed.email.toLowerCase() === 'bendhardd16@gmail.com')) {
-          parsed.id = 'USR-001';
-          parsed.username = 'superadmin';
-          parsed.name = 'Super Administrator (DLHP Ambon)';
-          parsed.role = 'super_admin';
-          parsed.roleLabel = 'Super Admin';
-          parsed.tier = 'ROOT';
-          parsed.avatar = '👑';
-          localStorage.setItem('berem_gis_user', JSON.stringify(parsed));
-          if (sessionStorage.getItem('berem_gis_user')) {
-            sessionStorage.setItem('berem_gis_user', JSON.stringify(parsed));
-          }
-        }
-      }
-      const syncSess = localStorage.getItem('berem_gis_session_sync');
-      if (syncSess && syncSess.includes('test_officer')) {
-        localStorage.removeItem('berem_gis_session_sync');
-      }
-    } catch(_) {}
   </script>
 
   <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
@@ -1048,6 +1025,7 @@
       }
       const userJson = JSON.stringify(user);
       sessionStorage.setItem('berem_gis_user', userJson);
+      localStorage.setItem('berem_gis_user', userJson);
       localStorage.setItem('berem_gis_session_sync', userJson);
       sessionStorage.setItem('berem_just_logged_in', 'true');
       const isFile = window.location.protocol === 'file:';

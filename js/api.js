@@ -4670,7 +4670,7 @@ export class BeremEnterpriseAPI {
 
       // Cross-tab fallback: Jika sesi belum ada di sessionStorage tab baru, ambil dari localStorage sync
       if (!stored && locStorage) {
-        stored = locStorage.getItem('berem_gis_session_sync');
+        stored = locStorage.getItem('berem_gis_user') || locStorage.getItem('berem_gis_session_sync');
         if (stored && sessStorage) {
           sessStorage.setItem('berem_gis_user', stored);
         }
@@ -4727,9 +4727,11 @@ export class BeremEnterpriseAPI {
           delete safeUser.passwordHash;
           const userJson = JSON.stringify(safeUser);
           sessionStorage.setItem('berem_gis_user', userJson);
+          localStorage.setItem('berem_gis_user', userJson);
           localStorage.setItem('berem_gis_session_sync', userJson);
         } else {
           sessionStorage.removeItem('berem_gis_user');
+          localStorage.removeItem('berem_gis_user');
           localStorage.removeItem('berem_gis_session_sync');
         }
         window.dispatchEvent(new CustomEvent('berem:user-changed', { detail: user }));
