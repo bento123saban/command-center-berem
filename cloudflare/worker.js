@@ -1305,8 +1305,9 @@ export default {
           const newSupId = patchBody.supervisorId !== undefined ? String(patchBody.supervisorId).trim() : oldTeam.supervisorId;
           const nameChanged = newName && newName !== oldTeam.name;
           const supChanged = (newSup && newSup !== oldTeam.supervisor) || (patchBody.supervisorId !== undefined && newSupId !== oldTeam.supervisorId);
+          const assignedSegsChanged = patchBody.assignedSegments !== undefined && Array.isArray(patchBody.assignedSegments);
 
-          if (nameChanged || supChanged) {
+          if (nameChanged || supChanged || assignedSegsChanged) {
             try {
               const [kvTasks, kvSegments] = await Promise.all([
                 env.BEREM_KV.get('tasks', 'json'),
@@ -1314,7 +1315,7 @@ export default {
               ]);
 
               let tasksModified = false;
-              if (Array.isArray(kvTasks)) {
+              if (Array.isArray(kvTasks) && (nameChanged || supChanged)) {
                 for (const t of kvTasks) {
                   if (t && t.teamId === itemId) {
                     if (nameChanged) t.teamName = newName;
@@ -1332,7 +1333,25 @@ export default {
 
               let segsModified = false;
               if (Array.isArray(kvSegments)) {
+                const assignedSegs = assignedSegsChanged ? patchBody.assignedSegments : null;
                 for (const s of kvSegments) {
+                  let currentTeamIds = Array.isArray(s.teamIds) ? [...s.teamIds] : (s.teamId ? [s.teamId] : []);
+                  let segChanged = false;
+
+                  if (assignedSegs !== null) {
+                    if (assignedSegs.includes(s.id)) {
+                      if (!currentTeamIds.includes(itemId)) {
+                        currentTeamIds.push(itemId);
+                        segChanged = true;
+                      }
+                    } else {
+                      if (currentTeamIds.includes(itemId)) {
+                        currentTeamIds = currentTeamIds.filter(tid => tid !== itemId);
+                        segChanged = true;
+                      }
+                    }
+                  }
+
                   if (s && Array.isArray(s.assignedTeams)) {
                     for (const at of s.assignedTeams) {
                       if (at && at.id === itemId) {
@@ -1342,9 +1361,29 @@ export default {
                         segsModified = true;
                       }
                     }
-                    if (nameChanged && s.assignedTo) {
-                      s.assignedTo = s.assignedTeams.map(t => t.name).join(', ');
+                  }
+
+                  if (segChanged) {
+                    s.teamIds = currentTeamIds;
+                    s.teamId = currentTeamIds[0] || '';
+                    if (!Array.isArray(s.assignedTeams)) s.assignedTeams = [];
+                    if (assignedSegs && assignedSegs.includes(s.id)) {
+                      if (!s.assignedTeams.some(at => at && at.id === itemId)) {
+                        s.assignedTeams.push({
+                          id: itemId,
+                          name: newName,
+                          supervisor: newSup || '-',
+                          supervisorId: newSupId || null
+                        });
+                      }
+                    } else if (assignedSegs) {
+                      s.assignedTeams = s.assignedTeams.filter(at => at && at.id !== itemId);
                     }
+                    s.assignedTo = s.assignedTeams.length > 0 ? s.assignedTeams.map(t => t.name).join(', ') : 'Belum Ditugaskan';
+                    segsModified = true;
+                  } else if (nameChanged && s.assignedTo && Array.isArray(s.assignedTeams)) {
+                    s.assignedTo = s.assignedTeams.map(t => t.name).join(', ');
+                    segsModified = true;
                   }
                 }
                 if (segsModified) {
@@ -1419,6 +1458,32 @@ export default {
           const userToDelete = arr.find(u => u.id === itemId || u.username === itemId);
           if (userToDelete && (userToDelete.role === 'super_admin' || ROOT_SUPERADMIN_USERS.some(r => r.id === userToDelete.id || r.username === userToDelete.username))) {
             return new Response(JSON.stringify({ error: 'Akses Ditolak: Akun Super Administrator Utama tidak dapat dihapus!' }), { status: 403, headers: corsHeaders });
+          }
+        }
+
+        if (key === 'teams') {
+          const kvTasks = await env.BEREM_KV.get('tasks', 'json');
+          if (Array.isArray(kvTasks)) {
+            const active = kvTasks.filter(t => t && t.teamId === itemId && ['in_progress', 'ready', 'scheduled', 'waiting_approval', 'pending'].includes(t.status));
+            if (active.length > 0) {
+              return new Response(JSON.stringify({ error: `Regu [${itemId}] tidak dapat dihapus karena masih memiliki ${active.length} SPK aktif di server!` }), { status: 422, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+          }
+          const kvSegments = await env.BEREM_KV.get('segments', 'json');
+          if (Array.isArray(kvSegments)) {
+            let segsChanged = false;
+            for (const seg of kvSegments) {
+              if (seg && Array.isArray(seg.assignedTeams) && seg.assignedTeams.some(t => t && t.id === itemId)) {
+                seg.assignedTeams = seg.assignedTeams.filter(t => t && t.id !== itemId);
+                seg.assignedTo = seg.assignedTeams.length > 0 ? seg.assignedTeams.map(t => t.name).join(', ') : 'Belum Ditugaskan';
+                if (Array.isArray(seg.teamIds)) seg.teamIds = seg.teamIds.filter(id => id !== itemId);
+                if (seg.teamId === itemId) seg.teamId = seg.teamIds[0] || '';
+                segsChanged = true;
+              }
+            }
+            if (segsChanged) {
+              await env.BEREM_KV.put('segments', JSON.stringify(kvSegments));
+            }
           }
         }
 
@@ -1562,8 +1627,88 @@ export default {
           return response;
         }
 
+        // Dedicated Teams Creation / Batch Upsert handler
+        if (key === 'teams') {
+          if (request.headers.get('X-Action-Mode') === 'replace_all') {
+            const replaceList = Array.isArray(data) ? data : [];
+            await env.BEREM_KV.put('teams', JSON.stringify(replaceList));
+            const ep = { store: 'teams', timestamp: new Date().toISOString() };
+            ctx.waitUntil(Promise.all([pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('DATA_UPDATED', ep); })()]));
+            return new Response(JSON.stringify({ success: true, count: replaceList.length, key: 'teams' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
+
+          const incomingItems = Array.isArray(data) ? data : (data && typeof data === 'object' ? [data] : []);
+          if (incomingItems.length === 0) {
+            return new Response(JSON.stringify({ error: 'Data regu tidak valid.' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+          }
+
+          const rawExisting = await env.BEREM_KV.get('teams', 'json');
+          const existingList = Array.isArray(rawExisting) ? rawExisting : [];
+
+          // Validasi keunikan nama & supervisor
+          for (const item of incomingItems) {
+            if (!item || !item.name) continue;
+            const nm = item.name.trim().toLowerCase();
+            const sid = (item.supervisorId || '').trim().toLowerCase();
+            if (existingList.some(t => t.id !== item.id && String(t.name || '').trim().toLowerCase() === nm)) {
+              return new Response(JSON.stringify({ error: `Nama regu "${item.name}" sudah digunakan oleh regu lain.` }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+            if (sid && existingList.some(t => t.id !== item.id && String(t.supervisorId || '').trim().toLowerCase() === sid)) {
+              const other = existingList.find(t => t.id !== item.id && String(t.supervisorId || '').trim().toLowerCase() === sid);
+              return new Response(JSON.stringify({ error: `Pengawas tersebut sudah memimpin regu [${other.id}] ${other.name}. Satu pengawas hanya boleh memimpin 1 regu.` }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+            }
+          }
+
+          const itemMap = new Map(existingList.map(t => [t.id, t]));
+          for (const item of incomingItems) {
+            if (item && item.id) {
+              itemMap.set(item.id, { ...(itemMap.get(item.id) || {}), ...item });
+            }
+          }
+          finalData = Array.from(itemMap.values());
+          await env.BEREM_KV.put('teams', JSON.stringify(finalData));
+
+          const createdItem = incomingItems[0];
+          if (createdItem && Array.isArray(createdItem.assignedSegments) && createdItem.assignedSegments.length > 0) {
+            try {
+              const rawSegs = await env.BEREM_KV.get('segments', 'json');
+              if (Array.isArray(rawSegs)) {
+                let segsChanged = false;
+                for (const s of rawSegs) {
+                  if (createdItem.assignedSegments.includes(s.id)) {
+                    let currentTeamIds = Array.isArray(s.teamIds) ? [...s.teamIds] : (s.teamId ? [s.teamId] : []);
+                    if (!currentTeamIds.includes(createdItem.id)) {
+                      currentTeamIds.push(createdItem.id);
+                      s.teamIds = currentTeamIds;
+                      if (!s.teamId) s.teamId = createdItem.id;
+                      if (!Array.isArray(s.assignedTeams)) s.assignedTeams = [];
+                      s.assignedTeams.push({
+                        id: createdItem.id,
+                        name: createdItem.name,
+                        supervisor: createdItem.supervisor || '-',
+                        supervisorId: createdItem.supervisorId || null
+                      });
+                      s.assignedTo = s.assignedTeams.map(t => t.name).join(', ');
+                      segsChanged = true;
+                    }
+                  }
+                }
+                if (segsChanged) {
+                  await env.BEREM_KV.put('segments', JSON.stringify(rawSegs));
+                }
+              }
+            } catch (segErr) {
+              console.warn('Gagal sync segment saat create team di server:', segErr);
+            }
+          }
+
+          const ep = { store: 'teams', id: createdItem?.id, item: createdItem, timestamp: new Date().toISOString() };
+          ctx.waitUntil(Promise.all([pushEventToKV(env, 'TEAM_CREATED', ep), pushEventToKV(env, 'DATA_UPDATED', ep), (async () => { broadcastSSE('TEAM_CREATED', ep); broadcastSSE('DATA_UPDATED', ep); })()]));
+          return new Response(JSON.stringify({ success: true, item: createdItem, key: 'teams' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        }
+
         // Non-workLog stores — Intelligent Upsert Merge untuk mencegah race condition / lost updates
-        if (Array.isArray(data) && ['tasks', 'teams', 'segments', 'users'].includes(key)) {
+        if (Array.isArray(data) && ['tasks', 'segments', 'users'].includes(key)) {
           if (key === 'users') {
             const rawKVUsers = await env.BEREM_KV?.get('users', 'json');
             const existingUsers = reconcileKVUsers(rawKVUsers);

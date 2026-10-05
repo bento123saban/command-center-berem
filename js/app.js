@@ -1100,6 +1100,7 @@ class BeremEnterpriseApp {
                 this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
               }
             }).catch(() => {});
+            return;
           } else if (store === 'teams') {
             const updatedItem = payload?.item || payload?.team;
             if (updatedItem && updatedItem.id && Array.isArray(this.activeTeams)) {
@@ -1114,15 +1115,32 @@ class BeremEnterpriseApp {
               this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
               this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
             } else {
-              api.pullStoreFromCloudflare('teams').then(() => {
-                this.debouncedRefreshData(50);
+              api.getTeams().then(teams => {
+                this.activeTeams = teams;
+                const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+                const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+                this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+                this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
               }).catch(() => {});
             }
+            return;
           } else if (store) {
             api.pullStoreFromCloudflare(store).then(() => {
               this.debouncedRefreshData(50);
             }).catch(() => {});
           }
+        } else if (type === 'TEAM_CREATED') {
+          const newItem = payload?.item || payload?.team || payload;
+          if (newItem && newItem.id && Array.isArray(this.activeTeams)) {
+            if (!this.activeTeams.some(t => t.id === newItem.id)) {
+              this.activeTeams.push(newItem);
+            }
+            const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+            const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+            this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+            this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
+          }
+          return;
         } else if (type === 'TEAM_UPDATED') {
           const updatedItem = payload?.item || payload?.team || payload;
           if (updatedItem && updatedItem.id && Array.isArray(this.activeTeams)) {
@@ -1137,6 +1155,17 @@ class BeremEnterpriseApp {
             this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
             this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
           }
+          return;
+        } else if (type === 'TEAM_DELETED') {
+          const delId = payload?.id || payload?.teamId;
+          if (delId && Array.isArray(this.activeTeams)) {
+            this.activeTeams = this.activeTeams.filter(t => t.id !== delId);
+            const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+            const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+            this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+            this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
+          }
+          return;
         } else if (type === 'USERS_UPDATED') {
           api.getUsers().then(users => {
             this.activeUsers = users;
@@ -1144,6 +1173,7 @@ class BeremEnterpriseApp {
               this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
             }
           }).catch(() => {});
+          return;
         }
         this.debouncedRefreshData(300);
       }
@@ -6282,11 +6312,45 @@ class BeremEnterpriseApp {
           this.ui.renderDrawerActiveTeams(this.activeTeams, this.activeTasks);
         }
       } else {
-        // Create new team
+        // Create new team: kirim langsung ke server & ambil data yang baru dibuat saja
         const newTeam = await api.createTeam(teamData);
-        this.ui.showToast(`Regu baru [${newTeam.id}] ${newTeam.name} (${membersCount} Buruh) berhasil didaftarkan!`, 'success');
+        this.ui.showToast(`Regu baru [${newTeam.id}] ${newTeam.name} (${newTeam.membersCount || membersCount} Buruh) berhasil didaftarkan!`, 'success');
         this.ui.closeTeamModal();
-        await this.refreshData();
+
+        // Mutasikan state memori lokal secara presisi tanpa trigger full server pull
+        if (Array.isArray(this.activeTeams)) {
+          if (!this.activeTeams.some(t => t.id === newTeam.id)) {
+            this.activeTeams.push(newTeam);
+          }
+        }
+        if (Array.isArray(newTeam.assignedSegments) && Array.isArray(this.activeSegments)) {
+          this.activeSegments.forEach(seg => {
+            if (newTeam.assignedSegments.includes(seg.id)) {
+              if (!Array.isArray(seg.assignedTeams)) seg.assignedTeams = [];
+              if (!seg.assignedTeams.some(t => t.id === newTeam.id)) {
+                seg.assignedTeams.push({
+                  id: newTeam.id,
+                  name: newTeam.name,
+                  supervisor: newTeam.supervisor || '-',
+                  supervisorId: newTeam.supervisorId || null
+                });
+                seg.assignedTo = seg.assignedTeams.map(t => t.name).join(', ') || 'Belum Ditugaskan';
+              }
+            }
+          });
+        }
+
+        const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+        const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+
+        this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+        this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
+        if (this.charts) {
+          this.charts.update(filteredSegments, filteredLogs, this.activeTeams, false, this.tableState?.leaderboard, this.activeTasks);
+        }
+        if (typeof this.ui.renderDrawerActiveTeams === 'function') {
+          this.ui.renderDrawerActiveTeams(this.activeTeams, this.activeTasks);
+        }
       }
     } catch (err) {
       console.error("Gagal menyimpan data regu:", err);
@@ -6320,7 +6384,33 @@ class BeremEnterpriseApp {
       await api.deleteTeam(teamId);
       this.ui.closeDeleteTeamModal();
       this.ui.showToast(`Regu [${teamId}] berhasil dihapus dari sistem!`, 'success');
-      await this.refreshData();
+
+      // Mutasikan state memori lokal secara presisi tanpa trigger full server pull
+      if (Array.isArray(this.activeTeams)) {
+        this.activeTeams = this.activeTeams.filter(t => t.id !== teamId);
+      }
+      if (Array.isArray(this.activeSegments)) {
+        this.activeSegments.forEach(seg => {
+          if (Array.isArray(seg.assignedTeams) && seg.assignedTeams.some(t => t && t.id === teamId)) {
+            seg.assignedTeams = seg.assignedTeams.filter(t => t && t.id !== teamId);
+            seg.assignedTo = seg.assignedTeams.length > 0 ? seg.assignedTeams.map(t => t.name).join(', ') : 'Belum Ditugaskan';
+            if (Array.isArray(seg.teamIds)) seg.teamIds = seg.teamIds.filter(id => id !== teamId);
+            if (seg.teamId === teamId) seg.teamId = seg.teamIds[0] || '';
+          }
+        });
+      }
+
+      const filteredSegments = (typeof this.getFilteredSegments === 'function') ? this.getFilteredSegments() : this.activeSegments;
+      const filteredLogs = (typeof this.getFilteredLogs === 'function') ? this.getFilteredLogs() : this.activeLogs;
+
+      this.ui.renderFleetHub(this.activeTeams, filteredSegments, filteredLogs, this.fleetFilter, this.activeTasks);
+      this.ui.updateKPIs(filteredSegments, filteredLogs, this.activeTeams);
+      if (this.charts) {
+        this.charts.update(filteredSegments, filteredLogs, this.activeTeams, false, this.tableState?.leaderboard, this.activeTasks);
+      }
+      if (typeof this.ui.renderDrawerActiveTeams === 'function') {
+        this.ui.renderDrawerActiveTeams(this.activeTeams, this.activeTasks);
+      }
     } catch (err) {
       console.error("Gagal menghapus regu:", err);
       this.ui.showToast(`Gagal menghapus regu: ${err.message}`, 'error');
