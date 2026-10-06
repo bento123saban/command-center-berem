@@ -4347,7 +4347,7 @@ export class BeremUI {
       <div class="pagination-page-size-wrap">
         <label style="font-size: 0.72rem; color: #94a3b8;">Tampilkan:</label>
         <select class="pagination-select" onchange="window.beremApp.handlePageSizeChange('${targetKey}', Number(this.value))">
-          ${pageSizeOptions.map(opt => `<option value="${opt}" ${opt === pageSize ? 'selected' : ''}>${opt}</option>`).join('')}
+          ${pageSizeOptions.map(opt => `<option value="${opt}" ${Number(opt) === Number(pageSize) ? 'selected' : ''}>${opt}</option>`).join('')}
         </select>
         <span style="font-size: 0.72rem; color: #94a3b8;">baris</span>
       </div>
@@ -9470,13 +9470,23 @@ export class BeremUI {
             <div>Tidak ada akun pengguna yang sesuai dengan kriteria pencarian.</div>
           </td>
         </tr>`;
-      this.renderPaginationControls('users-pagination', { currentPage: 1, totalItems: 0, pageSize: 10, scopeName: 'pengguna' });
+      const emptyLimit = Number(pagination.pageSize || pagination.limit || 10);
+      this.renderPaginationControls('users-pagination', {
+        currentPage: 1,
+        totalItems: 0,
+        pageSize: emptyLimit,
+        pageSizeOptions: [10, 25, 50, 100],
+        scopeName: 'pengguna',
+        scopeKey: 'users'
+      });
       return;
     }
 
     // Pagination
     const page = pagination.page || 1;
-    const limit = pagination.limit || 10;
+    const limit = Number(pagination.pageSize || pagination.limit || 10);
+    pagination.pageSize = limit;
+    pagination.limit = limit;
     const totalItems = filtered.length;
     const totalPages = Math.ceil(totalItems / limit) || 1;
     const startIndex = (page - 1) * limit;
@@ -9487,7 +9497,9 @@ export class BeremUI {
       totalPages,
       totalItems,
       pageSize: limit,
-      scopeName: 'pengguna'
+      pageSizeOptions: [10, 25, 50, 100],
+      scopeName: 'pengguna',
+      scopeKey: 'users'
     });
 
     const roleBadges = {

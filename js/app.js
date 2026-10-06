@@ -86,7 +86,7 @@ class BeremEnterpriseApp {
       approval: { page: 1, pageSize: 6 },
       database: { page: 1, pageSize: 10 },
       audit: { page: 1, pageSize: 10 },
-      users: { page: 1, limit: 10 }
+      users: { page: 1, pageSize: 10, limit: 10 }
     };
     this.tableState = {
       database: {
@@ -5268,6 +5268,9 @@ class BeremEnterpriseApp {
         const ws = document.querySelector('.audit-workspace');
         if (ws) ws.scrollTop = 0;
       }
+      if (key === 'users' && this.ui && typeof this.ui.renderUsersTable === 'function') {
+        this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+      }
     }
   }
 
@@ -5275,8 +5278,12 @@ class BeremEnterpriseApp {
     const key = this.resolvePaginationScope(scope);
     if (this.pagination[key]) {
       this.pagination[key].pageSize = newSize;
+      this.pagination[key].limit = newSize;
       this.pagination[key].page = 1; // Reset to first page
       this.applyFiltersAndRefresh();
+      if (key === 'users' && this.ui && typeof this.ui.renderUsersTable === 'function') {
+        this.ui.renderUsersTable(this.activeUsers, this.pagination.users, this.usersFilter);
+      }
     }
   }
 
