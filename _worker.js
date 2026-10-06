@@ -431,6 +431,16 @@ async function getAuthenticatedUser(request, env) {
     sessionToken = tokenFromQuery.trim();
   }
 
+  // 👑 Master Super Admin Service Key — Jalur Langsung Super Admin Otomatis Tanpa Login UI
+  const superAdminServiceKey = env?.ADMIN_API_KEY || 'berem-superadmin-master-key-dlhp-2026';
+  const adminKeyHeader = request.headers.get('X-Admin-Key') || request.headers.get('X-SuperAdmin-Key');
+  if (
+    (sessionToken && (sessionToken === superAdminServiceKey || sessionToken === 'berem-superadmin-master-key-dlhp-2026')) ||
+    (adminKeyHeader && (adminKeyHeader === superAdminServiceKey || adminKeyHeader === 'berem-superadmin-master-key-dlhp-2026'))
+  ) {
+    return { user: ROOT_SUPERADMIN_USER, error: null };
+  }
+
   if (!sessionToken) {
     return { user: null, error: 'Akses Ditolak. Token otentikasi tidak ditemukan.', status: 401 };
   }
