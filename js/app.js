@@ -741,10 +741,17 @@ class BeremEnterpriseApp {
     this.ui.showToast(`Filter Peta GIS: Menampilkan ${label}`, 'info');
   }
 
-  async openPetugasSimulatorModal(defaultTaskId = null, defaultSegmentId = null) {
-    const tasks = this.activeTasks || (await api.getTasks()) || [];
-    const segments = this.activeSegments || (await api.getSegments()) || [];
-    const teams = this.activeTeams || (await api.getTeams()) || [];
+  async openPetugasSimulatorModal(defaultTaskId = null, defaultSegmentId = null, defaultSupervisorId = null) {
+    const [tasks, segments, teams, users] = await Promise.all([
+      this.activeTasks || api.getTasks(),
+      this.activeSegments || api.getSegments(),
+      this.activeTeams || api.getTeams(),
+      this.activeUsers || api.getUsers()
+    ]);
+    this.activeTasks = tasks || [];
+    this.activeSegments = segments || [];
+    this.activeTeams = teams || [];
+    this.activeUsers = users || [];
 
     // Reset local worklog state
     this.worklogPhotos = [];
@@ -752,7 +759,9 @@ class BeremEnterpriseApp {
     this.worklogSubmissionType = null;
     this.calculatedDistanceMeters = 0;
     this.activeSelectedTarget = null;
+    this.modalMapPickMode = 'add_interim';
 
+    const supSelect = document.getElementById('petugas-supervisor-select');
     const taskSelect = document.getElementById('petugas-task-select');
     const segSelect = document.getElementById('petugas-segment-select');
     const teamSelect = document.getElementById('petugas-team-select');
@@ -769,16 +778,58 @@ class BeremEnterpriseApp {
       directApprovalCheckbox.checked = false;
     }
 
-    // 1. Populate Teams
+    // 1. Filter pengawas list and populate Supervisor Select
+    const pengawasList = (this.activeUsers || []).filter(u => u.role === 'pengawas' && u.status !== 'inactive');
+    const supList = pengawasList.length > 0 ? pengawasList : (this.activeUsers || []).filter(u => u.role === 'pengawas' || u.role === 'admin');
+
+    if (supSelect) {
+      if (supList.length > 0) {
+        supSelect.innerHTML = supList.map(u => {
+          const team = (this.activeTeams || []).find(t => t.supervisorId === u.id || t.supervisor === u.name || u.teamId === t.id);
+          const tName = team ? team.name : 'Regu Swakelola';
+          return `<option value="${u.id}" data-name="${u.name}" data-team-id="${team?.id || ''}" data-team-name="${tName}">
+            👤 ${u.name} • ${tName} (${u.id})
+          </option>`;
+        }).join('');
+      } else {
+        supSelect.innerHTML = `<option value="">— Tidak ada data pengawas terdaftar —</option>`;
+      }
+    }
+
+    // Determine target supervisor to preselect
+    let targetSupId = defaultSupervisorId;
+    if (!targetSupId && defaultTaskId) {
+      const defTask = (this.activeTasks || []).find(t => t.id === defaultTaskId);
+      if (defTask) {
+        const matchingTeam = (this.activeTeams || []).find(t => t.id === defTask.teamId || t.name === defTask.teamName);
+        targetSupId = defTask.supervisorId || matchingTeam?.supervisorId || null;
+      }
+    } else if (!targetSupId && defaultSegmentId) {
+      const matchingTeam = (this.activeTeams || []).find(t => {
+        const segs = Array.isArray(t.assignedSegments) ? t.assignedSegments : (typeof t.assignedSegment === 'string' ? t.assignedSegment.split(',') : []);
+        return segs.includes(defaultSegmentId);
+      });
+      targetSupId = matchingTeam?.supervisorId || null;
+    }
+
+    if (supSelect && supSelect.options.length > 0) {
+      if (targetSupId && Array.from(supSelect.options).some(o => o.value === targetSupId)) {
+        supSelect.value = targetSupId;
+      } else {
+        supSelect.selectedIndex = 0;
+      }
+    }
+
+    // 2. Populate Teams
     if (teamSelect) {
-      teamSelect.innerHTML = teams.map(t => 
+      teamSelect.innerHTML = (this.activeTeams || []).map(t => 
         `<option value="${t.name}" data-team-id="${t.id}" data-supervisor="${t.supervisor || ''}">${t.name} (${t.supervisor || 'Mandor Lapangan'})</option>`
       ).join('');
     }
 
-    // 2. Populate Segments (for direct mode)
+    // 3. Populate Segments (for direct mode fallback / drawer)
     if (segSelect) {
-      segSelect.innerHTML = segments.map(s =>
+      segSelect.innerHTML = (this.activeSegments || []).map(s =>
         `<option value="${s.id}" data-len="${s.lengthMeter || 1000}" data-cat="${s.category || 'Potong Rumput'}" data-name="${s.name || s.id}">
           ${s.id}: ${s.name || 'Ruas Jalan'} (${(s.lengthMeter || 1000).toLocaleString('id-ID')} m)
         </option>`
@@ -786,12 +837,12 @@ class BeremEnterpriseApp {
       if (defaultSegmentId) segSelect.value = defaultSegmentId;
     }
 
-    // 3. Populate SPK / Tasks
-    const activeTasks = tasks.filter(t => t.status !== 'approved' && t.status !== 'completed');
+    // 4. Populate SPK / Tasks (for drawer)
+    const activeTasks = (this.activeTasks || []).filter(t => t.status !== 'approved' && t.status !== 'completed');
     if (taskSelect) {
       if (activeTasks.length > 0) {
         taskSelect.innerHTML = activeTasks.map(t => {
-          const seg = segments.find(s => s.id === t.segmentId);
+          const seg = (this.activeSegments || []).find(s => s.id === t.segmentId);
           const rName = t.segmentName || (seg ? seg.name : t.segmentId);
           return `<option value="${t.id}" data-seg-id="${t.segmentId || ''}" data-dist="${t.targetLengthMeter || 1000}" data-cat="${t.category || 'Potong Rumput'}" data-team="${t.teamName || ''}">
             ${t.id}: ${rName} (${(t.targetLengthMeter || 1000).toLocaleString('id-ID')} m • ${t.teamName || 'Regu'})
@@ -803,12 +854,11 @@ class BeremEnterpriseApp {
       }
     }
 
-    // Determine initial mode: if active tasks exist and no specific segment requested, use 'spk'; else 'direct'
-    const initialMode = (activeTasks.length > 0 && !defaultSegmentId) ? 'spk' : 'direct';
-    this.setPetugasSourceMode(initialMode);
-
     // Initial default waypoints
     this.initDefaultWaypoints();
+
+    // Trigger Supervisor change to filter routes dynamically
+    this.handlePetugasSupervisorSelectChange(defaultTaskId, defaultSegmentId);
 
     // Default remarks if empty
     const remarks = document.getElementById('petugas-remarks');
@@ -2856,6 +2906,148 @@ class BeremEnterpriseApp {
     }
   }
 
+  handlePetugasSupervisorSelectChange(preferredTaskId = null, preferredSegmentId = null) {
+    const supSelect = document.getElementById('petugas-supervisor-select');
+    if (!supSelect) return;
+
+    const supId = supSelect.value;
+    const sup = (this.activeUsers || []).find(u => u.id === supId);
+    this.selectedSupervisor = sup || null;
+
+    // Cari regu terkait pengawas ini
+    const team = (this.activeTeams || []).find(t => 
+      t.supervisorId === supId || 
+      (sup && t.supervisor === sup.name) || 
+      (sup && sup.teamId === t.id)
+    );
+
+    // Update info strip
+    const teamInfo = document.getElementById('petugas-supervisor-info-team');
+    if (teamInfo) {
+      teamInfo.textContent = `👥 Regu: ${team ? team.name : 'Regu Swakelola (Mandiri)'}`;
+    }
+
+    // Sinkronkan input nama supervisor dan dropdown regu
+    const supNameInput = document.getElementById('petugas-supervisor-name');
+    if (supNameInput) {
+      supNameInput.value = sup ? (sup.name || sup.username || '') : '';
+    }
+
+    const teamSelect = document.getElementById('petugas-team-select');
+    if (teamSelect && team) {
+      for (let i = 0; i < teamSelect.options.length; i++) {
+        if (teamSelect.options[i].value === team.name || teamSelect.options[i].getAttribute('data-team-id') === team.id) {
+          teamSelect.selectedIndex = i;
+          break;
+        }
+      }
+    }
+
+    // Filter seluruh jalur & SPK yang terkait pengawas ini
+    const supTasks = (this.activeTasks || []).filter(t => 
+      t.status !== 'approved' && t.status !== 'completed' && (
+        (team && (t.teamId === team.id || t.teamName === team.name)) ||
+        (sup && (t.supervisorId === sup.id || t.supervisor === sup.name))
+      )
+    );
+
+    const assignedSegIds = Array.isArray(team?.assignedSegments) 
+      ? team.assignedSegments 
+      : (typeof team?.assignedSegment === 'string' ? team.assignedSegment.split(',').map(s => s.trim()).filter(Boolean) : []);
+    
+    const routineSegs = (this.activeSegments || []).filter(s => assignedSegIds.includes(s.id));
+    const otherSegs = (this.activeSegments || []).filter(s => !assignedSegIds.includes(s.id));
+
+    const routesCount = document.getElementById('petugas-supervisor-info-routes-count');
+    if (routesCount) {
+      routesCount.textContent = `${supTasks.length} SPK Aktif • ${routineSegs.length} Jalur Rutin`;
+    }
+
+    // Populate dropdown jalur penugasan pengawas ini
+    const routeSelect = document.getElementById('petugas-assigned-route-select');
+    if (routeSelect) {
+      let html = '';
+      if (supTasks.length > 0) {
+        html += `<optgroup label="📋 SPK Aktif Pengawas (${supTasks.length} Tugas)">`;
+        html += supTasks.map(t => {
+          const seg = (this.activeSegments || []).find(s => s.id === t.segmentId);
+          const rName = t.segmentName || (seg ? seg.name : t.segmentId);
+          const len = (t.targetLengthMeter || seg?.lengthMeter || 1000).toLocaleString('id-ID');
+          return `<option value="spk:${t.id}" data-mode="spk" data-id="${t.id}">
+            📋 [SPK] ${t.id}: ${rName} (${len} m • ${t.category || 'Potong Rumput'})
+          </option>`;
+        }).join('');
+        html += `</optgroup>`;
+      }
+
+      if (routineSegs.length > 0) {
+        html += `<optgroup label="🔄 Jalur Rutin Regu (${routineSegs.length} Ruas)">`;
+        html += routineSegs.map(s => {
+          const len = (s.lengthMeter || 1000).toLocaleString('id-ID');
+          return `<option value="direct:${s.id}" data-mode="direct" data-id="${s.id}">
+            🔄 [RUTIN] ${s.id}: ${s.name} (${len} m • ${s.category || 'Potong Rumput'})
+          </option>`;
+        }).join('');
+        html += `</optgroup>`;
+      }
+
+      if (otherSegs.length > 0) {
+        const groupLabel = (supTasks.length === 0 && routineSegs.length === 0) 
+          ? `🌐 Pilih Ruas Jalan (${otherSegs.length} Ruas Tersedia)` 
+          : `🌐 Semua Ruas Bebas Lainnya (${otherSegs.length} Ruas)`;
+        html += `<optgroup label="${groupLabel}">`;
+        html += otherSegs.map(s => {
+          const len = (s.lengthMeter || 1000).toLocaleString('id-ID');
+          return `<option value="direct:${s.id}" data-mode="direct" data-id="${s.id}">
+            🌐 [RUAS] ${s.id}: ${s.name} (${len} m)
+          </option>`;
+        }).join('');
+        html += `</optgroup>`;
+      }
+
+      routeSelect.innerHTML = html;
+
+      // Prioritas seleksi
+      if (preferredTaskId && supTasks.some(t => t.id === preferredTaskId)) {
+        routeSelect.value = `spk:${preferredTaskId}`;
+      } else if (preferredSegmentId) {
+        routeSelect.value = `direct:${preferredSegmentId}`;
+      } else if (routeSelect.options.length > 0) {
+        routeSelect.selectedIndex = 0;
+      }
+    }
+
+    this.handlePetugasAssignedRouteChange();
+  }
+
+  handlePetugasAssignedRouteChange() {
+    const routeSelect = document.getElementById('petugas-assigned-route-select');
+    if (!routeSelect || !routeSelect.value) return;
+
+    const [mode, id] = routeSelect.value.split(':');
+    const badge = document.getElementById('petugas-route-type-badge');
+
+    if (badge) {
+      if (mode === 'spk') {
+        badge.className = 'badge badge-cyan font-mono';
+        badge.textContent = '📋 SPK KHUSUS';
+      } else {
+        badge.className = 'badge badge-amber font-mono';
+        badge.textContent = '🔄 JALUR RUTIN';
+      }
+    }
+
+    if (mode === 'spk') {
+      const taskSelect = document.getElementById('petugas-task-select');
+      if (taskSelect) taskSelect.value = id;
+      this.setPetugasSourceMode('spk');
+    } else {
+      const segSelect = document.getElementById('petugas-segment-select');
+      if (segSelect) segSelect.value = id;
+      this.setPetugasSourceMode('direct');
+    }
+  }
+
   setPetugasSourceMode(mode) {
     this.worklogSourceType = mode;
     const spkContainer = document.getElementById('petugas-container-spk');
@@ -2905,6 +3097,18 @@ class BeremEnterpriseApp {
       targetLength: targetDist,
       segName
     };
+
+    // Sinkronkan selector jalur atas jika belum cocok
+    const assignedSelect = document.getElementById('petugas-assigned-route-select');
+    if (assignedSelect && assignedSelect.value !== `spk:${taskId}`) {
+      const matchOpt = Array.from(assignedSelect.options).find(o => o.value === `spk:${taskId}`);
+      if (matchOpt) assignedSelect.value = `spk:${taskId}`;
+      const badge = document.getElementById('petugas-route-type-badge');
+      if (badge) {
+        badge.className = 'badge badge-cyan font-mono';
+        badge.textContent = '📋 SPK KHUSUS';
+      }
+    }
 
     // Update UI summary card
     const nameEl = document.getElementById('worklog-selected-road-name');
@@ -2971,6 +3175,18 @@ class BeremEnterpriseApp {
       targetLength: len,
       segName
     };
+
+    // Sinkronkan selector jalur atas jika belum cocok
+    const assignedSelect = document.getElementById('petugas-assigned-route-select');
+    if (assignedSelect && assignedSelect.value !== `direct:${segId}`) {
+      const matchOpt = Array.from(assignedSelect.options).find(o => o.value === `direct:${segId}`);
+      if (matchOpt) assignedSelect.value = `direct:${segId}`;
+      const badge = document.getElementById('petugas-route-type-badge');
+      if (badge) {
+        badge.className = 'badge badge-amber font-mono';
+        badge.textContent = '🔄 JALUR RUTIN';
+      }
+    }
 
     // Update UI summary card
     const nameEl = document.getElementById('worklog-selected-road-name');
@@ -3439,6 +3655,95 @@ class BeremEnterpriseApp {
     summaryPill.textContent = `${segName.slice(0, 24)} • ${m.toLocaleString('id-ID')} m (${km} km)`;
   }
 
+  setModalMapPickMode(mode) {
+    this.modalMapPickMode = mode;
+    const btnInterim = document.getElementById('btn-map-mode-interim');
+    const btnStart = document.getElementById('btn-map-mode-start');
+    const btnFinish = document.getElementById('btn-map-mode-finish');
+    const hint = document.getElementById('map-picker-status-hint');
+
+    if (btnInterim) btnInterim.classList.toggle('active', mode === 'add_interim');
+    if (btnStart) btnStart.classList.toggle('active', mode === 'set_start');
+    if (btnFinish) btnFinish.classList.toggle('active', mode === 'set_finish');
+
+    if (hint) {
+      if (mode === 'set_start') {
+        hint.innerHTML = '🟢 <strong>Mode Set Start:</strong> Klik lokasi di peta untuk memindahkan Titik Awal';
+        hint.style.borderColor = 'rgba(16, 185, 129, 0.5)';
+        hint.style.color = '#34d399';
+      } else if (mode === 'set_finish') {
+        hint.innerHTML = '🏁 <strong>Mode Set Finish:</strong> Klik lokasi di peta untuk memindahkan Titik Akhir';
+        hint.style.borderColor = 'rgba(245, 158, 11, 0.5)';
+        hint.style.color = '#fbbf24';
+      } else {
+        hint.innerHTML = '➕ <strong>Mode Tambah Belokan:</strong> Klik di peta untuk menambah titik belokan • Drag pin untuk geser';
+        hint.style.borderColor = 'rgba(56, 189, 248, 0.4)';
+        hint.style.color = '#38bdf8';
+      }
+    }
+  }
+
+  handleModalMapClick(e) {
+    if (!e || !e.latlng) return;
+    const lat = Number(e.latlng.lat.toFixed(6));
+    const lng = Number(e.latlng.lng.toFixed(6));
+
+    if (!this.worklogWaypoints || this.worklogWaypoints.length < 2) {
+      this.initDefaultWaypoints();
+    }
+
+    const total = this.worklogWaypoints.length;
+    const mode = this.modalMapPickMode || 'add_interim';
+
+    if (mode === 'set_start') {
+      this.worklogWaypoints[0].lat = lat;
+      this.worklogWaypoints[0].lng = lng;
+      this.worklogWaypoints[0].accuracy = 3;
+      if (!this.worklogWaypoints[0].desc) this.worklogWaypoints[0].desc = 'Titik Start (Manual Peta)';
+      this.setModalMapPickMode('add_interim');
+      this.ui.showToast(`🟢 Titik Start diletakkan di koordinat [${lat}, ${lng}]`, 'success');
+    } else if (mode === 'set_finish') {
+      const lastIdx = total - 1;
+      this.worklogWaypoints[lastIdx].lat = lat;
+      this.worklogWaypoints[lastIdx].lng = lng;
+      this.worklogWaypoints[lastIdx].accuracy = 3;
+      if (!this.worklogWaypoints[lastIdx].desc) this.worklogWaypoints[lastIdx].desc = 'Titik Finish (Manual Peta)';
+      this.setModalMapPickMode('add_interim');
+      this.ui.showToast(`🏁 Titik Finish diletakkan di koordinat [${lat}, ${lng}]`, 'success');
+    } else {
+      // mode: add_interim
+      if (this.worklogWaypoints[0].lat === null || isNaN(this.worklogWaypoints[0].lat)) {
+        this.worklogWaypoints[0].lat = lat;
+        this.worklogWaypoints[0].lng = lng;
+        this.worklogWaypoints[0].accuracy = 3;
+        this.worklogWaypoints[0].desc = 'Titik Start (Manual Peta)';
+        this.ui.showToast(`🟢 Titik Start diletakkan di koordinat [${lat}, ${lng}]`, 'success');
+      } else if (this.worklogWaypoints[total - 1].lat === null || isNaN(this.worklogWaypoints[total - 1].lat)) {
+        this.worklogWaypoints[total - 1].lat = lat;
+        this.worklogWaypoints[total - 1].lng = lng;
+        this.worklogWaypoints[total - 1].accuracy = 3;
+        this.worklogWaypoints[total - 1].desc = 'Titik Finish (Manual Peta)';
+        this.ui.showToast(`🏁 Titik Finish diletakkan di koordinat [${lat}, ${lng}]`, 'success');
+      } else {
+        const insertIdx = total - 1;
+        this.worklogWaypoints.splice(insertIdx, 0, {
+          type: 'interim',
+          label: `Titik #${insertIdx}`,
+          lat: lat,
+          lng: lng,
+          accuracy: 3,
+          desc: `Belokan #${insertIdx} (Manual Peta)`
+        });
+        this.ui.showToast(`📍 Titik Belokan #${insertIdx} ditambahkan pada peta!`, 'success');
+      }
+    }
+
+    this.renderTrajectoryWaypoints();
+    this.updateModalMapTrajectory();
+    this.recalculateTrajectoryDistance();
+    this.updateWorklogProgressHUD();
+  }
+
   initModalMiniMap() {
     const mapContainer = document.getElementById('modal-worklog-map');
     if (!mapContainer || typeof L === 'undefined') return;
@@ -3462,7 +3767,12 @@ class BeremEnterpriseApp {
       }
 
       this.modalSegmentLayersGroup = L.featureGroup().addTo(this.modalMap);
+
+      // Listener klik manual pada peta
+      this.modalMap.on('click', (e) => this.handleModalMapClick(e));
     }
+
+    this.setModalMapPickMode('add_interim');
 
     setTimeout(() => {
       if (this.modalMap) {
@@ -3514,7 +3824,7 @@ class BeremEnterpriseApp {
     });
     this.modalSegmentLayersGroup.addLayer(bgPoly);
 
-    // Guideline polyline
+    // Guideline polyline with click support
     const polyline = L.polyline(coords, {
       color: '#38bdf8',
       weight: 4,
@@ -3522,6 +3832,12 @@ class BeremEnterpriseApp {
       lineCap: 'round',
       lineJoin: 'round',
       dashArray: '5, 5'
+    });
+    polyline.on('click', (e) => {
+      if (typeof L !== 'undefined' && L.DomEvent) {
+        L.DomEvent.stopPropagation(e);
+      }
+      this.handleModalMapClick(e);
     });
     this.modalSegmentLayersGroup.addLayer(polyline);
 
@@ -3566,8 +3882,44 @@ class BeremEnterpriseApp {
         const icon = this.createWaypointMarkerIcon(pinLabel, pinColor, pinBg);
         const marker = L.marker([wp.lat, wp.lng], {
           icon: icon,
-          draggable: false
+          draggable: true
         }).addTo(this.modalMap);
+
+        // Dragging listener for manual point repositioning
+        marker.on('drag', (e) => {
+          const pos = e.target.getLatLng();
+          wp.lat = Number(pos.lat.toFixed(6));
+          wp.lng = Number(pos.lng.toFixed(6));
+          const latInput = document.getElementById(`wp-lat-${idx}`);
+          const lngInput = document.getElementById(`wp-lng-${idx}`);
+          if (latInput) latInput.value = wp.lat;
+          if (lngInput) lngInput.value = wp.lng;
+          this.redrawTrajectoryPolylineOnly();
+        });
+
+        marker.on('dragend', (e) => {
+          const pos = e.target.getLatLng();
+          wp.lat = Number(pos.lat.toFixed(6));
+          wp.lng = Number(pos.lng.toFixed(6));
+          this.recalculateTrajectoryDistance();
+          this.renderTrajectoryWaypoints();
+          this.updateModalMapTrajectory();
+          this.ui.showToast(`📍 Posisi ${pinLabel} diperbarui ke (${wp.lat}, ${wp.lng})`, 'info');
+        });
+
+        // Popup untuk menghapus interim waypoint
+        if (idx > 0 && idx < total - 1) {
+          marker.bindPopup(`
+            <div style="font-size: 11px; font-family: sans-serif; text-align: center; padding: 4px; color: #fff;">
+              <strong style="color: #38bdf8;">Titik Belokan #${idx}</strong><br>
+              <span style="font-family: monospace; font-size: 10px; color: #94a3b8;">${wp.lat.toFixed(6)}, ${wp.lng.toFixed(6)}</span><br>
+              <button type="button" style="margin-top: 5px; background: #ef4444; color: #fff; border: none; border-radius: 4px; padding: 3px 8px; font-size: 10px; cursor: pointer; font-weight: bold;"
+                onclick="window.beremApp.removeWaypoint(${idx});">
+                ✕ Hapus Titik Ini
+              </button>
+            </div>
+          `);
+        }
 
         this.modalMapMarkers.push(marker);
       }
@@ -4222,36 +4574,66 @@ class BeremEnterpriseApp {
       const segId = seg ? seg.id : (task?.segmentId || 'SEG-001');
       const isRoutine = this.worklogSourceType === 'direct';
 
+      const supSelect = document.getElementById('petugas-supervisor-select');
+      const supOpt = supSelect?.options[supSelect.selectedIndex];
+      const selectedSupervisorId = supSelect?.value || this.selectedSupervisor?.id || null;
+      const selectedSupervisorName = supOpt?.getAttribute('data-name') || document.getElementById('petugas-supervisor-name')?.value || this.selectedSupervisor?.name || 'Pengawas Lapangan';
+
       const teamSelect = document.getElementById('petugas-team-select');
       const teamOpt = teamSelect?.options[teamSelect.selectedIndex];
-      const teamName = teamSelect?.value || target?.teamName || 'Regu Swakelola';
-      const teamId = teamOpt?.getAttribute('data-team-id') || 'TEAM-001';
-      const supervisor = document.getElementById('petugas-supervisor-name')?.value || teamOpt?.getAttribute('data-supervisor') || this.currentUser?.name || 'Mandor Lapangan';
+      const teamName = teamSelect?.value || target?.teamName || supOpt?.getAttribute('data-team-name') || 'Regu Swakelola';
+      const teamId = teamOpt?.getAttribute('data-team-id') || supOpt?.getAttribute('data-team-id') || 'TEAM-001';
 
       const category = document.getElementById('petugas-category')?.value || target?.category || 'Potong Rumput';
       const execDate = document.getElementById('petugas-execution-date')?.value || new Date().toISOString().split('T')[0];
       const distanceMeters = this.calculatedDistanceMeters || 1000;
       const staClaim = document.getElementById('petugas-sta')?.value || `STA 00+000 - STA ${(distanceMeters / 1000).toFixed(3).replace('.', '+')}`;
-      const remarks = document.getElementById('petugas-remarks')?.value || 'Pekerjaan selesai sesuai SOP';
+      const remarks = document.getElementById('petugas-remarks')?.value || `Pengerjaan fisik sepanjang ${distanceMeters} meter berhasil dilaporkan atas nama pengawas ${selectedSupervisorName}.`;
       const submissionType = this.worklogSubmissionType || 'daily_progress';
 
       const validPoints = this.worklogWaypoints.filter(p => p.lat !== null && p.lng !== null && !isNaN(p.lat) && !isNaN(p.lng));
       const curvedPath = analyticsEngine.getRoadFollowingTrajectory(this.worklogWaypoints, seg);
       const photoList = (this.worklogPhotos || []).map(p => p.base64);
+      const defaultFallbackPhoto = seg?.beforePhoto || "https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=600&q=80";
+
+      // Linear projection along road geometry (matching pengawas.html)
+      const segTotalLen = Math.max(1, Number(seg?.lengthMeter) || distanceMeters || 100);
+      let logStartMeter = 0;
+      let logEndMeter = distanceMeters;
+      if (seg?.coordinates && seg.coordinates.length >= 2 && validPoints.length >= 2) {
+        try {
+          const ptA = [validPoints[0].lat, validPoints[0].lng];
+          const ptB = [validPoints[validPoints.length - 1].lat, validPoints[validPoints.length - 1].lng];
+          const mA = analyticsEngine.getMeterPositionOnRoad(ptA, seg.coordinates, segTotalLen);
+          const mB = analyticsEngine.getMeterPositionOnRoad(ptB, seg.coordinates, segTotalLen);
+          if (Math.abs(mA - mB) >= 10) {
+            logStartMeter = Math.min(mA, mB);
+            logEndMeter = Math.max(mA, mB);
+          } else {
+            logStartMeter = Math.round(mA);
+            logEndMeter = Math.min(segTotalLen, logStartMeter + distanceMeters);
+          }
+        } catch (e) {
+          console.warn('[AdminWorkLog] GPS linear projection fallback:', e);
+        }
+      }
 
       const logPayload = {
         taskId: isRoutine ? `RUTIN-${segId}` : (task?.id || `TSK-${Date.now().toString().slice(-4)}`),
-        sourceType: isRoutine ? 'routine' : 'spk',
+        sourceType: this.worklogSourceType || (isRoutine ? 'direct' : 'spk'),
         submissionType: submissionType,
         segmentId: segId,
         segmentName: target?.segName || seg?.name || 'Ruas Jalan Kota',
         teamId: teamId,
         teamName: teamName,
-        supervisor: supervisor,
-        supervisorId: this.currentUser?.id || 'USR-001',
+        supervisorId: selectedSupervisorId,
+        userId: selectedSupervisorId || this.currentUser?.id || null,
+        supervisor: selectedSupervisorName,
         category: category,
         distanceMeters: distanceMeters,
         calculatedDistanceMeters: distanceMeters,
+        startMeter: Math.round(logStartMeter),
+        endMeter: Math.round(logEndMeter),
         staClaim: staClaim,
         executionDate: execDate,
         startTime: `${execDate} 08:00:00`,
@@ -4271,14 +4653,18 @@ class BeremEnterpriseApp {
         endCoords: validPoints.length > 1 ? [validPoints[validPoints.length - 1].lat, validPoints[validPoints.length - 1].lng] : null,
         gpsLat: validPoints.length > 0 ? validPoints[0].lat : -3.6596,
         gpsLng: validPoints.length > 0 ? validPoints[0].lng : 128.1888,
+        supervisorCoords: validPoints.length > 0 ? [validPoints[0].lat, validPoints[0].lng] : null,
         photos: photoList,
         documentationPhotos: photoList,
-        photoBefore: photoList[0] || '',
-        photoAfter: photoList[1] || photoList[0] || '',
-        beforePhoto: photoList[0] || '',
-        afterPhoto: photoList[1] || photoList[0] || '',
+        photoCount: photoList.length,
+        photoBefore: photoList[0] || defaultFallbackPhoto,
+        photoAfter: photoList[1] || photoList[0] || defaultFallbackPhoto,
+        beforePhoto: photoList[0] || defaultFallbackPhoto,
+        afterPhoto: photoList[1] || photoList[0] || defaultFallbackPhoto,
         geofenceValid: true,
         status: isDirectApproval ? 'approved' : 'pending_approval',
+        timestampIso: new Date().toISOString(),
+        clientTimezone: (typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Asia/Jayapura'),
         remarks: remarks
       };
 
@@ -4288,6 +4674,20 @@ class BeremEnterpriseApp {
       if (isDirectApproval && result?.id) {
         const approverName = this.currentUser?.name ? `${this.currentUser.name} (Admin Bypass)` : 'Admin Operasional';
         await api.approveWorkLog(result.id, approverName, `Validasi & Pengesahan Langsung via Admin Console [${remarks}]`);
+      }
+
+      // Notify Cloudflare worker broadcast
+      if (typeof api.notifyCloudflare === 'function') {
+        api.notifyCloudflare('LOG_SUBMITTED', {
+          logId: result?.id,
+          taskId: logPayload.taskId,
+          segmentId: logPayload.segmentId,
+          teamId: logPayload.teamId,
+          teamName: logPayload.teamName,
+          supervisorId: logPayload.supervisorId,
+          distanceMeters: logPayload.distanceMeters,
+          submissionType: logPayload.submissionType
+        }).catch(() => {});
       }
 
       this.ui.closeModal('modal-petugas-mobile');

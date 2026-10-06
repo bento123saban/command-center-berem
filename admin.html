@@ -5839,15 +5839,59 @@
         style="display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: hidden; margin: 0;">
         <div class="modal-advance-body">
 
-          <!-- KARTU 1: TARGET RUAS & SUMBER PENUGASAN -->
+          <!-- KARTU 1: DATA PENGAWAS & JALUR PENUGASAN LAPANGAN -->
           <div class="worklog-card-section">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
-              <span class="modal-section-title" style="margin: 0;">1. Target Ruas & Penugasan</span>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px;">
+              <span class="modal-section-title" style="margin: 0;">1. Data Pengawas & Jalur Lapangan</span>
               <button type="button" id="btn-toggle-task-picker"
                 style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.25); color: #38bdf8; padding: 2px 8px; font-size: 0.62rem; height: 22px; border-radius: 6px; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; font-weight: 700; transition: all 0.15s ease;"
-                onclick="window.beremApp.toggleWorklogTaskPicker()" title="Ganti Ruas atau Tugas">
-                <span style="font-size: 0.65rem;">⇄</span> Ganti Target
+                onclick="window.beremApp.toggleWorklogTaskPicker()" title="Pilih manual atau cari penugasan lain">
+                <span style="font-size: 0.65rem;">⚙️</span> Mode Lanjutan
               </button>
+            </div>
+
+            <!-- Dropdown Pilihan Data Pengawas Lapangan -->
+            <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <label for="petugas-supervisor-select" style="font-size: 0.72rem; font-weight: 800; color: #34d399; display: flex; align-items: center; gap: 5px;">
+                  <span>👷</span> Pilih Pengawas Lapangan: <span class="text-rose-400">*</span>
+                </label>
+                <span id="petugas-supervisor-status-badge" class="badge badge-emerald font-mono" style="font-size: 0.60rem; padding: 2px 6px;">
+                  PENGAWAS AKTIF
+                </span>
+              </div>
+              <select id="petugas-supervisor-select" class="form-control-custom font-semibold"
+                style="font-size: 0.80rem; height: 36px; width: 100%; border-radius: 8px; background: rgba(2,6,23,0.9); border: 1.5px solid rgba(16, 185, 129, 0.45); color: #fff; padding: 0 10px;"
+                onchange="window.beremApp.handlePetugasSupervisorSelectChange()">
+                <!-- Populated dynamically -->
+              </select>
+
+              <!-- Strip Ringkasan Info Pengawas & Regunya -->
+              <div id="petugas-supervisor-info-strip" style="margin-top: 5px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.68rem; color: #94a3b8; background: rgba(2,6,23,0.6); padding: 4px 8px; border-radius: 6px;">
+                <div style="display: flex; align-items: center; gap: 5px; min-width: 0;">
+                  <span id="petugas-supervisor-info-team" style="font-weight: 700; color: #38bdf8;">👥 Regu: Memuat...</span>
+                </div>
+                <div id="petugas-supervisor-info-routes-count" style="font-family: monospace; color: #a7f3d0; flex: none;">
+                  0 Jalur Terkait
+                </div>
+              </div>
+            </div>
+
+            <!-- Dropdown Pilihan Jalur Penugasan Pengawas Ini -->
+            <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 10px; padding: 9px 11px; margin-bottom: 8px;">
+              <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                <label for="petugas-assigned-route-select" style="font-size: 0.72rem; font-weight: 800; color: #38bdf8; display: flex; align-items: center; gap: 5px;">
+                  <span>🛣️</span> Jalur / Penugasan Pengawas Ini: <span class="text-rose-400">*</span>
+                </label>
+                <span id="petugas-route-type-badge" class="badge badge-cyan font-mono" style="font-size: 0.60rem; padding: 2px 6px;">
+                  📋 SPK / RUTIN
+                </span>
+              </div>
+              <select id="petugas-assigned-route-select" class="form-control-custom font-semibold"
+                style="font-size: 0.80rem; height: 36px; width: 100%; border-radius: 8px; background: rgba(2,6,23,0.9); border: 1.5px solid rgba(56, 189, 248, 0.4); color: #fff; padding: 0 10px;"
+                onchange="window.beremApp.handlePetugasAssignedRouteChange()">
+                <!-- Populated dynamically -->
+              </select>
             </div>
 
             <!-- Target Summary Card (Dominant, Clean, Clear - as in Pengawas) -->
@@ -5955,7 +5999,7 @@
             </div>
           </div>
 
-          <!-- KARTU 2: TITIK LINTASAN KOORDINAT & JARAK (GPS) -->
+          <!-- KARTU 2: TITIK LINTASAN KOORDINAT & JARAK (GPS) DENGAN PICKER PETA MANUAL -->
           <div class="worklog-card-section">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
               <span class="modal-section-title" style="margin: 0;">2. Titik Lintasan (GPS) & Geodesik</span>
@@ -5966,10 +6010,44 @@
                   <span>📍</span> Snap Trase
                 </button>
                 <button type="button" class="btn-pengawas-action btn-pengawas-secondary"
-                  style="padding: 0; width: 22px; height: 22px; font-size: 0.62rem; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; flex: none;"
-                  onclick="window.beremApp.addInterimWaypoint()" title="Tambah titik koordinat belokan">
-                  <span>➕</span>
+                  style="padding: 0 7px; height: 22px; font-size: 0.62rem; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex: none; font-weight: 700;"
+                  onclick="window.beremApp.addInterimWaypoint()" title="Tambah titik koordinat belokan baru">
+                  <span>➕ Belokan</span>
                 </button>
+              </div>
+            </div>
+
+            <!-- Compact Road-Following Mini Map With Interactive Manual Picking -->
+            <div class="mini-map-picker-container" id="modal-map-wrap" style="height: 220px; position: relative;">
+              <div id="modal-worklog-map" style="width: 100%; height: 100%; cursor: crosshair;"></div>
+              
+              <!-- Map Floating Bar: Mode Buttons & Resize -->
+              <div class="mini-map-floating-bar" style="position: absolute; top: 8px; left: 8px; right: 8px; z-index: 1000; pointer-events: none; display: flex; justify-content: space-between; align-items: center; gap: 5px;">
+                <div style="display: flex; gap: 4px; pointer-events: auto; flex-wrap: wrap;">
+                  <button type="button" id="btn-map-mode-interim" class="mini-map-pill active" style="cursor: pointer;"
+                    onclick="window.beremApp.setModalMapPickMode('add_interim')" title="Klik pada peta untuk menambah titik belokan baru">
+                    <span>➕ Tambah Titik</span>
+                  </button>
+                  <button type="button" id="btn-map-mode-start" class="mini-map-pill" style="cursor: pointer;"
+                    onclick="window.beremApp.setModalMapPickMode('set_start')" title="Klik pada peta untuk memindahkan Titik Start">
+                    <span>🟢 Set Start</span>
+                  </button>
+                  <button type="button" id="btn-map-mode-finish" class="mini-map-pill" style="cursor: pointer;"
+                    onclick="window.beremApp.setModalMapPickMode('set_finish')" title="Klik pada peta untuk memindahkan Titik Finish">
+                    <span>🏁 Set Finish</span>
+                  </button>
+                </div>
+                <button type="button" class="mini-map-pill" style="cursor: pointer; pointer-events: auto; flex: none;"
+                  onclick="window.beremApp.toggleWorklogMapSize()">
+                  <span id="map-size-toggle-icon">⛶</span> <span id="map-size-toggle-label">Perbesar</span>
+                </button>
+              </div>
+
+              <!-- Map Bottom Floating Hint -->
+              <div style="position: absolute; bottom: 6px; left: 8px; right: 8px; z-index: 1000; pointer-events: none; display: flex; justify-content: center;">
+                <span id="map-picker-status-hint" class="mini-map-pill" style="padding: 2px 10px; font-size: 0.62rem; color: #38bdf8; border-color: rgba(56, 189, 248, 0.4);">
+                  🖱️ Klik peta untuk letakkan titik • Drag marker untuk geser posisi
+                </span>
               </div>
             </div>
 
@@ -6017,20 +6095,6 @@
                 <button type="button" class="btn-action-neutral" style="padding: 2px 6px; font-size: 0.62rem;" onclick="window.beremApp.applyPetugasDistancePreset(500, true)">+500m</button>
                 <button type="button" class="btn-action-neutral" style="padding: 2px 6px; font-size: 0.62rem;" onclick="window.beremApp.applyPetugasDistancePreset(1000, false)">1.000m</button>
                 <button type="button" class="btn-action-emerald" style="padding: 2px 6px; font-size: 0.62rem;" onclick="window.beremApp.applyPetugasDistancePreset('full', false)">🎯 Penuh</button>
-              </div>
-            </div>
-
-            <!-- Compact Road-Following Mini Map -->
-            <div class="mini-map-picker-container" id="modal-map-wrap" style="height: 200px;">
-              <div id="modal-worklog-map" style="width: 100%; height: 100%;"></div>
-              <div class="mini-map-floating-bar">
-                <span class="mini-map-pill">
-                  <span>🗺️</span> Peta Lintasan & Geofence
-                </span>
-                <button type="button" class="mini-map-pill" style="cursor: pointer;"
-                  onclick="window.beremApp.toggleWorklogMapSize()">
-                  <span id="map-size-toggle-icon">⛶</span> <span id="map-size-toggle-label">Perbesar</span>
-                </button>
               </div>
             </div>
 

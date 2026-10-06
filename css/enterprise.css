@@ -17057,6 +17057,14 @@ body.sidebar-mobile-locked {
   align-items: center;
   gap: 5px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  transition: all 0.15s ease;
+}
+
+#modal-petugas-mobile .mini-map-pill.active {
+  background: rgba(14, 165, 233, 0.3) !important;
+  border-color: #38bdf8 !important;
+  color: #38bdf8 !important;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.45) !important;
 }
 
 #modal-petugas-mobile .realtime-metric-hud {
