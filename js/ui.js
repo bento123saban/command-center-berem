@@ -1321,8 +1321,9 @@ export class BeremUI {
       currentPage,
       totalItems: filtered.length,
       pageSize,
-      pageSizeOptions: [10, 25, 50],
-      scopeName: 'koridor'
+      pageSizeOptions: [10, 25, 50, 100],
+      scopeName: 'koridor',
+      scopeKey: 'cycles'
     });
 
     container.innerHTML = paginatedItems.map(({ segment, intervals, totalLen, oldestDays, worstStatus, cleanedMeters, cleanedPct }) => {
@@ -2897,7 +2898,8 @@ export class BeremUI {
       totalItems: sorted.length,
       pageSize,
       pageSizeOptions: [10, 25, 50, 100],
-      scopeName: 'log'
+      scopeName: 'log',
+      scopeKey: 'worklogs'
     });
 
     const teamMap = new Map((teams || []).map(t => [t.name, t]));
@@ -3147,8 +3149,9 @@ export class BeremUI {
       currentPage,
       totalItems: filtered.length,
       pageSize,
-      pageSizeOptions: [6, 12, 24],
-      scopeName: 'berkas'
+      pageSizeOptions: [6, 12, 24, 48],
+      scopeName: 'berkas',
+      scopeKey: 'approval'
     });
 
     container.innerHTML = paginatedLogs.map(log => {
@@ -4193,8 +4196,9 @@ export class BeremUI {
       currentPage,
       totalItems: filtered.length,
       pageSize,
-      pageSizeOptions: [10, 25, 50],
-      scopeName: 'audit'
+      pageSizeOptions: [10, 25, 50, 100],
+      scopeName: 'audit',
+      scopeKey: 'audit'
     });
 
     // 5. Category styling map
