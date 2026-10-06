@@ -743,10 +743,10 @@ class BeremEnterpriseApp {
 
   async openPetugasSimulatorModal(defaultTaskId = null, defaultSegmentId = null, defaultSupervisorId = null) {
     const [tasks, segments, teams, users] = await Promise.all([
-      this.activeTasks || api.getTasks(),
-      this.activeSegments || api.getSegments(),
-      this.activeTeams || api.getTeams(),
-      this.activeUsers || api.getUsers()
+      (this.activeTasks && this.activeTasks.length > 0) ? this.activeTasks : api.getTasks(),
+      (this.activeSegments && this.activeSegments.length > 0) ? this.activeSegments : api.getSegments(),
+      (this.activeTeams && this.activeTeams.length > 0) ? this.activeTeams : api.getTeams(),
+      (this.activeUsers && this.activeUsers.length > 0) ? this.activeUsers : api.getUsers()
     ]);
     this.activeTasks = tasks || [];
     this.activeSegments = segments || [];
