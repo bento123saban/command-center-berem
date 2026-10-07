@@ -98,6 +98,12 @@ let localTasksCache = [];
 let localWorkLogsCache = [];
 let localSettingsCache = { ...DEFAULT_SYSTEM_SETTINGS };
 let localAuditLogsCache = [];
+try {
+  const seedAudit = require('./scratch/default_audit_logs.json');
+  if (Array.isArray(seedAudit) && seedAudit.length > 0) {
+    localAuditLogsCache = [ ...seedAudit ];
+  }
+} catch (_) {}
 let localUsersCache = [ ...ROOT_SUPERADMIN_USERS ];
 
 const server = http.createServer((req, res) => {

@@ -9,6 +9,9 @@ const DB_NAME = 'BEREM_ENTERPRISE_GIS_DB';
 const DB_VERSION = 6;
 const MAX_TILE_CACHE_BYTES = 300 * 1024 * 1024; // 300 MB
 
+import { DEFAULT_AUDIT_LOGS } from './default-audit-logs.js';
+export { DEFAULT_AUDIT_LOGS };
+
 export const DEFAULT_SYSTEM_SETTINGS = {
   id: "system_settings",
   degradationCycles: {
@@ -90,7 +93,7 @@ export const ROLE_BLUEPRINTS = {
     permissions: {
       canManageUsers: false,
       canManageSettings: true,
-      canViewAuditTrail: false,
+      canViewAuditTrail: true,
       canManageGeodatabase: true,
       canDeletePermanently: false,
       canVerifyQAQC: true,
@@ -149,7 +152,7 @@ export const ROLE_BLUEPRINTS = {
     permissions: {
       canManageUsers: false,
       canManageSettings: false,
-      canViewAuditTrail: false,
+      canViewAuditTrail: true,
       canManageGeodatabase: false,
       canDeletePermanently: false,
       canVerifyQAQC: false,
@@ -1850,8 +1853,9 @@ export class BeremEnterpriseAPI {
       } catch (_) {}
     } else {
       logs = await this.getAuditLogs();
+    if (!Array.isArray(logs) || logs.length === 0) {
+      logs = Array.isArray(DEFAULT_AUDIT_LOGS) ? [...DEFAULT_AUDIT_LOGS] : [];
     }
-    if (!Array.isArray(logs)) logs = [];
 
     // 1. Resolve Active Logged-in User Context
     let activeUser = this.getCurrentUser();
@@ -1994,7 +1998,20 @@ export class BeremEnterpriseAPI {
 
   async getAuditLogs(options = {}) {
     let logs = await this.fetchServerDirect('auditLogs', options);
-    if (!Array.isArray(logs)) logs = [];
+    if (!Array.isArray(logs) || logs.length === 0) {
+      if (this.isPengawasPortal()) {
+        try {
+          const db = await this.getDB();
+          const localLogs = await this.getAllFromStore(db, 'auditLogs');
+          if (Array.isArray(localLogs) && localLogs.length > 0) {
+            logs = localLogs;
+          }
+        } catch (_) {}
+      }
+    }
+    if (!Array.isArray(logs) || logs.length === 0) {
+      logs = Array.isArray(DEFAULT_AUDIT_LOGS) ? [...DEFAULT_AUDIT_LOGS] : [];
+    }
 
     const sanitizeLogItem = (item) => {
       if (!item) return item;

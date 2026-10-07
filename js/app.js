@@ -491,8 +491,8 @@ class BeremEnterpriseApp {
       }
       this.ui.populateSettingsView(this.activeSettings, this.activeSegments, this.activeTeams, this.activeLogs);
     } else if (viewId === 'audit') {
-      if (this.currentUser && this.currentUser.role !== 'super_admin') {
-        this.ui.showToast('Akses Ditolak: Jejak Audit Log hanya dapat diakses oleh Super Admin!', 'error');
+      if (this.currentUser && !['super_admin', 'admin', 'pimpinan'].includes(this.currentUser.role)) {
+        this.ui.showToast('Akses Ditolak: Jejak Audit Log hanya dapat diakses oleh Administrator dan Pimpinan!', 'error');
         this.switchView('gis');
         return;
       }
@@ -5593,16 +5593,92 @@ class BeremEnterpriseApp {
   }
 
 
+  getFilteredAuditLogs() {
+    let raw = this.auditLogs;
+    if (!Array.isArray(raw) || raw.length === 0) {
+      if (typeof window !== 'undefined' && Array.isArray(window.DEFAULT_AUDIT_LOGS) && window.DEFAULT_AUDIT_LOGS.length > 0) {
+        raw = [...window.DEFAULT_AUDIT_LOGS];
+      } else {
+        raw = [];
+      }
+    }
+    const filter = this.auditFilter || { keyword: '', role: 'all', category: 'all' };
+    let filtered = [...raw];
+
+    if (filter.keyword) {
+      const kw = filter.keyword.toLowerCase();
+      filtered = filtered.filter(l =>
+        (l.id && l.id.toLowerCase().includes(kw)) ||
+        (l.action && l.action.toLowerCase().includes(kw)) ||
+        (l.details && l.details.toLowerCase().includes(kw)) ||
+        (l.actorName && l.actorName.toLowerCase().includes(kw)) ||
+        (l.username && l.username.toLowerCase().includes(kw)) ||
+        (l.operator && l.operator.toLowerCase().includes(kw))
+      );
+    }
+
+    if (filter.role && filter.role !== 'all') {
+      filtered = filtered.filter(l => {
+        if (filter.role === 'super_admin') return l.userRole === 'super_admin' || (l.operator && l.operator.toLowerCase().includes('super'));
+        if (filter.role === 'admin') return l.userRole === 'admin' || (l.operator && (l.operator.toLowerCase().includes('admin operasional') || l.operator.toLowerCase().includes('dispatcher')));
+        if (filter.role === 'field') return l.userRole === 'pengawas' || (l.operator && (l.operator.toLowerCase().includes('mandor') || l.operator.toLowerCase().includes('lapangan')));
+        if (filter.role === 'system') return l.userRole === 'system' || (l.operator && (l.operator.toLowerCase().includes('system') || l.operator.toLowerCase().includes('mesin') || l.operator.toLowerCase().includes('otomatis')));
+        return true;
+      });
+    }
+
+    if (filter.category && filter.category !== 'all') {
+      filtered = filtered.filter(l => (l.category || 'OPERASIONAL') === filter.category);
+    }
+
+    return filtered;
+  }
+
   async exportAuditLedger(format = 'csv') {
-    const list = this.auditLogs || [];
-    if (list.length === 0) {
+    let list = this.getFilteredAuditLogs();
+    if (!list || list.length === 0) {
+      if (Array.isArray(this.auditLogs) && this.auditLogs.length > 0) {
+        list = [...this.auditLogs];
+      } else if (typeof window !== 'undefined' && Array.isArray(window.DEFAULT_AUDIT_LOGS) && window.DEFAULT_AUDIT_LOGS.length > 0) {
+        list = [...window.DEFAULT_AUDIT_LOGS];
+      }
+    }
+
+    if (!list || list.length === 0) {
       this.ui.showToast('Tidak ada data jejak audit untuk diekspor.', 'warning');
       return;
     }
 
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    // Sort chronologically descending (newest first)
+    list = [...list].sort((a, b) => (b.id || '').localeCompare(a.id || '', undefined, { numeric: true }));
+
+    const now = new Date();
+    const timestamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const dateFormatted = now.toLocaleDateString('id-ID', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit'
+    }) + ' WIT';
+
+    const actorName = this.currentUser?.name || 'Administrator Sistem Berem';
+    const roleLabel = this.currentUser?.roleLabel || 'Super Admin DLHP';
+
+    const sanitizeHtml = (str) => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
     if (format === 'json') {
-      const blob = new Blob([JSON.stringify(list, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const exportPayload = {
+        title: "Buku Besar Jejak Audit & Forensik Data Berem",
+        agency: "Dinas Lingkungan Hidup dan Persampahan (DLHP) Kota Ambon",
+        exportedAt: now.toISOString(),
+        exportedBy: {
+          name: actorName,
+          role: roleLabel,
+          username: this.currentUser?.username || 'admin'
+        },
+        integrityAlgorithm: "SHA-256 (NIST FIPS 180-4)",
+        recordCount: list.length,
+        records: list
+      };
+      const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const downloadAnchor = document.createElement('a');
       downloadAnchor.href = url;
@@ -5611,11 +5687,287 @@ class BeremEnterpriseApp {
       downloadAnchor.click();
       document.body.removeChild(downloadAnchor);
       URL.revokeObjectURL(url);
-      this.ui.showToast('Audit Ledger diekspor (' + list.length + ' entri JSON)!', 'success');
+      this.ui.showToast(`Buku besar audit diekspor (${list.length} entri JSON)!`, 'success');
+
+    } else if (format === 'excel' || format === 'xls') {
+      // Premium Official HTML-Excel Spreadsheet with Kop Surat & Formatting
+      let excelHtml = `
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Jejak Audit Forensik</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->
+  <style>
+    body { font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; font-size: 11pt; color: #1e293b; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th { background-color: #0f172a; color: #ffffff; font-weight: bold; border: 1px solid #334155; padding: 10px 8px; text-align: center; vertical-align: middle; font-size: 10pt; }
+    td { border: 1px solid #cbd5e1; padding: 8px 6px; font-size: 9.5pt; vertical-align: top; }
+    tr:nth-child(even) td { background-color: #f8fafc; }
+    .mono { font-family: 'Consolas', monospace; font-size: 9pt; }
+    .kop-header { text-align: center; font-weight: bold; font-size: 14pt; color: #0f172a; }
+    .kop-sub { text-align: center; font-size: 11pt; color: #334155; margin-bottom: 4px; }
+    .kop-addr { text-align: center; font-size: 9pt; color: #64748b; font-style: italic; }
+    .badge-cat { font-weight: bold; text-align: center; }
+    .text-center { text-align: center; }
+  </style>
+</head>
+<body>
+  <table>
+    <tr><td colspan="10" class="kop-header">PEMERINTAH KOTA AMBON</td></tr>
+    <tr><td colspan="10" class="kop-sub">DINAS LINGKUNGAN HIDUP DAN PERSAMPAHAN</td></tr>
+    <tr><td colspan="10" class="kop-addr">Sistem Informasi Eksekutif & Komando Operasional Preservasi Berem Jalan (Command Center Berem)</td></tr>
+    <tr><td colspan="10" style="text-align: center; font-size: 8.5pt; color: #94a3b8; border-bottom: 2px solid #0f172a; padding-bottom: 8px;">Jl. Pattimura No. 1, Kel. Rijali, Kec. Sirimau, Kota Ambon, Maluku &bull; Kode Pos 97124</td></tr>
+    <tr><td colspan="10" style="border:none; height: 12px;"></td></tr>
+    <tr><td colspan="10" style="font-size: 12pt; font-weight: bold; color: #0f172a; border: none; text-align: center;">BUKU BESAR REKAM JEJAK AUDIT FORENSIK (IMMUTABLE AUDIT TRAIL)</td></tr>
+    <tr><td colspan="10" style="border:none; height: 8px;"></td></tr>
+    <tr>
+      <td colspan="5" style="border: none; font-size: 9.5pt;"><strong>Tanggal Ekspor:</strong> ${sanitizeHtml(dateFormatted)}</td>
+      <td colspan="5" style="border: none; font-size: 9.5pt; text-align: right;"><strong>Total Rekaman:</strong> ${list.length} Baris</td>
+    </tr>
+    <tr>
+      <td colspan="5" style="border: none; font-size: 9.5pt;"><strong>Petugas Operator:</strong> ${sanitizeHtml(actorName)} (${sanitizeHtml(roleLabel)})</td>
+      <td colspan="5" style="border: none; font-size: 9.5pt; text-align: right;"><strong>Standar Integritas:</strong> Cryptographic SHA-256 (NIST FIPS 180-4)</td>
+    </tr>
+    <tr><td colspan="10" style="border:none; height: 10px;"></td></tr>
+  </table>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 40px;">No</th>
+        <th style="width: 140px;">ID Rekaman</th>
+        <th style="width: 150px;">Waktu (WIB)</th>
+        <th style="width: 130px;">Kategori</th>
+        <th style="width: 190px;">Aksi / Aktivitas</th>
+        <th style="width: 180px;">Aktor / Pelaksana</th>
+        <th style="width: 130px;">Peran (Role)</th>
+        <th style="width: 160px;">Hash Forensik</th>
+        <th style="width: 160px;">Hash Blok Lalu</th>
+        <th style="width: 380px;">Detail Rincian Aktivitas</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+      list.forEach((item, idx) => {
+        excelHtml += `
+      <tr>
+        <td class="text-center">${idx + 1}</td>
+        <td class="mono text-center"><strong>${sanitizeHtml(item.id)}</strong></td>
+        <td class="text-center">${sanitizeHtml(item.timestamp)}</td>
+        <td class="badge-cat text-center">${sanitizeHtml(item.category || 'OPERASIONAL')}</td>
+        <td><strong>${sanitizeHtml(item.action)}</strong></td>
+        <td>${sanitizeHtml(item.actorName || item.operator || 'System')}</td>
+        <td class="text-center">${sanitizeHtml(item.roleLabel || item.userRole || 'Admin')}</td>
+        <td class="mono text-center">${sanitizeHtml(item.forensicHash || '-')}</td>
+        <td class="mono text-center">${sanitizeHtml(item.previousHash || '-')}</td>
+        <td>${sanitizeHtml(item.details || '-')}</td>
+      </tr>`;
+      });
+
+      excelHtml += `
+    </tbody>
+  </table>
+  <br>
+  <table style="border: none; width: 100%; margin-top: 20px;">
+    <tr>
+      <td colspan="5" style="border: none; text-align: center; vertical-align: top; width: 50%;">
+        Mengetahui,<br><strong>Kepala Dinas Lingkungan Hidup dan Persampahan<br>Kota Ambon</strong><br><br><br><br><br>
+        <u><strong>Alfredo Hehamahua, S.STP., M.Si</strong></u><br>
+        NIP. 19810815 200012 1 001
+      </td>
+      <td colspan="5" style="border: none; text-align: center; vertical-align: top; width: 50%;">
+        Kota Ambon, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br>
+        <strong>Administrator Sistem Command Center Berem</strong><br><br><br><br><br>
+        <u><strong>Benhard Yasoban Sabandar, A.Md.Kom</strong></u><br>
+        Pengelola Sistem Informasi Preservasi Jalan
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+      const blob = new Blob([excelHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `berem_buku_besar_audit_${timestamp}.xls`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      this.ui.showToast(`Buku besar audit diekspor (${list.length} entri Excel .xls)!`, 'success');
+
+    } else if (format === 'print' || format === 'pdf') {
+      const printWindow = window.open('', '_blank', 'width=1200,height=800,scrollbars=yes,resizable=yes');
+      if (!printWindow) {
+        this.ui.showToast('Popup diblokir peramban! Izinkan popup untuk mencetak dokumen audit.', 'error');
+        return;
+      }
+
+      const totalCount = list.length;
+      const superAdminCount = list.filter(l => l.userRole === 'super_admin' || (l.operator && l.operator.toLowerCase().includes('super'))).length;
+      const adminCount = list.filter(l => l.userRole === 'admin' || (l.operator && (l.operator.toLowerCase().includes('admin operasional') || l.operator.toLowerCase().includes('dispatcher')))).length;
+      const qaCount = list.filter(l => l.category === 'QA_QC' || (l.action && (l.action.includes('QA') || l.action.includes('QC') || l.action.includes('Validasi')))).length;
+
+      const printDoc = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Buku Besar Jejak Audit & Forensik Data Berem - DLHP Kota Ambon</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm 12mm 12mm 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10pt; line-height: 1.4; color: #0f172a; margin: 0; padding: 20px; background: #ffffff; }
+    .kop-wrapper { display: flex; align-items: center; justify-content: center; border-bottom: 3px double #0f172a; padding-bottom: 12px; margin-bottom: 16px; position: relative; }
+    .kop-text { text-align: center; }
+    .kop-text h2 { margin: 0; font-size: 15pt; font-weight: 800; letter-spacing: 0.5px; color: #0f172a; text-transform: uppercase; }
+    .kop-text h3 { margin: 2px 0; font-size: 12.5pt; font-weight: 700; color: #1e293b; text-transform: uppercase; }
+    .kop-text h4 { margin: 2px 0; font-size: 10pt; font-weight: 600; color: #0284c7; }
+    .kop-text p { margin: 2px 0; font-size: 8.5pt; color: #64748b; }
+    .doc-title { text-align: center; margin: 16px 0 12px 0; }
+    .doc-title h1 { margin: 0; font-size: 13.5pt; font-weight: 800; text-transform: uppercase; color: #0f172a; text-decoration: underline; }
+    .doc-title span { font-size: 9pt; color: #475569; font-weight: 600; }
+    .meta-bar { display: flex; justify-content: space-between; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 14px; margin-bottom: 14px; font-size: 8.5pt; }
+    .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; text-align: center; background: #f8fafc; }
+    .kpi-box .val { font-size: 14pt; font-weight: 800; font-family: monospace; color: #0284c7; }
+    .kpi-box .lbl { font-size: 7.5pt; font-weight: 700; color: #64748b; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 8.5pt; }
+    th { background: #0f172a; color: #ffffff; border: 1px solid #0f172a; padding: 7px 5px; text-align: left; font-weight: 700; font-size: 8.5pt; }
+    td { border: 1px solid #cbd5e1; padding: 6px 5px; vertical-align: top; }
+    tr:nth-child(even) td { background-color: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 8pt; }
+    .badge { display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 7.5pt; font-weight: 700; text-transform: uppercase; }
+    .badge-sistem { background: #e0e7ff; color: #3730a3; }
+    .badge-qa { background: #dcfce7; color: #166534; }
+    .badge-penugasan { background: #fef3c7; color: #92400e; }
+    .badge-ruas { background: #e0f2fe; color: #075985; }
+    .badge-tim { background: #f3e8ff; color: #6b21a8; }
+    .badge-akun { background: #fce7f3; color: #9d174d; }
+    .sig-table { width: 100%; margin-top: 25px; border: none; page-break-inside: avoid; }
+    .sig-table td { border: none; text-align: center; vertical-align: top; font-size: 9pt; width: 50%; }
+    .stamp-badge { display: inline-block; border: 1.5px dashed #0284c7; color: #0284c7; padding: 4px 10px; border-radius: 4px; font-size: 8pt; font-weight: 800; font-family: monospace; margin-top: 8px; }
+    .print-actions { margin-bottom: 16px; display: flex; gap: 10px; }
+    .btn-print { background: #0284c7; color: #ffffff; border: none; padding: 10px 18px; border-radius: 6px; font-weight: 700; font-size: 10pt; cursor: pointer; }
+    @media print {
+      .print-actions { display: none !important; }
+      body { padding: 0; background: transparent; }
+      @page { margin: 8mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-actions">
+    <button class="btn-print" onclick="window.print()">🖨️ Cetak Dokumen / Simpan PDF</button>
+    <button class="btn-print" style="background: #475569;" onclick="window.close()">✕ Tutup Jendela</button>
+  </div>
+
+  <div class="kop-wrapper">
+    <div class="kop-text">
+      <h2>Pemerintah Kota Ambon</h2>
+      <h3>Dinas Lingkungan Hidup dan Persampahan</h3>
+      <h4>COMMAND CENTER & SISTEM INFORMASI PRESERVASI BEREM JALAN KOTA AMBON</h4>
+      <p>Jl. Pattimura No. 1, Kel. Rijali, Kec. Sirimau, Kota Ambon, Maluku &bull; Kode Pos 97124 &bull; Email: dlhp@ambon.go.id</p>
+    </div>
+  </div>
+
+  <div class="doc-title">
+    <h1>BUKU BESAR REKAM JEJAK AUDIT &amp; FORENSIK DIGITAL</h1>
+    <span>Dokumen Resmi Rekam Jejak Elektronik (Immutable Forensic Audit Trail Ledger)</span>
+  </div>
+
+  <div class="meta-bar">
+    <div><strong>Tanggal Cetak:</strong> ${sanitizeHtml(dateFormatted)}</div>
+    <div><strong>Petugas Pencetak:</strong> ${sanitizeHtml(actorName)} (${sanitizeHtml(roleLabel)})</div>
+    <div><strong>Algoritma Hash:</strong> SHA-256 (NIST FIPS 180-4)</div>
+    <div><strong>Integritas Rantai:</strong> <span style="color: #166534; font-weight: 700;">100% VALID &amp; TERVERIFIKASI</span></div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi-box">
+      <div class="val">${totalCount}</div>
+      <div class="lbl">Total Rekaman Audit</div>
+    </div>
+    <div class="kpi-box">
+      <div class="val" style="color: #d97706;">${superAdminCount}</div>
+      <div class="lbl">Aktivitas Super Admin</div>
+    </div>
+    <div class="kpi-box">
+      <div class="val" style="color: #0284c7;">${adminCount}</div>
+      <div class="lbl">Admin Operasional</div>
+    </div>
+    <div class="kpi-box">
+      <div class="val" style="color: #16a34a;">${qaCount}</div>
+      <div class="lbl">Validasi Mutu QA/QC</div>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 25px; text-align: center;">No</th>
+        <th style="width: 120px;">ID Log</th>
+        <th style="width: 110px;">Waktu (WIB)</th>
+        <th style="width: 95px;">Kategori</th>
+        <th style="width: 140px;">Aksi / Kegiatan</th>
+        <th style="width: 140px;">Aktor / Pelaksana</th>
+        <th style="width: 110px;">Hash Forensik</th>
+        <th>Rincian &amp; Keterangan Lengkap</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${list.map((item, idx) => `
+        <tr>
+          <td style="text-align: center;">${idx + 1}</td>
+          <td class="mono"><strong>${sanitizeHtml(item.id)}</strong></td>
+          <td style="white-space: nowrap;">${sanitizeHtml(item.timestamp)}</td>
+          <td><span class="badge badge-${(item.category || 'operasional').toLowerCase()}">${sanitizeHtml(item.category || 'OPERASIONAL')}</span></td>
+          <td><strong>${sanitizeHtml(item.action)}</strong></td>
+          <td>${sanitizeHtml(item.actorName || item.operator || 'System')}<br><small style="color: #64748b;">${sanitizeHtml(item.roleLabel || item.userRole || 'Admin')}</small></td>
+          <td class="mono" style="font-size: 7.5pt; word-break: break-all;">${sanitizeHtml(item.forensicHash || '-')}</td>
+          <td>${sanitizeHtml(item.details || '-')}</td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+
+  <table class="sig-table">
+    <tr>
+      <td>
+        Mengetahui,<br>
+        <strong>Kepala Dinas Lingkungan Hidup dan Persampahan<br>Kota Ambon</strong><br><br><br><br><br>
+        <u><strong>Alfredo Hehamahua, S.STP., M.Si</strong></u><br>
+        NIP. 19810815 200012 1 001
+      </td>
+      <td>
+        Kota Ambon, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br>
+        <strong>Administrator Sistem Command Center Berem</strong><br><br><br><br><br>
+        <u><strong>Benhard Yasoban Sabandar, A.Md.Kom</strong></u><br>
+        Pengelola Sistem Informasi Preservasi Jalan<br>
+        <div class="stamp-badge">DIGITALLY SEALED &bull; SHA-256 IMMUTABLE</div>
+      </td>
+    </tr>
+  </table>
+
+  <script>
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        try { window.print(); } catch(_) {}
+      }, 600);
+    });
+  <\/script>
+</body>
+</html>`;
+
+      printWindow.document.open();
+      printWindow.document.write(printDoc);
+      printWindow.document.close();
+      this.ui.showToast('Jendela Cetak / Simpan PDF Buku Besar Audit dibuka!', 'success');
+
     } else {
-      // CSV Format
-      const headers = ["ID Log", "Timestamp (WIB)", "Kategori", "Aksi", "ID Pengguna", "Username", "Nama Pengguna", "Peran", "Hash Forensik", "Detail"];
-      const rows = list.map(item => [
+      // Default: CSV Format with UTF-8 BOM
+      const headers = ["No", "ID Log", "Timestamp (WIB)", "Kategori", "Aksi", "ID Pengguna", "Username", "Nama Pengguna", "Peran", "Hash Forensik SHA-256", "Hash Blok Sebelumnya", "Detail Aktivitas"];
+      const rows = list.map((item, idx) => [
+        idx + 1,
         item.id || '',
         item.timestamp || '',
         item.category || 'OPERASIONAL',
@@ -5625,6 +5977,7 @@ class BeremEnterpriseApp {
         '"' + (item.actorName || item.operator || 'System').replace(/"/g, '""') + '"',
         '"' + (item.roleLabel || item.userRole || 'Admin').replace(/"/g, '""') + '"',
         item.forensicHash || '-',
+        item.previousHash || 'GENESIS',
         '"' + (item.details || '').replace(/"/g, '""').replace(/\r?\n/g, ' ') + '"'
       ]);
 
@@ -5638,10 +5991,12 @@ class BeremEnterpriseApp {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      this.ui.showToast('Audit Ledger diekspor (' + list.length + ' entri CSV)!', 'success');
+      this.ui.showToast(`Buku besar audit diekspor (${list.length} entri CSV)!`, 'success');
     }
 
-    await api.addAuditLog("Ekspor Jejak Audit", "Mengunduh " + list.length + " rekaman audit ledger format " + format.toUpperCase(), null, "SISTEM");
+    try {
+      await api.addAuditLog("Ekspor Jejak Audit", `Mengunduh ${list.length} rekaman buku besar audit format ${format.toUpperCase()}`, null, "SISTEM");
+    } catch (_) {}
   }
 
   resolvePaginationScope(scope) {

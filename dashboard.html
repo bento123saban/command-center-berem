@@ -4449,10 +4449,14 @@
                 </button>
                 <div class="audit-export-segmented" role="group" aria-label="Opsi ekspor rekam jejak audit">
                   <span class="export-label">📥 Ekspor:</span>
+                  <button type="button" class="btn-export-opt" onclick="window.beremApp.exportAuditLedger('excel')"
+                    title="Unduh buku besar audit format Excel Spreadsheet (.xls)" aria-label="Ekspor Excel">📗 Excel</button>
                   <button type="button" class="btn-export-opt" onclick="window.beremApp.exportAuditLedger('csv')"
-                    title="Unduh data audit ke format CSV" aria-label="Ekspor CSV">CSV</button>
+                    title="Unduh data audit ke format CSV" aria-label="Ekspor CSV">📊 CSV</button>
+                  <button type="button" class="btn-export-opt" onclick="window.beremApp.exportAuditLedger('print')"
+                    title="Cetak dokumen resmi atau simpan PDF" aria-label="Cetak atau PDF">🖨️ PDF</button>
                   <button type="button" class="btn-export-opt" onclick="window.beremApp.exportAuditLedger('json')"
-                    title="Unduh data audit ke format JSON" aria-label="Ekspor JSON">JSON</button>
+                    title="Unduh data audit ke format JSON" aria-label="Ekspor JSON">{ } JSON</button>
                 </div>
               </div>
             </div>
