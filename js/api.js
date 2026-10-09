@@ -1853,6 +1853,7 @@ export class BeremEnterpriseAPI {
       } catch (_) {}
     } else {
       logs = await this.getAuditLogs();
+    }
     if (!Array.isArray(logs) || logs.length === 0) {
       logs = Array.isArray(DEFAULT_AUDIT_LOGS) ? [...DEFAULT_AUDIT_LOGS] : [];
     }
