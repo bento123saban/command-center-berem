@@ -58,7 +58,7 @@ class TileCacheEngine {
   // Parse or construct standard tileId (sat_z_x_y or osm_z_x_y)
   getTileId(url, coords) {
     let basemap = 'osm';
-    if (url.includes('arcgisonline.com')) {
+    if (url.includes('World_Imagery') || (url.includes('arcgisonline.com') && !url.includes('Street'))) {
       basemap = 'sat';
     }
 
@@ -73,7 +73,7 @@ class TileCacheEngine {
         const [, z, y, x] = m.map(Number);
         return `${basemap}_${z}_${x}_${y}`;
       }
-      m = u.pathname.match(/\/(\d+)\/(\d+)\/(\d+)\.png/);
+      m = u.pathname.match(/\/(\d+)\/(\d+)\/(\d+)(?:@[0-9a-zA-Z]+)?\.png/);
       if (m) {
         const [, z, x, y] = m.map(Number);
         return `${basemap}_${z}_${x}_${y}`;
@@ -233,9 +233,9 @@ class TileCacheEngine {
             });
           }
           if (basemaps.includes('osm')) {
-            // OpenStreetMap tile URL: /{z}/{x}/{y}.png
+            // CARTO Voyager tile URL: /{z}/{x}/{y}.png
             urlsToFetch.push({
-              url: `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+              url: `https://a.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,
               coords: { x, y, z },
               type: 'osm'
             });
@@ -375,6 +375,7 @@ export function createCachedTileLayer(urlPattern, options = {}) {
 
       tile.alt = '';
       tile.setAttribute('role', 'presentation');
+      tile._coords = coords;
 
       const tileUrl = this.getTileUrl(coords);
 
@@ -387,6 +388,7 @@ export function createCachedTileLayer(urlPattern, options = {}) {
         } else {
           // If offline and not in cache, render cyber offline grid tile
           if (typeof navigator !== 'undefined' && !navigator.onLine) {
+            tile.removeAttribute('crossorigin');
             tile.src = BeremTileCache.getOfflineFallbackTile(coords);
           } else {
             // Direct fallback to online URL
@@ -409,7 +411,8 @@ export function createCachedTileLayer(urlPattern, options = {}) {
       // If error loading online tile, fallback to offline grid tile
       if (!tile.dataset.hasFallback) {
         tile.dataset.hasFallback = '1';
-        tile.src = BeremTileCache.getOfflineFallbackTile();
+        tile.removeAttribute('crossorigin');
+        tile.src = BeremTileCache.getOfflineFallbackTile(tile._coords);
         return;
       }
       L.TileLayer.prototype._tileOnError.call(this, done, tile, e);
@@ -451,9 +454,10 @@ export function createBasemapPair(options = {}) {
   );
 
   const osm = createCachedTileLayer(
-    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
     {
-      attribution: '&copy; OpenStreetMap contributors',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      subdomains: 'abcd',
       maxZoom: 19,
       ...options
     }

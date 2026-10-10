@@ -2487,7 +2487,6 @@ export class BeremUI {
         this.taskDetailBaseOsm = basemaps.osm;
 
         this.taskDetailBaseSatellite.addTo(this.taskDetailMiniMap).setOpacity(1);
-        this.taskDetailBaseOsm.addTo(this.taskDetailMiniMap).setOpacity(0);
         this.taskDetailCurrentBasemap = 'satellite';
 
         this.taskDetailMiniMapLayer = L.layerGroup().addTo(this.taskDetailMiniMap);
@@ -2554,11 +2553,16 @@ export class BeremUI {
     this.taskDetailCurrentBasemap = mode;
 
     if (mode === 'osm') {
+      if (!this.taskDetailMiniMap.hasLayer(this.taskDetailBaseOsm)) {
+        this.taskDetailBaseOsm.addTo(this.taskDetailMiniMap);
+      }
       this.taskDetailBaseSatellite.setOpacity(0);
       this.taskDetailBaseOsm.setOpacity(1);
     } else {
       this.taskDetailBaseSatellite.setOpacity(1);
-      this.taskDetailBaseOsm.setOpacity(0);
+      if (this.taskDetailMiniMap.hasLayer(this.taskDetailBaseOsm)) {
+        this.taskDetailBaseOsm.setOpacity(0);
+      }
     }
     this.syncTaskDetailBasemapButtons();
   }
@@ -6052,7 +6056,6 @@ export class BeremUI {
       this.spatialBaseOsm = basemaps.osm;
 
       this.spatialBaseSatellite.addTo(this.spatialRangeMiniMap).setOpacity(1);
-      this.spatialBaseOsm.addTo(this.spatialRangeMiniMap).setOpacity(0);
       this.spatialCurrentBasemap = 'satellite';
 
       this.spatialPolylineLayer = L.layerGroup().addTo(this.spatialRangeMiniMap);
@@ -6087,6 +6090,9 @@ export class BeremUI {
       btnSat.onclick = () => {
         if (!this.spatialRangeMiniMap || !this.spatialBaseSatellite || !this.spatialBaseOsm) return;
         if (this.spatialCurrentBasemap === 'satellite') {
+          if (!this.spatialRangeMiniMap.hasLayer(this.spatialBaseOsm)) {
+            this.spatialBaseOsm.addTo(this.spatialRangeMiniMap);
+          }
           this.spatialBaseSatellite.setOpacity(0);
           this.spatialBaseOsm.setOpacity(1);
           this.spatialCurrentBasemap = 'osm';
@@ -6094,7 +6100,9 @@ export class BeremUI {
           btnSat.classList.remove('active');
           this.showToast('Mode OSM Aktif', 'info');
         } else {
-          this.spatialBaseOsm.setOpacity(0);
+          if (this.spatialRangeMiniMap.hasLayer(this.spatialBaseOsm)) {
+            this.spatialBaseOsm.setOpacity(0);
+          }
           this.spatialBaseSatellite.setOpacity(1);
           this.spatialCurrentBasemap = 'satellite';
           btnSat.innerHTML = '🗺️ OSM';
@@ -7291,9 +7299,7 @@ export class BeremUI {
       this.advBaseSatellite = basemaps.satellite;
       this.advBaseOsm = basemaps.osm;
 
-      // Mount both layers permanently to map so tile DOM elements are NEVER destroyed when switching
       this.advBaseSatellite.addTo(this.advMiniMap).setOpacity(1);
-      this.advBaseOsm.addTo(this.advMiniMap).setOpacity(0);
       this.advCurrentBasemap = 'satellite';
 
       this.advPolylineLayer = L.layerGroup().addTo(this.advMiniMap);
@@ -7356,6 +7362,9 @@ export class BeremUI {
 
     if (this.advCurrentBasemap === 'satellite') {
       // Transition: Satellite -> OSM
+      if (!this.advMiniMap.hasLayer(this.advBaseOsm)) {
+        this.advBaseOsm.addTo(this.advMiniMap);
+      }
       this.advBaseSatellite.setOpacity(0);
       this.advBaseOsm.setOpacity(1);
       this.advBaseOsm.bringToBack();
@@ -7367,7 +7376,9 @@ export class BeremUI {
       this.showToast('Mode Tampilan OpenStreetMap Aktif', 'info');
     } else {
       // Transition: OSM -> Satellite
-      this.advBaseOsm.setOpacity(0);
+      if (this.advMiniMap.hasLayer(this.advBaseOsm)) {
+        this.advBaseOsm.setOpacity(0);
+      }
       this.advBaseSatellite.setOpacity(1);
       this.advBaseSatellite.bringToBack();
       this.advCurrentBasemap = 'satellite';

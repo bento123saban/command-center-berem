@@ -79,12 +79,11 @@ export class BeremMap {
         preferCanvas: true
       });
 
-      // 3. Multi-Basemap Suite with Offline-First Tile Caching (ESRI Satelit & OSM)
+      // 3. Multi-Basemap Suite with Offline-First Tile Caching (ESRI Satelit & CARTO OSM)
       this.baseLayers = createBasemapPair();
 
-      // Add both basemap layers permanently to map so tiles are never destroyed from DOM/RAM
+      // Add active basemap layer (satellite by default)
       this.baseLayers.satellite.addTo(this.map).setOpacity(1);
-      this.baseLayers.osm.addTo(this.map).setOpacity(0);
       this.currentBasemapKey = 'satellite';
 
       // 4. Setup Unified Dock Controls (Zoom In/Out + Basemap Switcher)
@@ -233,13 +232,22 @@ export class BeremMap {
   switchBasemap(targetKey) {
     if (!this.baseLayers || !this.baseLayers[targetKey] || this.currentBasemapKey === targetKey) return;
 
+    // Lazily attach layer to map on first switch so inactive layers don't load tiles at boot
+    const targetLayer = this.baseLayers[targetKey];
+    if (!this.map.hasLayer(targetLayer)) {
+      targetLayer.addTo(this.map);
+    }
+
     // Zero-DOM-Destroy Opacity Transition (Instant 0ms)
     Object.keys(this.baseLayers).forEach(key => {
+      const layer = this.baseLayers[key];
       if (key === targetKey) {
-        this.baseLayers[key].setOpacity(1);
-        this.baseLayers[key].bringToBack();
+        layer.setOpacity(1);
+        layer.bringToBack();
       } else {
-        this.baseLayers[key].setOpacity(0);
+        if (this.map.hasLayer(layer)) {
+          layer.setOpacity(0);
+        }
       }
     });
 
