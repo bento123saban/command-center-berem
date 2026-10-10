@@ -1216,7 +1216,17 @@ export default {
       }
       if (log.segmentId) {
         const sidx = segments.findIndex(s => s.id === log.segmentId);
-        if (sidx !== -1) { segments[sidx].status = action === 'approve' ? 'completed' : 'in_progress'; segments[sidx].lastUpdate = serverTs; }
+        if (sidx !== -1) {
+          segments[sidx].status = action === 'approve' ? 'completed' : 'in_progress';
+          if (action === 'approve') {
+            const completionTime = log.verifiedAt || log.timestamp || serverTs;
+            segments[sidx].lastWorkDate = completionTime;
+            segments[sidx].lastWork = completionTime;
+            if (log.beforePhoto) segments[sidx].beforePhoto = log.beforePhoto;
+            if (log.afterPhoto) segments[sidx].afterPhoto = log.afterPhoto;
+          }
+          segments[sidx].lastUpdate = serverTs;
+        }
       }
 
       const eventType = action === 'approve' ? 'LOG_APPROVED' : 'LOG_REJECTED';
