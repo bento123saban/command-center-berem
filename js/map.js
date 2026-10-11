@@ -655,8 +655,8 @@ export class BeremMap {
     // Sort chronologically (oldest first) — newer logs overwrite older slice state.
     // Use verifiedAt (QA approval time) as canonical reference for degradation reset.
     const sortedLogs = [...logs].sort((a, b) =>
-      new Date(a.verifiedAt || a.timestamp || a.startTime || 0) -
-      new Date(b.verifiedAt || b.timestamp || b.startTime || 0)
+      new Date(a.verifiedAt || a.executionDate || a.timestampIso || a.timestamp || a.startTime || 0) -
+      new Date(b.verifiedAt || b.executionDate || b.timestampIso || b.timestamp || b.startTime || 0)
     );
 
     let intervals = [{
@@ -701,8 +701,8 @@ export class BeremMap {
       lStart = Math.max(0, Math.min(lStart, totalLen));
       lEnd = Math.max(lStart, Math.min(lEnd, totalLen));
 
-      // Canonical timestamp: verifiedAt (QA approval) > timestamp (submit) > startTime > now
-      const logTime = new Date(log.verifiedAt || log.timestamp || log.startTime || log.endTime || now).getTime();
+      // Canonical timestamp: verifiedAt (QA approval) > executionDate > timestamp (submit) > startTime > now
+      const logTime = new Date(log.verifiedAt || log.executionDate || log.timestampIso || log.timestamp || log.startTime || log.endTime || now).getTime();
       const elapsed = Math.max(0, Math.floor((now - logTime) / 86400000));
 
       const newIntervals = [];

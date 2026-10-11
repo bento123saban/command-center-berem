@@ -431,7 +431,7 @@ export class BeremAnalyticsEngine {
     });
     if (matchingLogs.length > 0) {
       const getLogTime = (l) => {
-        const raw = l.verifiedAt || l.timestamp || l.createdAt || l.date || l.startTime;
+        const raw = l.verifiedAt || l.executionDate || l.timestampIso || l.timestamp || l.createdAt || l.date || l.startTime || l.clientTimestamp;
         if (!raw) return 0;
         const t = new Date(raw).getTime();
         return isNaN(t) ? 0 : t;
