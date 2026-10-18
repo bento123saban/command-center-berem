@@ -33,6 +33,19 @@
 
         if (!user || !user.token) return;
 
+        // Auto-upgrade sesi pengawas ke 3 Hari (72 Jam) penuh jika masih menggunakan batas 24 jam lama
+        if (user.role === 'pengawas') {
+          const sessionBase = user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now());
+          const targetExpiresAt = sessionBase + (72 * 60 * 60 * 1000);
+          if (!user.expiresAt || user.expiresAt < targetExpiresAt) {
+            user.expiresAt = targetExpiresAt;
+            try {
+              localStorage.setItem('berem_gis_user', JSON.stringify(user));
+              localStorage.setItem('berem_gis_session_sync', JSON.stringify(user));
+            } catch (_) {}
+          }
+        }
+
         const now = Date.now();
         const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
         // Validasi: aktif jika masa 3 hari belum lewat ATAU sedang offline (grace period lapangan)

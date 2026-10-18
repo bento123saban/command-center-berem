@@ -814,6 +814,13 @@ async function getAuthenticatedUser(request, env) {
     }
   }
 
+  // Auto-prolong sesi pengawas di KV ke 3 hari penuh (259.200 detik) jika masih aktif
+  if (sessionUser && sessionUser.role === 'pengawas') {
+    try {
+      env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(sessionUser), { expirationTtl: 259200 }).catch(() => {});
+    } catch (_) {}
+  }
+
   return { user: sessionUser, error: null };
 }
 

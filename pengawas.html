@@ -52,11 +52,18 @@
       }
 
       // Evaluasi TTL sesi (3 Hari / 72 Jam untuk Pengawas Lapangan)
-      if (user && !user.expiresAt) {
-        user.expiresAt = (user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now())) + (72 * 60 * 60 * 1000);
-        try {
-          localStorage.setItem('berem_gis_user', JSON.stringify(user));
-        } catch (_) {}
+      if (user) {
+        const sessionBase = user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now());
+        const targetExpiresAt = sessionBase + (72 * 60 * 60 * 1000);
+        // Auto-upgrade sesi pengawas lama (dari 24 jam) ke 3 hari (72 jam) penuh
+        if (!user.expiresAt || user.expiresAt < targetExpiresAt) {
+          user.expiresAt = targetExpiresAt;
+          try {
+            localStorage.setItem('berem_gis_user', JSON.stringify(user));
+            localStorage.setItem('berem_gis_session_sync', JSON.stringify(user));
+            sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
+          } catch (_) {}
+        }
       }
       const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
       if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
@@ -4445,12 +4452,15 @@
         let user = this.currentUser || api.getCurrentUser();
         if (!user) return;
 
-        // Pastikan batas waktu sesi (72 jam) terhitung dari waktu sesi tersimpan
-        if (!user.expiresAt) {
-          const sessionBase = user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now());
-          user.expiresAt = sessionBase + (72 * 60 * 60 * 1000);
+        // Auto-upgrade sesi pengawas ke 3 Hari (72 Jam) penuh
+        const sessionBase = user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now());
+        const targetExpiresAt = sessionBase + (72 * 60 * 60 * 1000);
+        if (!user.expiresAt || user.expiresAt < targetExpiresAt) {
+          user.expiresAt = targetExpiresAt;
           try {
             localStorage.setItem('berem_gis_user', JSON.stringify(user));
+            localStorage.setItem('berem_gis_session_sync', JSON.stringify(user));
+            sessionStorage.setItem('berem_gis_user', JSON.stringify(user));
           } catch (_) {}
         }
 
@@ -4495,11 +4505,11 @@
 
           let timeStr = '';
           if (days > 0) {
-            timeStr = `${days}h ${hours}j ${minutes}m`;
+            timeStr = `${days} Hari ${hours} Jam`;
           } else if (hours > 0) {
-            timeStr = `${hours}j ${minutes}m ${seconds}d`;
+            timeStr = `${hours} Jam ${minutes} Mnt`;
           } else {
-            timeStr = `${minutes}m ${seconds}d`;
+            timeStr = `${minutes} Mnt ${seconds} Dtk`;
           }
           countdownEl.textContent = timeStr;
 
