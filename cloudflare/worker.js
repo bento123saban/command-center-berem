@@ -592,6 +592,8 @@ async function pushEventToKV(env, type, payload = {}) {
     const ts = Date.now(), uid = Math.random().toString(36).slice(2, 8);
     const obj = { type, payload, timestamp: ts, isoTime: new Date(ts).toISOString() };
     await env.BEREM_KV.put(`evtq_${ts}_${uid}`, JSON.stringify(obj), { expirationTtl: 300 });
+    // Catat versi mutasi sistem global untuk dukungan ETag / HTTP 304
+    await env.BEREM_KV.put('sys_data_version', String(ts));
     try {
       let recent = await env.BEREM_KV.get('evtq_recent', 'json');
       if (!Array.isArray(recent)) recent = [];
@@ -1187,8 +1189,8 @@ export default {
     const corsHeaders = {
       'Access-Control-Allow-Origin': allowedOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Action-Mode',
-      'Access-Control-Expose-Headers': 'Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Action-Mode, If-None-Match',
+      'Access-Control-Expose-Headers': 'ETag, Retry-After, X-RateLimit-Limit, X-RateLimit-Remaining',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };
@@ -1738,6 +1740,24 @@ export default {
 
       // GET all stores
       if (key === 'all' && method === 'GET') {
+        let currentVersion = await env.BEREM_KV.get('sys_data_version');
+        if (!currentVersion) {
+          currentVersion = String(Date.now());
+          ctx.waitUntil(env.BEREM_KV.put('sys_data_version', currentVersion));
+        }
+        const serverETag = `W/"v_${currentVersion}_${sessionUser.role}"`;
+        const clientETag = request.headers.get('If-None-Match');
+        if (clientETag && clientETag === serverETag) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              ...corsHeaders,
+              'ETag': serverETag,
+              'Cache-Control': 'no-cache, must-revalidate'
+            }
+          });
+        }
+
         const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings'];
         if (['super_admin', 'admin', 'pimpinan'].includes(sessionUser.role)) {
           stores.push('users');
@@ -1761,7 +1781,14 @@ export default {
             allData[s] = val || [];
           }
         }));
-        return new Response(JSON.stringify(allData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+        return new Response(JSON.stringify(allData), {
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'application/json',
+            'ETag': serverETag,
+            'Cache-Control': 'no-cache, must-revalidate'
+          }
+        });
       }
 
       // GET single store

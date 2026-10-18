@@ -646,7 +646,7 @@ export class BeremEnterpriseAPI {
    * @returns {Promise<any>}
    */
   async fetchServerDirect(storeName, options = {}) {
-    const isOnline = this.isCloudSyncEligible();
+    const isOnline = !options.forceLocal && this.isCloudSyncEligible();
 
     if (isOnline) {
       try {
@@ -750,24 +750,39 @@ export class BeremEnterpriseAPI {
     
     console.log('☁️ [CloudSync] Memeriksa data dari Cloudflare KV (Server-First)...');
     if (!db) db = await this.getDB();
-    const stores = ['segments', 'tasks', 'workLogs', 'settings', 'auditLogs'];
+    const stores = ['segments', 'teams', 'tasks', 'workLogs', 'settings', 'auditLogs'];
     const authHeader = this.getAuthHeader();
     
     try {
       let dataFound = false;
 
-      // [FAST-PATH] Tarik seluruh database sekaligus dalam 1 roundtrip HTTP tunggal dengan Cache-Buster
+      // [FAST-PATH] Tarik seluruh database sekaligus dalam 1 roundtrip HTTP tunggal dengan dukungan ETag
       try {
-        const batchRes = await fetch(`/api/data/all?_t=${Date.now()}`, {
-          headers: authHeader,
-          cache: 'no-store'
+        const lastETag = this._allDataETag || (typeof localStorage !== 'undefined' ? localStorage.getItem('BEREM_DATA_ALL_ETAG') : null);
+        const batchHeaders = { ...authHeader };
+        if (lastETag) {
+          batchHeaders['If-None-Match'] = lastETag;
+        }
+
+        const batchRes = await fetch(`/api/data/all`, {
+          headers: batchHeaders,
+          cache: 'no-cache'
         });
         if (batchRes.status === 401) {
           console.warn('🔒 Sesi otentikasi ditolak oleh server Cloudflare (401).');
           this.handleUnauthorizedSession();
-          return;
+          return { error: 'unauthorized' };
+        }
+        if (batchRes.status === 304) {
+          console.log('⚡ [CloudSync] Data Cloudflare KV mutakhir (HTTP 304 Not Modified). Hemat kuota 100%!');
+          return { success: true, notModified: true };
         }
         if (batchRes.ok) {
+          const freshETag = batchRes.headers.get('ETag') || batchRes.headers.get('etag');
+          if (freshETag) {
+            this._allDataETag = freshETag;
+            try { localStorage.setItem('BEREM_DATA_ALL_ETAG', freshETag); } catch (_) {}
+          }
           const allData = await batchRes.json();
           if (allData && typeof allData === 'object') {
             for (const storeName of stores) {
@@ -862,7 +877,7 @@ export class BeremEnterpriseAPI {
             if (dataFound) {
               console.log('⚡ [CloudSync] Batch sinkronisasi berhasil (Server-First)!');
               // Tidak memanggil notifyChange() di sini agar tidak memicu loop refresh ulang
-              return; // Sukses batch, lewati fallback individual
+              return { success: true, notModified: false }; // Sukses batch, lewati fallback individual
             }
           }
         }
