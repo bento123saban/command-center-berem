@@ -126,7 +126,7 @@
 
   <!-- Core Stylesheets -->
   <link rel="stylesheet" href="css/style.css?v=3.4">
-  <link rel="stylesheet" href="css/enterprise.css?v=4.2">
+  <link rel="stylesheet" href="css/enterprise.css?v=4.3">
 
   <!-- Chart.js Engine for Field Analytics (Deferred to prevent render-blocking) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
@@ -3963,7 +3963,7 @@
 
   <!-- ES6 APP LOGIC MODULE -->
   <script type="module">
-    import { api } from './js/api.js?v=4.2';
+    import { api } from './js/api.js?v=4.3';
     import { analyticsEngine } from './js/analytics-engine.js';
     import { createBasemapPair, createCachedTileLayer, BeremTileCache } from './js/tile-cache.js';
 
@@ -4417,8 +4417,12 @@
             updatePayload.password = password;
           }
 
-          const updated = await api.updateUser(user.id, updatePayload);
-          this.currentUser = updated;
+          await api.updateUser(user.id, updatePayload);
+          // Ambil user yang sudah di-merge (token + sesi tetap terjaga) dari getCurrentUser()
+          // JANGAN pakai nilai return `updated` langsung — objek itu dari server (tanpa token/loginSessionId)
+          // yang bisa memicu storage listener salah baca sebagai "pergantian akun" dan trigger reload/logout
+          const mergedUser = api.getCurrentUser();
+          if (mergedUser) this.currentUser = mergedUser;
 
           this.updateHeroProfileUI();
           this.checkProfileCompleteness(false);
@@ -4720,9 +4724,31 @@
                 return;
               }
               if (newUser.id !== this.currentUser?.id || newUser.loginSessionId !== this.currentUser?.loginSessionId) {
-                console.log('🔄 [PengawasSync] Akun pengawas baru terdeteksi dari tab lain, memuat ulang...');
-                sessionStorage.setItem('berem_gis_user', e.newValue);
-                window.location.reload();
+                // Bedakan: update profil diri sendiri vs ganti akun dari tab lain
+                const isSameUser = newUser.id === this.currentUser?.id;
+                const isSameSession = newUser.loginSessionId === this.currentUser?.loginSessionId;
+                if (isSameUser && isSameSession) {
+                  // Hanya update profil (nama, hp, dept, avatar) — sinkron diam-diam tanpa reload
+                  this.currentUser = newUser;
+                  this.updateHeroProfileUI?.();
+                } else if (isSameUser && !isSameSession) {
+                  // ID sama tapi loginSessionId beda — bisa terjadi saat self-update dari tab lain
+                  // Sinkron diam-diam jika token masih sama (bukan logout/login ulang)
+                  if (newUser.token && newUser.token === this.currentUser?.token) {
+                    console.log('🔄 [PengawasSync] Profil diperbarui dari tab lain, sinkronisasi diam-diam...');
+                    this.currentUser = newUser;
+                    this.updateHeroProfileUI?.();
+                  } else {
+                    console.log('🔄 [PengawasSync] Sesi baru dari tab lain (token berbeda), memuat ulang...');
+                    sessionStorage.setItem('berem_gis_user', e.newValue);
+                    window.location.reload();
+                  }
+                } else {
+                  // ID berbeda — benar-benar akun lain login dari tab lain
+                  console.log('🔄 [PengawasSync] Akun pengawas baru terdeteksi dari tab lain, memuat ulang...');
+                  sessionStorage.setItem('berem_gis_user', e.newValue);
+                  window.location.reload();
+                }
                 return;
               }
             } catch (_) {}

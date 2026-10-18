@@ -4626,6 +4626,10 @@ export class BeremEnterpriseAPI {
     });
 
     if (!patchRes.ok) {
+      if (patchRes.status === 401) {
+        this.handleUnauthorizedSession('Sesi tidak valid saat memperbarui profil. Silakan login kembali.');
+        throw new Error('Sesi otentikasi telah kadaluarsa.');
+      }
       const errData = await patchRes.json().catch(() => ({}));
       throw new Error(errData.error || `Gagal memperbarui akun di server (HTTP ${patchRes.status})`);
     }
@@ -4677,9 +4681,17 @@ export class BeremEnterpriseAPI {
     }
     this.notifyChange();
 
-    // If current logged in user is the one updated, sync session
+    // If current logged in user is the one updated, sync session while preserving credentials
     if (current && (current.id === id || current.username === updated.username)) {
-      this.setCurrentUser(updated);
+      const mergedSession = {
+        ...updated,
+        token: current.token,
+        expiresAt: current.expiresAt,
+        sessionTimestamp: current.sessionTimestamp,
+        loginSessionId: current.loginSessionId,
+        loginAt: current.loginAt
+      };
+      this.setCurrentUser(mergedSession);
     }
 
     return updated;
@@ -4807,6 +4819,23 @@ export class BeremEnterpriseAPI {
     try {
       if (typeof window !== 'undefined') {
         if (user) {
+          // Fail-safe: jika objek user yang diupdate tidak membawa properti token, pertahankan token sesi dari storage
+          if (!user.token) {
+            try {
+              const existingRaw = sessionStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_user');
+              if (existingRaw) {
+                const prev = JSON.parse(existingRaw);
+                if (prev && prev.token && (prev.id === user.id || prev.username === user.username)) {
+                  user.token = prev.token;
+                  if (!user.expiresAt && prev.expiresAt) user.expiresAt = prev.expiresAt;
+                  if (!user.sessionTimestamp && prev.sessionTimestamp) user.sessionTimestamp = prev.sessionTimestamp;
+                  if (!user.loginSessionId && prev.loginSessionId) user.loginSessionId = prev.loginSessionId;
+                  if (!user.loginAt && prev.loginAt) user.loginAt = prev.loginAt;
+                }
+              }
+            } catch (_) {}
+          }
+
           if (!user.tier || !user.permissions || !user.portalAccess) {
             user = this.applyRoleStructure(user, user.role || 'pengawas');
           }
