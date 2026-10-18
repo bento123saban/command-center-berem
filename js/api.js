@@ -978,15 +978,29 @@ export class BeremEnterpriseAPI {
     }
     try {
       const authHeader = this.getAuthHeader();
-      const res = await fetch(`/api/data/${targetStore}?_t=${Date.now()}`, {
-        headers: authHeader,
-        cache: 'no-store'
+      const lastETag = this._storeETags?.get(targetStore) || (typeof localStorage !== 'undefined' ? localStorage.getItem(`BEREM_ETAG_${targetStore}`) : null);
+      const reqHeaders = { ...authHeader };
+      if (lastETag) reqHeaders['If-None-Match'] = lastETag;
+
+      const res = await fetch(`/api/data/${targetStore}`, {
+        headers: reqHeaders,
+        cache: 'no-cache'
       });
       if (res.status === 401) {
         console.warn(`🔒 Sesi otentikasi ditolak saat pull store ${targetStore} (401).`);
         return false;
       }
+      if (res.status === 304) {
+        console.log(`⚡ [CloudSync] Store '${targetStore}' mutakhir (HTTP 304 Not Modified). 0 KB.`);
+        return true;
+      }
       if (res.ok) {
+        const freshETag = res.headers.get('ETag') || res.headers.get('etag');
+        if (freshETag) {
+          this._storeETags = this._storeETags || new Map();
+          this._storeETags.set(targetStore, freshETag);
+          try { localStorage.setItem(`BEREM_ETAG_${targetStore}`, freshETag); } catch (_) {}
+        }
         const cloudData = await res.json();
         const db = await this.getDB();
         if (cloudData && Array.isArray(cloudData)) {

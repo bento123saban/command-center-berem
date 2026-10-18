@@ -1807,6 +1807,20 @@ export default {
           }
           return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator dan Pimpinan yang dapat melihat daftar pengguna.' }), { status: 403, headers: corsHeaders });
         }
+        let currentVersion = await env.BEREM_KV.get('sys_data_version');
+        const storeETag = `W/"v_${currentVersion || '0'}_${key}"`;
+        const clientETag = request.headers.get('If-None-Match');
+        if (clientETag && clientETag === storeETag) {
+          return new Response(null, {
+            status: 304,
+            headers: {
+              ...corsHeaders,
+              'ETag': storeETag,
+              'Cache-Control': 'no-cache, must-revalidate'
+            }
+          });
+        }
+
         let val = await env.BEREM_KV.get(key, 'json');
         let responseData;
         if (key === 'users') {
@@ -1822,7 +1836,14 @@ export default {
         } else {
           responseData = val || [];
         }
-        return new Response(JSON.stringify(responseData), { headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0', 'Pragma': 'no-cache' } });
+        return new Response(JSON.stringify(responseData), {
+          headers: {
+            ...corsHeaders,
+            'Content-Type': 'application/json',
+            'ETag': storeETag,
+            'Cache-Control': 'no-cache, must-revalidate'
+          }
+        });
       }
 
       // [A6] PATCH — partial update single item by ID
