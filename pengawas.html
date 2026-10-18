@@ -4061,16 +4061,7 @@
           return;
         }
 
-        // Sinkronisasi data user terbaru dari database lokal (termasuk phone & department)
-        if (user && user.id) {
-          try {
-            const dbUser = await api.getUserById(user.id);
-            if (dbUser) {
-              user = { ...user, ...dbUser };
-              api.setCurrentUser(user);
-            }
-          } catch (_) {}
-        }
+        // Set user sesi aktif seketika dari session/local storage
         this.currentUser = user;
 
         // Update UI headers & Enterprise Hero Card
@@ -4095,8 +4086,19 @@
         await this.refreshData({ silent: true, pullCloud: false, forceLocal: true });
         console.log('⚡ [PengawasApp] Data lokal IndexedDB siap ditampilkan (0 ms)!');
 
-        // 6. Sinkronisasi Cloudflare KV di Latar Belakang (Single-Flight Bootstrap)
+        // 6. Sinkronisasi Profil & Cloudflare KV di Latar Belakang (Single-Flight Bootstrap)
         if (navigator.onLine && window.location.protocol !== 'file:') {
+          // Sinkronkan data profil terbaru di latar belakang tanpa menghambat render awal
+          if (user && user.id) {
+            api.getUserById(user.id).then(dbUser => {
+              if (dbUser) {
+                this.currentUser = { ...this.currentUser, ...dbUser };
+                api.setCurrentUser(this.currentUser);
+                this.updateHeroProfileUI();
+              }
+            }).catch(() => {});
+          }
+
           api.syncFromCloudflare().then(async (syncRes) => {
             if (!syncRes?.notModified) {
               await this.refreshData({ silent: true, pullCloud: false, forceLocal: true });
@@ -4706,7 +4708,10 @@
                 if (type.startsWith('LEADER_') || type === 'PING' || type === 'PONG' || type === 'SSE_RELAY') {
                   return;
                 }
-                this.handleRealtimeEvent(type, e.data.payload);
+                // Jika sudah ditangani oleh hook api.syncStream.onEventReceived, jangan trigger ganda
+                if (!api.syncStream) {
+                  this.handleRealtimeEvent(type, e.data.payload);
+                }
               }
             };
           } catch (err) {
@@ -4725,7 +4730,10 @@
 
         window.addEventListener('berem:remote-event', (e) => {
           if (e.detail && e.detail.type) {
-            this.handleRealtimeEvent(e.detail.type, e.detail.payload);
+            // Jika sudah ditangani oleh hook api.syncStream.onEventReceived, jangan trigger ganda
+            if (!api.syncStream) {
+              this.handleRealtimeEvent(e.detail.type, e.detail.payload);
+            }
           }
         });
 
@@ -4845,7 +4853,18 @@
           return;
         }
 
-        // 1. Proaktif tarik data cloud berdasarkan tipe mutasi
+        // Deduplikasi event: cegah eksekusi ganda jika event yang sama datang berulang dalam rentang 1.2 detik
+        const eventKey = `${eventType}_${payload?.id || payload?.logId || payload?.taskId || ''}_${payload?.timestamp || ''}`;
+        if (this._recentEventsProcessed && this._recentEventsProcessed.has(eventKey)) {
+          return;
+        }
+        this._recentEventsProcessed = this._recentEventsProcessed || new Set();
+        this._recentEventsProcessed.add(eventKey);
+        setTimeout(() => {
+          if (this._recentEventsProcessed) this._recentEventsProcessed.delete(eventKey);
+        }, 1200);
+
+        // 1. Proaktif mutasikan data lokal berdasarkan tipe mutasi
         if (eventType === 'TASK_DELETED') {
           const deletedTaskId = payload?.id || payload?.taskId;
           if (deletedTaskId) {
@@ -4858,14 +4877,11 @@
               String(l.taskId || l.task_id || '').trim().toLowerCase() !== String(deletedTaskId).trim().toLowerCase() &&
               !dLogIds.has(l.id)
             );
+            this.renderTasks();
+            this.renderLaporan();
+            this.renderKinerja();
+            if (typeof this.renderMapSegments === 'function') this.renderMapSegments();
           }
-          // Tarik snapshot tasks dan workLogs dari Cloudflare KV di latar belakang
-          Promise.all([
-            api.pullStoreFromCloudflare('tasks'),
-            api.pullStoreFromCloudflare('workLogs')
-          ]).then(() => {
-            this.debouncedRefreshData({ silent: true });
-          }).catch(() => { });
         } else if (eventType === 'LOG_DELETED' || eventType === 'WORKLOG_DELETED') {
           const deletedLogId = String(payload?.id || payload?.logId || '');
           if (!deletedLogId) return;
@@ -4883,6 +4899,11 @@
           this.renderKinerja();
           if (typeof this.renderMapSegments === 'function') this.renderMapSegments();
         } else if (eventType === 'TASK_ASSIGNED' || eventType === 'TASK_UPDATED' || eventType.startsWith('TASK_')) {
+          const tId = String(payload?.id || payload?.taskId || '');
+          if (tId && this._recentlyStartedTaskIds && this._recentlyStartedTaskIds.has(tId)) {
+            this._recentlyStartedTaskIds.delete(tId);
+            return; // Hindari re-fetch dan false toast saat mulai kerja sendiri!
+          }
           api.pullStoreFromCloudflare('tasks').then(() => {
             this.debouncedRefreshData({ silent: true, forceLocal: true });
           }).catch(() => { });
@@ -4942,17 +4963,22 @@
               const tx = db.transaction('settings', 'readwrite');
               tx.objectStore('settings').put(payload);
             }).catch(e => console.warn('[PengawasSync] Gagal simpan settings ke IndexedDB:', e));
-          }
-          api.pullStoreFromCloudflare('settings').then(async () => {
-            this.systemSettings = await api.getSettings().catch(() => this.systemSettings);
             if (this.systemSettings && typeof analyticsEngine !== 'undefined') {
               analyticsEngine.setSystemSettings(this.systemSettings);
             }
-            this.debouncedRefreshData({ silent: true });
+            this.debouncedRefreshData({ silent: true, forceLocal: true });
             const dc = this.systemSettings?.degradationCycles || {};
             const cycleDays = dc.cycleDays || 30;
             this.showToast(`⚙️ Pengaturan siklus degradasi (${cycleDays} hari) disinkronkan dari Admin Pusat`, 'info');
-          }).catch(() => { });
+          } else {
+            api.pullStoreFromCloudflare('settings').then(async () => {
+              this.systemSettings = await api.getSettings({ forceLocal: true }).catch(() => this.systemSettings);
+              if (this.systemSettings && typeof analyticsEngine !== 'undefined') {
+                analyticsEngine.setSystemSettings(this.systemSettings);
+              }
+              this.debouncedRefreshData({ silent: true, forceLocal: true });
+            }).catch(() => { });
+          }
         } else if (eventType === 'USERS_UPDATED' || eventType === 'USER_UPDATED') {
           const updatedUser = payload?.user;
           if (updatedUser && (updatedUser.id === this.currentUser?.id || updatedUser.username === this.currentUser?.username)) {
@@ -6467,6 +6493,9 @@
       async handleStartTask(taskId) {
         try {
           this.showToast('Memulai pengerjaan di lapangan...', 'info');
+          this._recentlyStartedTaskIds = this._recentlyStartedTaskIds || new Set();
+          this._recentlyStartedTaskIds.add(String(taskId));
+
           if (typeof api.startTaskBySupervisor === 'function') {
             await api.startTaskBySupervisor(taskId);
           } else {
