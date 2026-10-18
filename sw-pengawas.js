@@ -12,18 +12,14 @@
 
 const CACHE_NAME = 'berem-pengawas-emergency-v8';
 
-const EMERGENCY_PRECACHE = [
+// File inti yang mutlak dibutuhkan agar shell PWA pengawas terbuka
+const CORE_SHELL = [
   './pengawas.html',
-  './pengawas',
   './index.html',
-  './',
   './manifest.json',
   './css/style.css',
-  './css/style.css?v=3.4',
   './css/enterprise.css',
-  './css/enterprise.css?v=4.3',
   './js/api.js',
-  './js/api.js?v=4.3',
   './js/tile-cache.js',
   './js/analytics-engine.js',
   './js/sync-stream.js',
@@ -39,10 +35,30 @@ const EMERGENCY_PRECACHE = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(EMERGENCY_PRECACHE).catch((err) => {
-        console.warn('[SW-Pengawas] Precache asset non-fatal warning:', err);
-      });
+    caches.open(CACHE_NAME).then(async (cache) => {
+      // Unduh satu per satu secara resilient: jika ada URL rute 404 (misal ./pengawas), file lain tetap 100% tersimpan!
+      for (const item of CORE_SHELL) {
+        try {
+          await cache.add(item);
+        } catch (err) {
+          console.warn('[SW-Pengawas] Gagal cache item:', item, err);
+        }
+      }
+      // Duplikasi cache pengawas.html ke rute root dan alias agar match selalu berhasil
+      try {
+        const pengawasRes = await cache.match('./pengawas.html');
+        if (pengawasRes) {
+          await cache.put('./pengawas', pengawasRes.clone());
+          await cache.put('/pengawas', pengawasRes.clone());
+          await cache.put('/pengawas.html', pengawasRes.clone());
+        }
+        const indexRes = await cache.match('./index.html');
+        if (indexRes) {
+          await cache.put('./', indexRes.clone());
+          await cache.put('/', indexRes.clone());
+          await cache.put('/index.html', indexRes.clone());
+        }
+      } catch (_) {}
     })
   );
 });
@@ -110,13 +126,27 @@ self.addEventListener('fetch', (event) => {
         if (event.request.mode === 'navigate' || event.request.destination === 'document') {
           const fallbackDoc = (await caches.match('./pengawas.html')) ||
                               (await caches.match('/pengawas.html')) ||
+                              (await caches.match('pengawas.html')) ||
                               (await caches.match('./pengawas')) ||
                               (await caches.match('/pengawas')) ||
                               (await caches.match('./index.html')) ||
                               (await caches.match('/index.html')) ||
+                              (await caches.match('index.html')) ||
                               (await caches.match('./')) ||
                               (await caches.match('/'));
           if (fallbackDoc) return fallbackDoc;
+
+          // Pencarian mendalam: iterasi seluruh cache jika match spesifik gagal
+          const cacheNames = await caches.keys();
+          for (const name of cacheNames) {
+            if (name.startsWith('berem-pengawas-')) {
+              const c = await caches.open(name);
+              const doc = (await c.match('pengawas.html', { ignoreSearch: true })) ||
+                          (await c.match('/pengawas.html', { ignoreSearch: true })) ||
+                          (await c.match('./pengawas.html', { ignoreSearch: true }));
+              if (doc) return doc;
+            }
+          }
         }
 
         return new Response('Offline: Data tidak tersedia di cache lokal.', {
