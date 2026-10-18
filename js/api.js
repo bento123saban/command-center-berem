@@ -4772,12 +4772,17 @@ export class BeremEnterpriseAPI {
           }
         }
       } else if (!locUser && sessUser) {
-        // Jika localStorage telah dihapus dari tab lain (logout / login ulang), bersihkan sesi di tab ini
-        if (sessStorage) {
-          sessStorage.removeItem('berem_gis_user');
-          sessStorage.removeItem('berem_just_logged_in');
+        // localStorage kosong: bisa karena logout dari tab lain ATAU offline/PWA Android storage restricted
+        const isOfflineNow = (typeof navigator !== 'undefined' && !navigator.onLine);
+        if (!isOfflineNow) {
+          // Online tapi localStorage kosong → logout dari tab lain → hapus sesi tab ini
+          if (sessStorage) {
+            sessStorage.removeItem('berem_gis_user');
+            sessStorage.removeItem('berem_just_logged_in');
+          }
+          user = null;
         }
-        user = null;
+        // Saat offline: pertahankan sessUser sebagai fallback — jangan terkunci tanpa sinyal
       }
 
       if (user) {

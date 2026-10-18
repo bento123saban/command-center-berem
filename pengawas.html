@@ -45,13 +45,20 @@
           }
         }
       } else if (!locUser && sessUser) {
-        // Jika localStorage telah dihapus dari tab lain (logout / login ulang), bersihkan sesi di tab ini
-        sessionStorage.removeItem('berem_gis_user');
-        sessionStorage.removeItem('berem_just_logged_in');
-        user = null;
+        // localStorage kosong — bisa karena: (a) logout dari tab lain, ATAU (b) offline/PWA Android storage restricted
+        // Saat offline: JANGAN hapus sessionStorage — beri grace period agar pengawas lapangan tetap bisa masuk
+        const isOfflineNow = (typeof navigator !== 'undefined' && !navigator.onLine);
+        if (!isOfflineNow) {
+          // Online tapi localStorage kosong → kemungkinan logout dari tab lain → hapus sesi
+          sessionStorage.removeItem('berem_gis_user');
+          sessionStorage.removeItem('berem_just_logged_in');
+          user = null;
+        }
+        // Saat offline: pertahankan sessUser sebagai fallback
       }
 
       // Evaluasi TTL sesi (3 Hari / 72 Jam untuk Pengawas Lapangan)
+      const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
       if (user) {
         const sessionBase = user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now());
         const targetExpiresAt = sessionBase + (72 * 60 * 60 * 1000);
@@ -65,7 +72,8 @@
           } catch (_) {}
         }
       }
-      const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
+
+      // Invalidasi TTL: hanya saat online (saat offline, beri grace period penuh agar pengawas lapangan tidak terkunci)
       if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
         sessionStorage.removeItem('berem_gis_user');
         localStorage.removeItem('berem_gis_user');
@@ -75,7 +83,8 @@
 
       // Tolak akses tanpa sesi dan token yang sah
       if (!user || !user.token) {
-        window.location.href = (isFile ? 'index.html' : '/') + '?reason=' + encodeURIComponent('Sesi Anda telah berakhir atau belum masuk. Silakan masuk terlebih dahulu.');
+        // Saat offline: jangan redirect ke '/' (server tidak bisa diakses) — gunakan index.html yang ada di cache SW
+        window.location.href = 'index.html?reason=' + encodeURIComponent('Sesi Anda telah berakhir atau belum masuk. Silakan masuk terlebih dahulu.');
         return;
       }
 

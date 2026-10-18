@@ -16,6 +16,11 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
+    // 🛡️ Pre-register Service Worker segera agar cache offline aktif sebelum navigasi
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw-pengawas.js').catch(() => {});
+    }
+
     // 🚀 INSTANT AUTH GATEKEEPER — Auto-Redirect Pengawas & Pengguna Aktif (Bypass Login)
     (function autoRedirectIfLoggedIn() {
       try {
@@ -57,7 +62,8 @@
 
           const isFile = window.location.protocol === 'file:';
           if (user.role === 'pengawas') {
-            window.location.replace(isFile ? 'pengawas.html' : '/pengawas');
+            // Gunakan 'pengawas.html' agar saat offline Service Worker selalu mencocokkan dokumen cache dengan presisi
+            window.location.replace(isFile ? 'pengawas.html' : (isOffline ? 'pengawas.html' : '/pengawas'));
           } else if (user.role === 'super_admin' || user.role === 'admin') {
             window.location.replace(isFile ? 'admin.html' : '/admin');
           } else if (user.role === 'pimpinan') {

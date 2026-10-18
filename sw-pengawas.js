@@ -10,7 +10,7 @@
  *    Admin, Dashboard, dan seluruh API (/api/*) TIDAK PERNAH dicache.
  */
 
-const CACHE_NAME = 'berem-pengawas-emergency-v7';
+const CACHE_NAME = 'berem-pengawas-emergency-v8';
 
 const EMERGENCY_PRECACHE = [
   './pengawas.html',
@@ -19,10 +19,15 @@ const EMERGENCY_PRECACHE = [
   './',
   './manifest.json',
   './css/style.css',
+  './css/style.css?v=3.4',
   './css/enterprise.css',
+  './css/enterprise.css?v=4.3',
   './js/api.js',
+  './js/api.js?v=4.3',
   './js/tile-cache.js',
   './js/analytics-engine.js',
+  './js/sync-stream.js',
+  './js/default-audit-logs.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -92,12 +97,26 @@ self.addEventListener('fetch', (event) => {
       .catch(async () => {
         // Jaringan GAGAL (Kondisi Offline Total / Blank Spot di Lapangan)
         // Buka cadangan darurat dari cache HP agar tidak muncul layar dinosaurus
-        const cached = await caches.match(event.request);
+        // Gunakan ignoreSearch: true agar query string versioning (?v=...) tidak menggagalkan pencarian cache
+        let cached = await caches.match(event.request, { ignoreSearch: true });
+        if (cached) return cached;
+
+        // Coba periksa apakah url tanpa query ada di cache
+        const cleanUrl = url.origin + url.pathname;
+        cached = await caches.match(cleanUrl);
         if (cached) return cached;
 
         // Fallback navigasi dokumen ke pengawas.html (langsung buka portal tanpa dinosaurus)
         if (event.request.mode === 'navigate' || event.request.destination === 'document') {
-          return (await caches.match('./pengawas.html')) || (await caches.match('/pengawas')) || (await caches.match('./index.html')) || (await caches.match('./'));
+          const fallbackDoc = (await caches.match('./pengawas.html')) ||
+                              (await caches.match('/pengawas.html')) ||
+                              (await caches.match('./pengawas')) ||
+                              (await caches.match('/pengawas')) ||
+                              (await caches.match('./index.html')) ||
+                              (await caches.match('/index.html')) ||
+                              (await caches.match('./')) ||
+                              (await caches.match('/'));
+          if (fallbackDoc) return fallbackDoc;
         }
 
         return new Response('Offline: Data tidak tersedia di cache lokal.', {
