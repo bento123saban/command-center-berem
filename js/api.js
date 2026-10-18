@@ -4068,11 +4068,37 @@ export class BeremEnterpriseAPI {
   }
 
   async deleteWorkLog(id) {
-    this.assertSuperAdmin('menghapus berkas log pengerjaan');
     if (!id) throw new Error('ID log kerja tidak valid');
+
+    const user = this.getCurrentUser();
+    if (!user) throw new Error('Pengguna tidak terautentikasi.');
 
     const allWorkLogs = await this.getWorkLogs();
     const log = allWorkLogs.find(l => l.id === id);
+
+    // Proteksi Hak Akses & Status Laporan Khusus Pengawas (Zero-Trust)
+    if (user.role === 'pengawas') {
+      if (log) {
+        if (log.status === 'approved' || log.status === 'completed') {
+          throw new Error('Akses Ditolak: Laporan yang sudah disetujui (Approved) tidak dapat dihapus lagi demi integritas data.');
+        }
+        const uId = String(user.id || '').trim().toLowerCase();
+        const uName = String(user.name || '').trim().toLowerCase();
+        const uUsername = String(user.username || '').trim().toLowerCase();
+        const logSupId = String(log.supervisorId || '').trim().toLowerCase();
+        const logUserId = String(log.userId || '').trim().toLowerCase();
+        const logSupName = String(log.supervisor || '').trim().toLowerCase();
+
+        const isOwner = (uId && (logSupId === uId || logUserId === uId)) ||
+                        (uName && logSupName === uName) ||
+                        (uUsername && logSupName === uUsername);
+        if (!isOwner) {
+          throw new Error('Akses Ditolak: Anda hanya dapat menghapus laporan pengerjaan milik akun Anda sendiri.');
+        }
+      }
+    } else if (!['super_admin', 'admin'].includes(user.role)) {
+      this.assertSuperAdmin('menghapus berkas log pengerjaan');
+    }
 
     // 1. Eksekusi penghapusan langsung di Server Cloudflare KV jika online
     if (this.isCloudSyncEligible()) {
@@ -4092,9 +4118,9 @@ export class BeremEnterpriseAPI {
         if (res.status === 401) {
           this.handleUnauthorizedSession();
           throw new Error('Sesi otentikasi telah kadaluarsa. Silakan login kembali.');
-        } else if (res.status === 403) {
+        } else if (res.status === 403 || res.status === 422) {
           const errData = await res.json().catch(() => ({}));
-          throw new Error(errData.error || 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.');
+          throw new Error(errData.error || 'Akses Ditolak: Anda tidak diizinkan menghapus laporan ini.');
         } else if (!res.ok && res.status !== 404) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || `Server merespon kode status error ${res.status}`);
@@ -4160,10 +4186,11 @@ export class BeremEnterpriseAPI {
 
     // 5. Jejak Audit QA/QC
     const activeUser = this.getCurrentUser();
-    const operatorName = activeUser?.name ? `${activeUser.name} (Super Admin)` : "Super Admin";
+    const roleLabel = activeUser?.role === 'super_admin' ? 'Super Admin' : (activeUser?.role === 'admin' ? 'Admin' : 'Pengawas');
+    const operatorName = activeUser?.name ? `${activeUser.name} (${roleLabel})` : roleLabel;
     await this.addAuditLog(
       "Hapus Log Kerja", 
-      `Menghapus berkas log [${id}] (${log?.segmentName || log?.segmentId || 'Ruas Jalan'}, ${(Number(log?.distanceMeters) || 0)}m) langsung dari server oleh Super Admin`, 
+      `Menghapus berkas log [${id}] (${log?.segmentName || log?.segmentId || 'Ruas Jalan'}, ${(Number(log?.distanceMeters) || 0)}m) oleh ${operatorName}`, 
       operatorName, 
       "QA_QC"
     );

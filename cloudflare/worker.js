@@ -666,7 +666,7 @@ function parseWorkLogTimestamp(log) {
 // ─── PURE ANTI-FRAUD VALIDATOR ────────────────────────────────────────────────
 // [G1] Pure function: tidak ada KV reads, semua data dipass dari caller
 // [P4] Tambah validasi timestamp manipulation
-function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], tasks = [], systemSettings = null, existingKVLogs = [] } = {}) {
+function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], tasks = [], teams = [], systemSettings = null, existingKVLogs = [] } = {}) {
   const logs = Array.isArray(logsPayload) ? logsPayload : [logsPayload];
   if (logs.length === 0) return { valid: true };
 
@@ -677,6 +677,75 @@ function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], task
   const configuredTolerance = Number(systemSettings?.operational?.geofenceRadiusMeter);
   const baseToleranceMeters = (!isNaN(configuredTolerance) && configuredTolerance > 0) ? Math.max(configuredTolerance, 50) : 200;
   const effectiveToleranceMeters = baseToleranceMeters + 25;
+
+  // Evaluasi alokasi kepemilikan pengawas (Zero-Trust RBAC Server Enforcement)
+  const isPengawas = sessionUser?.role === 'pengawas';
+  const uId = String(sessionUser?.id || '').trim().toLowerCase();
+  const uName = String(sessionUser?.name || '').trim().toLowerCase();
+  const uUsername = String(sessionUser?.username || '').trim().toLowerCase();
+
+  let myTeamIds = new Set();
+  let myTeamNames = new Set();
+  let myAssignedSegmentIds = new Set();
+  let myAssignedTaskIds = new Set();
+
+  if (isPengawas) {
+    const myTeams = (Array.isArray(teams) ? teams : []).filter(t => {
+      if (!t) return false;
+      const sId = String(t.supervisorId || '').trim().toLowerCase();
+      const sName = String(t.supervisor || '').trim().toLowerCase();
+      return (sId && uId && sId === uId) || (sName && sName !== '-' && sName !== 'pengawas lapangan' && (sName === uName || sName === uUsername));
+    });
+
+    myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+    myTeamNames = new Set(myTeams.map(t => String(t.name || '').trim().toLowerCase()).filter(Boolean));
+
+    myTeams.forEach(t => {
+      if (Array.isArray(t.assignedSegments)) {
+        t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
+      } else if (t.assignedSegment && t.assignedSegment !== '-') {
+        t.assignedSegment.split(',').forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
+      }
+    });
+
+    // Cari tugas aktif milik pengawas ini
+    (Array.isArray(tasks) ? tasks : []).forEach(t => {
+      if (!t) return false;
+      const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+      const tTeamId = String(t.teamId || '').trim().toLowerCase();
+      const tTeamName = String(t.teamName || '').trim().toLowerCase();
+      const tSupName = String(t.supervisor || '').trim().toLowerCase();
+
+      const isForMe = (tSupId && uId && tSupId === uId) ||
+        (tTeamId && myTeamIds.has(tTeamId)) ||
+        (tTeamName && myTeamNames.has(tTeamName)) ||
+        (tSupName && tSupName !== 'pengawas lapangan' && tSupName !== '-' && (tSupName === uName || tSupName === uUsername));
+
+      if (isForMe) {
+        myAssignedTaskIds.add(String(t.id).trim().toLowerCase());
+        if (t.segmentId) myAssignedSegmentIds.add(String(t.segmentId).trim().toLowerCase());
+      }
+    });
+
+    // Cari ruas yang terikat langsung ke pengawas
+    (Array.isArray(segments) ? segments : []).forEach(seg => {
+      if (!seg) return;
+      const sId = String(seg.id || '').trim().toLowerCase();
+      const segTeamIds = (Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : [])).map(id => String(id).trim().toLowerCase());
+      const segTeamName = String(seg.assignedTo || seg.team || '').trim().toLowerCase();
+      const segSupId = String(seg.supervisorId || '').trim().toLowerCase();
+      const segSupIds = (Array.isArray(seg.supervisorIds) ? seg.supervisorIds : []).map(id => String(id).trim().toLowerCase());
+      const segSup = String(seg.supervisor || '').trim().toLowerCase();
+
+      const hasTeamMatch = segTeamIds.some(tId => myTeamIds.has(tId)) || (segTeamName && myTeamNames.has(segTeamName));
+      const hasDirectSupMatch = (segSupId && uId && segSupId === uId) || (uId && segSupIds.includes(uId)) ||
+        (segSup && segSup !== 'pengawas lapangan' && segSup !== '-' && segSup !== 'belum ditugaskan' && (segSup === uName || segSup === uUsername));
+
+      if (hasTeamMatch || hasDirectSupMatch) {
+        myAssignedSegmentIds.add(sId);
+      }
+    });
+  }
 
   for (const log of logs) {
     if (!log || typeof log !== 'object') return { valid: false, code: 'INVALID_FORMAT', error: 'Format data log tidak valid.' };
@@ -694,6 +763,48 @@ function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], task
 
     // Log historis yang sudah ada di KV — skip validasi ketat
     if (existingKVLog) continue;
+
+    // 1b. ZERO-TRUST: DILARANG MEMBUAT LAPORAN JIKA PENGAWAS BELUM MEMILIKI ALOKASI JALUR ATAU SPK AKTIF
+    if (isPengawas) {
+      if (myAssignedSegmentIds.size === 0 && myAssignedTaskIds.size === 0) {
+        return {
+          valid: false,
+          code: 'FORBIDDEN_NO_ASSIGNMENT',
+          error: `Akses Ditolak: Pengawas [${sessionUser.name || sessionUser.username}] dilarang membuat laporan fisik karena belum memiliki alokasi ruas jalur binaan atau SPK tugas aktif dari Pusat Kendali.`
+        };
+      }
+
+      // Validasi kepemilikan ruas atau tugas yang dilaporkan
+      const reportedSegId = String(log.segmentId || '').trim().toLowerCase();
+      const reportedTaskId = String(log.taskId || '').trim().toLowerCase();
+      const isTaskReport = reportedTaskId && !reportedTaskId.startsWith('rutin-');
+
+      if (isTaskReport) {
+        if (!myAssignedTaskIds.has(reportedTaskId)) {
+          return {
+            valid: false,
+            code: 'FORBIDDEN_UNASSIGNED_TASK',
+            error: `Akses Ditolak: Tugas SPK [${log.taskId}] bukan wewenang atau regu binaan akun Anda.`
+          };
+        }
+        const assignedTask = taskMap.get(log.taskId);
+        if (assignedTask && assignedTask.segmentId && reportedSegId && String(assignedTask.segmentId).trim().toLowerCase() !== reportedSegId) {
+          return {
+            valid: false,
+            code: 'TASK_SEGMENT_MISMATCH',
+            error: `Akses Ditolak: Ruas jalur [${log.segmentId}] tidak sesuai dengan ruas penugasan SPK [${log.taskId}].`
+          };
+        }
+      } else {
+        if (!myAssignedSegmentIds.has(reportedSegId)) {
+          return {
+            valid: false,
+            code: 'FORBIDDEN_UNASSIGNED_SEGMENT',
+            error: `Akses Ditolak: Ruas jalur [${log.segmentId}] tidak terdaftar dalam alokasi ruas binaan akun Anda.`
+          };
+        }
+      }
+    }
 
     // 2. segmentId wajib
     if (!log.segmentId) return { valid: false, code: 'MISSING_SEGMENT', error: 'Data ruas jalan (segmentId) wajib disertakan.' };
@@ -812,6 +923,13 @@ async function getAuthenticatedUser(request, env) {
         await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(sessionUser), { expirationTtl: 86400 });
       } catch (_) {}
     }
+  }
+
+  // Auto-prolong sesi pengawas di KV ke 3 hari penuh (259.200 detik) jika masih aktif
+  if (sessionUser && sessionUser.role === 'pengawas') {
+    try {
+      env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(sessionUser), { expirationTtl: 259200 }).catch(() => {});
+    } catch (_) {}
   }
 
   return { user: sessionUser, error: null };
@@ -958,10 +1076,43 @@ function validateUsersPayload(usersPayload, sessionUser, existingKVUsers = ROOT_
 /**
  * Menghapus log kerja dari KV dan merekonsiliasi task serta team terkait secara sinkron.
  */
-async function deleteWorkLogAndReconcileKV(env, logId) {
+async function deleteWorkLogAndReconcileKV(env, logId, sessionUser = null) {
   const existingLogs = await env.BEREM_KV.get('workLogs', 'json') || [];
   const logToDelete = existingLogs.find(l => l.id === logId);
-  if (!logToDelete) return { success: false, error: `Log [${logId}] tidak ditemukan.` };
+  if (!logToDelete) return { success: false, status: 404, error: `Log [${logId}] tidak ditemukan.` };
+
+  // Validasi Hak Akses & Status Laporan Khusus Pengawas (Zero-Trust)
+  if (sessionUser && sessionUser.role === 'pengawas') {
+    // 1. Mutlak: Laporan yang sudah disetujui (approved/completed) TIDAK DAPAT DIHAPUS LAGI
+    if (logToDelete.status === 'approved' || logToDelete.status === 'completed') {
+      return {
+        success: false,
+        status: 422,
+        error: `Akses Ditolak: Laporan [${logId}] telah disetujui (Approved) oleh Pusat Kendali dan tidak dapat dihapus lagi demi integritas audit.`
+      };
+    }
+
+    // 2. Kepemilikan: Pengawas hanya boleh menghapus laporannya sendiri
+    const uId = String(sessionUser.id || '').trim().toLowerCase();
+    const uName = String(sessionUser.name || '').trim().toLowerCase();
+    const uUsername = String(sessionUser.username || '').trim().toLowerCase();
+
+    const logSupId = String(logToDelete.supervisorId || '').trim().toLowerCase();
+    const logUserId = String(logToDelete.userId || '').trim().toLowerCase();
+    const logSupName = String(logToDelete.supervisor || '').trim().toLowerCase();
+
+    const isOwner = (uId && (logSupId === uId || logUserId === uId)) ||
+                    (uName && logSupName === uName) ||
+                    (uUsername && logSupName === uUsername);
+
+    if (!isOwner) {
+      return {
+        success: false,
+        status: 403,
+        error: `Akses Ditolak: Anda tidak memiliki wewenang untuk menghapus laporan [${logId}] milik pengawas lain.`
+      };
+    }
+  }
 
   const filtered = existingLogs.filter(l => l.id !== logId);
   let tasksToWrite = null;
@@ -1251,12 +1402,14 @@ export default {
       const [, logId] = deleteLogMatch;
       const auth = await getAuthenticatedUser(request, env);
       if (!auth.user) return new Response(JSON.stringify({ error: auth.error }), { status: auth.status, headers: apiJsonHeaders });
-      if (auth.user.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: apiJsonHeaders });
+      if (!['super_admin', 'admin', 'pengawas'].includes(auth.user.role)) {
+        return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda tidak memiliki wewenang untuk menghapus berkas laporan log kerja.' }), { status: 403, headers: apiJsonHeaders });
+      }
       if (!env.BEREM_KV) return new Response(JSON.stringify({ error: 'KV belum dikonfigurasi.' }), { status: 500, headers: apiJsonHeaders });
 
-      const delRes = await deleteWorkLogAndReconcileKV(env, logId);
+      const delRes = await deleteWorkLogAndReconcileKV(env, logId, auth.user);
       if (!delRes.success) {
-        return new Response(JSON.stringify({ error: delRes.error }), { status: 404, headers: apiJsonHeaders });
+        return new Response(JSON.stringify({ error: delRes.error }), { status: delRes.status || 404, headers: apiJsonHeaders });
       }
 
       const logToDelete = delRes.logToDelete;
@@ -1266,7 +1419,7 @@ export default {
       ctx.waitUntil(Promise.all([
         pushEventToKV(env, 'LOG_DELETED', eventPayload),
         (async () => { broadcastSSE('LOG_DELETED', eventPayload); })(),
-        serverAuditLog(env, ctx, 'Hapus Laporan Lapangan', `Log [${logId}] dihapus langsung dari server oleh ${auth.user.name || auth.user.username}`, auth.user.name, 'ADMINISTRASI')
+        serverAuditLog(env, ctx, 'Hapus Laporan Lapangan', `Log [${logId}] dihapus langsung dari server oleh ${auth.user.name || auth.user.username} (${auth.user.role})`, auth.user.name || auth.user.username, 'ADMINISTRASI')
       ]));
       return response;
     }
@@ -1509,7 +1662,9 @@ export default {
 
         const sessionToken = crypto.randomUUID();
         matchedUser.lastLogin = new Date().toISOString().replace('T', ' ').substring(0, 19);
-        await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(matchedUser), { expirationTtl: 86400 });
+        const sessionTtl = matchedUser.role === 'pengawas' ? 259200 : 86400; // 3 hari (72 jam) khusus pengawas lapangan, 24 jam untuk admin
+        const expiresAt = Date.now() + (sessionTtl * 1000);
+        await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(matchedUser), { expirationTtl: sessionTtl });
         ctx.waitUntil((async () => {
           try {
             const currentUsers = reconcileKVUsers(await env.BEREM_KV.get('users', 'json'));
@@ -1520,6 +1675,8 @@ export default {
         return new Response(JSON.stringify({
           success: true,
           token: sessionToken,
+          expiresAt: expiresAt,
+          expiresInSeconds: sessionTtl,
           user: {
             id: matchedUser.id,
             username: matchedUser.username,
@@ -1567,7 +1724,11 @@ export default {
         if (['settings'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Administrator yang dapat memodifikasi pengaturan sistem.' }), { status: 403, headers: corsHeaders });
         if (['segments', 'teams', 'tasks'].includes(targetStore) && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin / Super Admin yang dapat memodifikasi data.' }), { status: 403, headers: corsHeaders });
         if (method === 'DELETE' && targetStore === 'segments' && sessionUser.role !== 'super_admin') return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus ruas jalan.' }), { status: 403, headers: corsHeaders });
-        if (method === 'DELETE' && !['super_admin', 'admin'].includes(sessionUser.role)) return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin yang dapat menghapus data.' }), { status: 403, headers: corsHeaders });
+        if (method === 'DELETE' && !['super_admin', 'admin'].includes(sessionUser.role)) {
+          if (!(targetStore === 'workLogs' && sessionUser.role === 'pengawas')) {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Admin yang dapat menghapus data.' }), { status: 403, headers: corsHeaders });
+          }
+        }
       }
 
       const pathParts = path.replace('/api/data/', '').split('/');
@@ -1820,7 +1981,8 @@ export default {
             try {
               const currentSession = await env.BEREM_KV.get('session_' + token, 'json');
               if (currentSession) {
-                await env.BEREM_KV.put('session_' + token, JSON.stringify({ ...currentSession, ...arr[idx] }), { expirationTtl: 86400 });
+                const updateTtl = (currentSession.role === 'pengawas' || arr[idx].role === 'pengawas') ? 259200 : 86400;
+                await env.BEREM_KV.put('session_' + token, JSON.stringify({ ...currentSession, ...arr[idx] }), { expirationTtl: updateTtl });
               }
             } catch (_) {}
           }
@@ -1843,14 +2005,14 @@ export default {
             return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda tidak dapat menghapus akun Anda sendiri yang sedang aktif!' }), { status: 403, headers: corsHeaders });
           }
         }
-        if (key === 'workLogs' && sessionUser.role !== 'super_admin') {
-          return new Response(JSON.stringify({ error: 'Akses Ditolak: Hanya Super Admin yang dapat menghapus berkas laporan log kerja.' }), { status: 403, headers: corsHeaders });
-        }
-
         if (key === 'workLogs') {
-          const delRes = await deleteWorkLogAndReconcileKV(env, itemId);
+          if (!['super_admin', 'admin', 'pengawas'].includes(sessionUser.role)) {
+            return new Response(JSON.stringify({ error: 'Akses Ditolak: Anda tidak memiliki wewenang untuk menghapus berkas laporan log kerja.' }), { status: 403, headers: corsHeaders });
+          }
+
+          const delRes = await deleteWorkLogAndReconcileKV(env, itemId, sessionUser);
           if (!delRes.success) {
-            return new Response(JSON.stringify({ error: delRes.error }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+            return new Response(JSON.stringify({ error: delRes.error }), { status: delRes.status || 404, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
           }
           const logToDelete = delRes.logToDelete;
           const ep = { store: key, id: itemId, taskId: logToDelete.taskId, segmentId: logToDelete.segmentId, timestamp: new Date().toISOString() };
@@ -1859,7 +2021,7 @@ export default {
             pushEventToKV(env, 'LOG_DELETED', ep),
             pushEventToKV(env, 'DATA_UPDATED', ep),
             (async () => { broadcastSSE('LOG_DELETED', ep); broadcastSSE('DATA_UPDATED', ep); })(),
-            serverAuditLog(env, ctx, 'Hapus Log Kerja', `Log [${itemId}] dihapus langsung dari server`, sessionUser.name || sessionUser.username, 'ADMINISTRASI')
+            serverAuditLog(env, ctx, 'Hapus Log Kerja', `Log [${itemId}] dihapus langsung dari server oleh ${sessionUser.name || sessionUser.username} (${sessionUser.role})`, sessionUser.name || sessionUser.username, 'ADMINISTRASI')
           ]));
           return response;
         }
@@ -1966,11 +2128,12 @@ export default {
 
         if (key === 'workLogs') {
           // [P1] SINGLE batch read — zero duplicate KV reads
-          const [existingLogs, kvTasks, kvSettings, kvSegments] = await Promise.all([
+          const [existingLogs, kvTasks, kvSettings, kvSegments, kvTeams] = await Promise.all([
             env.BEREM_KV.get('workLogs', 'json'),
             env.BEREM_KV.get('tasks', 'json'),
             env.BEREM_KV.get('settings', 'json'),
             env.BEREM_KV.get('segments', 'json'),
+            env.BEREM_KV.get('teams', 'json'),
           ]);
 
           const existingKVLogs = Array.isArray(existingLogs) ? existingLogs : [];
@@ -1986,6 +2149,7 @@ export default {
           const validation = validateWorkLogsPayload(incomingLogs, sessionUser, {
             segments: Array.isArray(kvSegments) ? kvSegments : [],
             tasks: Array.isArray(kvTasks) ? kvTasks : [],
+            teams: Array.isArray(kvTeams) ? kvTeams : [],
             systemSettings: kvSettings || null,
             existingKVLogs
           });
