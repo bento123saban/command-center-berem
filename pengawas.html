@@ -5282,17 +5282,26 @@
           }
         }
 
-        // 3. Status tombol Lapor Baru (Hanya aktif jika sudah ada jalur dibagikan atau ada SPK)
+        // 3. Status tombol Lapor Baru & FAB (DILARANG MEMBUAT LAPORAN JIKA TIDAK ADA JALUR ATAU TUGAS)
         const mySegs = this.getAssignedSegments() || [];
-        const hasWorkAccess = mySegs.length > 0 || tasks.length > 0;
+        const myTasksList = this.getAssignedTasks() || [];
+        const hasWorkAccess = mySegs.length > 0 || myTasksList.length > 0;
 
         const btnLaporNew = document.getElementById('btn-laporan-create-new');
         if (btnLaporNew) {
           if (!hasWorkAccess) {
-            btnLaporNew.style.opacity = '0.55';
-            btnLaporNew.title = 'Belum ada ruas jalur dibagikan atau SPK aktif dari Pusat Kendali';
+            btnLaporNew.disabled = true;
+            btnLaporNew.style.opacity = '0.35';
+            btnLaporNew.style.cursor = 'not-allowed';
+            btnLaporNew.style.filter = 'grayscale(1)';
+            btnLaporNew.style.pointerEvents = 'none';
+            btnLaporNew.title = 'Dilarang Melapor: Belum ada ruas jalur binaan atau SPK aktif dari Pusat Kendali';
           } else {
+            btnLaporNew.disabled = false;
             btnLaporNew.style.opacity = '1';
+            btnLaporNew.style.cursor = 'pointer';
+            btnLaporNew.style.filter = 'none';
+            btnLaporNew.style.pointerEvents = 'auto';
             btnLaporNew.title = 'Lapor Pengerjaan Fisik (QA/QC)';
           }
         }
@@ -5300,10 +5309,12 @@
         const btnMapFab = document.getElementById('btn-map-fab-lapor');
         if (btnMapFab) {
           if (!hasWorkAccess) {
-            btnMapFab.style.opacity = '0.45';
-            btnMapFab.title = 'Belum ada ruas jalur dibagikan atau SPK aktif dari Pusat Kendali';
+            btnMapFab.style.display = 'none';
           } else {
+            btnMapFab.style.display = 'flex';
             btnMapFab.style.opacity = '1';
+            btnMapFab.style.cursor = 'pointer';
+            btnMapFab.style.pointerEvents = 'auto';
             btnMapFab.title = 'Lapor Pengerjaan Fisik Lapangan';
           }
         }
@@ -7276,17 +7287,18 @@
           }
         }
 
-        // KONTROL AKSES KETAT: Pengawas hanya bisa melapor jika sudah ada jalur dibagikan atau ada SPK aktif
+        // KONTROL AKSES KETAT: DILARANG MEMBUAT LAPORAN JIKA TIDAK ADA RUAS JALUR ATAU TUGAS
         if (mySegments.length === 0 && myTasks.length === 0) {
           this.showCustomAlert({
-            title: 'Penugasan Belum Tersedia',
-            message: 'Fitur pelaporan fisik lapangan hanya dapat diakses jika akun Anda sudah menerima alokasi ruas jalur binaan atau surat perintah kerja (SPK) aktif dari Pusat Kendali.',
-            type: 'warning',
-            badge: 'TIDAK DAPAT MELAPOR',
+            title: 'Dilarang Membuat Laporan',
+            message: 'Pelaporan fisik lapangan DILARANG karena akun Anda belum memiliki alokasi ruas jalur binaan maupun surat perintah kerja (SPK) aktif dari Pusat Kendali.',
+            type: 'error',
+            badge: 'AKSES PELAPORAN DITUTUP',
             details: [
-              { label: 'Ruas Jalur Dibagikan', value: '0 Ruas (Belum Ada Jalur Dibagikan)' },
-              { label: 'Tugas SPK Aktif', value: '0 SPK (Belum Diterbitkan)' },
-              { label: 'Petunjuk', value: 'Hubungi Administrator Pusat Kendali untuk pembagian ruas jalur atau penerbitan SPK.' }
+              { label: 'Status Ruas Binaan', value: '0 Ruas (Belum Ada Jalur Dibagikan)' },
+              { label: 'Status Tugas SPK', value: '0 SPK (Belum Diterbitkan)' },
+              { label: 'Ketentuan Sistem', value: 'Laporan fisik wajib terikat pada ruas jalur atau penugasan resmi.' },
+              { label: 'Petunjuk', value: 'Silakan hubungi Administrator Pusat Kendali untuk mengalokasikan ruas jalan atau menerbitkan SPK penugasan.' }
             ]
           });
           return;
@@ -8838,15 +8850,20 @@
        * Memastikan seluruh data esensial terisi secara valid sebelum dikirim.
        */
       validateWorkLogForm() {
-        // 0. Validasi Alokasi Penugasan / Ruas Jalur Pengawas
+        // 0. Validasi Alokasi Penugasan / Ruas Jalur Pengawas (MUTLAK DILARANG JIKA KOSONG)
         const mySegments = this.getAssignedSegments() || [];
         const myTasks = this.getAssignedTasks() || [];
         if (mySegments.length === 0 && myTasks.length === 0) {
           this.showCustomAlert({
-            title: 'Penugasan Belum Tersedia',
-            message: 'Fitur pelaporan fisik hanya dapat digunakan jika akun Anda sudah menerima pembagian ruas jalur atau penugasan SPK aktif.',
+            title: 'Dilarang Membuat Laporan',
+            message: 'Pengiriman laporan fisik lapangan DILARANG karena akun Anda belum memiliki alokasi ruas jalur binaan maupun surat perintah kerja (SPK) aktif dari Pusat Kendali.',
             type: 'error',
-            badge: 'TIDAK DAPAT MELAPOR'
+            badge: 'TIDAK DAPAT MELAPOR',
+            details: [
+              { label: 'Status Ruas Binaan', value: '0 Ruas (Belum Ada Jalur Dibagikan)' },
+              { label: 'Status Tugas SPK', value: '0 SPK (Belum Diterbitkan)' },
+              { label: 'Ketentuan Sistem', value: 'Laporan fisik wajib terikat pada ruas jalur atau penugasan resmi.' }
+            ]
           });
           return { valid: false };
         }
