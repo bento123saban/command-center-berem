@@ -666,7 +666,7 @@ function parseWorkLogTimestamp(log) {
 // ─── PURE ANTI-FRAUD VALIDATOR ────────────────────────────────────────────────
 // [G1] Pure function: tidak ada KV reads, semua data dipass dari caller
 // [P4] Tambah validasi timestamp manipulation
-function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], tasks = [], systemSettings = null, existingKVLogs = [] } = {}) {
+function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], tasks = [], teams = [], systemSettings = null, existingKVLogs = [] } = {}) {
   const logs = Array.isArray(logsPayload) ? logsPayload : [logsPayload];
   if (logs.length === 0) return { valid: true };
 
@@ -677,6 +677,75 @@ function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], task
   const configuredTolerance = Number(systemSettings?.operational?.geofenceRadiusMeter);
   const baseToleranceMeters = (!isNaN(configuredTolerance) && configuredTolerance > 0) ? Math.max(configuredTolerance, 50) : 200;
   const effectiveToleranceMeters = baseToleranceMeters + 25;
+
+  // Evaluasi alokasi kepemilikan pengawas (Zero-Trust RBAC Server Enforcement)
+  const isPengawas = sessionUser?.role === 'pengawas';
+  const uId = String(sessionUser?.id || '').trim().toLowerCase();
+  const uName = String(sessionUser?.name || '').trim().toLowerCase();
+  const uUsername = String(sessionUser?.username || '').trim().toLowerCase();
+
+  let myTeamIds = new Set();
+  let myTeamNames = new Set();
+  let myAssignedSegmentIds = new Set();
+  let myAssignedTaskIds = new Set();
+
+  if (isPengawas) {
+    const myTeams = (Array.isArray(teams) ? teams : []).filter(t => {
+      if (!t) return false;
+      const sId = String(t.supervisorId || '').trim().toLowerCase();
+      const sName = String(t.supervisor || '').trim().toLowerCase();
+      return (sId && uId && sId === uId) || (sName && sName !== '-' && sName !== 'pengawas lapangan' && (sName === uName || sName === uUsername));
+    });
+
+    myTeamIds = new Set(myTeams.map(t => String(t.id).trim().toLowerCase()));
+    myTeamNames = new Set(myTeams.map(t => String(t.name || '').trim().toLowerCase()).filter(Boolean));
+
+    myTeams.forEach(t => {
+      if (Array.isArray(t.assignedSegments)) {
+        t.assignedSegments.forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
+      } else if (t.assignedSegment && t.assignedSegment !== '-') {
+        t.assignedSegment.split(',').forEach(sId => myAssignedSegmentIds.add(String(sId).trim().toLowerCase()));
+      }
+    });
+
+    // Cari tugas aktif milik pengawas ini
+    (Array.isArray(tasks) ? tasks : []).forEach(t => {
+      if (!t) return false;
+      const tSupId = String(t.supervisorId || '').trim().toLowerCase();
+      const tTeamId = String(t.teamId || '').trim().toLowerCase();
+      const tTeamName = String(t.teamName || '').trim().toLowerCase();
+      const tSupName = String(t.supervisor || '').trim().toLowerCase();
+
+      const isForMe = (tSupId && uId && tSupId === uId) ||
+        (tTeamId && myTeamIds.has(tTeamId)) ||
+        (tTeamName && myTeamNames.has(tTeamName)) ||
+        (tSupName && tSupName !== 'pengawas lapangan' && tSupName !== '-' && (tSupName === uName || tSupName === uUsername));
+
+      if (isForMe) {
+        myAssignedTaskIds.add(String(t.id).trim().toLowerCase());
+        if (t.segmentId) myAssignedSegmentIds.add(String(t.segmentId).trim().toLowerCase());
+      }
+    });
+
+    // Cari ruas yang terikat langsung ke pengawas
+    (Array.isArray(segments) ? segments : []).forEach(seg => {
+      if (!seg) return;
+      const sId = String(seg.id || '').trim().toLowerCase();
+      const segTeamIds = (Array.isArray(seg.teamIds) ? seg.teamIds : (seg.teamId ? [seg.teamId] : [])).map(id => String(id).trim().toLowerCase());
+      const segTeamName = String(seg.assignedTo || seg.team || '').trim().toLowerCase();
+      const segSupId = String(seg.supervisorId || '').trim().toLowerCase();
+      const segSupIds = (Array.isArray(seg.supervisorIds) ? seg.supervisorIds : []).map(id => String(id).trim().toLowerCase());
+      const segSup = String(seg.supervisor || '').trim().toLowerCase();
+
+      const hasTeamMatch = segTeamIds.some(tId => myTeamIds.has(tId)) || (segTeamName && myTeamNames.has(segTeamName));
+      const hasDirectSupMatch = (segSupId && uId && segSupId === uId) || (uId && segSupIds.includes(uId)) ||
+        (segSup && segSup !== 'pengawas lapangan' && segSup !== '-' && segSup !== 'belum ditugaskan' && (segSup === uName || segSup === uUsername));
+
+      if (hasTeamMatch || hasDirectSupMatch) {
+        myAssignedSegmentIds.add(sId);
+      }
+    });
+  }
 
   for (const log of logs) {
     if (!log || typeof log !== 'object') return { valid: false, code: 'INVALID_FORMAT', error: 'Format data log tidak valid.' };
@@ -694,6 +763,48 @@ function validateWorkLogsPayload(logsPayload, sessionUser, { segments = [], task
 
     // Log historis yang sudah ada di KV — skip validasi ketat
     if (existingKVLog) continue;
+
+    // 1b. ZERO-TRUST: DILARANG MEMBUAT LAPORAN JIKA PENGAWAS BELUM MEMILIKI ALOKASI JALUR ATAU SPK AKTIF
+    if (isPengawas) {
+      if (myAssignedSegmentIds.size === 0 && myAssignedTaskIds.size === 0) {
+        return {
+          valid: false,
+          code: 'FORBIDDEN_NO_ASSIGNMENT',
+          error: `Akses Ditolak: Pengawas [${sessionUser.name || sessionUser.username}] dilarang membuat laporan fisik karena belum memiliki alokasi ruas jalur binaan atau SPK tugas aktif dari Pusat Kendali.`
+        };
+      }
+
+      // Validasi kepemilikan ruas atau tugas yang dilaporkan
+      const reportedSegId = String(log.segmentId || '').trim().toLowerCase();
+      const reportedTaskId = String(log.taskId || '').trim().toLowerCase();
+      const isTaskReport = reportedTaskId && !reportedTaskId.startsWith('rutin-');
+
+      if (isTaskReport) {
+        if (!myAssignedTaskIds.has(reportedTaskId)) {
+          return {
+            valid: false,
+            code: 'FORBIDDEN_UNASSIGNED_TASK',
+            error: `Akses Ditolak: Tugas SPK [${log.taskId}] bukan wewenang atau regu binaan akun Anda.`
+          };
+        }
+        const assignedTask = taskMap.get(log.taskId);
+        if (assignedTask && assignedTask.segmentId && reportedSegId && String(assignedTask.segmentId).trim().toLowerCase() !== reportedSegId) {
+          return {
+            valid: false,
+            code: 'TASK_SEGMENT_MISMATCH',
+            error: `Akses Ditolak: Ruas jalur [${log.segmentId}] tidak sesuai dengan ruas penugasan SPK [${log.taskId}].`
+          };
+        }
+      } else {
+        if (!myAssignedSegmentIds.has(reportedSegId)) {
+          return {
+            valid: false,
+            code: 'FORBIDDEN_UNASSIGNED_SEGMENT',
+            error: `Akses Ditolak: Ruas jalur [${log.segmentId}] tidak terdaftar dalam alokasi ruas binaan akun Anda.`
+          };
+        }
+      }
+    }
 
     // 2. segmentId wajib
     if (!log.segmentId) return { valid: false, code: 'MISSING_SEGMENT', error: 'Data ruas jalan (segmentId) wajib disertakan.' };
@@ -1978,11 +2089,12 @@ export default {
 
         if (key === 'workLogs') {
           // [P1] SINGLE batch read — zero duplicate KV reads
-          const [existingLogs, kvTasks, kvSettings, kvSegments] = await Promise.all([
+          const [existingLogs, kvTasks, kvSettings, kvSegments, kvTeams] = await Promise.all([
             env.BEREM_KV.get('workLogs', 'json'),
             env.BEREM_KV.get('tasks', 'json'),
             env.BEREM_KV.get('settings', 'json'),
             env.BEREM_KV.get('segments', 'json'),
+            env.BEREM_KV.get('teams', 'json'),
           ]);
 
           const existingKVLogs = Array.isArray(existingLogs) ? existingLogs : [];
@@ -1998,6 +2110,7 @@ export default {
           const validation = validateWorkLogsPayload(incomingLogs, sessionUser, {
             segments: Array.isArray(kvSegments) ? kvSegments : [],
             tasks: Array.isArray(kvTasks) ? kvTasks : [],
+            teams: Array.isArray(kvTeams) ? kvTeams : [],
             systemSettings: kvSettings || null,
             existingKVLogs
           });
