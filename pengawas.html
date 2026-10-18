@@ -51,7 +51,13 @@
         user = null;
       }
 
-      // Evaluasi TTL sesi (24 Jam)
+      // Evaluasi TTL sesi (3 Hari / 72 Jam untuk Pengawas Lapangan)
+      if (user && !user.expiresAt) {
+        user.expiresAt = (user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now())) + (72 * 60 * 60 * 1000);
+        try {
+          localStorage.setItem('berem_gis_user', JSON.stringify(user));
+        } catch (_) {}
+      }
       const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
       if (!isOffline && user && user.expiresAt && Date.now() > user.expiresAt) {
         sessionStorage.removeItem('berem_gis_user');
@@ -2882,6 +2888,11 @@
             </span>
             <span class="badge badge-cyan font-mono" id="hero-user-id" title="Nomor ID Pengawas">-</span>
             <span id="hero-profile-badge" class="badge badge-amber font-mono" title="Status Kelengkapan Data Akun" role="button" tabindex="0" onclick="window.pengawasApp.openAccountModal()">⚠️ Belum Lengkap</span>
+            <span id="hero-session-badge" class="badge font-mono" title="Sisa Masa Aktif Kredensial Login Pengawas (3 Hari)" style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399; font-size: 0.70rem; padding: 2.5px 8px; border-radius: 6px;">
+              <span id="hero-session-dot" style="width: 6px; height: 6px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
+              <span>Sesi:</span>
+              <strong id="hero-session-countdown">Memuat...</strong>
+            </span>
           </div>
 
           <div class="pengawas-hero-actions">
@@ -4049,6 +4060,9 @@
         // Update UI headers & Enterprise Hero Card
         this.updateHeroProfileUI();
 
+        // Inisialisasi Countdown Masa Aktif Sesi Pengawas (3 Hari / 72 Jam)
+        this.initSessionCountdown();
+
         // Evaluasi kelengkapan data akun pengawas & auto-prompt jika login baru
         this.checkProfileCompleteness(true);
 
@@ -4415,6 +4429,125 @@
             saveBtn.disabled = false;
             saveBtn.innerHTML = '<span>💾</span> Simpan &amp; Lengkapi Data';
           }
+        }
+      }
+
+      /**
+       * Inisialisasi Countdown Timer Masa Aktif Sesi Kredensial Pengawas (3 Hari / 72 Jam)
+       * Menampilkan sisa waktu di Menu Home dengan indikator warna adaptif.
+       */
+      initSessionCountdown() {
+        const badge = document.getElementById('hero-session-badge');
+        const countdownEl = document.getElementById('hero-session-countdown');
+        const dot = document.getElementById('hero-session-dot');
+        if (!countdownEl) return;
+
+        let user = this.currentUser || api.getCurrentUser();
+        if (!user) return;
+
+        // Pastikan batas waktu sesi (72 jam) terhitung dari waktu sesi tersimpan
+        if (!user.expiresAt) {
+          const sessionBase = user.sessionTimestamp || (user.loginAt ? new Date(user.loginAt).getTime() : Date.now());
+          user.expiresAt = sessionBase + (72 * 60 * 60 * 1000);
+          try {
+            localStorage.setItem('berem_gis_user', JSON.stringify(user));
+          } catch (_) {}
+        }
+
+        const updateCountdown = () => {
+          const now = Date.now();
+          const remainingMs = Math.max(0, (user.expiresAt || now) - now);
+          const isOnline = navigator.onLine;
+
+          if (remainingMs <= 0) {
+            if (isOnline) {
+              countdownEl.textContent = 'Kedaluwarsa';
+              if (badge) {
+                badge.style.background = 'rgba(239, 68, 68, 0.2)';
+                badge.style.borderColor = '#ef4444';
+                badge.style.color = '#f87171';
+              }
+              if (dot) dot.style.background = '#ef4444';
+              if (!this._sessionExpiredToastShown) {
+                this._sessionExpiredToastShown = true;
+                this.showToast('🔒 Sesi 3 hari Anda telah berakhir. Mengalihkan ke login...', 'warning');
+                setTimeout(() => {
+                  window.location.href = './index.html?reason=' + encodeURIComponent('Masa aktif sesi 3 hari Anda telah berakhir. Silakan masuk kembali.');
+                }, 2000);
+              }
+            } else {
+              countdownEl.textContent = 'Offline Grace';
+              if (badge) {
+                badge.style.background = 'rgba(245, 158, 11, 0.2)';
+                badge.style.borderColor = '#f59e0b';
+                badge.style.color = '#fbbf24';
+              }
+              if (dot) dot.style.background = '#f59e0b';
+            }
+            return;
+          }
+
+          const totalSeconds = Math.floor(remainingMs / 1000);
+          const days = Math.floor(totalSeconds / 86400);
+          const hours = Math.floor((totalSeconds % 86400) / 3600);
+          const minutes = Math.floor((totalSeconds % 3600) / 60);
+          const seconds = totalSeconds % 60;
+
+          let timeStr = '';
+          if (days > 0) {
+            timeStr = `${days}h ${hours}j ${minutes}m`;
+          } else if (hours > 0) {
+            timeStr = `${hours}j ${minutes}m ${seconds}d`;
+          } else {
+            timeStr = `${minutes}m ${seconds}d`;
+          }
+          countdownEl.textContent = timeStr;
+
+          if (badge && dot) {
+            if (remainingMs > 24 * 3600 * 1000) {
+              badge.style.background = 'rgba(16, 185, 129, 0.12)';
+              badge.style.borderColor = 'rgba(16, 185, 129, 0.35)';
+              badge.style.color = '#34d399';
+              dot.style.background = '#10b981';
+              dot.style.animation = 'none';
+            } else if (remainingMs > 6 * 3600 * 1000) {
+              badge.style.background = 'rgba(245, 158, 11, 0.15)';
+              badge.style.borderColor = 'rgba(245, 158, 11, 0.4)';
+              badge.style.color = '#fbbf24';
+              dot.style.background = '#f59e0b';
+              dot.style.animation = 'none';
+            } else {
+              badge.style.background = 'rgba(239, 68, 68, 0.2)';
+              badge.style.borderColor = 'rgba(239, 68, 68, 0.5)';
+              badge.style.color = '#f87171';
+              dot.style.background = '#ef4444';
+              dot.style.animation = 'pulse-glow 1.5s infinite';
+            }
+          }
+        };
+
+        updateCountdown();
+
+        if (this._sessionCountdownTimer) {
+          clearInterval(this._sessionCountdownTimer);
+        }
+        this._sessionCountdownTimer = setInterval(updateCountdown, 1000);
+
+        if (!this._sessionVisibilityBound) {
+          this._sessionVisibilityBound = true;
+          document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+              if (this._sessionCountdownTimer) {
+                clearInterval(this._sessionCountdownTimer);
+                this._sessionCountdownTimer = null;
+              }
+            } else {
+              updateCountdown();
+              if (!this._sessionCountdownTimer) {
+                this._sessionCountdownTimer = setInterval(updateCountdown, 1000);
+              }
+            }
+          });
         }
       }
 

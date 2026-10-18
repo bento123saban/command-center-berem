@@ -501,11 +501,15 @@ const server = http.createServer((req, res) => {
           };
         }
 
+        const sessionTtl = matchedUser.role === 'pengawas' ? 259200 : 86400;
+        const expiresAt = Date.now() + (sessionTtl * 1000);
         res.writeHead(200);
         res.end(JSON.stringify({
           success: true,
           user: matchedUser,
-          token: "mock_jwt_token_local_" + Date.now()
+          token: "mock_jwt_token_local_" + Date.now(),
+          expiresAt: expiresAt,
+          expiresInSeconds: sessionTtl
         }));
       });
       return;

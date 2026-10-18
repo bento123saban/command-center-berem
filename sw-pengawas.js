@@ -1,20 +1,22 @@
 /**
- * sw-pengawas.js - Service Worker Darurat Khusus Portal Pengawas Lapangan
+ * sw-pengawas.js - Service Worker Darurat Khusus Portal Pengawas Lapangan (PWA Engine v11)
  * 
  * STRATEGI: TRUE NETWORK-FIRST DENGAN CADANGAN DARURAT OFFLINE
  * 1. Saat Ada Sinyal: 100% WAJIB memuat file versi terbaru langsung dari Cloudflare Pages.
  *    (Tidak ada delay, kode selalu up-to-date setiap ada push GitHub baru).
  * 2. Saat Offline Total (0% Sinyal / Blank Spot di Jalan):
  *    Membuka salinan darurat dari memori HP sehingga halaman tetap bisa dibuka tanpa layar dinosaurus.
- * 3. HANYA berlaku untuk Portal Pengawas (pengawas.html).
- *    Admin, Dashboard, Index, dan seluruh API (/api/*) TIDAK PERNAH dicache.
+ * 3. HANYA berlaku untuk Portal Pengawas (pengawas.html) & PWA Entrypoint (index.html).
+ *    Admin, Dashboard, dan seluruh API (/api/*) TIDAK PERNAH dicache.
  */
 
-const CACHE_NAME = 'berem-pengawas-emergency-v3';
+const CACHE_NAME = 'berem-pengawas-emergency-v5';
 
 const EMERGENCY_PRECACHE = [
   './pengawas.html',
   './pengawas',
+  './index.html',
+  './',
   './manifest.json',
   './css/style.css',
   './css/enterprise.css',
@@ -57,21 +59,20 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
-  // 1. MUTLAK BYPASS: API, Auth, Admin, Dashboard, dan Halaman Utama
+  // 1. MUTLAK BYPASS: API, Auth, Admin, Dashboard
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.includes('admin') ||
-    url.pathname.includes('dashboard') ||
-    url.pathname === '/' ||
-    url.pathname.endsWith('index.html')
+    url.pathname.includes('dashboard')
   ) {
     return; // Direct passthrough ke live network
   }
 
-  // 2. Evaluasi apakah permintaan berasal dari Portal Pengawas
+  // 2. Evaluasi apakah permintaan berasal dari Portal Pengawas atau Halaman Utama PWA
   const isPengawasDoc = url.pathname.includes('pengawas');
   const isPengawasReferrer = (event.request.referrer || '').includes('pengawas');
-  if (!isPengawasDoc && !isPengawasReferrer) {
+  const isRootDoc = url.pathname === '/' || url.pathname.endsWith('index.html');
+  if (!isPengawasDoc && !isPengawasReferrer && !isRootDoc) {
     return; // Passthrough untuk halaman non-pengawas
   }
 
@@ -94,9 +95,9 @@ self.addEventListener('fetch', (event) => {
         const cached = await caches.match(event.request);
         if (cached) return cached;
 
-        // Fallback navigasi dokumen ke pengawas.html
+        // Fallback navigasi dokumen ke pengawas.html (langsung buka portal tanpa dinosaurus)
         if (event.request.mode === 'navigate' || event.request.destination === 'document') {
-          return (await caches.match('./pengawas.html')) || (await caches.match('/pengawas')) || (await caches.match('./pengawas'));
+          return (await caches.match('./pengawas.html')) || (await caches.match('/pengawas')) || (await caches.match('./index.html')) || (await caches.match('./'));
         }
 
         return new Response('Offline: Data tidak tersedia di cache lokal.', {

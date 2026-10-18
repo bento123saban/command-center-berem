@@ -3420,7 +3420,36 @@ export class BeremEnterpriseAPI {
   async getWorkLogs(options = {}) {
     let logs = await this.fetchServerDirect('workLogs', options);
     if (!Array.isArray(logs)) logs = [];
-    return logs.sort((a, b) => new Date(b.timestamp || b.startTime || 0) - new Date(a.timestamp || a.startTime || 0));
+
+    // Optional status filter
+    if (options.status) {
+      const targetStatus = String(options.status).toLowerCase();
+      logs = logs.filter(l => l && String(l.status || '').toLowerCase() === targetStatus);
+    }
+
+    // Optional sinceDate filter (ISO date or timestamp)
+    if (options.sinceDate) {
+      const minTime = new Date(options.sinceDate).getTime();
+      if (!isNaN(minTime)) {
+        logs = logs.filter(l => {
+          const t = new Date(l.verifiedAt || l.timestamp || l.startTime || 0).getTime();
+          return t >= minTime;
+        });
+      }
+    }
+
+    // Sort chronologically descending
+    logs.sort((a, b) => new Date(b.timestamp || b.startTime || 0) - new Date(a.timestamp || a.startTime || 0));
+
+    // Optional limit & offset for pagination
+    if (typeof options.offset === 'number' && options.offset > 0) {
+      logs = logs.slice(options.offset);
+    }
+    if (typeof options.limit === 'number' && options.limit > 0) {
+      logs = logs.slice(0, options.limit);
+    }
+
+    return logs;
   }
 
   async getWorkLogsBySegmentId(segmentId, options = {}) {
@@ -4744,8 +4773,8 @@ export class BeremEnterpriseAPI {
         // Auto-invalidation jika TTL sesi telah berakhir (melewati batas 24 jam)
         // HANYA invalidasi saat online. Jika sedang offline di lapangan, izinkan grace period agar pengawas tidak terkunci tanpa sinyal.
         if (!isOffline && user.expiresAt && Date.now() > user.expiresAt) {
-          console.warn('🔒 Sesi otentikasi telah kadaluarsa (TTL 24h tercapai). Membersihkan penyimpanan sesi...');
-          this.handleUnauthorizedSession('Sesi login Anda telah berakhir (melewati batas 24 jam). Silakan masuk kembali.');
+          console.warn('🔒 Sesi otentikasi telah kadaluarsa. Membersihkan penyimpanan sesi...');
+          this.handleUnauthorizedSession('Sesi login Anda telah berakhir. Silakan masuk kembali.');
           return null;
         }
         // Self-heal: Jika akun adalah milik Super Admin bendhard16@gmail.com, pastikan username, nama, dan id baku
@@ -4787,9 +4816,10 @@ export class BeremEnterpriseAPI {
           if (!user.loginSessionId) {
             user.loginSessionId = 'sess_' + user.sessionTimestamp + '_' + Math.random().toString(36).substring(2, 9);
           }
-          // Tetapkan masa aktif sesi client 24 jam jika belum ada
+          // Tetapkan masa aktif sesi client (3 hari untuk pengawas, 24 jam untuk admin) jika belum ada
           if (!user.expiresAt) {
-            user.expiresAt = Date.now() + (24 * 60 * 60 * 1000);
+            const ttlMs = (user.role === 'pengawas' ? 72 : 24) * 60 * 60 * 1000;
+            user.expiresAt = Date.now() + ttlMs;
           }
           const safeUser = { ...user };
           delete safeUser.passwordHash;

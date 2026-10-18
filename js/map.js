@@ -38,6 +38,17 @@ export class BeremMap {
     this._onResize = null;
     this._moveEndTimer = null;
     this._moveEndHandler = null;
+
+    // ── OPTIMASI: Index & Cache ─────────────────────────────────────────────
+    // Index workLogs per segmentId agar filter O(1) bukan O(n) di tiap segmen
+    this._workLogsIndexBySegment = new Map(); // segmentId → [logs]
+    this._workLogsIndexByTaskId  = new Map(); // taskId    → [logs]
+    // Cache hasil partitionRoadIntoIntervals per segmen
+    // Key: `${seg.id}__${workLogsVersion}__${timeTravelOffsetDays}`
+    this._partitionCache = new Map();
+    this._workLogsVersion = 0;  // increment setiap setWorkLogs dipanggil
+    // Debounce render agar tidak tumpuk saat filter berubah cepat
+    this._renderDebounceTimer = null;
   }
 
   escapeHtml(str) {
@@ -400,6 +411,31 @@ export class BeremMap {
     this.currentWorkLogs = (workLogs || []).filter(l =>
       l.status === 'approved' || l.status === 'completed'
     );
+
+    // ── OPTIMASI: Bangun index O(n) sekali saat data masuk ─────────────────
+    // Setelah ini, lookup per segmen jadi O(1) bukan O(n) di tiap render
+    this._workLogsIndexBySegment.clear();
+    this._workLogsIndexByTaskId.clear();
+
+    for (const l of this.currentWorkLogs) {
+      if (!l) continue;
+      // Index by segmentId
+      if (l.segmentId !== undefined && l.segmentId !== null) {
+        const key = String(l.segmentId);
+        if (!this._workLogsIndexBySegment.has(key)) this._workLogsIndexBySegment.set(key, []);
+        this._workLogsIndexBySegment.get(key).push(l);
+      }
+      // Index by taskId
+      if (l.taskId !== undefined && l.taskId !== null) {
+        const key = String(l.taskId);
+        if (!this._workLogsIndexByTaskId.has(key)) this._workLogsIndexByTaskId.set(key, []);
+        this._workLogsIndexByTaskId.get(key).push(l);
+      }
+    }
+
+    // Invalidate partition cache karena data log berubah
+    this._workLogsVersion++;
+    this._partitionCache.clear();
   }
 
   // Calculate Degradation Color Based on Days Elapsed & Active Segment Cycle or Global Settings Thresholds
@@ -465,11 +501,9 @@ export class BeremMap {
     };
   }
 
-  // Linear Referencing Coordinate Slicer: Extracts physical sub-polyline coordinates along [startM, endM]
-  sliceCoordinatesByMeters(coordinates, startM, endM, totalDistanceM) {
-    if (!coordinates || coordinates.length < 2) return coordinates || [];
-    if (startM <= 0 && endM >= totalDistanceM) return coordinates;
-
+  // Precalculate cumulative scaled distances along coordinates to avoid redundant O(N) distance math across multiple interval slices
+  getScaledCumulativeDistances(coordinates, totalDistanceM) {
+    if (!coordinates || coordinates.length < 2) return { cumDist: [0], scale: 1, scaledCumDist: [0] };
     const cumDist = [0];
     let totalCalc = 0;
     for (let i = 1; i < coordinates.length; i++) {
@@ -480,9 +514,17 @@ export class BeremMap {
       totalCalc += d;
       cumDist.push(totalCalc);
     }
-
     const scale = totalCalc > 0 ? (totalDistanceM / totalCalc) : 1;
     const scaledCumDist = cumDist.map(d => d * scale);
+    return { cumDist, scale, scaledCumDist };
+  }
+
+  // Linear Referencing Coordinate Slicer: Extracts physical sub-polyline coordinates along [startM, endM]
+  sliceCoordinatesByMeters(coordinates, startM, endM, totalDistanceM, precalculatedScaledCumDist = null) {
+    if (!coordinates || coordinates.length < 2) return coordinates || [];
+    if (startM <= 0 && endM >= totalDistanceM) return coordinates;
+
+    const scaledCumDist = precalculatedScaledCumDist || this.getScaledCumulativeDistances(coordinates, totalDistanceM).scaledCumDist;
 
     const sM = Math.max(0, Math.min(startM, totalDistanceM));
     const eM = Math.max(sM, Math.min(endM, totalDistanceM));
@@ -589,6 +631,17 @@ export class BeremMap {
     const totalLen = Math.max(1, segment.lengthMeter || 100);
     const cycleConfig = segment.cycleConfig || null;
 
+    // ── CACHE CHECK (LRU) ───────────────────────────────────────────────────
+    // Cache key mencakup: segId + versi data log + offset time travel
+    const cacheKey = `${segment.id}__${this._workLogsVersion}__${timeTravelOffsetDays}`;
+    if (this._partitionCache.has(cacheKey)) {
+      const cached = this._partitionCache.get(cacheKey);
+      // Re-insert to maintain LRU order (most recently used at the end)
+      this._partitionCache.delete(cacheKey);
+      this._partitionCache.set(cacheKey, cached);
+      return cached;
+    }
+
     // Reference time: waktu sistem saat ini + time travel offset
     const now = Date.now() + (timeTravelOffsetDays * 86400000);
 
@@ -606,39 +659,66 @@ export class BeremMap {
       baseDaysElapsed += timeTravelOffsetDays;
     }
 
-    // ── UNIFIED LOG SOURCE ─────────────────────────────────────────────────
-    // Priority 1: flat workLogs array (injected from api.getWorkLogs) — most complete
-    // Priority 2: window.beremApp?.activeLogs or this.currentWorkLogs
-    // Priority 3: task.logs[] embedded in task object (legacy / empty in most deployments)
-    // ONLY 'approved' or 'completed' logs reset the SLD degradation slice.
+    // ── UNIFIED LOG SOURCE (dengan Index O(1)) ──────────────────────────────
+    // Gunakan index yang sudah dibangun di setWorkLogs() → lookup O(1) per segmen
+    // Fallback ke filter O(n) hanya jika index belum tersedia (edge case)
     let logs = [];
-    const sourceLogs = (workLogs && Array.isArray(workLogs) && workLogs.length > 0)
-      ? workLogs
-      : ((typeof window !== 'undefined' && window.beremApp?.activeLogs && window.beremApp.activeLogs.length > 0)
-          ? window.beremApp.activeLogs
-          : (this.currentWorkLogs || []));
+    const segIdStr = String(segment.id);
 
-    if (sourceLogs && sourceLogs.length > 0) {
-      logs = sourceLogs.filter(l => {
-        if (!l) return false;
-        const matchSegment = String(l.segmentId) === String(segment.id);
-        const matchTask = l.taskId && (
-          l.taskId === `RUTIN-${segment.id}` ||
-          (tasks || []).some(t => String(t.id) === String(l.taskId) && String(t.segmentId) === String(segment.id))
-        );
-        const isValid = l.status === 'approved' || l.status === 'completed';
-        return (matchSegment || matchTask) && isValid;
-      });
+    const hasIndex = this._workLogsIndexBySegment.size > 0 || this._workLogsIndexByTaskId.size > 0;
+
+    if (hasIndex) {
+      // O(1) lookup dari index
+      const bySegment = this._workLogsIndexBySegment.get(segIdStr) || [];
+      const rutinKey   = `RUTIN-${segIdStr}`;
+      const byRutin    = this._workLogsIndexByTaskId.get(rutinKey) || [];
+
+      // Log yang taskId-nya match ke task di segmen ini (via index)
+      const segTaskIds = new Set(
+        (tasks || [])
+          .filter(t => String(t.segmentId) === segIdStr)
+          .map(t => String(t.id))
+      );
+      const byTask = [];
+      for (const [tid, tlogs] of this._workLogsIndexByTaskId) {
+        if (segTaskIds.has(tid)) byTask.push(...tlogs);
+      }
+
+      // Gabungkan & deduplicate by log id (atau referensi objek)
+      const seen = new Set();
+      for (const l of [...bySegment, ...byRutin, ...byTask]) {
+        const uid = l.id || l;
+        if (!seen.has(uid)) { seen.add(uid); logs.push(l); }
+      }
     } else {
-      // Fallback: embedded task.logs (always empty in current architecture, kept for safety)
-      const segTask = (tasks || []).find(t => String(t.segmentId) === String(segment.id));
-      const embedded = segTask ? (segTask.logs || []) : [];
-      logs = embedded.filter(l => !l.status || l.status === 'approved' || l.status === 'completed');
+      // Fallback: filter klasik O(n) — hanya jalan saat index belum dibangun
+      const sourceLogs = (workLogs && Array.isArray(workLogs) && workLogs.length > 0)
+        ? workLogs.filter(l => l && (l.status === 'approved' || l.status === 'completed'))
+        : ((typeof window !== 'undefined' && window.beremApp?.activeLogs?.length > 0)
+            ? window.beremApp.activeLogs.filter(l => l && (l.status === 'approved' || l.status === 'completed'))
+            : (this.currentWorkLogs || []));
+
+      if (sourceLogs.length > 0) {
+        logs = sourceLogs.filter(l => {
+          if (!l) return false;
+          const matchSegment = String(l.segmentId) === segIdStr;
+          const matchTask = l.taskId && (
+            l.taskId === `RUTIN-${segIdStr}` ||
+            (tasks || []).some(t => String(t.id) === String(l.taskId) && String(t.segmentId) === segIdStr)
+          );
+          return matchSegment || matchTask;
+        });
+      } else {
+        // Fallback: embedded task.logs (always empty in current architecture, kept for safety)
+        const segTask = (tasks || []).find(t => String(t.segmentId) === segIdStr);
+        const embedded = segTask ? (segTask.logs || []) : [];
+        logs = embedded.filter(l => !l.status || l.status === 'approved' || l.status === 'completed');
+      }
     }
 
     if (logs.length === 0) {
       const colorInfo = this.calculateDegradationColor(baseDaysElapsed, cycleConfig);
-      return [{
+      const result = [{
         startM: 0,
         endM: totalLen,
         lengthM: totalLen,
@@ -650,6 +730,12 @@ export class BeremMap {
         log: null,
         teamName: segment.assignedTo || '-'
       }];
+      if (this._partitionCache.size >= 200) {
+        const oldestKey = this._partitionCache.keys().next().value;
+        if (oldestKey) this._partitionCache.delete(oldestKey);
+      }
+      this._partitionCache.set(cacheKey, result);
+      return result;
     }
 
     // Sort chronologically (oldest first) — newer logs overwrite older slice state.
@@ -731,7 +817,7 @@ export class BeremMap {
       intervals = newIntervals;
     });
 
-    return intervals.map(inv => {
+    const result = intervals.map(inv => {
       const colorInfo = this.calculateDegradationColor(inv.daysElapsed, cycleConfig);
       return {
         startM: Math.round(inv.startM),
@@ -746,15 +832,39 @@ export class BeremMap {
         teamName: inv.log?.teamName || segment.assignedTo || '-'
       };
     });
+
+    // Simpan ke cache sebelum return (LRU Eviction: max 200 items)
+    if (this._partitionCache.size >= 200) {
+      const oldestKey = this._partitionCache.keys().next().value;
+      if (oldestKey) this._partitionCache.delete(oldestKey);
+    }
+    this._partitionCache.set(cacheKey, result);
+    return result;
   }
 
 
+
   // Main GIS Rendering: Multi-Segment Temporal Degradation Lines (Clean solid lines, zero borders)
+  // Public entry-point: simpan state sekarang, lalu debounce actual render
+  // Debounce 16ms (1 frame) → cegah render tumpuk saat filter berubah rapid-fire
   renderSegments(segments, tasks, roadTypeFilter = null) {
     if (!this.map) return;
+    // Update state segera (tidak di-delay)
     this.currentSegments = segments || [];
     if (tasks) this.currentTasks = tasks;
     if (roadTypeFilter !== null) this.roadTypeFilter = roadTypeFilter;
+
+    // Debounce actual DOM render
+    if (this._renderDebounceTimer) clearTimeout(this._renderDebounceTimer);
+    this._renderDebounceTimer = setTimeout(() => {
+      this._renderDebounceTimer = null;
+      this._doRenderSegments();
+    }, 16);
+  }
+
+  // Internal: actual rendering — hanya dipanggil dari renderSegments() setelah debounce
+  _doRenderSegments() {
+    if (!this.map) return;
     const filter = this.roadTypeFilter || 'all';
 
     const lineWeight = (this.systemSettings && this.systemSettings.gis && this.systemSettings.gis.lineWeight)
@@ -765,6 +875,7 @@ export class BeremMap {
     this.segmentsLayer.clearLayers();
     if (this.hotspotLayer) this.hotspotLayer.clearLayers();
     if (this.markerClusterLayer) this.markerClusterLayer.clearLayers();
+
     if (this.waypointsLayer) this.waypointsLayer.clearLayers();
     this.segmentLayersMap.clear();
 
@@ -809,9 +920,11 @@ export class BeremMap {
       // 1. Partition segment into intervals based on supervisor logs & temporal degradation (Bersih, Menurun, Atensi, Kritis)
       const intervals = this.partitionRoadIntoIntervals(seg, this.currentTasks, this.timeTravelOffsetDays, this.currentWorkLogs);
       const subPolylines = [];
+      const segLength = seg.lengthMeter || 100;
+      const { scaledCumDist } = this.getScaledCumulativeDistances(coords, segLength);
 
       intervals.forEach((inv) => {
-        const subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, seg.lengthMeter || 100);
+        const subCoords = this.sliceCoordinatesByMeters(coords, inv.startM, inv.endM, segLength, scaledCumDist);
         if (!subCoords || subCoords.length < 2) return;
 
         // Clean, crisp degradation polyline (Semua jalur mengikuti warna siklus hari)
@@ -930,10 +1043,12 @@ export class BeremMap {
         const now = Date.now() + ((this.timeTravelOffsetDays || 0) * 86400000);
         let daysElapsed = 0;
 
-        const taskLogs = (this.currentWorkLogs || []).filter(l => 
-          (l.taskId === task.id || (task.id && l.segmentId === task.id)) && 
-          (l.status === 'approved' || l.status === 'completed')
-        );
+        // ── OPTIMASI: O(1) index lookup alih-alih O(n) filter ────────────────
+        const taskIdStr = String(task.id);
+        const byTaskId  = this._workLogsIndexByTaskId.get(taskIdStr) || [];
+        const bySegId   = this._workLogsIndexBySegment.get(taskIdStr) || [];
+        const taskLogs  = byTaskId.length > 0 ? byTaskId : bySegId;
+
 
         if (taskLogs.length > 0) {
           const latestLog = taskLogs.sort((a, b) => 

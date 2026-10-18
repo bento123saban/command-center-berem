@@ -1509,7 +1509,9 @@ export default {
 
         const sessionToken = crypto.randomUUID();
         matchedUser.lastLogin = new Date().toISOString().replace('T', ' ').substring(0, 19);
-        await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(matchedUser), { expirationTtl: 86400 });
+        const sessionTtl = matchedUser.role === 'pengawas' ? 259200 : 86400; // 3 hari (72 jam) khusus pengawas lapangan, 24 jam untuk admin
+        const expiresAt = Date.now() + (sessionTtl * 1000);
+        await env.BEREM_KV.put('session_' + sessionToken, JSON.stringify(matchedUser), { expirationTtl: sessionTtl });
         ctx.waitUntil((async () => {
           try {
             const currentUsers = reconcileKVUsers(await env.BEREM_KV.get('users', 'json'));
@@ -1520,6 +1522,8 @@ export default {
         return new Response(JSON.stringify({
           success: true,
           token: sessionToken,
+          expiresAt: expiresAt,
+          expiresInSeconds: sessionTtl,
           user: {
             id: matchedUser.id,
             username: matchedUser.username,
@@ -1820,7 +1824,8 @@ export default {
             try {
               const currentSession = await env.BEREM_KV.get('session_' + token, 'json');
               if (currentSession) {
-                await env.BEREM_KV.put('session_' + token, JSON.stringify({ ...currentSession, ...arr[idx] }), { expirationTtl: 86400 });
+                const updateTtl = (currentSession.role === 'pengawas' || arr[idx].role === 'pengawas') ? 259200 : 86400;
+                await env.BEREM_KV.put('session_' + token, JSON.stringify({ ...currentSession, ...arr[idx] }), { expirationTtl: updateTtl });
               }
             } catch (_) {}
           }

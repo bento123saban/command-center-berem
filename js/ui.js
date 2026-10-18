@@ -418,7 +418,7 @@ export class BeremUI {
       const swEl = document.getElementById('telemetry-sw-status');
       if (swEl) {
         if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-          swEl.textContent = 'v10 Aktif';
+          swEl.textContent = 'v11 Aktif';
           swEl.className = 'metric-val text-green';
         } else if ('serviceWorker' in navigator) {
           swEl.textContent = 'Terdaftar';

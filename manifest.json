@@ -3,7 +3,7 @@
   "short_name": "BEREM GIS",
   "description": "Sistem Informasi Geospasial Preservasi & Pemeliharaan Bahu Jalan (Berem) DLHP Kota Ambon",
   "start_url": "./index.html",
-  "id": "/?source=pwa",
+  "id": "/?source=pwa&v=11",
   "scope": "./",
   "display": "standalone",
   "display_override": [

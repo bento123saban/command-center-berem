@@ -16,19 +16,45 @@
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 
   <script>
-    // --- NONAKTIFKAN SERVICE WORKER & BERSIHKAN SEMUA CACHE BROWSER ---
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(regs => {
-        for (const reg of regs) reg.unregister();
-      }).catch(() => {});
-    }
-    if ('caches' in window) {
-      caches.keys().then(names => {
-        for (const name of names) {
-          if (!name.includes('tiles')) caches.delete(name);
+    // 🚀 INSTANT AUTH GATEKEEPER — Auto-Redirect Pengawas & Pengguna Aktif (Bypass Login)
+    (function autoRedirectIfLoggedIn() {
+      try {
+        const urlParams = new URLSearchParams(window.location.search);
+        // Jika pengguna sengaja Logout atau ada parameter alasan/force, jangan lakukan auto-redirect
+        if (urlParams.has('reason') || urlParams.has('logout') || urlParams.has('force')) {
+          return;
         }
-      }).catch(() => {});
-    }
+
+        let user = null;
+        try {
+          const raw = localStorage.getItem('berem_gis_user') || localStorage.getItem('berem_gis_session_sync');
+          if (raw) user = JSON.parse(raw);
+        } catch (_) {}
+
+        if (!user || !user.token) return;
+
+        const now = Date.now();
+        const isOffline = (typeof navigator !== 'undefined' && !navigator.onLine);
+        // Validasi: aktif jika masa 3 hari belum lewat ATAU sedang offline (grace period lapangan)
+        const isValid = user.expiresAt ? (now < user.expiresAt || isOffline) : true;
+
+        if (isValid) {
+          // Sinkronkan data sesi ke sessionStorage tab aktif
+          try { sessionStorage.setItem('berem_gis_user', JSON.stringify(user)); } catch (_) {}
+
+          const isFile = window.location.protocol === 'file:';
+          if (user.role === 'pengawas') {
+            window.location.replace(isFile ? 'pengawas.html' : '/pengawas');
+          } else if (user.role === 'super_admin' || user.role === 'admin') {
+            window.location.replace(isFile ? 'admin.html' : '/admin');
+          } else if (user.role === 'pimpinan') {
+            window.location.replace(isFile ? 'dashboard.html' : '/dashboard');
+          }
+        }
+      } catch (err) {
+        console.warn('[Gatekeeper] Evaluasi sesi aktif:', err);
+      }
+    })();
   </script>
 
   <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
@@ -928,12 +954,20 @@
       }
     }
 
-    window.addEventListener('load', initGoogleIdentity);
+    window.addEventListener('load', () => {
+      initGoogleIdentity();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw-pengawas.js').catch(() => {});
+      }
+    });
 
-    // Bersihkan sesi lama dari tab ini saat membuka halaman portal login
+    // Bersihkan sesi tab jika diarahkan karena logout atau sesi dicabut
     try {
-      sessionStorage.removeItem('berem_gis_user');
-      sessionStorage.removeItem('berem_just_logged_in');
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.has('reason') || urlParams.has('logout') || urlParams.has('force')) {
+        sessionStorage.removeItem('berem_gis_user');
+        sessionStorage.removeItem('berem_just_logged_in');
+      }
     } catch (_) {}
 
     function handleGoogleSignIn() {
@@ -991,6 +1025,7 @@
           if (!data.success || !data.user || !data.token) throw new Error('Otentikasi ditolak.');
           const user = data.user;
           user.token = data.token;
+          if (data.expiresAt) user.expiresAt = data.expiresAt;
           redirectByRole(user);
         })
         .catch(err => {
@@ -1022,6 +1057,7 @@
           if (!data.success || !data.user || !data.token) throw new Error('Otentikasi ditolak.');
           const user = data.user;
           user.token = data.token;
+          if (data.expiresAt) user.expiresAt = data.expiresAt;
           redirectByRole(user);
         })
         .catch(err => {
@@ -1048,8 +1084,9 @@
       user.sessionTimestamp = now;
       user.loginSessionId = 'sess_' + now + '_' + Math.random().toString(36).substring(2, 9);
       user.loginAt = new Date(now).toISOString();
+      const defaultDurationMs = (user.role === 'pengawas' ? 72 : 24) * 60 * 60 * 1000;
       if (!user.expiresAt) {
-        user.expiresAt = now + (24 * 60 * 60 * 1000);
+        user.expiresAt = now + defaultDurationMs;
       }
 
       // 3. Simpan data sesi baru ke sessionStorage & localStorage
